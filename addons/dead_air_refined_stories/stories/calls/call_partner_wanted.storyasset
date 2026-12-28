@@ -1,0 +1,409 @@
+-- He looks for a partner and praises himself so honestly that a former partner has only one thing to add.
+return {
+    story = 1,
+    call = "comrades",
+    loud = 40,
+    rest = "4d",
+    cast = {
+        asker = { loyalty = 0 },
+        former = { later = true, fellow = "asker", days = 12, no = { with = "asker" } },
+    },
+    lines = {
+        {
+            rus = {
+                "Ищу напарника, всё пополам. Сразу говорю, храплю и стреляю так себе. Сижу $place, приходите.",
+                "Нужен человек в пару, добыча поровну. Утром я долго встаю, минут сорок, и храплю. Я $place.",
+                "Кто хочет ходить вдвоём? Делим честно. Из плохого, стреляю мимо и один раз убежал первым. Нахожусь $place.",
+                "Напарника ищу. Храп сильный, люди жаловались, и с утра меня лучше не трогать. Делю пополам. Я $place.",
+            },
+            eng = {
+                "Looking for a partner, halves on everything. I'll say it now, I snore and I'm a so-so shot. I'm $place, come over.",
+                "Need a man to pair up with, equal shares. It takes me forty minutes to get up in the morning, and I snore. I'm $place.",
+                "Who wants to go in a pair? We split it fair. The bad part, I can't shoot straight and I ran first once. I'm $place.",
+                "Looking for a partner. I snore loud, there've been complaints, and I'm no use before noon. I go halves. I'm $place.",
+            },
+            voices = {
+                { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                    rus = {
+                        "Пацаны, нужен кент в пару, со мной не пропадёшь! Ну, один раз я сорвался первым, было. Делим ровно, я $place.",
+                        "Ищу напарника, я пацан дерзкий, стреляю метко. Ну, иногда. И сплю долго. Сижу $place, навар пополам.",
+                    },
+                    eng = {
+                        "Boys, I need a mate to go with, you'll be safe with me! Okay, I did bolt first one time. Even split, I'm $place.",
+                        "Looking for a partner, I'm a tough guy and a dead shot. Well, sometimes. And I sleep late. I'm $place, we split the take.",
+                    } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Кашляю я, храплю и сплю лицом к двери, привычка с казённых мест. Ищу попутчика потише, я $place. Доли равные.",
+                        "Здоровье не то, прошлое не то, по утрам полчаса кашляю. Кого не смущает, приходи, мил человек. Я $place, делим по-людски.",
+                    },
+                    eng = {
+                        "I cough, I snore and I sleep facing the door, a habit from doing time. Looking for a quiet companion, I'm $place. Equal shares.",
+                        "Health's gone, past's no better, mornings I cough half an hour. If that don't bother you, come by, friend. I'm $place, we'll split it decent.",
+                    } },
+                { as = { faction = {"army"} },
+                    rus = {
+                        "Со мной в паре никто ходить не хочет, и я понимаю, храплю и мажу. Может, кто вольный? Я $place, всё пополам.",
+                        "Нужен напарник. Наши отказались, я разок драпанул раньше команды. Нахожусь $place, делим поровну.",
+                    },
+                    eng = {
+                        "Nobody wants to pair up with me and I get it, I snore and I miss. Maybe someone outside the army? I'm $place, halves on everything.",
+                        "Need a partner. Our lot said no, I legged it once before the order. I'm $place, we go halves.",
+                    } },
+                { as = { faction = {"dolg"} },
+                    rus = {
+                        "Ищу напарника. Исполнителен, храпит, по стрельбе неуд. Выговоров два: опоздал на построение и отошёл без приказа. Нахожусь $place.",
+                        "Требуется второй в пару, находки поровну. Имею два выговора, за дело. Ещё храплю. Я $place.",
+                    },
+                    eng = {
+                        "Seeking a partner. Diligent, snores, failed marksmanship. Two reprimands: late for formation, withdrew without orders. I'm $place.",
+                        "Second man wanted, finds shared equally. I have two reprimands, deserved. I also snore. I'm $place.",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Чуваки, кто со мной в пару? Пою на ходу и дорогу забываю, а так чистое золото. Делим пополам, сижу $place.",
+                        "Ищу попутчика с картой, я свою где-то оставил. Ещё я пою. И сплю до обеда. Я $place, хабар по-братски.",
+                    },
+                    eng = {
+                        "Dudes, who wants to team up? I sing when I walk and I forget the way, otherwise I'm pure gold. We go halves, I'm $place.",
+                        "Looking for somebody with a map, I left mine someplace. Also I sing. And I sleep till noon. I'm $place, we share like brothers.",
+                    } },
+                { as = { faction = {"killer"} },
+                    rus = {
+                        "Открыто место напарника. Доли равные. Недостатки второй стороны: храп, утром неразговорчив. Я $place.",
+                        "Нужен второй, половина с каждой ходки. Стреляю ниже среднего, один раз покинул объект первым. Нахожусь $place.",
+                    },
+                    eng = {
+                        "Position open, partner. Equal shares. Shortcomings of the other party: snores, not talkative in the morning. I'm $place.",
+                        "Second man needed, half of every trip. My shooting is below average, and I once left a site first. I'm $place.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                    rus = {
+                        "Ищу спутника для полевых выходов. Мне говорили, что я разговариваю, когда другие целятся. Я $place, находки поровну.",
+                        "Коллеги, нужен компаньон в поле. Говорю под руку, по утрам медлителен. Нахожусь $place, всё найденное пополам.",
+                    },
+                    eng = {
+                        "I'm looking for a companion for field work. I've been told that I talk while others are aiming. I'm $place, finds shared equally.",
+                        "Colleagues, I need a companion in the field. I talk at the wrong moment and I'm slow in the mornings. I'm $place, we'd go halves.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Возьмёт меня кто-нибудь в пару? Я пока ничего не умею, и мозоли на обеих ногах. Мне можно меньше половины. Я $place.",
+                        "Ищу напарника! Стреляю плохо, говорю сразу. Мозоль уже почти прошла. Сижу $place, готов прямо сейчас, всё поровну.",
+                        "Здравствуйте, я в пару хочу, пополам. Один раз я убежал первым, но там все побежали. Нахожусь $place, рюкзак собран.",
+                    },
+                    eng = {
+                        "Will anyone take me as a partner? I can't do anything yet, and I've got blisters on both feet. I'm fine with less than half. I'm $place.",
+                        "Looking for a partner! I'm a bad shot, telling you up front. My blister's nearly gone. I'm $place, ready right now, equal shares.",
+                        "Hello, I'd like to pair up, halves. I did run away first once, but then everybody ran. I'm $place, my pack's ready.",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                    rus = {
+                        "Глаза не те, колено скрипит, характер дрянь. Дорогу и в темноте найду. Нужен напарник, доли поровну. Я $place.",
+                        "Ищу, с кем ходить. Вижу плохо, ворчу много, храплю. В темноте не заблужусь, это умею. Сижу $place, делим пополам.",
+                    },
+                    eng = {
+                        "Eyes going, knee creaks, rotten temper. I can find my way in the dark, though. Need a partner, equal shares. I'm $place.",
+                        "Looking for someone to walk with. I see badly, grumble a lot, snore. I don't get lost in the dark, that I can do. I'm $place, we go halves.",
+                    } },
+            },
+        },
+        {
+            after = {"20m", "40m"},
+            rus = {
+                "Забыл, ещё я чужие ложки путаю. А из хорошего... сейчас. А, костёр развожу в любой дождь.",
+                "Вспомнил ещё, я во сне разговариваю. Хорошее тоже надо написать, да? Аптечка у меня полная.",
+                "И ещё карту я сложить не могу, она у меня потом никуда не влезает. Из плюсов, узлы вяжу. Пять разных.",
+                "Дополняю. Свищу, когда думаю, сам не замечаю. Хорошее тоже есть, я бреюсь каждый день.",
+            },
+            eng = {
+                "Forgot, I mix up other people's spoons too. And on the good side... hang on. Right, I can light a fire in any rain.",
+                "Remembered another one, I talk in my sleep. I should put something good too, right? I've got a full first-aid kit.",
+                "Also I can't fold a map, it won't fit anywhere after me. On the plus side, I tie knots. Five kinds.",
+                "To add to that. I whistle when I'm thinking, I don't notice it. There's good things too, I shave every day.",
+            },
+        },
+        {
+            who = "former", to = "asker", after = {"5m", "20m"},
+            rus = {
+                "Хорошее объявление. А про банку чего не написал? Общая была, последняя. Утром встаю, она пустая и вылизанная.",
+                "Всё честно, только тушёнку забыл. Берегли одну на двоих, а утром она пустая стоит и блестит.",
+                "Читаю и радуюсь, какой ты честный. А кто ночью нашу банку сожрал? Я утром с ложкой пришёл, как дурак.",
+                "Одну вещь ты пропустил. Ночью он ест, мужики. Банка была на двоих, к утру хоть смотрись в неё.",
+            },
+            eng = {
+                "Nice advert. Why nothing about the tin? It was ours, the last one. I get up in the morning and it's empty, licked clean.",
+                "All very honest, only you forgot the stew. We were saving one for the two of us, and in the morning there it is, empty and shining.",
+                "Reading this and enjoying how honest you are. So who ate our tin in the night? I turned up in the morning with a spoon like an idiot.",
+                "You left one thing out. He eats at night, guys. One tin for two, and by morning you could see your face in it.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "У людей это крысятничеством зовётся. Общая банка была, а утром пустая. Чего ж ты про неё не пишешь?",
+                        "Забыл ты кое-что, братан. Тушёнка общая ночью ушла, в одно горло. За такое сам знаешь, как называют.",
+                    },
+                    eng = {
+                        "People have a word for that, it's called ratting. That tin was for both of us, and in the morning it was empty. How come you don't write about it?",
+                        "You forgot something, bro. Our tin of stew went down one throat that night. You know what they call a man for that.",
+                    } },
+                { as = { faction = {"army", "dolg"} },
+                    rus = {
+                        "Для полноты добавлю. Банка тушёнки, имущество общее, съедена им ночью. Утром обнаружил пустую тару.",
+                        "В характеристике пропуск. Одна банка на двоих, съедена ночью без доклада. Чистая, мыть не надо было.",
+                    },
+                    eng = {
+                        "For completeness, I'll add this. One tin of stew, common property, eaten by him at night. In the morning I found the container.",
+                        "There's a gap in the reference. One tin for two men, eaten at night and not reported. Clean too, no washing needed.",
+                    } },
+            },
+            does = { {"tie", "asker", "former", -4} },
+        },
+        {
+            to = "former", after = {"5m", "20m"}, when = { former = { dead = false } },
+            rus = {
+                "Да, банка была, правда. Впиши и банку. А сумку твою кто три дня нёс, когда ты ногу подвернул?",
+                "Ну съел. Не спалось мне. Только ты забыл, кто твою сумку три дня тащил. Она, кстати, тяжёлая.",
+                "Согласен, пишу: тушёнку съел. А три дня с двумя сумками кто шёл, ты, что ли?",
+                "Это правда, терпел до утра и не вытерпел. Но ты ж хромал, и сумку твою три дня нёс я.",
+            },
+            eng = {
+                "Yeah, there was a tin, it's true. Put the tin in too. And who carried your bag for three days when you did your foot in?",
+                "All right, I ate it. I couldn't sleep. Only you forgot who lugged your bag for three days. It's heavy, by the way.",
+                "Agreed, I'm writing it in: ate the stew. And who walked three days with two bags, was that you?",
+                "It's true, I tried to hold out till morning and couldn't. But you were limping, and it was me who carried your bag, three days.",
+            },
+        },
+        {
+            {   -- he would go with him again
+                who = "former", after = {"5m", "30m"}, when = { former = { loyalty = 5 } },
+                rus = {
+                    "Берите его, мужики. Сумку он мою правда три дня нёс и ни разу не попрекнул. Тушёнку только прячьте.",
+                    "Ладно, было такое, с ногой. Три дня тащил и молчал. Берите, только банки под голову кладите.",
+                    "Кто думает, идти к нему или нет, идите. Сумку правда нёс, три дня. Еду только на ночь убирайте.",
+                },
+                eng = {
+                    "Take him, guys. He did carry my bag for three days and never once brought it up. Just hide the stew.",
+                    "Okay, that did happen, with my foot. Three days he carried it and never said a word. Take him, just keep your tins under your head.",
+                    "If you're wondering whether to go to him, go. He did carry that bag, three days. Just put the food away at night.",
+                },
+                does = { {"tie", "asker", "former", 12}, {"tie", "former", "asker", 6} },
+            },
+            {   -- he counts
+                who = "former", to = "asker", after = {"5m", "20m"}, when = { former = { dead = false } },
+                rus = {
+                    "Два дня ты её нёс, я помню. И она, между прочим, на банку легче стала. Следующему приятного аппетита.",
+                    "Какие три, два. На третий я уже сам шёл. И полегчала она у тебя как раз на одну банку.",
+                    "Третий день не считается, мы там до обеда стояли. И банку ты уже тогда съел, вот и нёс легко.",
+                },
+                eng = {
+                    "You carried it two days, I remember. And it was lighter by one tin, by the way. Tell the next man I said enjoy your meal.",
+                    "What three, it was two. On the third I was walking by myself. And it got lighter by exactly one tin while you had it.",
+                    "The third day doesn't count, we sat there till noon. And you'd eaten the tin by then, no wonder it was easy to carry.",
+                },
+                does = { {"tie", "asker", "former", -8} },
+            },
+        },
+    },
+    coming = {
+        to = "asker",
+        rus = {
+            "Мне подходит. Я сам во сне дерусь, один раз человеку зуб выбил. Так что мы квиты. Иду.",
+            "Беру такого. У меня хуже, я карту читать не умею и никому не говорил. Выхожу к тебе.",
+            "Годится. Я вот деньги занимаю и забываю. Предупредил, да? Тогда скоро буду.",
+            "Нормально, не хуже других. Я в темноте вообще ничего не вижу. Жди, дойду, пока светло.",
+        },
+        eng = {
+            "Suits me. I fight in my sleep, knocked a man's tooth out once. So we're quits. Coming.",
+            "I'll take that. Mine's worse, I can't read a map and I never told anyone. On my way to you.",
+            "Good enough. Me, I borrow money and forget. That's you warned, right? Then I'll be there soon.",
+            "That's fine, no worse than most. I can't see a thing in the dark, myself. Hang on, I'll get there while it's light.",
+        },
+        voices = {
+            { as = { tie = { asker = 25 } },
+                rus = {
+                    "Храп твой я уже слышал, живой остался. Иду к тебе.",
+                    "Да знаю я, как ты храпишь, посуда звенела. И ничего. Выхожу, без меня не уходи.",
+                    "Я рядом с твоим храпом неделю спал, ко второй ночи привыкаешь. Сейчас приду, место держи.",
+                },
+                eng = {
+                    "I've heard your snoring before and lived. Coming over.",
+                    "I know how you snore, the dishes rattled. I got over it. Heading out, don't leave without me.",
+                    "I slept a week next to that snoring, you get used to it by the second night. I'll be right there, hold the place.",
+                } },
+            { as = { faction = {"bandit"} },
+                rus = {
+                    "Слыхал я рекомендации и похуже, там люди потом сидели. Приду, посмотрим друг на друга.",
+                    "Сойдёт. Про меня и не такое говорят, и почти всё правда. Подойду, потолкуем.",
+                },
+                eng = {
+                    "I've heard worse references, those fellows ended up inside. I'll come by, we'll have a look at each other.",
+                    "That'll do. They say worse about me and most of it's true. I'll come over, we'll talk.",
+                } },
+            { as = { faction = {"army", "dolg"} },
+                rus = {
+                    "У меня самого два выговора, один за сон на посту. Выдвигаюсь к тебе, там сравним.",
+                    "Подходит. Имею два взыскания, оба за дело. Скоро буду, собирайся.",
+                },
+                eng = {
+                    "I've got two reprimands myself, one for sleeping on post. Moving out to you, we can compare.",
+                    "That's acceptable. I have two reprimands, earned both of them. I'll be there soon, pack up.",
+                } },
+            { as = { faction = {"freedom"} },
+                rus = {
+                    "О, наконец кто-то пишет как есть. Я тоже не подарок, мэн. Иду потихоньку.",
+                    "Чувак, мне нравится, без понтов. Я сам два раза терялся по дороге в столовку. Бреду к тебе.",
+                },
+                eng = {
+                    "Oh, finally someone writes it like it is. I'm no prize either, man. Strolling over.",
+                    "Dude, I like it, no showing off. I've got lost twice on the way to the canteen. Wandering over to you.",
+                } },
+            { as = { rank = "novice" },
+                rus = {
+                    "А ничего, что я храплю? Мне говорили, что громко. Котелок брать или у тебя есть?",
+                    "Ой, а я думал, меня никто не возьмёт. Я сплю громко, если честно. Котелок захватить? Он маленький.",
+                    "Возьми меня. Храплю только, но если толкнуть, перестаю. Котелок нести? Я уже выхожу.",
+                },
+                eng = {
+                    "Is it okay that I snore? I've been told it's loud. Should I bring a pot or do you have one?",
+                    "Oh, I thought nobody would take me. I'm a loud sleeper, to be honest. Should I bring a pot? It's a small one.",
+                    "Take me. I do snore, but I stop if you give me a shove. Shall I bring a pot? I'm leaving now.",
+                } },
+            { as = { rank = {"veteran", "master"} },
+                rus = {
+                    "Условие одно, до полудня со мной не разговаривать. Устраивает? Тогда иду.",
+                    "Храпи на здоровье, я глухой на одно ухо. Но чтоб до обеда молчал. Скоро буду.",
+                },
+                eng = {
+                    "One condition, no talking to me before noon. That all right? Then I'm coming.",
+                    "Snore all you like, I'm deaf in one ear. But not a word out of you till midday. Be there soon.",
+                } },
+        },
+    },
+    met = {
+        {   -- the tin has become known
+            when = { former = { dead = false } },
+            rus = {
+                "Нашёлся напарник. Еду под голову кладёт и на меня смотрит. Рассказали уже.",
+                "Нас двое. Сумку с консервами он на ночь под голову сунул. Говорит, так мягче.",
+                "Ходим вдвоём, нормальный мужик. Только спит на тушёнке. Шея, говорю, затечёт, а он говорит, потерплю.",
+            },
+            eng = {
+                "Found a partner. He puts the food under his head and looks at me. Someone's told him.",
+                "There's two of us. He stuck the bag of tins under his head for the night. Says it's softer that way.",
+                "We're walking as a pair, he's a decent guy. Only he sleeps on the stew. You'll get a stiff neck, I say. He says he'll live with it.",
+            },
+            does = { {"tie", "helper", "asker", 5} },
+        },
+        {
+            rus = {
+                "Всё, снимаю объявление, нас двое. Он, оказывается, сгущёнку с луком ест. Ну, это ничего.",
+                "Нашёл напарника. Храпит громче меня, я полночи лежал и слушал.",
+                "Теперь вдвоём. Он, выясняется, темноты боится, а дежурить вызвался первым. Сижу вот с ним.",
+                "Место занято, спасибо всем. Человек хороший, только про козу свою рассказывал до полуночи.",
+            },
+            eng = {
+                "That's it, taking the advert down, there's two of us. Turns out he eats condensed milk with onion. Well, I can live with that.",
+                "Found a partner. He snores louder than me, I lay there listening half the night.",
+                "There's two of us now. Turns out he's afraid of the dark, and he'd volunteered for first watch. So I'm sitting up with him.",
+                "Position's filled, thanks everyone. Good man, only he told me about his goat till midnight.",
+            },
+            does = { {"tie", "helper", "asker", 5} },
+        },
+    },
+    late = {
+    rus = {
+        "Напарник мой не пришёл. Перечитал, наверное, что я там понаписал. Место, в общем, ещё свободно.",
+        "Обещал человек быть, и нет его. Я тут подмёл даже. Может, кто ещё хочет?",
+        "Кто шёл ко мне, вы дорогу не потеряли? Или передумали? Я не обижусь. Место пока есть.",
+    },
+    eng = {
+        "My partner never came. Must have read again what I wrote there. So, the place is still free.",
+        "A man said he'd be here and he isn't. I even swept the place. Maybe someone else wants to?",
+        "Whoever was coming, did you lose your way? Or change your mind? I won't be offended. The place is still open.",
+    } },
+    nobody = {
+    rus = {
+        "Никто не пришёл. Половину надо было не писать, а какую, не пойму. Там всё правда.",
+        "Ну, ясно. Говорили мне, не пиши ты всё подряд. Ладно, похожу пока один.",
+        "Снимаю объявление, желающих нет. Потом другое напишу, покороче. Или такое же, посмотрю.",
+    },
+    eng = {
+        "Nobody came. I should've left half of it out, I just can't tell which half. It's all true.",
+        "Right, I see. They did tell me, don't write down every single thing. Okay, I'll go alone for now.",
+        "Taking the advert down, no takers. I'll write another one later, shorter. Or the same one, I'll see.",
+    } },
+    stranger = {
+    rus = {
+        "$player меня взял. Я ему всё ещё раз вслух повторил, по пунктам, а он говорит, пошли.",
+        "Нашёлся человек, $player зовут. Я ему всё плохое в лицо сказал, а он не ушёл.",
+        "Не ищу больше, $player берёт меня с собой. Я его предупредил, два раза. Он сказал, что читать умеет.",
+    },
+    eng = {
+        "$player took me on. I said it all to him again out loud, point by point, and he goes, come on then.",
+        "Found somebody, name's $player. I told him all the bad stuff to his face and he didn't leave.",
+        "Not looking anymore, $player's taking me along. I warned him, twice. He said he knows how to read.",
+    } },
+    parts = {
+        hail = {
+        rus = {
+            "Ты до конца прочитал? Точно? Давай я ещё раз, на всякий случай. Значит, первое.",
+            "Здорово. Ты всё видел, что я писал? Там было ещё внизу. Ладно, слушай сначала.",
+            "Проходи. Сразу предупреждаю, хотя я уже предупреждал. Сядь, это минут на пять.",
+        },
+        eng = {
+            "Did you read it to the end? Sure? Let me go over it again, just in case. So, number one.",
+            "Hey. You saw everything I wrote? There was more at the bottom. Okay, listen, from the start.",
+            "Come in. I'm warning you now, though I already did. Sit down, it's about five minutes.",
+        },
+            bandit = {
+            rus = {
+                "Ну, покажись. Крепкий вроде. А спишь как, не лунатик? Мне вот это важно.",
+                "Так, значит, это ты. Присядь, мил человек. Сам-то ночью не кричишь, не бродишь?",
+            },
+            eng = {
+                "Well, let's see you. Solid enough. How do you sleep, no walking about? That matters to me.",
+                "So you're the one. Sit down, friend. You don't shout at night yourself, do you, or wander?",
+            } },
+            army = {
+            rus = {
+                "Ты ко мне? Серьёзно? Тебя приказом прислали или сам?",
+                "Погоди, ты в пару? Со мной? Это кто распорядился? Никто? Ну садись тогда, чего стоишь.",
+            },
+            eng = {
+                "You're here for me? Seriously? Did they order you to come or is it your own idea?",
+                "Wait, to pair up? With me? Who ordered that? Nobody? Then sit down, what are you standing for.",
+            } },
+            dolg = {
+            rus = {
+                "Докладываю сразу. Первый выговор за опоздание на построение, второй за отход без приказа. Теперь садись.",
+                "Разреши, я стоя. Выговоров два, проспал построение и отошёл раньше команды. Вопросы есть?",
+            },
+            eng = {
+                "I'll report it straight away. First reprimand, late for formation. Second, withdrew without orders. Now sit down.",
+                "I'll stand for this, if you don't mind. Two reprimands, slept through formation and pulled back before the order. Any questions?",
+            } },
+            freedom = {
+            rus = {
+                "О, пришёл! Сейчас проверим, потерпи. Ла-ла-ла. Ну как, уши целы?",
+                "Падай, чувак. Я сейчас один куплет спою, а ты скажи, сможешь так целый день идти?",
+            },
+            eng = {
+                "Oh, you came! Let's test this, bear with me. La-la-la. So, ears still on?",
+                "Take a seat, man. I'll sing you one verse, and you tell me if you can walk a whole day like that.",
+            } },
+        },
+    },
+    face = { rus = "$hail", eng = "$hail" },
+    thanks = {
+    rus = {
+        "Всё, я готов, сейчас, только котелок. Ты не передумал? Куда идём-то?",
+        "Минуту. Рюкзак собран, почти. Пошли, по дороге решим куда.",
+        "Я быстро, ты стой там. Спальник потом сложу, понесу так. Нам налево или направо?",
+    },
+    eng = {
+        "Okay, I'm ready, just a sec, only the pot. You haven't changed your mind? Where are we going?",
+        "One minute. The pack's done, nearly. Come on, we'll decide where on the way.",
+        "I'll be quick, you stay there. I'll roll the sleeping bag later, I'll carry it like this. Is it left or right?",
+    } },
+}

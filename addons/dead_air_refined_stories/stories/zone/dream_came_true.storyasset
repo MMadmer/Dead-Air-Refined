@@ -1,0 +1,171 @@
+-- A man has got what he wanted, and his comrades are already sharing out his bunk.
+return {
+    story = 1,
+    on = "dream_reached",
+    loud = 45,
+    rest = "3d",
+    cast = {
+        friend = { part = {"saw", "heard"}, tie = { doer = {0, 100} } },
+        doer = { no = { player = true } },
+    },
+    lines = {
+        { to = "doer",
+          rus = {
+              "$doer.last, говорят, у тебя получилось. Рад за тебя, честно. А уходишь когда? Ты ж год про это твердил.",
+              "Слышал, поздравляю, $doer.last. Год ты нам уши прожужжал, что сразу уйдёшь. И какого числа?",
+              "$doer.last, добил всё-таки. Я уж думал, ещё год слушать буду. Провожу тебя, скажи только когда.",
+          },
+          eng = {
+              "$doer.last, they say you've done it. Glad for you, honest. So when are you off? You've been on about it for a year.",
+              "Congratulations, $doer.last, I heard. A whole year you told us you'd leave right away. So what's the date?",
+              "$doer.last, you did it after all. I thought I'd be listening to it for another year. I'll see you off, just say when.",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "Пацаны говорят, у тебя срослось. Уважаю. Ты год обещал, что сразу уйдёшь. Когда прощаться будем?",
+                    "Ну что, $doer.last, поздравляю, от души. Сам год говорил, ни дня тут не останусь. Проставляться думаешь или по-тихому?",
+                },
+                eng = {
+                    "The boys say it came through. Respect. For a year you said once it does, you're gone. When do we say goodbye?",
+                    "Well, $doer.last, congratulations, I mean it. For a year you said not one more day here. You buying a round first?",
+                } },
+              { as = { faction = {"army"} },
+                rus = {
+                    "$doer.last, с дембелем тебя, считай! Год слушал, как ты отсюда уйдёшь. Постель когда сдаёшь?",
+                    "Поздравляю, дембель. Год терпел, теперь и я отдохну от твоих рассказов. Матрас каптёру сдать не забудь.",
+                },
+                eng = {
+                    "$doer.last, call it your discharge! A year I've listened to you leaving. When do you hand in your bedding?",
+                    "Congratulations, you lucky bastard. A year I put up with it, now I get a rest. Don't forget to turn in the mattress.",
+                } },
+              { as = { faction = {"dolg"} },
+                rus = {
+                    "$doer.last, поздравляю с достижением цели. В общем, молодец, год шёл. Дату убытия знаешь? Мне в график надо.",
+                    "От лица... а, ладно. Поздравляю, дождался ты. Целый год говорил, что уйдёшь. Какого числа убываешь?",
+                },
+                eng = {
+                    "$doer.last, congratulations on achieving the objective. Well done, I mean, a year it took. Do you have a departure date?",
+                    "On behalf of... oh, never mind. Congratulations, you got there. A year you said you'd go. What date are you leaving?",
+                } },
+              { as = { faction = {"freedom"} },
+                rus = {
+                    "Чувак, ты сделал это! Год нытья, и вот оно. Отвальная когда? Я уже людям сказал.",
+                    "Мэн, респект, я думал, ты так и будешь год за годом ныть. Проводы когда, пока народ не разошёлся?",
+                },
+                eng = {
+                    "Dude, you did it! A year of moaning, and there it is. When's the farewell party? I already told people.",
+                    "Respect, man, I thought you'd just keep moaning for years. When's the send-off, before everyone wanders away?",
+                } },
+              { as = { rank = "novice" },
+                rus = {
+                    "Ух ты, $doer.last, правда получилось? Мне говорили, ты год собирался. Вот бы мне так. А уходишь когда?",
+                    "Поздравляю! Завидую, если честно. Целый год, да? А ты сегодня уходишь или завтра?",
+                },
+                eng = {
+                    "Wow, $doer.last, it really worked out? They told me you've been at it a year. Wish it was me. When are you leaving?",
+                    "Congratulations! I'm jealous, to be honest. A whole year, right? Are you going today or tomorrow?",
+                } },
+          } },
+        { who = "doer", to = "friend", after = {"15m", "1h"},
+          rus = {
+              "Спасибо. В пять встал по привычке, сел считать, сколько ещё осталось. А считать нечего.",
+              "Ну да, получилось. Я каждое утро в пять подсчитывал, сколько не хватает. Сегодня тоже сел, карандаш взял. Сижу.",
+              "Спасибо, что написал. Проснулся опять в пять. Полчаса над бумажкой просидел, пока вспомнил, что всё.",
+          },
+          eng = {
+              "Thanks. Got up at five out of habit and sat down to count what was still missing. There's nothing to count.",
+              "Yeah, it worked out. Every morning at five I'd add up what I was short. Sat down today too, took the pencil. Still sitting.",
+              "Thanks for writing. Woke up at five again. Sat over that scrap of paper for half an hour before I remembered.",
+          },
+          voices = {
+              { as = { rank = {"veteran", "master"} },
+                rus = {
+                    "Ну, есть. С утра винтовку два раза почистил. Ты чего хотел-то?",
+                    "Спасибо. Почистил ствол, потом ещё раз почистил. У тебя масла ружейного не осталось?",
+                },
+                eng = {
+                    "Well, I've got it. Cleaned my rifle twice since morning. What did you want?",
+                    "Thanks. I cleaned the gun, then I cleaned it again. You haven't got any gun oil left, have you?",
+                } },
+          } },
+        { who = "friend", to = "doer", after = {"3m", "15m"},
+          rus = {
+              "Это нервы, пройдёт. Я насчёт койки у печки. Человек на неё уже есть, спрашивает, с какого числа.",
+              "Отдохнёшь, отпустит. Койка твоя, у печки, я её уже пообещал одному. С какого дня освободишь?",
+              "Это с непривычки. А койку у печки ты кому оставляешь? У меня мужик на неё, тихий. Ты ему хоть день назови.",
+          },
+          eng = {
+              "That's nerves, it'll pass. About the bunk by the stove. There's a man for it already, he's asking from what day.",
+              "Get some rest. Here's the thing, that bunk of yours by the stove. I've promised it to somebody. What day will it be free?",
+              "You're just not used to it. About your bunk by the stove, I've got a man for it, decent, quiet. Give him a day.",
+          } },
+        { who = "doer", to = "friend", after = {"5m", "30m"},
+          rus = {
+              "А кто сказал, что сегодня?",
+              "Я разве говорил, когда?",
+              "Кто сказал, что я сегодня ухожу?",
+          },
+          eng = {
+              "Who said it was today?",
+              "Did I say when?",
+              "Who told you I'm leaving today?",
+          } },
+        {
+            {   -- he is fond of him
+                who = "friend", to = "doer", after = {"8m", "40m"}, when = { friend = { tie = { doer = 25 } } },
+                rus = {
+                    "А. Так бы и сказал. Всё, я ему передал, что занято. Но в субботу тогда ты дежуришь, раз остаёшься.",
+                    "Понял, не дурак. Мужику сказал, что койка занята. Слушай, а суббота тогда твоя, дежурить некому.",
+                    "Ладно, отбой, занята койка. Сигареты я ему вернул, не спрашивай. А раз ты тут, подежуришь в субботу?",
+                },
+                eng = {
+                    "Oh. You could've said. All right, I told him it's taken. But you've got the watch on Saturday, since you're staying.",
+                    "Got it, I'm not stupid. I told the man the bunk's taken. Saturday's yours then, there's nobody else to stand it.",
+                    "Fine, the bunk's taken. I gave him his cigarettes back, don't ask. Will you stand watch on Saturday, then?",
+                },
+                does = { {"tie", "doer", "friend", 14} },
+                lines = {
+                    { who = "doer", to = "friend", after = {"2m", "10m"},
+                      rus = {
+                          "В субботу? Я прошлую стоял. Воскресенье возьму, и то до полуночи.",
+                          "Суббота это ты загнул. Полночи отстою, а вторую половину сам. И дрова не мои.",
+                          "Опять я. Меняю на вторник. Или пусть тот твой мужик стоит, раз ему заняться нечем.",
+                      },
+                      eng = {
+                          "Saturday? I did last Saturday. I'll take Sunday, and only till midnight.",
+                          "Saturday's pushing it. I'll do half the night and you do the other half. And I'm not chopping the wood.",
+                          "Me again. I'll swap it for Tuesday. Or let that man of yours stand it, if he's got nothing to do.",
+                      } },
+                },
+            },
+            {   -- he is fond of order
+                who = "friend", to = "doer", after = {"4m", "20m"},
+                rus = {
+                    "Ну ты ж сам говорил, целый год. А он уже матрас притащил, разложил. Как я его теперь назад отправлю?",
+                    "Неудобно вышло. Человек уже с матрасом пришёл, сидит на нём. Ты же сказал, ни дня не останусь.",
+                    "Да я не гоню тебя. Просто он матрас уже принёс, мокрый весь. Ну ты же уходить хотел.",
+                },
+                eng = {
+                    "Well, you said it yourself, for a year. And he's already laid his mattress out. How do I send him back now?",
+                    "This is awkward. The man's here, he's sitting on his mattress. You did say not one more day.",
+                    "I'm not throwing you out. He's just brought his mattress already, he's soaked. You did want to leave.",
+                },
+                does = { {"tie", "doer", "friend", -12}, {"leave", "doer"} },
+                lines = {
+                    { who = "doer", to = "friend", after = {"20m", "1h"},
+                      rus = {
+                          "Свободна койка. Скажи ему, левая ножка на кирпиче стоит, пусть не дёргает.",
+                          "Всё, пусть ложится. Там слева кирпич под ножкой, она качается, если сесть с краю.",
+                          "Освободил. Передай мужику, чтоб кирпич из-под левой ножки не убирал. Она без него падает.",
+                      },
+                      eng = {
+                          "The bunk's free. Tell him the left leg stands on a brick, he shouldn't kick it.",
+                          "That's it, he can have it. There's a brick under the leg on the left, it rocks if you sit on the edge.",
+                          "I've cleared out. Tell him not to take the brick from under the left leg. It falls over without it.",
+                      } },
+                },
+            },
+        },
+    },
+}

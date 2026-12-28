@@ -24,7 +24,7 @@ fire_size = 0.6
 
 [model:guitar]
 visual = dynamics\devices\dev_guitar\dev_guitar
-position = -0.00085014105, -0.015238449, 0.027834952
+position = -0.00085014105, -0.015238427, 0.027835011
 rotation = -0.32960573, -1.3462546, 0.6883938
 scale = 1.000238
 parent = stalker
@@ -41,12 +41,12 @@ shadows = 1
 
 [model:seat]
 visual = dead_air_refined\equipment_trees_log_01
-position = -0.125, 0.023, -0.149
+position = -0.44919562, 0.023, -0.5025355
 rotation = -0.6981317, 0, 0
 scale = 0.38
 
 [model:stalker]
 visual = actors\stalker_neutral\stalker_neutral_nauchniy
-position = 0, -0.184, 0
+position = -0.32419562, -0.184, -0.3535355
 rotation = -0.6981317, 0, 0
 motion = animpoint_sit_normal_guitar_idle_1

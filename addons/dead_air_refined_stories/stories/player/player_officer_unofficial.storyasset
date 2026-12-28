@@ -1,0 +1,56 @@
+-- An officer unofficially advises the player to keep away from the fence tomorrow.
+return {
+    story = 1,
+    to_player = true,
+    loud = 50,
+    when = { hour = {18, 23} },
+    cast = { officer = { faction = {"army"}, rank = {"veteran", "master"}, knows_player = 4 } },
+    lines = {
+        {
+            rus = {
+                "$player, завтра до обеда к забору не суйся. И своих не пускай. Разговор не служебный.",
+                "Завтра к северному забору до обеда ни шагу. Это не приказ, я тебе ничего не писал.",
+                "Завтра до обеда участок у забора закрыт. Для тебя и твоих. Причину не спрашивай.",
+            },
+            eng = {
+                "$player, stay away from the fence tomorrow until midday. Keep your people away too. This isn't official.",
+                "Don't go near the north fence tomorrow until midday. It's not an order, and you never got this from me.",
+                "The fence area is closed tomorrow until midday. For you and your people. Don't ask why.",
+            } },
+        { after = {"4m", "15m"},
+          rus = {
+              "Ладно. По патронам излишек, проверка завтра. Я подписал стрельбы до обеда. Ты понял? И сотри это.",
+              "Не хочу, чтобы ты зря голову ломал. На складе лишние патроны, по бумагам их давно отстреляли, а проверка вот-вот. Стрелять будут завтра до обеда. Подпись моя. Сотри сообщение.",
+              "Объясню один раз. Патронов больше, чем по бумагам, завтра комиссия, я завизировал отстрел. Всё, забудь и удали.",
+          },
+          eng = {
+              "Fine. We have surplus rounds, the inspection is tomorrow. I signed off on firing practice until midday. Understood? And delete this.",
+              "I don't want you racking your brains. There are extra rounds in store, on paper they were fired long ago, and the inspection is any day now. They'll fire tomorrow before midday. It's my signature. Delete the message.",
+              "I'll explain once. We have more rounds than the paperwork says, the commission comes tomorrow, and I approved firing them off. Forget it and delete this.",
+          } },
+        {
+            {   -- it came to nothing
+                after = {"18h", "21h"}, when = { chance = 50 },
+                rus = {
+                    "Проверка отменилась, инспектор слёг. Бойцы картошку чистят. А я сижу, как дурак, с подписанной бумагой. Забудь.",
+                    "Машина с комиссией не пришла, стрельбы отменили. Полдня потом картошку чистили. Вот и всё. Зря я тебя гонял.",
+                },
+                eng = {
+                    "The inspection was cancelled, the inspector is down sick. The men are peeling potatoes. And I'm sitting here like a fool with a signed order. Forget it.",
+                    "The commission's truck didn't come, the firing was cancelled. They spent half a day peeling potatoes afterwards. That's all. I bothered you for nothing.",
+                },
+            },
+            {   -- it was done
+                after = {"18h", "21h"},
+                rus = {
+                    "С утра отстрелялись. Пробили свой бак с водой и штаны рядовому. Всё, ходи, где ходил.",
+                    "Всё кончено, стреляли до обеда. Прострелили свой бак и штаны кому-то из срочников. Всё, можешь ходить.",
+                },
+                eng = {
+                    "We fired this morning. Shot up our own water tank and a private's trousers. That's it, go where you like.",
+                    "It's over, they fired until midday. Shot up our own tank and some conscript's trousers. That's it, you can walk there again.",
+                },
+            },
+        },
+    },
+}

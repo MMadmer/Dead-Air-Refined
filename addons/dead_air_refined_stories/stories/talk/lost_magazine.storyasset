@@ -1,0 +1,66 @@
+-- Before a check a novice borrows a rifle magazine that goes from platoon to platoon, and recognises it as his own.
+return {
+    story = 1,
+    loud = 45,
+    when = { hour = {9, 17} },
+    cast = {
+        boy = { faction = {"army"}, rank = "novice" },
+        mate = { faction = {"army"}, rank = {"novice", "experienced"} },
+        third = { faction = {"army"}, later = true },
+    },
+    lines = {
+        {
+            rus = "Мужики, у кого есть лишний магазин на час? Только показать и отдать, больше ничего.",
+            eng = "Lads, anyone got a spare magazine for an hour? Just to show and hand back, nothing else." },
+        { who = "mate", to = "boy", after = {"1m", "4m"},
+          rus = "Есть один. Сейчас у соседей. После их пересчёта через окно в умывалку придёт. С тебя пачка печенья.",
+          eng = "There's one. The neighbours have it now. After their count it'll come through the washroom window. Fee's a pack of biscuits." },
+        { who = "third", to = "mate", after = {"1m", "4m"},
+          rus = "Запиши меня после него. У нас пересчёт позже. И протри, в прошлый раз жирный был.",
+          eng = "Put me down after him. Our check's later. And wipe it, it was greasy last time.",
+          voices = {
+              { as = { rank = {"veteran", "master"} },
+                  rus = "Да что ж вы делаете... Ладно, мне тоже на полчаса. Только меня здесь не было.",
+                  eng = "What the hell are you lot doing... All right, I need it too, half an hour. And I was never here." },
+          } },
+        { who = "boy", to = "mate", after = {"30m", "50m"},
+          rus = "Прошло хорошо, магазин даже похвалили. Только сбоку царапина. Я её знаю.",
+          eng = "It went fine, they even praised the magazine. Only there's a scratch on the side. I know that scratch." },
+        { who = "mate", to = "boy", after = {"2m", "5m"},
+          rus = "У всех царапины. Что ты там знаешь?",
+          eng = "They've all got scratches. What do you know?" },
+        { who = "boy", to = "mate", after = {"1m", "3m"},
+          rus = "Это половина моей фамилии. Вторую не успел, сержант вошёл.",
+          eng = "That's half my surname. Didn't have time for the other half, the sergeant came in." },
+        {
+            {   -- he likes the boy
+                who = "mate", to = "boy", after = {"3m", "9m"}, when = { mate = { tie = { boy = 8 } } },
+                rus = "Ладно. Он во вторник под лавкой лежал. Я сам без одного был. Теперь опять без него.",
+                eng = "All right. It was lying under a bench on Tuesday. I was one short myself. Now I'm one short again.",
+                does = { {"tie", "boy", "mate", 8} },
+                lines = {
+                    { who = "boy", to = "mate", after = {"2m", "7m"},
+                      rus = "Да ладно, чего там. Пусть сегодня передают, вечером заберу.",
+                      eng = "It's fine. Let them pass it round today, I'll take it tonight." },
+                    { who = "boy", after = {"3h", "6h"},
+                      rus = "Так, у кого сейчас магазин? Он мой, там половина фамилии написана.",
+                      eng = "Right, who's got the magazine now? It's mine. Half my surname's on it." },
+                },
+            },
+            {
+                who = "mate", to = "boy", after = {"2m", "6m"},
+                rus = "Нашёл, значит моё. Две банки тушёнки, и он твой насовсем. Им весь батальон проверку прошёл, между прочим.",
+                eng = "Finders keepers. Two tins of stew and it's yours for good. Whole battalion's passed the check on it, by the way.",
+                does = { {"give", "boy", "mate", "meals", 2}, {"tie", "boy", "mate", -14} },
+                lines = {
+                    { who = "boy", to = "mate", after = {"3m", "9m"},
+                      rus = "Со мной одна только. Вторая в получку. Но отдай сейчас, а?",
+                      eng = "I've only got one on me. The other's on payday. But let me have it now, eh?" },
+                    { who = "mate", to = "boy", after = {"1m", "4m"},
+                      rus = "Сейчас нельзя. Его как раз считают. За ними ещё двое в очереди.",
+                      eng = "Can't now. It's being counted this very minute. There's two more after them in the queue." },
+                },
+            },
+        },
+    },
+}

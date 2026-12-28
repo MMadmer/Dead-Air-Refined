@@ -1,0 +1,61 @@
+-- A man asks whether he still owes a card debt when the one he owed it to is dead.
+return {
+    story = 1,
+    loud = 50,
+    cast = {
+        debtor = { faction = {"stalker"}, purse = 300 },
+        partner = { faction = {"stalker"}, days = 20 },
+    },
+    lines = {
+        { to = "partner",
+            rus = "Горбыль ведь всё с тобой делил, да? Всё пополам?",
+            eng = "Gorbyl shared everything with you, didn't he? Everything down the middle?" },
+        { who = "partner", to = "debtor", after = {"5m", "18m"},
+          rus = "Если про винтовку, так она ушла. Остальное раздал ещё на той неделе.",
+          eng = "If it's about the rifle, that's gone. The rest I gave away last week.",
+          voices = {
+              { as = { tie = { debtor = {-100, -15} } },
+                  rus = "А тебе зачем? Всё равно делить нечего.",
+                  eng = "Why do you want to know? There's nothing left to divide anyway." },
+          } },
+        { to = "partner", after = {"2m", "6m"},
+          rus = "Да не про вещи. В карты мы играли. Остался долг, триста. Как теперь быть-то?",
+          eng = "It's not about things. We played cards. There's a debt left, three hundred. What's to be done now?" },
+        { who = "partner", to = "debtor", after = {"4m", "12m"},
+          rus = "Не знал, что он в карты играл. Взять не могу. Меня там не было, карты не хабар, чтоб делить.",
+          eng = "Didn't know he played cards. I can't take it. I wasn't there, and cards aren't loot to be shared out." },
+        { to = "partner", after = {"1m", "2m"},
+            rus = "Ну ладно, нет так нет. Я спросил, мало ли.",
+            eng = "All right, no means no. I only asked, that's all." },
+        { who = "partner", to = "debtor", after = {"12m", "40m"},
+          rus = "А когда игра-то была? Он в четверг ушёл без фильтра. Сказал, до пятницы денег нет.",
+          eng = "When was that game, then? He went out on the Thursday without a filter. Said he had no money till Friday." },
+        {
+            {   -- his conscience is stronger
+                to = "partner", after = {"10m", "30m"}, when = { debtor = { loyalty = 0, purse = 600 } },
+                rus = "В среду играли, я тогда шестьсот проиграл, а сказал тебе триста. Перевожу всё сейчас, делай с ними что хочешь.",
+                eng = "It was Wednesday, I lost six hundred then and told you three. I'm sending the whole lot now, do what you want with it.",
+                does = { {"pay", "debtor", "partner", 600}, {"tie", "partner", "debtor", 5} },
+                lines = {
+                    { who = "partner", to = "debtor", after = {"8m", "25m"},
+                      rus = "Пришло. В блокноте у него был адрес, сестра. Узнаю, как ей отправить.",
+                      eng = "It's come through. There was an address in his notebook, a sister. I'll find out how to send it to her." },
+                },
+            },
+            {   -- he wants out of it
+                to = "partner", after = {"10m", "30m"},
+                rus = "Не помню, какой день. Откуда мне было знать. Зря я вообще завёл.",
+                eng = "I don't remember which day. How was I to know. I shouldn't have asked at all.",
+                does = { {"tie", "partner", "debtor", -18} },
+                lines = {
+                    { who = "partner", to = "debtor", after = {"2m", "8m"},
+                        rus = "Я опять про то же: какого числа играли?",
+                        eng = "I'll ask again, then: which day was it?" },
+                    { who = "partner", to = "debtor", after = {"25m", "1h"},
+                      rus = "Чего молчишь? Триста? Это же фильтр. Он двести пятьдесят стоит.",
+                      eng = "What are you quiet for? Three hundred? That's a filter. They cost two hundred and fifty." },
+                },
+            },
+        },
+    },
+}

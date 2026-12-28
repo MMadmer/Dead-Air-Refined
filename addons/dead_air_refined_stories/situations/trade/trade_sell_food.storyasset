@@ -1,51 +1,605 @@
--- He has more food than he can eat. The player may buy it from him.
+-- He has more food than he can eat, which nobody believes, and then somebody turns up who is just as tired of his own. The player may buy it from him.
 return {
     story = 1,
     edit = "trade_sell_food",
     call = "sale",
     good = "meals",
     loud = 25,
-
-    cast = { seller = { no = { needs = { food = 50 } } } },
-
+    cast = {
+        seller = { no = { needs = { food = 50 } } },
+        picky = { later = true, has = { meals = 2 }, no = { with = "seller" } },
+    },
     lines = {
         {
             rus = "Эй, еду кому лучше продать? $thing имеется, мне не особо нужно. Я $place.",
             eng = "Hey, who is the best one to sell food to? I have $thing, do not really need it. I am $place.",
+            voices = {
+                { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                  rus = {
+                      "Налетай, кто голодный. $thing, всё честно, почти. Дешевле, чем в лавке. Я $place.",
+                      "Есть пожрать: $thing. Не краденое, зуб даю. Сижу $place, отдам дешевле торгаша.",
+                      "Пацаны, кому жрачки? $thing, товар честный, ну, для нас. Нахожусь $place, в лавке дороже.",
+                  },
+                  eng = {
+                      "Come and get it if you're hungry. $thing, all honest, almost. Cheaper than the shop. I'm $place.",
+                      "Got some grub: $thing. Not stolen, I swear. Sitting $place, I'll beat the shopkeeper's price.",
+                      "Boys, who wants food? $thing, honest goods, well, for us. I'm $place, it's dearer in the shop.",
+                  } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Голодным человек ходить не должен. У меня $thing, я $place. А кто при деньгах, тот заплатит, правильно?",
+                        "Еды у меня больше, чем мне надо, $thing. Сижу $place. Бедного не обижу, богатый пусть платит.",
+                    },
+                    eng = {
+                        "A man shouldn't go hungry. I've got $thing, I'm $place. And if you've got money, you'll pay, right?",
+                        "I've got more food than I need, $thing. Sitting $place. I won't hurt a poor man, the rich one can pay.",
+                    } },
+                { as = { faction = {"army"} },
+                    rus = {
+                        "Образовался излишек, $thing. Каптёр пока не в курсе. Я $place, фамилий не спрашиваю.",
+                        "Кому $thing? Лишнее, но каптёру об этом не говорите. Нахожусь $place, без имён.",
+                        "Мужики, еда есть лишняя, $thing. Каптёр её не считал, и вы не считайте. Сижу $place, за деньги отдам.",
+                    },
+                    eng = {
+                        "We've ended up with a surplus, $thing. The quartermaster doesn't know yet. I'm $place, I don't ask for surnames.",
+                        "Who wants $thing? It's extra, but don't tell the quartermaster. I'm $place, no names.",
+                        "Guys, there's spare food, $thing. The quartermaster never counted it, so don't you either. Sitting $place, for cash.",
+                    } },
+                { as = { faction = {"dolg"} },
+                    rus = {
+                        "Продаю личный паёк, накопился: $thing. Всё законно, могу показать ведомость. Я $place.",
+                        "Имеется сэкономленный паёк, $thing. Прошу учесть, не краденое. Нахожусь $place. Кому нужно?",
+                    },
+                    eng = {
+                        "Selling my own rations, I've saved them up: $thing. All lawful, I can show you the sheet. I'm $place.",
+                        "I have rations saved up, $thing. Please note, not stolen. I am $place. Who needs some?",
+                    } },
+                { as = { faction = {"freedom"} },
+                  rus = {
+                      "Вчера вечером кто-то набрал еды на роту. Кажется, я. $thing, забирайте за деньги, я $place.",
+                      "Пипл, никогда не закупайтесь голодными. $thing, гора целая. Сижу $place, продаю.",
+                      "Проспался, гляжу, а еды на пятерых. Зачем я столько взял? $thing, недорого, нахожусь $place.",
+                  },
+                  eng = {
+                      "Someone bought food for a whole company last night. Me, I think. $thing, take it off me for cash, I'm $place.",
+                      "People, never go shopping hungry. $thing, a mountain of it. Sitting $place, selling, man.",
+                      "Slept it off, and there's food here for five. Why did I get so much? $thing, not expensive, I'm $place.",
+                  } },
+                { as = { faction = {"killer"} },
+                    rus = {
+                        "Работа кончилась раньше, чем еда. $thing, продам. Я $place, только наличные.",
+                        "Остались припасы после заказа: $thing. Нахожусь $place. Наличные, без торга.",
+                    },
+                    eng = {
+                        "The job ran out before the food did. $thing, for sale. I'm $place, cash only.",
+                        "Supplies left over from an order: $thing. I'm $place. Cash, no haggling.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                    rus = {
+                        "Нам вместо реактивов прислали еду. $thing, в избытке. Может быть, кому-нибудь нужно? Я $place.",
+                        "Коллеги, в ящике с надписью «реактивы» оказалось съестное. $thing. Готов продать, нахожусь $place.",
+                    },
+                    eng = {
+                        "We were sent food instead of reagents. $thing, in excess. Perhaps someone needs it? I am $place.",
+                        "Colleagues, the crate marked \"reagents\" turned out to contain food. $thing. I am willing to sell, I'm $place.",
+                    } },
+                { as = { faction = {"csky"} },
+                    rus = {
+                        "Нас теперь меньше, еда остаётся. $thing. Лучше бы на батарейки, но можно и за деньги. Я $place.",
+                        "Паёк у нас по старому списку, на всех. Лишнее продаю, $thing. Сижу $place. Батареек ни у кого нет?",
+                    },
+                    eng = {
+                        "There's fewer of us now, so food's left over. $thing. I'd rather have batteries, but money will do. I'm $place.",
+                        "Our rations still come by the old list, for everyone. Selling what's extra, $thing. Sitting $place. Nobody's got batteries?",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Я с собой еды набрал, как на осаду, плечи отваливаются. $thing, купите кто-нибудь! Я $place.",
+                        "А еду тут кому продают? У меня $thing, рюкзак уже не поднять. Сижу $place, дальше идти не могу.",
+                        "Мне дома сказали, бери побольше. Теперь вот $thing, и плечи болят. Нахожусь $place, отдам недорого.",
+                    },
+                    eng = {
+                        "I packed food like for a siege, my shoulders are killing me. $thing, someone buy it, please! I'm $place.",
+                        "Who do you sell food to around here? I've got $thing, can't lift my pack. Sitting $place, can't go any further.",
+                        "They told me at home to take plenty. So now it's $thing and sore shoulders. I'm $place, I'll let it go cheap.",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "Ем я теперь мало, а лежит много. $thing. Я $place, голодному отдам дешевле, чем барыге.",
+                      "$thing, мне столько уже не съесть. Перекупщикам не пишите. Кто и правда есть хочет, я $place.",
+                      "Желудок не тот, половина остаётся. У меня $thing, сижу $place. Себе берёшь, продам, на перепродажу нет.",
+                  },
+                  eng = {
+                      "I don't eat much these days and there's plenty here. $thing. I'm $place, cheaper for a hungry man than for a dealer.",
+                      "$thing, more than I can eat by now. Dealers, don't write. If you're really hungry, I'm $place.",
+                      "My stomach's not what it was, half of it's left over. I've got $thing, sitting $place. For yourself, yes, to resell, no.",
+                  } },
+            },
+        },
+        {
+            who = "picky", to = "seller", after = {"5m", "20m"}, when = { chance = 60 },
+            rus = {
+                "Кто ж сейчас еду продаёт? Что с ней не так? Срок какой, чем пахнет, где лежала?",
+                "Подозрительно. У всех нет, а у тебя лишнее. Открывал, нюхал? И где оно лежало, на солнце?",
+                "Еду сейчас под подушкой прячут, а ты продаёшь. В чём подвох? Дата хоть видна?",
+                "Сам-то чего не ешь? Дату назови и скажи, чем пахнет. Я одному уже так поверил.",
+            },
+            eng = {
+                "Who sells food these days? What's wrong with it? What's the date, what does it smell of, where was it lying?",
+                "Suspicious. Nobody's got any and you've got extra. Did you open it, smell it? And where was it, in the sun?",
+                "People hide food under their pillows and you're selling it. What's the catch? Can you at least read the date?",
+                "Why aren't you eating it yourself? Give me the date and tell me what it smells like. I trusted a man like that once.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Я тебе верю, уважаемый. Один вопрос: сам пробовал? И как самочувствие?",
+                        "Не сомневаюсь, товар хороший. Ты мне только скажи, ты его сам ел? И живот после этого как?",
+                    },
+                    eng = {
+                        "I believe you, my friend. One question: have you tried it yourself? And how are you feeling?",
+                        "I don't doubt it, fine goods. Just tell me, did you eat any yourself? And how's your belly been since?",
+                    } },
+                { as = { faction = {"army", "dolg"} },
+                    rus = {
+                        "С какого склада продукт? И почему вдруг лишний? У нас лишней еды с осени не видели.",
+                        "Уточни, откуда это и как списано. Кто сейчас от пайка отказывается, здоровый человек?",
+                    },
+                    eng = {
+                        "Which stores is that from? And why is it suddenly surplus? We haven't seen spare food since autumn.",
+                        "Clarify where it's from and how it was written off. Who turns down his rations these days, a healthy man?",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Признавайся, чувак, что с людьми от неё бывает? Это хотя бы весело?",
+                        "Еду продаёт, ага. И какой там эффект? Если смешной, я возьму, если в кустах сидеть, то нет.",
+                    },
+                    eng = {
+                        "Come clean, dude, what does it do to people? Is it at least fun?",
+                        "Selling food, right. So what's the effect? If it's a funny one, I'll take it. If it's sitting in the bushes, no thanks.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                    rus = {
+                        "Позвольте уточнить, фон измеряли? Чем именно и кто? Я не придираюсь, просто у нас был случай.",
+                        "А замеры проводились? Меня интересует прибор, дата поверки и фамилия того, кто мерил.",
+                    },
+                    eng = {
+                        "Allow me to ask, was the background measured? With what, and by whom? I'm not being difficult, we had an incident.",
+                        "Were any readings taken? I should like to know the instrument, its calibration date and the name of the person.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Меня предупреждали про людей, которые еду продают. Это как раз тот случай? Только честно.",
+                        "Извините, а зачем её продавать? Мне говорили, если продают, значит, брать нельзя. Или это про грибы было?",
+                    },
+                    eng = {
+                        "I was warned about people who sell food. Is this one of those cases? Be honest.",
+                        "Sorry, but why sell it? They told me if someone's selling it you shouldn't buy it. Or was that about mushrooms?",
+                    } },
+            },
+            lines = {
+                {
+                    to = "picky", after = {"5m", "20m"},
+                    rus = {
+                        "Да нормальная она, свежая! Вторую неделю одно и то же, утром и вечером. Смотреть уже не могу, понимаешь?",
+                        "Обижаешь. Всё с ней в порядке. Просто я это вторую неделю ем, утром и вечером, и глаза бы мои не глядели.",
+                        "Свежее некуда, утром сам ел. И вечером буду, и так вторую неделю. Надоело мне, что тут непонятного?",
+                        "Вот народ, им еду дают, а они допрос. Вторую неделю одно и то же, утром, вечером. Стыдно сказать, надоело.",
+                    },
+                    eng = {
+                        "It's fine, it's fresh! Second week of the same thing, morning and evening. I can't look at it any more, get it?",
+                        "Now you've hurt my feelings. Nothing's wrong with it. It's just the second week, morning and evening, and I can't stand the sight.",
+                        "Couldn't be fresher, I had some this morning. And I'll have it tonight, it's the second week. I'm sick of it, what's unclear?",
+                        "What people, you offer them food and they question you. Second week of it, morning and evening. I'm ashamed to say it, I'm fed up.",
+                    },
+                    voices = {
+                        { as = { faction = {"bandit"} },
+                          rus = {
+                              "В лагере, и то меню чаще меняли. Вторая неделя, утром и вечером одно и то же. Хорошая еда, чего ты.",
+                              "Какой мне навар тебя травить? Вторую неделю это ем, утром и вечером. В бараке хоть по вторникам рыба была.",
+                          },
+                          eng = {
+                              "Even in the camp they changed the menu more often. Second week, same thing morning and evening. It's good food, come on.",
+                              "What would I get out of poisoning you? Second week I've been on this, morning and evening. Inside we at least had fish on Tuesdays.",
+                          } },
+                        { as = { faction = {"army", "dolg"} },
+                          rus = {
+                              "Вторую неделю утром и вечером, строго по распорядку. Мне уже снится. Претензий к качеству нет.",
+                              "Продукт годен. Дают вторую неделю, на завтрак и на ужин. Сегодня ночью я его во сне в строй ставил.",
+                          },
+                          eng = {
+                              "Second week, morning and evening, strictly by the schedule. I dream about it. No complaints as to quality.",
+                              "The product is fit to eat. It's been the second week, breakfast and supper. Last night I dreamed I was making it stand in line.",
+                          } },
+                        { as = { faction = {"freedom"} },
+                            rus = {
+                                "Чувак, я это вторую неделю ем, утром и вечером. Сегодня оно на меня посмотрело. Я отвернулся первый.",
+                                "Всё с ней нормально, это я уже того. Вторая неделя, утром она, вечером она. Скоро разговаривать начнём.",
+                            },
+                            eng = {
+                                "Dude, it's my second week on this, morning and evening. Today it looked at me. I turned away first.",
+                                "Nothing wrong with it, man, it's me that's losing it. Second week, it's there every morning, every evening. We'll be talking soon.",
+                            } },
+                        { as = { faction = {"ecolog"} },
+                            rus = {
+                                "Отвращение чисто психологическое, уверяю вас. Вторая неделя, утром и вечером одно и то же. Продукт безупречен.",
+                                "Продукт исправен. Вторую неделю одно и то же, утром и вечером, видите ли. Я уже и соль менял, не помогает.",
+                            },
+                            eng = {
+                                "The aversion is purely psychological, I assure you. The second week, the same thing morning and evening. The food is faultless.",
+                                "The food is in order. It is the second week of the same thing, morning and evening, you see. I even changed the salt, to no avail.",
+                            } },
+                    },
+                },
+                {
+                    {   -- he has the same trouble and says so
+                        who = "picky", to = "seller", after = {"5m", "20m"}, when = { picky = { greed = {-100, 25} } },
+                        rus = {
+                            "Тьфу, так бы и сказал. У меня перловка, в банках, тоже вторая неделя. Меняемся, один к одному? Уже собираю.",
+                            "Погоди. А перловку будешь? В банках, вторую неделю на ней сижу. Давай один к одному, я уже рюкзак завязываю.",
+                            "А-а. Тогда понимаю. Перловка в банках, вторая неделя, я уже ложку от неё прячу. Банку тебе, порцию мне? Иду.",
+                            "Так и у меня то же самое, только перловка. Вторую неделю, мужик. Давай банку на порцию, я пошёл собираться.",
+                        },
+                        eng = {
+                            "Damn, why didn't you say so. I've got pearl barley, in tins, second week too. Swap, one for one? I'm packing it already.",
+                            "Wait. How about pearl barley? In tins, I've been on it for two weeks. Let's go one for one, I'm tying up my pack.",
+                            "Ah. Now I understand. Tinned pearl barley, second week, I've started hiding my spoon from it. A tin for a portion? I'm coming.",
+                            "Same thing here, only it's pearl barley. Second week, man. Let's do a tin for a portion, I'm off to pack.",
+                        },
+                        voices = {
+                            { as = { faction = {"ecolog"} },
+                                rus = {
+                                    "Должен признаться, я в том же положении. Перловка, в банках, вторая неделя. Может быть, обменяемся, один к одному?",
+                                    "Тогда мне следовало начать с себя. Вторую неделю ем перловку из банок. Предлагаю обмен, один к одному, я уже укладываю.",
+                                },
+                                eng = {
+                                    "I must confess, I am in the same position. Pearl barley, in tins, the second week. Might we exchange, one for one?",
+                                    "Then I ought to have begun with myself. Two weeks of tinned pearl barley. I propose an exchange, one for one, I'm already packing.",
+                                } },
+                            { as = { faction = {"bandit"} },
+                              rus = {
+                                  "Такое горе людей сближает. У меня перловка, вторая неделя. Банку на порцию, без денег, и никто никому не должен.",
+                                  "Свой человек, сразу бы так. Вторую неделю на перловке сижу. Меняемся, банка на порцию, деньги убери.",
+                              },
+                              eng = {
+                                  "A grief like that brings people together. I've got pearl barley, second week. A tin for a portion, no money, nobody owes nobody.",
+                                  "One of us, why didn't you say so. Second week on pearl barley here. Let's swap, a tin for a portion, put your money away.",
+                              } },
+                            { as = { faction = {"army", "dolg"} },
+                              rus = {
+                                  "Предлагаю обмен пайками. У меня перловка в банках, тоже вторая неделя. Один к одному, выхожу.",
+                                  "Понял. У нас то же положение, только перловка, вторая неделя. Меняем единицу на единицу. Выдвигаюсь.",
+                              },
+                              eng = {
+                                  "I propose an exchange of rations. I have pearl barley in tins, second week here too. One for one, I'm setting out.",
+                                  "Understood. Same situation here, only it's pearl barley, second week. We exchange one unit for one. Moving out.",
+                              } },
+                        },
+                        does = { {"visit", "picky", "seller"}, {"give", "picky", "seller", "meals", 1}, {"give", "seller", "picky", "meals", 1},
+                                 {"tie", "seller", "picky", 9}, {"tie", "picky", "seller", 9} },
+                        lines = {
+                            {
+                                to = "picky", after = {"5m", "20m"},
+                                rus = {
+                                    "Перловка? Я её месяц не ел! Только не передумай. А ты её как, с луком?",
+                                    "Месяц без перловки, ты не представляешь. Ты её греешь или так, из банки? Не передумаешь по дороге?",
+                                    "Неси. Перловку я последний раз месяц назад видел. С чем ты её ешь-то, с маслом или просто?",
+                                    "Серьёзно, перловка? Месяц мечтаю. Расскажи потом, как готовишь. И не вздумай там развернуться.",
+                                },
+                                eng = {
+                                    "Pearl barley? I haven't had that for a month! Just don't change your mind. How do you make it, with onion?",
+                                    "A month without pearl barley, you've no idea. Do you heat it or eat it out of the tin? You won't change your mind on the way?",
+                                    "Bring it. Last time I saw pearl barley was a month ago. What do you have it with, butter or just plain?",
+                                    "Seriously, pearl barley? I've been dreaming of it for a month. Tell me how you cook it. And don't you dare turn back.",
+                                },
+                            },
+                        },
+                    },
+                    {   -- he has the same trouble and says nothing of it
+                        who = "picky", to = "seller", after = {"5m", "20m"},
+                        rus = {
+                            "Раз так надоело, то и за полцены не жалко. Или выбрасывать? Так за вынос тоже платить придётся.",
+                            "Ну, если смотреть тошно, тогда половина цены. Всё равно же пропадёт. Куда её девать-то?",
+                            "Понятно. Полцены, и я избавляю от страданий. Выкидывать ведь дороже выйдет, нести ещё куда-то надо.",
+                            "Вторая неделя, тяжело, сочувствую. За половину возьму. А то ведь выкинешь и ещё закапывать придётся.",
+                        },
+                        eng = {
+                            "If you're that sick of it, half price shouldn't hurt. Or will you throw it out? You'd have to pay for that, too.",
+                            "Well, if you can't stand the sight of it, then half the price. It'll go to waste anyway. Where else would you put it?",
+                            "I see. Half price and I'll put an end to your suffering. Throwing it out costs more, someone has to carry it.",
+                            "Second week, that's hard, my sympathies. I'll take it for half. Or you'll throw it out and have to dig a hole for it.",
+                        },
+                        does = { {"tie", "seller", "picky", -5} },
+                        lines = {
+                            {
+                                to = "picky", after = {"5m", "20m"},
+                                rus = {
+                                    "За половину? Да я лучше сам всё съем. Прямо сейчас, за один присест.",
+                                    "Не дождёшься. Сяду и съем всё разом, хоть лопну. За половину он возьмёт, слыхали?",
+                                    "Знаешь, у меня прямо аппетит проснулся. Сам доем, за раз, до крошки. За полцены, ишь ты.",
+                                    "Нет уж. Глаза закрою и съем всё, сколько есть, не вставая. А за полцены не отдам.",
+                                },
+                                eng = {
+                                    "For half? I'd rather eat it all myself. Right now, in one sitting.",
+                                    "Not a chance. I'll sit down and eat the lot in one go, even if I burst. He'll take it for half, you hear that?",
+                                    "You know, my appetite just came back. I'll finish it myself, in one go, every crumb. Half price, my foot.",
+                                    "Oh no. I'll shut my eyes and eat every bit of it without getting up. But I won't let it go for half.",
+                                },
+                            },
+                        },
+                    },
+                },
+            },
         },
     },
-
-    face = {
-        rus = "За товаром? Сначала покажи деньги.",
-        eng = "Here for the goods? Show me the money first.",
-    },
-    thanks = {
-        rus = "Приятно иметь дело.",
-        eng = "A pleasure doing business.",
-    },
-
     coming = {
-        rus = { "Придержи для меня. Иду с деньгами.", "Не отдавай никому, я уже вышел." },
-        eng = { "Hold it for me. I am coming with the money.", "Do not give it to anybody, I am on my way." },
+        {   -- he is hungry, and not particular
+            to = "seller", when = { helper = { needs = { food = 60 } } },
+            rus = {
+                "Мне всё равно что. Никому больше не продавай, я уже иду. Быстро иду.",
+                "Беру, даже не говори, что там. Только не отдай никому, пока дойду. Продержишься минут двадцать?",
+                "Хоть какое, беру. Придержи для меня. Я почти бегу.",
+                "Всё возьму! Не продавай другим, прошу по-человечески. Мне любое сойдёт. Иду.",
+            },
+            eng = {
+                "I don't care what it is. Don't sell it to anyone else, I'm on my way. Walking fast.",
+                "I'll take it, don't even tell me what it is. Just don't let it go before I get there. Can you hold out twenty minutes?",
+                "Whatever it's like, I'll take it. Hold it for me. I'm almost running.",
+                "I'll take it all! Don't sell it to the others, I'm asking you nicely. I'm not fussy, as long as you can eat it. Coming.",
+            },
+        },
+        {
+            to = "seller",
+            rus = {
+                "Возьму в дорогу. Деньги со мной. Не разворачивай пока, мне в рюкзак класть.",
+                "Мне как раз на завтра с собой. Иду, плачу сразу. Обёртку оставь, а то всё в крошках будет.",
+                "Годится, в дорогу самое то. Подойду с деньгами. Бумагу только не снимай, у меня в сумке патроны россыпью.",
+                "Беру на переход, расплачусь на месте. Не разворачивай, ладно? Мне это ещё два дня нести.",
+            },
+            eng = {
+                "I'll take it for the road. Got the money on me. Don't unwrap it yet, it's going in my pack.",
+                "Just what I need for tomorrow. I'm coming, I pay on the spot. Leave the wrapping on, or I'll have crumbs everywhere.",
+                "That'll do, perfect for the road. I'll come with the money. Just leave the paper on, I've got loose rounds in my bag.",
+                "I'll take it for the trek and pay you there. Don't unwrap it, okay? I've got to carry it for two days.",
+            },
+            voices = {
+                { as = { tie = { seller = 25 } },
+                    rus = {
+                        "Ты же за троих ел, я помню. Заболел, что ли? Иду, посмотрю на тебя и заберу.",
+                        "Чтобы ты еду продавал? Ты же за троих лопал. Сиди там, сейчас приду, куплю и лоб потрогаю.",
+                    },
+                    eng = {
+                        "You used to eat for three, I remember. Are you ill or something? I'm coming, I'll have a look at you and take it.",
+                        "You, selling food? You used to put away enough for three. Stay there, I'll come, buy it and feel your forehead.",
+                    } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Пацанам возьму. Деньги настоящие, можешь на свет поглядеть. Иду.",
+                        "Беру на всю компанию. Бабки живые, не рисованные, на свет посмотришь, если хочешь. Скоро буду.",
+                    },
+                    eng = {
+                        "I'll take it for the boys. The money's real, you can hold it up to the light. On my way.",
+                        "I'm buying for the whole crew. It's proper cash, nobody drew it, hold it up to the light if you want. Be there soon.",
+                    } },
+                { as = { faction = {"army", "dolg"} },
+                    rus = {
+                        "Беру на всю комнату, так что цену давай божескую. Скидывались все. Выхожу.",
+                        "Нас в комнате шестеро, заберу, сколько есть. Только цену назови приличную, деньги общие. Иду.",
+                    },
+                    eng = {
+                        "I'm taking it for the whole room, so make it a decent price. Everyone chipped in. Leaving now.",
+                        "There's six of us in the room, I'll take all you've got. Just name a decent price, it's everyone's money. Coming.",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "У нас опять никто не готовил. Меня послали, я проиграл. Иду, чувак, не продавай.",
+                        "Сегодня моя очередь варить, поэтому я иду к тебе. Наши только за. Деньги собрали, почти все.",
+                    },
+                    eng = {
+                        "Nobody cooked at our place again. They sent me, I lost. I'm coming, dude, don't sell it.",
+                        "It's my turn to cook today, so I'm coming to you. Our guys are all for it. We've got the money together, most of it.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "А это далеко? Денег у меня немного, но без сдачи. Я быстро, подождите меня.",
+                        "Я возьму! Только у меня мелочью, ровно, я посчитал. Сколько до вас идти, если бегом?",
+                    },
+                    eng = {
+                        "Is it far? I haven't got much money, but it's exact. I'll be quick, wait for me.",
+                        "I'll take it! Only it's all in small change, exact, I counted. How far is it if I run?",
+                    } },
+            },
+        },
     },
-
     met = {
-        rus = { "Продал. Приятного аппетита.", "Всё, еда кончилась." },
-        eng = { "Sold. Enjoy your meal.", "That is it, the food is gone." },
+        rus = {
+            "Продал, слава богу. А у кого что есть другое? Мне всё равно что, только бы другое.",
+            "Всё забрали. Кто чего продаёт поесть, кроме того же самого? Я серьёзно.",
+            "Ушло. Народ, а что вообще люди едят сейчас? Подскажите, я отстал.",
+            "Распродался. Сижу с деньгами и без ужина. Есть у кого хоть картошка?",
+        },
+        eng = {
+            "Sold, thank God. So who's got something else? I don't care what, as long as it's different.",
+            "All gone. Who's selling food, anything but the same again? I mean it.",
+            "It's gone. People, what does everyone eat these days? Tell me, I've lost touch.",
+            "Sold out. Sitting here with money and no supper. Has anyone at least got potatoes?",
+        },
+        voices = {
+            { as = { faction = {"bandit"} },
+                rus = {
+                    "Люди накормлены, у меня копейка, никто не в обиде. Хороший день.",
+                    "Разобрали всё. Платили честно, никто не обижен, даже спасибо сказали. Непривычно.",
+                },
+                eng = {
+                    "People are fed, I've got a coin in my pocket, nobody's been hurt. A good day.",
+                    "It's all gone. Paid fair and square, no hard feelings, they even said thank you. Feels strange.",
+                } },
+            { as = { faction = {"army", "dolg"} },
+                rus = {
+                    "Товара нет и не было. Спрашивать не надо. Завтра, может, опять не будет, тогда напишу.",
+                    "Всё роздано, в смысле, ничего не было. Кто не успел, завтра загляните. Но я ничего не обещал.",
+                },
+                eng = {
+                    "There are no goods and there never were. No need to ask. Tomorrow there may not be any again, I'll write then.",
+                    "It's all been handed out, I mean, there was nothing. If you missed it, look in tomorrow. But I promised nothing.",
+                } },
+            { as = { rank = "novice" },
+                rus = {
+                    "Продал всё, рюкзак лёгкий! А теперь вечер, и я есть хочу. Мне кто-нибудь обратно продаст?",
+                    "Всё раскупили, даже плечи прошли. Только я себе на ужин ничего не оставил. Это глупо, да?",
+                },
+                eng = {
+                    "Sold everything, my pack's so light! And now it's evening and I'm hungry. Will someone sell me some back?",
+                    "It's all sold, even my shoulders are better. Only I didn't keep anything for supper. That was stupid, wasn't it?",
+                } },
+        },
     },
-
-    nobody = {
-        rus = { "Не голодные, значит. Сам съем.", "Ладно, себе оставлю. Не пропадёт." },
-        eng = { "Not hungry, then. I will eat it myself.", "Fine, I will keep it. It will not go to waste." },
-    },
-
     late = {
-        rus = "Покупатель не дошёл. Ещё продаю.",
-        eng = "The buyer did not make it. Still for sale.",
+        rus = {
+            "Тут один собирался зайти за едой. Нет его. Греть ему второй раз не буду, кто другой заберёт?",
+            "Покупатель мой, похоже, по дороге наелся. Ну и ладно. Кому ещё надо?",
+            "Жду, жду, а его всё нет. Остывает, между прочим. Отдам первому, кто дойдёт.",
+            "Обещал прийти и не идёт. Я что, сторож этой еде? Забирайте, кто рядом.",
+        },
+        eng = {
+            "Someone was going to come for the food. He's not here. I won't warm it up twice for him, who else wants it?",
+            "Looks like my buyer ate on the way. Never mind. Who else needs some?",
+            "I wait and wait and he's still not here. It's getting cold, by the way. First one here gets it.",
+            "He promised to come and he isn't coming. What am I, this food's night watchman? Take it, whoever's near.",
+        },
     },
-
+    nobody = {
+        rus = {
+            "Никто не пришёл. Значит, на ужин опять оно. Ладно, ставлю воду.",
+            "Ну что ты на меня смотришь, никому мы не нужны. Это я еде. Пойду воду греть.",
+            "Не купили. Сижу напротив и не решаюсь открыть. Вода уже закипает.",
+            "Так и осталось при мне. Третья неделя, выходит, начнётся. Ставлю кипятить, что делать.",
+        },
+        eng = {
+            "Nobody came. So it's the same again for supper. All right, I'm putting the water on.",
+            "What are you looking at me for, nobody wants us. That was to the food. I'll go and heat the water.",
+            "Nobody bought it. I'm sitting across from it and can't make myself open it. The water's boiling already.",
+            "Still got all of it. So that'll be the third week starting. Putting it on to boil, what else can I do.",
+        },
+        voices = {
+            { as = { faction = {"bandit"} },
+                rus = {
+                    "Все сытые, надо же. Ничего, я запомню. Придёте ещё просить.",
+                    "Никому не надо, значит, все при еде. Рад за вас. Потом не жалуйтесь, что не предлагал.",
+                },
+                eng = {
+                    "Everyone's full, how about that. That's all right, I'll remember. You'll come asking yet.",
+                    "Nobody needs any, so you've all got food. Happy for you. Don't complain later that I never offered.",
+                } },
+            { as = { faction = {"freedom"} },
+                rus = {
+                    "Отдам собаке. А собака уже отвернулась. Тоже, наверно, вторую неделю смотрит.",
+                    "Никто не пришёл, даже пёс понюхал и ушёл. Обидно, чуваки. Может, ему подогреть?",
+                },
+                eng = {
+                    "I'll give it to the dog. The dog's already looked away. I guess it's his second week too.",
+                    "Nobody came, even the dog had a sniff and left. That hurts, dudes. Maybe I should warm it up for him?",
+                } },
+        },
+    },
     stranger = {
-        rus = "Продано. Можно больше не писать.",
-        eng = "Sold. No need to write any more.",
+        rus = {
+            "$player всё купил. Теперь в доме даже этого нет. И чего я ругался, хорошая была еда.",
+            "Забрал $player, до последней крошки. Сижу смотрю на пустое место. Скучно как-то.",
+            "Продано, $player унёс всё разом. А ужинать чем? Вот об этом я не подумал.",
+            "$player купил и даже не поморщился. Мне теперь и есть нечего. Может, надо было одну порцию оставить?",
+        },
+        eng = {
+            "$player bought it all. Now there isn't even that in the house. Why did I curse it, it was good food.",
+            "$player took it, down to the last crumb. I'm sitting here looking at the empty spot. Kind of dull.",
+            "Sold, $player carried it all off at once. And what do I have for supper? That's the bit I didn't think of.",
+            "$player bought it and didn't even make a face. Now I've got nothing to eat. Should I have kept one portion back?",
+        },
+        voices = {
+            { as = { faction = {"bandit"} },
+                rus = {
+                    "$player и покушать любит, и деньги имеет. Редко такое вместе встретишь.",
+                    "Всё взял $player. Аппетит хороший, кошелёк тоже. Я уж думал, таких не осталось.",
+                },
+                eng = {
+                    "$player likes his food and he's got money, too. You don't often see that together.",
+                    "$player took everything. Good appetite, good wallet. I thought there weren't any like that left.",
+                } },
+        },
     },
+    parts = {
+        hail = {
+        rus = {
+            "Вот, всё тут. Понюхай, свежее. Я сам нюхать не буду, извини.",
+            "Пришёл? Хорошо. Раскладываю, гляди, нюхай, всё свежее. А я пока вон туда посмотрю.",
+            "Нюхай, не стесняйся, свежее. Чего я отвернулся? Да так, шея болит.",
+            "Подходи, гляди. Запах чувствуешь? Вот и я чувствую, вторую неделю. Но свежее, честно.",
+        },
+        eng = {
+            "Here, that's all of it. Smell it, it's fresh. I won't smell it myself, sorry.",
+            "You came? Good. I'm laying it out, look, smell, it's all fresh. I'll just look over there for a while.",
+            "Go on, smell it, it's fresh. Why have I turned away? No reason, stiff neck.",
+            "Come closer, take a look. You smell that? So do I, for the second week. But it's fresh, honest.",
+        },
+            bandit = {
+            rus = {
+                "Ты голодный или торговать пришёл? Голодному одна цена, торговому другая. Говори честно, я увижу.",
+                "Здравствуй. Сначала скажи, себе берёшь или на продажу? Цена от этого зависит, мил человек.",
+            },
+            eng = {
+                "Are you hungry or are you here to trade? One price for a hungry man, another for a trader. Be honest, I'll see it.",
+                "Good to see you. First tell me, is it for yourself or to sell on? The price depends on that, my friend.",
+            } },
+            army = {
+            rus = {
+                "Отойдём. Вот, под шинелью. Штамп там казённый, ты на него не смотри.",
+                "Держи, пока никто не идёт. Под шинелью нёс, помялось. Печать? Не знаю, не моё дело. Деньги давай.",
+            },
+            eng = {
+                "Let's step aside. Here, under my greatcoat. There's an army stamp on it, don't look at that.",
+                "Take it while nobody's coming. Had it under my greatcoat, it's a bit squashed. The stamp? No idea, not my affair. Money.",
+            } },
+            dolg = {
+            rus = {
+                "Одна порция, ваши деньги. Вторая порция, ваши деньги. Не сбивайте меня, пожалуйста. Дальше.",
+                "Отдаю поштучно. Одна, давайте за одну. Две, давайте за вторую. Не торопитесь, я сбиться не хочу.",
+            },
+            eng = {
+                "One portion, your money. Second portion, your money. Please don't make me lose count. Next.",
+                "I hand it over piece by piece. One, now pay for one. Two, now pay for the second. Take your time, I don't want to lose count.",
+            } },
+            freedom = {
+            rus = {
+                "Добро пожаловать, столик у окна занят. В меню одно блюдо, зато много. Протереть вам рукавом?",
+                "Что будете заказывать? Рекомендую то, что есть. Салфетка вот, рукав мой, он почти чистый.",
+            },
+            eng = {
+                "Welcome, the table by the window is taken. One dish on the menu, but plenty of it. Shall I wipe that with my sleeve?",
+                "Are you ready to order, sir? I recommend what there is. Here's your napkin, my sleeve, it's almost clean.",
+            } },
+            ecolog = {
+            rus = {
+                "Все замеры я выписал на обёртке, от руки. Вот фон, вот дата, вот подпись. Можете проверить.",
+                "Прошу, читайте сначала на обёртке. Там измерения, всё в норме. Если неразборчиво, это я на колене писал.",
+            },
+            eng = {
+                "I have written all the readings on the wrapping, by hand. Background, date, signature. You may check.",
+                "Please read the wrapping first. Those are the measurements, all within the norm. If it's illegible, I wrote it on my knee.",
+            } },
+        },
+    },
+    face = { rus = "$hail", eng = "$hail" },
+    thanks = {
+    rus = {
+        "Спасибо. Ты её на сковородке, с перцем, тогда ещё ничего. Всё, уноси.",
+        "Деньги взял, порядок. Грей подольше и не нюхай, пока греешь. Счастливого пути вам обоим.",
+        "Ну, бывай. С луком разогрей, если найдёшь, без лука не советую. Наконец-то, господи.",
+        "Верно всё. Воды немного плесни, когда греть будешь, а то пригорает. И не возвращай, я не возьму.",
+    },
+    eng = {
+        "Thanks. Do it in a pan with pepper, then it's not too bad. All right, take it away.",
+        "Got the money, all good. Heat it a bit longer and don't smell it while you do. Safe journey to you both.",
+        "So long, then. Warm it up with an onion if you can find one, I don't advise it without. At last, dear God.",
+        "That's correct. Splash some water in when you heat it, or it burns. And don't bring it back, I won't take it.",
+    } },
 }

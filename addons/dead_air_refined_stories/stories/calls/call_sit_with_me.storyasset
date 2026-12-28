@@ -1,0 +1,412 @@
+-- An old hand has a bottle and, as he says, no occasion, but another old one knows what day it is today.
+return {
+    story = 1,
+    call = "visit",
+    loud = 40,
+    weight = 70,
+    rest = "8d",
+    when = { hour = {17, 1} },
+    cast = {
+        host = { rank = {"veteran", "master"}, place = {"camp", "base"} },
+        peer = { later = true, rank = {"veteran", "master"}, days = 25, no = { with = "host" } },
+    },
+    lines = {
+        {
+            rus = {
+                "Сижу $place. Бутылку с весны берегу, повода нет. Кому скучно, подходи, посидим.",
+                "Бутылка с весны стоит, а повода всё нет. Я $place. Кому делать нечего, заходите.",
+                "Я $place. Держу бутылку ещё с весны, повода нет. Есть желание посидеть, подходи.",
+                "Если кто мимо идёт, я $place. С весны бутылка, повода нет. Кому охота посидеть рядом, заходите, а то одному скучно.",
+            },
+            eng = {
+                "Sitting $place. I've had this bottle since spring, no occasion. If you've nothing to do, come over.",
+                "Bottle's been waiting since spring, still no occasion. I'm $place. If you've nothing better to do, come by.",
+                "I'm $place. Kept a bottle since spring, no occasion. If you want to sit a while, come over.",
+                "If anyone's passing, I'm $place. Bottle since spring, no occasion. Anyone who fancies sitting a while, come by, it's dull alone.",
+            },
+            voices = {
+                { as = { company = {-100, -25} },
+                    rus = {
+                        "Сижу $place. Бутылка есть, стаканов два. Садись, если не спешишь.",
+                        "$place сижу. Бутылка с собой, второй стакан свободен. Некому налить.",
+                        "Я $place. Бутылка и два стакана. Хочешь, садись.",
+                    },
+                    eng = {
+                        "Sitting $place. Got a bottle and two glasses. Sit if you're not in a hurry.",
+                        "$place. Bottle's here, second glass is free. Nobody to pour for.",
+                        "I'm $place. Bottle and two glasses. Want to sit, sit.",
+                    } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Сам я $place. Одному пить, знаешь, примета плохая. Присаживайся, мил человек, если время есть.",
+                        "Я $place. Бутылка есть, а компании нет. Одному пить, примета дурная. Садись, уважаемый.",
+                        "Мимо не проходи, я $place. Один пить не люблю, да и примета плохая. Присядь, если не торопишься.",
+                    },
+                    eng = {
+                        "I'm $place myself. Drinking alone's bad luck, you know. Sit down, pal, if you've got a minute.",
+                        "I'm $place. Got a bottle but no company. Drinking alone's an ill sign. Sit down, friend.",
+                        "Don't walk past, I'm $place. I don't like drinking alone, and it's a bad sign. Sit a while if you're not in a hurry.",
+                    } },
+                { as = { faction = {"army"} },
+                    rus = {
+                        "Я $place. Нашли эту бутылку при проверке, надо списать. Помоги, а то старшина мне за неё голову оторвёт.",
+                        "$place сижу. Бутылка изъята по акту, надо утилизировать. Присоединяйся, пока акт не подписан.",
+                        "Я $place. Эта бутылка по проверке проходит, велено списать. Давай законным порядком и выпьем.",
+                    },
+                    eng = {
+                        "I'm $place. This bottle got found in an inspection, has to be written off. Help me or the sergeant-major will have my head for it.",
+                        "Sitting $place. Bottle's logged as evidence, needs disposal. Join me before the paperwork's signed.",
+                        "I'm $place. This here bottle is on the inspection list, ordered to write it off. Let's do it by the book and drink.",
+                    } },
+                { as = { faction = {"dolg"} },
+                    rus = {
+                        "Я $place. До утра я не на посту, так что можно и согреться. Холод тут такой, что зубы сводит.",
+                        "$place сижу, я с поста снят до утра. Плесну, пока холод до костей не пробрал.",
+                    },
+                    eng = {
+                        "I'm $place. Off duty till morning, so I can warm up. Cold here gets into your teeth.",
+                        "Sitting $place, shift's off till morning. I'll pour one before the cold gets into my bones.",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Я $place. Молодые куда-то свалили, бутылка осталась. Посиди, не пропадать же.",
+                        "$place сижу. Ребята разбежались, а бутылку оставили. Присоединяйся, если не срочно.",
+                    },
+                    eng = {
+                        "I'm $place. The lads cleared out somewhere, bottle stayed. Sit a bit, don't let it waste.",
+                        "Sitting $place. The lads cleared out, left the bottle. Join me if you're not busy.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                    rus = {
+                        "Расположился $place. Спирт у меня химически чистый, коллег не осталось. Не составите компанию?",
+                        "Я $place. Остался чистый спирт, а из коллег никого. Может, присядете, разделим.",
+                    },
+                    eng = {
+                        "I'm settled $place. The spirit's chemically pure, and no colleagues left. Care to keep me company?",
+                        "I'm $place. Pure spirits left, colleagues none. Perhaps you'll sit and we'll share.",
+                    } },
+                { as = { faction = {"killer"} },
+                    rus = {
+                        "Я $place. Заказа сегодня нет, отмечать нечего. Бутылка есть, но о работе не спрашиваю.",
+                        "$place сижу. Работы на сегодня не вышло. Налил бы, да о деле ни слова.",
+                    },
+                    eng = {
+                        "I'm $place. No contract today, nothing to mark. There's a bottle, but I don't ask about work.",
+                        "Sitting $place. No job came through today. I'd pour one, but not a word about business.",
+                    } },
+            },
+        },
+        {
+            who = "peer", to = "host", after = {"10m", "40m"},
+            rus = {
+                "Глянул, какое сегодня число. Опять, значит, без повода, как в прошлом году.",
+                "Ты сам знаешь, какой сегодня день. Опять без повода, да?",
+                "В календарь заглянул. Тот же день, что и в прошлом году, и снова без повода.",
+                "Я знаю, какой сегодня день. И ты знаешь, что я знаю. Для остальных без повода, ладно.",
+            },
+            eng = {
+                "Looked at the date. So it's no occasion again, same as last year.",
+                "You know what date it is. So, no occasion again.",
+                "Checked the calendar. Yeah, same day as last year, and again no occasion.",
+                "I know what day it is. And you know I know. No occasion for the rest, right.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Число я помню. При чужих не скажу, а ты и сам знаешь. Опять ведь без повода.",
+                        "Какой день, знаю. Вслух при людях не назову, но дату не забыл. И прошлый год помню.",
+                    },
+                    eng = {
+                        "I remember the date. Won't say it in company, but you know it yourself. No occasion again.",
+                        "I know what day it is. Won't name it in front of people, but I haven't forgotten. Remember last year too.",
+                    } },
+                { as = { faction = {"army", "dolg"} },
+                    rus = {
+                        "У меня эта дата в календаре тоже отмечена. Никому не докладывал, не беспокойся.",
+                        "По календарю знаю, что за день. В рапортах не писал и лишнего не говорил.",
+                    },
+                    eng = {
+                        "That date's marked on my calendar too. Haven't reported it to anybody, don't worry.",
+                        "I know from the calendar what day it is. Didn't put it in any report and said nothing extra.",
+                    } },
+            },
+        },
+        {
+            {   -- it is said, almost
+                to = "peer", after = {"10m", "40m"}, when = { peer = { dead = false }, host = { company = 0 } },
+                rus = {
+                    "Вспомнил, чертяка. Ну да, тот день. Писал опять, ответа нет. Большой уже, наверное.",
+                    "Да знаешь ты всё. Тот самый день. Отправил письмо, а в ответ ни строчки. Вымахал небось давно.",
+                    "Ну, тот день, чего там. Написал ему снова, молчит. Теперь небось мужик здоровый.",
+                    "Ты-то не лезь... Ладно, да, тот день. Письмо ушло, ответа нет. Большой уже, поди.",
+                },
+                eng = {
+                    "You remembered, you devil. Yeah, that day. Wrote again, no answer. Must be a big fellow by now.",
+                    "You know it all anyway. That very day. Sent a letter, not a line back. He's grown tall, I bet.",
+                    "Well, that day, what of it. Wrote to him again, silence. Must be a grown man now.",
+                    "Don't push... All right, yeah, that day. Letter went out, no answer. Big already, I suppose.",
+                },
+                does = { {"tie", "host", "peer", 10} },
+            },
+            {   -- he denies it
+                to = "peer", after = {"10m", "40m"}, when = { peer = { dead = false } },
+                rus = {
+                    "Не знаю, о чём ты. Обычный день. Пробка дрянь попалась, вот и выдыхается.",
+                    "Какой такой день. День как день. Просто пробка рассохлась, приходится торопиться.",
+                    "Да ну тебя. Никакого повода. Скучно одному, вот и всё.",
+                },
+                eng = {
+                    "Don't know what you mean. Ordinary day. Bad cork, that's why it's going flat.",
+                    "What day. Just a day. The cork dried out, so we'd better hurry.",
+                    "Go on with you. No occasion at all. Just bored on my own, that's all.",
+                },
+                does = { {"tie", "host", "peer", 4} },
+            },
+            {
+                after = {"30m", "1h"},
+                rus = {
+                    "Налил уже. Два стакана, по привычке. Второй стоит, никто не торопится.",
+                    "Давай за стол. Разлил по двум, как всегда. Второй стакан пусть постоит, не к спеху.",
+                    "Первый стакан мой, второй пусть стоит. Никто не торопит, время есть.",
+                },
+                eng = {
+                    "Poured already. Two glasses, force of habit. The second's standing there, nobody's hurrying.",
+                    "Come to the table. Poured two, as always. Let the second one stand, no rush.",
+                    "First glass is mine, second can stand. Nobody's rushing anybody, there's time.",
+                },
+            },
+        },
+        {
+            who = "peer", to = "host", after = {"10m", "40m"}, when = { peer = { dead = false } },
+            rus = {
+                "Мне теперь далеко, ноги не те. Наливаю тут, у себя. Ты скажи, когда.",
+                "Ногами до тебя не дойду, сам знаешь. Разливаю потихоньку где сижу. Скажи, когда.",
+                "Куда мне идти, колени не ходят. Наливаю тут. Ты уж скажи, когда получится.",
+            },
+            eng = {
+                "Too far for me now, legs aren't what they were. Pouring here where I am. You tell me when.",
+                "I won't make it on foot, you know that. Pouring a bit where I sit. Tell me when.",
+                "How can I walk, my knees are gone. Pouring here. You just say when.",
+            },
+            does = { {"tie", "peer", "host", 8} },
+        },
+    },
+    coming = {
+        {   -- a young one, who understands nothing
+            to = "host", when = { helper = { rank = "novice" } },
+            rus = {
+                "Здорово. А можно подойти? Я много не пью, с одной рюмки падаю. А что празднуем? Взять чего-нибудь?",
+                "Можно к вам? Пить толком не умею. По какому случаю сидите? Может, принести что надо?",
+                "Я тут недалеко. Пустишь посидеть? Я больше одной не могу. А повод какой? Брать что-то?",
+                "Привет. Можно прийти? Я с выпивкой не очень. А что отмечаем? Принести чего-нибудь?",
+            },
+            eng = {
+                "Hello. Can I come over? I can't drink much, one shot and I'm down. What are we marking? Should I bring something?",
+                "Can I join? I'm no good at drinking. What's the occasion? Maybe I should bring something?",
+                "I'm nearby. Mind if I sit? I can't manage more than one. What's the occasion? Should I take anything?",
+                "Hi. Can I come? I'm not much of a drinker. What are we celebrating? Should I bring anything?",
+            },
+        },
+        {
+            to = "host",
+            rus = {
+                "Иду. Ничего не спрашиваю. Тушёнку возьму, хлеб есть.",
+                "Сейчас подойду. Про повод молчу. Закусить прихвачу, консервы там, сухари.",
+                "Буду. С чем-нибудь поесть найду. А зачем сидишь, не спрашиваю.",
+                "Иду к тебе. Причину не выпытываю. Возьму колбасы и хлеба.",
+            },
+            eng = {
+                "On my way. Not asking anything. I'll bring some tinned meat, got bread.",
+                "Be there soon. Not asking why. I'll bring something to eat, canned stuff, crackers.",
+                "I'll come. I'll find something to eat. Not asking why, though.",
+                "Coming to you. Not prying. I'll bring sausage and bread.",
+            },
+            voices = {
+                { as = { tie = { host = 25 } },
+                    rus = {
+                        "Я иду. У нас ещё спор не закончен. Только не начинай без меня.",
+                        "Сейчас буду. Ты давай не начинай там без меня, мы же ещё тот спор не закончили.",
+                        "Собираюсь. У нас с тобой разговор не кончен. Подожди меня, не начинай один.",
+                    },
+                    eng = {
+                        "I'm coming. We've still got that argument to finish. Just don't start without me.",
+                        "Be right there. Don't start without me, we've still got that thing to argue out.",
+                        "Getting ready. You and me have a talk unfinished. Wait for me, don't start alone.",
+                    } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Грех отказываться. Иду. Карманы у двери выверну, не переживай.",
+                        "От такого и отказаться грех. Сейчас подойду, всё лишнее у двери оставлю.",
+                    },
+                    eng = {
+                        "It'd be a sin to refuse. Coming. I'll turn my pockets out at the door, don't worry.",
+                        "Can't refuse a thing like that. I'll be there, leave everything extra by the door.",
+                    } },
+                { as = { faction = {"army", "dolg"} },
+                    rus = {
+                        "Приду на час, не больше. Сам знаешь, как это кончается.",
+                        "Я с поста, так что час и ни минутой больше. А чем такие посиделки кончаются, ты и без меня знаешь.",
+                    },
+                    eng = {
+                        "I'll come for an hour, not longer. You know how that ends.",
+                        "I'm off post, so an hour and not a minute more. And you know how these sittings end without me telling you.",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Да какой повод, по дороге найдём. Иду.",
+                        "Сейчас подойду. Повод по пути придумаем, не впервой.",
+                    },
+                    eng = {
+                        "What occasion, we'll find one on the way. Coming.",
+                        "Be there soon. We'll make up an occasion on the way, not the first time.",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                    rus = {
+                        "Иду. Хлеб есть, банка тоже.",
+                        "Скоро. Сало прихвачу.",
+                    },
+                    eng = {
+                        "Coming. Got bread, and a tin.",
+                        "Soon. I'll bring some bacon.",
+                    } },
+            },
+        },
+    },
+    met = {
+        {   -- the guest might be his son
+            when = { helper = { rank = {"novice", "experienced"} } },
+            rus = {
+                "Ну вот. Молодой уже спит, после двух стопок. Про сына ему говорил, а он почти не слышал.",
+                "Смотри-ка, умаялся. Две рюмки, и спит. Рассказывал ему про сына, да куда там, не слушал.",
+                "Молодой уснул за столом. Я про сына начал, а он носом клюёт. Ладно, пусть спит.",
+                "Уснул пацан после второй. Я про своего сына ему, а он уже не здесь. Ничего, не бужу.",
+            },
+            eng = {
+                "There. The young one's asleep after two shots. Told him about my son, he hardly heard.",
+                "Look at that, worn out. Two glasses and he's asleep. I was telling him about my son, but no, he wasn't listening.",
+                "Young one dropped off at the table. I started on about my son, and he's nodding off. Let him sleep.",
+                "The lad went out after the second. I was talking about my son, and he's already gone. Never mind, I'm not waking him.",
+            },
+            does = { {"remember", "evening", "helper", "host"}, {"tie", "host", "helper", 12} },
+        },
+        {
+            rus = {
+                "Мы с ним, почитай, десяти слов не сказали. Бутылка пустая. Мужик толковый, зря болтать не станет.",
+                "Посидели. Десятка слов не набралось, зато бутылки нет. Нормальный человек.",
+                "Бутылку прикончили, а слов набралось всего ничего. Молчаливый, но толковый.",
+                "С ним, пока сидели, слов десять, наверное. Бутылка пустая уже. Мужик серьёзный, видно.",
+            },
+            eng = {
+                "He and me said maybe ten words between us. Bottle's empty. Sensible man, won't waste words.",
+                "We sat. Didn't get ten words in, but the bottle's gone. Normal man.",
+                "Finished the bottle and got next to no words out of him. Quiet, but sensible.",
+                "While we sat he said maybe ten words. Bottle's empty already. Serious man, you can tell.",
+            },
+            does = { {"remember", "evening", "helper", "host"}, {"tie", "host", "helper", 8} },
+        },
+    },
+    late = {
+    rus = {
+        "Не пришёл. Ну, может, передумал просто. Дело его. Стакан вот стоит.",
+        "Ждал, не дождался. Думаю, передумал. А стакан всё ещё на столе.",
+        "Не пришёл, стало быть. Может, и к лучшему, передумал. Второй стакан так и стоит.",
+    },
+    eng = {
+        "Didn't come. Maybe he just changed his mind. His business. Glass is still standing there.",
+        "Waited and waited, he never showed. Reckon he changed his mind. And the glass is still on the table.",
+        "So he didn't come. Maybe just as well, changed his mind. Second glass still standing.",
+    } },
+    nobody = {
+    rus = {
+        "Никто не зашёл. Ладно. Пробку вставил, до другого раза постоит. Всем спокойной ночи, кто на дежурстве.",
+        "Не пришёл никто. Не беда. Заткнул, пусть ждёт другого раза. Доброй ночи, кто там на часах.",
+        "Пусто. Пробку обратно, до следующего раза. Доброй ночи, дежурные.",
+    },
+    eng = {
+        "Nobody dropped in. Fine. Put the cork back, it'll keep for another time. Good night to whoever's on watch.",
+        "Nobody came. No matter. Corked it, let it wait for another time. Good night, whoever's on duty.",
+        "Empty. Cork back in, till next time. Good night, you on duty.",
+    } },
+    stranger = {
+    rus = {
+        "Посидел со мной, спасибо. Про повод не спрашивал, молодец. Заходи ещё, если будет охота, без всякой причины.",
+        "Спасибо, что посидел. Не выпытывал, зачем да почему. Приходи ещё как-нибудь, просто так.",
+        "Хорошо посидели. Ты про повод не лез, это мне по душе. Захочешь, заходи без всякого повода.",
+    },
+    eng = {
+        "You sat with me, thanks. Didn't ask what for, good of you. Come again if you feel like it, no occasion needed.",
+        "Thanks for sitting. Didn't pry why or what for. Come by again sometime, just because.",
+        "Good sitting. You didn't push about the occasion, I like that. If you want, come by without any occasion.",
+    } },
+    parts = {
+        hail = {
+        rus = {
+            "Садись, место есть. Сейчас стакан оботру. Повода нет, если что.",
+            "Проходи, присаживайся. Стакан вот обтёр. Никакого повода, говорю сразу.",
+            "Давай сюда, подвинусь. Стакан чистый уже, рукавом обтёр. Никакого повода, если ты об этом.",
+        },
+        eng = {
+            "Sit, there's room. Let me wipe the glass. No occasion, if you're wondering.",
+            "Come in, sit down. Wiped the glass already. No occasion, I'll say that now.",
+            "Come here, I'll move over. Glass is clean, wiped it on my sleeve. No occasion, if that's what you're after.",
+        },
+            bandit = {
+            rus = {
+                "Садись, мил человек. Рассказывай, как оно. Дела завтра, а сейчас просто сидим.",
+                "Присаживайся, уважаемый. Как сам? О делах завтра поговорим, если надо.",
+            },
+            eng = {
+                "Sit down, good man. Tell me how things are. Business tomorrow, now we just sit.",
+                "Take a seat, friend. How are you? We'll talk business tomorrow, if there's a need.",
+            } },
+            army = {
+            rus = {
+                "Вольно, садись. Дверь прикрой, а то тянет и несёт оттуда.",
+                "Да ты не тянись, вольно. Дверь закрой, сквозняк и запах.",
+            },
+            eng = {
+                "At ease, sit. Shut the door, it draws and it smells.",
+                "Don't stand to attention, at ease. Close the door, drafts and smells.",
+            } },
+            dolg = {
+            rus = {
+                "Садись. Только без тостов, прошу. Я и со стаканом прямо сижу, по-уставному.",
+                "Присаживайся. Тост говорить не надо, я и так сижу как на присяге.",
+            },
+            eng = {
+                "Sit. Just no toasts, please. Even with a glass I sit straight, by the book.",
+                "Take a seat. No toast, I sit here like I'm taking an oath as it is.",
+            } },
+            freedom = {
+            rus = {
+                "Заходи, вот табуретка, все четыре ножки на месте. Она как раз для гостей.",
+                "Проходи, садись. Видишь, последний целый табурет? Его для гостей берегут.",
+            },
+            eng = {
+                "Come in, here's the stool, all four legs still on. It's the one we keep for guests.",
+                "Come on, sit. See, the last whole stool? We keep it for guests.",
+            } },
+            ecolog = {
+            rus = {
+                "Присаживайтесь. Сейчас налью по метке на мензурке, поровну.",
+                "Располагайтесь. Разливаю по делениям, как положено, чтобы не больше и не меньше.",
+            },
+            eng = {
+                "Please sit. I'll pour by the mark on the beaker, exactly even.",
+                "Make yourself comfortable. I pour by the graduations, as proper, no more and no less.",
+            } },
+        },
+    },
+    face = { rus = "$hail", eng = "$hail" },
+    thanks = {
+    rus = {
+        "Ну, посидели. Встаю вот, тяжеловато. Остатки хлеба возьми с собой, чего им пропадать.",
+        "Ладно, хватит сидеть. Ох, колени. Хлеб возьми, тебе пригодится.",
+        "Всё, поднимаюсь. Спасибо. Хлеб тут остался, забирай с собой.",
+    },
+    eng = {
+        "Well, that was a sit. Getting up's a bit hard. Take the rest of the bread with you, no point wasting it.",
+        "Right, enough sitting. Oh, my knees. Take the bread, you'll need it.",
+        "That's it, I'm getting up. Thanks. Bread's left here, take it along.",
+    } },
+}

@@ -1,0 +1,168 @@
+-- A man has made a name for himself: a youngster pays him respect, an old friend reminds him of a tripwire and a can opener.
+return {
+    story = 1,
+    on = "rose",
+    loud = 30,
+    rest = "3d",
+    cast = {
+        young = { part = {"saw", "heard", "told"}, rank = {"novice", "experienced"} },
+        friend = { tie = { doer = 15 } },
+        doer = {},
+    },
+    lines = {
+        { to = "doer", tells = true,
+          rus = {
+              "$doer, доброго. Слышал, про тебя уже народ говорит. Мне бы с тобой... Если что таскать надо, я могу.",
+              "$doer, привет. Про тебя теперь все знают. Слушай, тебе помощник не нужен? Я бы хоть на побегушках.",
+              "Здравствуй, $doer. С тобой теперь просто так и не поздороваешься. Тебе случайно не надо ничего носить, я свободен.",
+          },
+          eng = {
+              "$doer, good day. Heard people talking about you now. I was wondering... if you need anything carried, I can do it.",
+              "$doer, hello. Everybody knows your name now. You need a hand with anything? I'd run errands.",
+              "Hello, $doer. Can't just say hello any more, can I. You don't need anything carried, by any chance? I'm free.",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "О, $doer! Говорят, ты теперь человек серьёзный. Я бы за тебя словечко замолвил, если попросишь. И за меня потом.",
+                    "Слышь, $doer, за тебя уже пацаны спрашивают. Я бы словечко замолвил, где надо, только и ты не забудь.",
+                    "$doer, уважаю. Если кто спросит, я скажу, что с тобой можно дело иметь. А ты уж потом, если что, за меня скажешь.",
+                },
+                eng = {
+                    "Oh, $doer! They say you're a serious man now. I'd put in a word for you if you asked. And then you for me.",
+                    "Hey, $doer, the lads are asking about you. I'd speak up where it counts, only don't forget me after.",
+                    "$doer, respect. If anybody asks, I'll say you're a man to do business with. And you'll put in a word for me later, yeah?",
+                } },
+              { as = { faction = {"army"} },
+                  rus = {
+                      "Разрешите поздравить, $doer. А правда, что после этого в ночную уже не ставят? Я бы тоже тогда постарался.",
+                      "$doer, поздравляю. С ночных теперь снимут, наверно? А мне ещё стоять и стоять.",
+                  },
+                  eng = {
+                      "Permission to congratulate you, $doer. Is it true they don't put you on nights after that? I'd make an effort too, then.",
+                      "$doer, congratulations. They'll take you off nights now, I suppose? And I've got a long way to go.",
+                  } },
+              { as = { faction = {"dolg"} },
+                  rus = {
+                      "Поздравляю, $doer. По форме положено. И просьба: если будет случай, замолвите за меня слово.",
+                      "$doer, от лица отделения поздравляю. Отделение просило ещё узнать, как вы это сделали.",
+                  },
+                  eng = {
+                      "Congratulations, $doer. As the form requires. And a request: put in a word for me if you get the chance.",
+                      "$doer, congratulations from the squad. The squad also asked me to find out how you did it.",
+                  } },
+              { as = { faction = {"freedom"} },
+                  rus = {
+                      "О, $doer, теперь большой человек. Уважаем, блин, не подходи. Помощник нужен, а, большой человек?",
+                      "Смотри-ка, $doer, уже и не подойти. Звезда местного масштаба. Таскать что-нибудь тебе не надо, звезда?",
+                  },
+                  eng = {
+                      "Oh, $doer, big man now. Can't even come near, can we. Need an assistant, big man?",
+                      "Look at $doer, too grand to talk to. Local star. Need anything carried, star?",
+                  } },
+          } },
+        { who = "doer", to = "young", after = {"3m", "15m"},
+          rus = {
+              "Да ладно вам, ребята. Таскать мне нечего, сам донесу. А ты ночью без фонаря не ходи, вот что. Ямы кругом.",
+              "Бросьте, ничего особенного. Помощник мне не нужен. Ты лучше ночью нигде не шляйся, шею свернёшь. Проверено.",
+              "Ну хватит, засмущали. Носить мне нечего, спасибо. Фонарь у тебя есть? Без него ночью никуда, я сам в яме сидел.",
+          },
+          eng = {
+              "Come on, lads. I've nothing to carry, I'll manage. And you, don't go about at night without a torch, that's what. Pits everywhere.",
+              "Drop it, nothing special. I don't need a helper. You just don't wander about at night, you'll break your neck. I've tried it.",
+              "Enough, you'll make me blush. Nothing to carry, thanks. Got a lamp? Don't go anywhere at night without one, I've sat in a pit myself.",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "Слышал, слышал. Ты, главное, не суетись. Тут все свои, если по-людски. А ночью по тропе не ходи, там ямы.",
+                      "Оно конечно. Ты, парень, пока просто постой в сторонке, понаблюдай. А ночью под ноги смотри, ямы кругом.",
+                  },
+                  eng = {
+                      "Heard, heard. Just don't fuss, pal. Everybody's friendly if you act decent. And keep off the track at night, there's pits.",
+                      "Sure, sure. You stand over there and watch for a while, lad. And mind your feet at night, it's all pits.",
+                  } },
+              { as = { faction = {"army", "dolg"} },
+                  rus = {
+                      "Слушай, боец. Служи, и тоже так будешь. А ночью ходите цепочкой, пять шагов друг от друга. Один в яму упадёт, второй хоть вытащит.",
+                      "Служба идёт, и хорошо. Ты ночью дистанцию держи, понял? Там ямы, один упал, и второй за ним.",
+                  },
+                  eng = {
+                      "Listen, soldier. Serve and you'll get there too. And at night walk in a line, five paces apart. One falls in a pit, the next can pull him out.",
+                      "Service goes on, and that's fine. Keep your distance at night, understood? There are pits, one goes in and the next man after him.",
+                  } },
+              { as = { company = {-100, -20} },
+                  rus = {
+                      "Спасибо. Ночью по тропе не ходи, там ямы.",
+                      "Понял. Спасибо. Ночью под ноги смотри, ямы.",
+                  },
+                  eng = {
+                      "Thanks. Don't walk the track at night, there are pits.",
+                      "Got it. Thanks. Watch your feet at night, pits.",
+                  } },
+          } },
+        { who = "friend", to = "doer", after = {"2m", "8m"},
+          rus = {
+              "Ага, ночью не шляйся. А кто на прошлой неделе за свою же растяжку штаниной зацепился? И где открывашка, которую ты у меня взял?",
+              "Ладно, ночной инструктор. А кто на прошлой неделе сам в свою растяжку влип штаниной? И открывашку мою когда вернёшь?",
+              "Ну да, ночью, ямы. Расскажи лучше, кто в свою же растяжку штаниной зацепился. И где моя открывашка, а?",
+          },
+          eng = {
+              "Right, no night walks. And who caught his own trouser leg on his own tripwire last week? And where's my can opener?",
+              "Fine, night instructor. Who got his trouser leg in his own tripwire last week, then? And when do I get my can opener?",
+              "Sure, pits at night. Tell them who caught his trouser leg on his own tripwire. And where's my can opener, eh?",
+          },
+          voices = {
+              { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "Ты парню про свою растяжку расскажи и про штанину, полезно. А открывашка, чтобы вечером была. Сегодня.",
+                      "Ты ему про растяжку расскажи, как штаниной влип. И открывашку не забудь, сегодня принести. Я не шучу.",
+                  },
+                  eng = {
+                      "Tell the lad about your tripwire and the trouser leg, it's useful. And the can opener, by tonight. Today.",
+                      "You tell the boy how you got your trouser leg in that tripwire. And don't forget the can opener, tonight. I'm not joking.",
+                  } },
+          } },
+        {
+            { who = "doer", to = "friend", after = {"1m", "6m"}, when = { doer = { company = -5 } },
+              rus = {
+                  "Обязательно было при всех? Ну ладно, ладно. Верну, сегодня же принесу. Да, зацепился, бывает.",
+                  "Можно было и без зрителей, я понял. Принесу вечером, не переживай. Штанина, да, помню.",
+                  "Ну вот зачем при всех. Всё, принесу. И про штанину замолчи, ладно?",
+              },
+              eng = {
+                  "Did it have to be in front of everybody? Fine, fine. I'll bring it tonight. Yes, I caught it, it happens.",
+                  "Could have done without an audience, understood. I'll bring it tonight, don't worry. The trouser leg, yes, I remember.",
+                  "Why in front of everyone? Fine, I'll bring it. And shut up about the trouser leg, all right?",
+              },
+              does = { {"tie", "friend", "doer", 8} } },
+            {
+                who = "doer", to = "friend", after = {"4m", "20m"},
+                rus = {
+                    "Слушай, давай не при всех, а? Тут же все читают. Я тебе всё верну, но не позорь на общей.",
+                    "Может, по-тихому как-то? Здесь же все, и твои и чужие. Я всё верну.",
+                    "Давай ты не будешь на общей сети так? Люди читают, а мне потом с этим жить.",
+                },
+                eng = {
+                    "Listen, not in front of everybody, eh? Everybody reads this. I'll give it back, just don't shame me on the open net.",
+                    "Can we do this quietly? Everybody's here, ours and theirs. I'll bring it back.",
+                    "Don't do this on the common net, please. People read it, and I've got to live with it.",
+                },
+                does = { {"tie", "friend", "doer", -16} },
+                lines = {
+                    { who = "friend", to = "doer", after = {"2m", "12m"},
+                      rus = {
+                          "Конечно, $doer. Если вам не трудно, верните, пожалуйста, открывашку до вечера. С почтением.",
+                          "$doer, прошу покорно прощения. Будьте любезны, верните открывашку сегодня до вечера.",
+                          "Уважаемый $doer, не будете ли вы столь добры вернуть мою открывашку в течение дня? Заранее благодарен.",
+                      },
+                      eng = {
+                          "Certainly, $doer. If it's not too much trouble, kindly return the can opener by tonight. Yours respectfully.",
+                          "$doer, I humbly beg your pardon. Would you be so kind as to return the can opener today?",
+                          "Esteemed $doer, would you be so good as to return my can opener during the day? With thanks in advance.",
+                      } },
+                },
+            },
+        },
+    },
+}

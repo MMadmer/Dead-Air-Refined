@@ -1,0 +1,437 @@
+-- He has "a scratch" and asks, just in case, who happens to be near.
+return {
+    story = 1,
+    call = "wounded",
+    pay = 20,
+    loud = 50,
+    rest = "3d",
+    reach = "8h",
+    cast = {
+        asker = { wounded = true, courage = 20 },
+        rival = { later = true, tie = { asker = {-100, -8} }, no = { with = "asker" } },
+    },
+    lines = {
+        {
+            rus = {
+                "Пустяк, царапина. Просто гляну, кто тут рядом, вдруг у кого бинт найдётся. Я $place.",
+                "Да ничего, царапнуло. Кто поблизости, а? Может, с перевязкой кто. $place сижу.",
+                "Ерунда, не бери в голову. Кто тут рядом, может, у кого пластырь есть? Я $place.",
+                "Царапина и есть. Интересно просто, кто около, вдруг перевязать есть чем. Нахожусь $place.",
+            },
+            eng = {
+                "It's nothing, a scratch. Just checking who's about, in case someone has a bandage. I'm $place.",
+                "No harm done, just a nick. Who's nearby? Maybe someone with a dressing. I'm $place.",
+                "Nonsense, don't mind it. Anyone around, maybe with a plaster? I'm $place.",
+                "Just a scratch. Wondering who's close, maybe someone has something to wrap it with. I'm $place.",
+            },
+            voices = {
+                { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                    rus = {
+                        "Ха, да пустяк, зацепило только. Кто из наших рядом? Я $place.",
+                        "Да ерунда, царапина. Наши есть кто поблизости? Сижу $place.",
+                        "Смешно, почти не задело. Кто из пацанов рядом, а? Я $place.",
+                    },
+                    eng = {
+                        "Ha, it's nothing, barely touched me. Any of our lads around? I'm $place.",
+                        "Just a scratch, no big deal. Any of ours nearby? I'm $place.",
+                        "Funny, hardly hurt. Who of the boys is close? I'm $place.",
+                    } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Пустяк, мил человек. А вот компанию с аптечкой я бы не отказался. Я $place.",
+                        "Ничего страшного. Если кто с перевязкой рядом случится, буду признателен. $place сижу.",
+                    },
+                    eng = {
+                        "A trifle, my good man. Though I wouldn't mind company with a first-aid kit. I'm $place.",
+                        "Nothing serious. If someone with a dressing happens by, I'd be grateful. I'm $place.",
+                    } },
+                { as = { faction = {"army"} },
+                    rus = {
+                        "Всё в порядке, потерь нет. Чей патруль рядом, в общем? Я $place.",
+                        "Зацепило немного, но всё нормально. Чьи посты тут поблизости? Нахожусь $place.",
+                        "Всё в порядке, живой. Кто из патрулей близко? Я $place.",
+                    },
+                    eng = {
+                        "All in order, no losses. Whose patrol is nearby, in general? I'm $place.",
+                        "Got nicked a bit, but all's well. Whose posts are close? I'm $place.",
+                        "Everything's fine, alive. Which patrols are near? I'm $place.",
+                    } },
+                { as = { faction = {"dolg"} },
+                    rus = {
+                        "Годен. Просто уточняю, где ближайший отряд. Я $place.",
+                        "К службе годен. Кто из наших рядом? Нахожусь $place.",
+                    },
+                    eng = {
+                        "Fit for duty. Just checking where the nearest squad is. I'm $place.",
+                        "Fit for service. Any of ours nearby? I'm $place.",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Да чуток приложило, всё норм. Кто мимо идёт, а? Я $place.",
+                        "Поцеловало слегка, жить буду. Кто рядом, может, бинт есть? $place сижу.",
+                    },
+                    eng = {
+                        "Got a little kiss, all cool. Anyone passing by? I'm $place.",
+                        "Just got knocked a bit, I'll live. Anyone near with a bandage? I'm $place.",
+                    } },
+                { as = { faction = {"killer"} },
+                    rus = {
+                        "Небольшая заминка по работе. Перевязку куплю, сегодня. Кто рядом? Я $place.",
+                        "Мелкая задержка, бывает. Нужен бинт, заплачу. Кто поблизости? Нахожусь $place.",
+                    },
+                    eng = {
+                        "Minor delay at work. I'll buy a dressing today. Who's near? I'm $place.",
+                        "Small holdup, it happens. Need a bandage, I'll pay. Anyone nearby? I'm $place.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Первая царапина в Зоне, ага! Кто рядом? И как такое вообще бинтуют? Я $place.",
+                        "Мужики, меня зацепило, но ерунда. Кто поблизости? И подскажите, как перевязать. Я $place.",
+                        "Да я в порядке, просто первая царапина. Кто тут рядом, а то не знаю, как замотать. $place.",
+                    },
+                    eng = {
+                        "First scratch in the Zone, eh! Who's near? And how do you tie one of these? I'm $place.",
+                        "Lads, got nicked but it's nothing. Anyone close? And tell me how to wrap it. I'm $place.",
+                        "I'm fine, just my first scratch. Who's around, I don't know how to tie it. I'm $place.",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                    rus = {
+                        "Бывало и хуже. Кто тут рядом, просто интересно. Я $place.",
+                        "Ерунда, проходили. Просто гляжу, кто поблизости. Сижу $place.",
+                    },
+                    eng = {
+                        "Had worse. Who's around, just curious. I'm $place.",
+                        "Nothing, been through it before. Just seeing who's nearby. I'm $place.",
+                    } },
+            },
+        },
+        {
+            after = {"15m", "40m"},
+            rus = {
+                "Ну так кто рядом? Кабан меня зацепил, если уж кому интересно. Я тут ремень никак не застегну.",
+                "Кто тут близко? Кабан это был. Что-то холодно сегодня, или это только у меня?",
+                "Эй, кто рядом? Я уже спрашивал, да? Кабан задел, здоровый такой.",
+                "Кто поблизости? Кабан меня достал. Рюкзак скинул, а поднять не могу, смешно даже.",
+            },
+            eng = {
+                "So who's near? A boar caught me, if anyone cares. I can't get this belt done up.",
+                "Who's close? It was a boar. Cold today, or is it just me?",
+                "Hey, who's near? I asked already, didn't I? A boar got me, a big one.",
+                "Who's around? A boar got me. I dropped my pack and can't pick it up, funny really.",
+            },
+        },
+        {
+            who = "rival", to = "asker", after = {"10m", "30m"},
+            rus = {
+                "Второй раз спрашивает, а сам «всё нормально». Скажи «пожалуйста», и я подниму народ.",
+                "Если б всё было в порядке, ты бы не писал. Скажи «пожалуйста», и я всех созову.",
+                "Хватит врать, что ерунда. С тебя одно слово, «пожалуйста», и люди придут.",
+            },
+            eng = {
+                "Asks a second time, and says he's fine. Say \"please\" and I'll call people up.",
+                "If you were fine you wouldn't be writing. Say \"please\" and I'll get everyone.",
+                "Enough of your \"it's nothing\". You owe me one word, \"please\", and people will come.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Помнишь, какой ты был гордый в прошлый раз? Скажи «пожалуйста», и всё будет.",
+                        "Ага, гордый. С тебя «пожалуйста», и я дам знать.",
+                    },
+                    eng = {
+                        "Remember how proud you were last time? Say \"please\" and it's done.",
+                        "Ah, proud. Let's hear a \"please\" and I'll pass the word.",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                    rus = {
+                        "Я не тороплюсь. Скажи пожалуйста, и всё.",
+                        "Жду. Одно слово, пожалуйста, и я передам дальше.",
+                    },
+                    eng = {
+                        "I'm not hurrying. Say please, and that's it.",
+                        "Waiting. One word, please, and I'll pass it on.",
+                    } },
+            },
+        },
+        {
+            {   -- pride is stronger
+                to = "rival", after = {"5m", "30m"}, when = { rival = { dead = false }, asker = { courage = 55 } },
+                rus = {
+                    "Да пошёл ты со своим пожалуйста. Сам... сам справлюсь. Бинт... тьфу.",
+                    "Иди ты. Не буду. Я сам... тут рядом... тьфу.",
+                    "Какое тебе пожалуйста. Справлюсь. Только... чего-то...",
+                },
+                eng = {
+                    "Go to hell with your please. I'll... I'll manage. Bandage... damn.",
+                    "Sod off. Not saying it. I'll manage... someone nearby... damn.",
+                    "No please from me. I'll manage. Only... something's...",
+                },
+                does = { {"tie", "asker", "rival", -6} },
+                lines = {
+                    { who = "rival", after = {"5m", "20m"},
+                        rus = {
+                            "Слушайте, у этого гордого дурня бок распорот. Кто ближе, бегите, он $place.",
+                            "Тут один упёртый, кабан его распорол, а он всё про царапину. Кто рядом, он $place.",
+                            "Народ, внимание: человек после кабана истекает, а сказать стесняется. Кто ближе, поднимитесь, он $place.",
+                        },
+                        eng = {
+                            "Listen, this proud fool's ripped open. Whoever's closest, run, he's $place.",
+                            "There's a stubborn bastard, a boar's opened him up, and he's still going on about a scratch. Whoever's near, he's $place.",
+                            "Everybody, listen: a man's bleeding after a boar and too shy to say. Nearest one, get up, he's $place.",
+                        },
+                      does = { {"tie", "asker", "rival", 14} } },
+                },
+            },
+            {   -- he says it
+                to = "rival", after = {"5m", "30m"}, when = { rival = { dead = false } },
+                rus = {
+                    "Чёрт с тобой. Пожалуйста. Бок у меня, под рёбрами.",
+                    "Пожалуйста. Доволен? Бок распорот, под рёбрами.",
+                    "Ну пожалуйста, пожалуйста. Только быстрее. Бок, под рёбрами.",
+                },
+                eng = {
+                    "Damn you. Please. It's my side. Under the ribs.",
+                    "Please. Happy now? Side's ripped open, under the ribs.",
+                    "All right, please, please. Just be quick. My side, under the ribs.",
+                },
+                does = { {"tie", "asker", "rival", 6}, {"tie", "rival", "asker", 10} },
+                lines = {
+                    { who = "rival", after = {"5m", "20m"},
+                      rus = {
+                          "Всё, он сказал. Теперь кто ближе всех? Бок у него под рёбрами, кабан распорол. Он $place.",
+                          "Он сказал пожалуйста, так что хватит. Кто рядом? У него бок под рёбрами вспорот. Он $place.",
+                          "Ну вот, пожалуйста прозвучало. Теперь кто ближе? Человек с распоротым боком истекает, кабан постарался. Он $place.",
+                      },
+                      eng = {
+                          "There, he said it. Now who's closest? His side's open under the ribs, a boar did it. He's $place.",
+                          "He said please, so enough. Who's near? His side below the ribs is open. He's $place.",
+                          "Well, please has been said. Now who's nearest? A man's bleeding from an open side, boar got him. He's $place.",
+                      } },
+                },
+            },
+            {   -- nobody has caught him at it
+                after = {"30m", "1h"},
+                rus = {
+                    "Ладно. Бок под рёбрами. Кабан. Заплачу, не думайте.",
+                    "Скажу. Бок под рёбрами, кабан. С деньгами рассчитаюсь, не переживайте.",
+                    "Хватит. Бок под рёбрами. Я заплачу, сколько скажете.",
+                },
+                eng = {
+                    "Fine. Side under the ribs. A boar. I'll pay, don't worry.",
+                    "I'll say it. Side under the ribs, a boar. I'll square up, don't fret.",
+                    "Enough. Side under the ribs. I'll pay whatever you ask.",
+                },
+            },
+        },
+    },
+    coming = {
+        to = "asker",
+        rus = {
+            "Иду. Да я всё равно мимо шёл, так что не выдумывай.",
+            "Уже выдвинулся. Мне тут всё равно по пути было.",
+            "Иду, иду. Не думай, что я специально, я рядом был.",
+            "Иду. Только не воображай, будто меня тронуло. Так, мимо шёл.",
+        },
+        eng = {
+            "Coming. I was passing anyway, so don't flatter yourself.",
+            "On my way. It was on my road anyway.",
+            "Coming, coming. Don't think I came specially, I was nearby.",
+            "Coming. Don't imagine I was touched by it. Just happened to be passing.",
+        },
+        voices = {
+            { as = { tie = { asker = 25 } },
+                rus = {
+                    "Твои царапины я знаю. В прошлый раз ты тоже так говорил. Бегу.",
+                    "Это у тебя-то царапина? Помню, как в прошлом году ты с такой же ерундой приполз. Уже бегу.",
+                    "Ты про царапину опять? После того раза я твоим словам не верю. Бегу.",
+                },
+                eng = {
+                    "I know your scratches. You said the same last time. Running.",
+                    "That's your idea of a scratch? I remember last year you crawled in with the same nonsense. Already running.",
+                    "A scratch again? After last time I don't believe a word. Running.",
+                } },
+            { as = { faction = {"army", "dolg"} },
+                rus = {
+                    "Сколько крови ушло и за какое время? Иду.",
+                    "За сколько времени кровь потерял? Говори. Выдвигаюсь.",
+                },
+                eng = {
+                    "How much blood and over how long? Coming.",
+                    "How long have you been bleeding? Tell me. Moving.",
+                } },
+            { as = { faction = {"bandit"} },
+                rus = {
+                    "Иду. Про деньги потом, когда считать сможешь.",
+                    "Уже иду. Расчёт потом.",
+                },
+                eng = {
+                    "Coming. Money later, when you can count.",
+                    "On my way. We'll settle later.",
+                } },
+            { as = { rank = "novice" },
+                rus = {
+                    "Я пластырь несу. Он сойдёт?",
+                    "Узкий бинт пойдёт? Я бегу.",
+                },
+                eng = {
+                    "I'm bringing a plaster. Will that do?",
+                    "Will a narrow bandage do? I'm running.",
+                } },
+        },
+    },
+    met = {
+        {   -- he was a man of his word and it cost him an effort
+            to = "helper", when = { asker = { loyalty = 10 } },
+            rus = {
+                "Зашили. Ну, царапина и есть. Деньги как обещал. Спасибо.",
+                "Готово. Пусть царапина, а плачу, как договаривались. Спасибо.",
+                "Зашито. Всё ещё считаю, что сам бы справился, но деньги твои. Спасибо.",
+            },
+            eng = {
+                "Stitched up. Well, a scratch, as I said. Money's as promised. Thanks.",
+                "Done. Call it a scratch, but I'll pay what we agreed. Thanks.",
+                "Sewn up. Still say I'd have managed, but your money's here. Thanks.",
+            },
+            does = { {"tie", "asker", "helper", 10} },
+        },
+        {
+            rus = {
+                "Да сам бы управился. Он просто мимо шёл.",
+                "Никого я не звал, он мимо проходил. Сам бы как-нибудь.",
+                "Перевязали, ну и ладно. Мужик просто мимо шёл, я тут ни при чём.",
+            },
+            eng = {
+                "I'd have managed myself. He was just passing.",
+                "Nobody called him, he was passing by. I'd have been fine.",
+                "Got bandaged, fine. The man was just passing, nothing to do with me.",
+            } },
+    },
+    cheated = {
+        to = "asker",
+        rus = {
+            "Я тебя перевязал, а теперь выясняется, что никто меня не звал и платить не за что? Ну спасибо.",
+            "Так это выходит, меня не просили и денег нет? Я, между прочим, шёл.",
+            "Я тебя бинтовал, а теперь говорят, что и звать не звали, и платить нечем. Красиво.",
+        },
+        eng = {
+            "I bandaged you, and now it turns out nobody called me and there's nothing to pay? Thanks a lot.",
+            "So I wasn't asked and there's no money? I walked out here, you know.",
+            "I dressed you, and now they say nobody called and there's nothing to pay. Lovely.",
+        },
+    },
+    late = {
+    rus = {
+        "Обещал один подойти, и нет его. Ну, он не спешит, конечно. Кто ещё рядом?",
+        "Тот, кто собирался прийти, не пришёл. Да я не горю, конечно. Кто ещё поблизости?",
+        "Жду человека, который сказал, что будет. Не видать. Ну, может, занят. Кто ещё рядом?",
+    },
+    eng = {
+        "Someone said he'd come, and he's not here. He's in no hurry, of course. Who else is near?",
+        "The man who said he'd come hasn't. I'm not in a rush, of course. Anybody else nearby?",
+        "Waiting for a man who said he was coming. No sign. He's busy, I suppose. Who else is near?",
+    } },
+    nobody = {
+    rus = {
+        "Всё нормально, ремнём стянул. Больше не спрашиваю.",
+        "Сам замотал ремнём, всё. Не буду больше просить.",
+        "Всё, стянул ремнём, живой. Больше не напишу.",
+    },
+    eng = {
+        "All fine, tied it with my belt. Not asking again.",
+        "Wrapped it with a belt myself, done. Won't ask again.",
+        "All right, belt's holding it. I won't write again.",
+    } },
+    stranger = {
+    rus = {
+        "Тот, кто меня перевязал, спасибо. Мы вообще случайно столкнулись, надо же.",
+        "Спасибо тому, кто бинтовал. Случайно встретились, разговорились, и вот...",
+        "Кто меня перевязал, спасибо. Просто шли мимо, вот и всё.",
+    },
+    eng = {
+        "To whoever bandaged me, thank you. We just bumped into each other, funny that.",
+        "Thanks to the one who dressed it. We just met by chance, got talking, and...",
+        "Whoever bandaged me, thanks. Just happened to cross paths, that's all.",
+    } },
+    dead = {
+        { who = "rival",
+            rus = {
+                "Ну вот, помер. А я ему ещё три сотни должен был. Теперь кому отдавать?",
+                "Помер. И кто мне теперь должен за тот случай? Некому предъявить.",
+            },
+            eng = {
+                "Well, he's dead. And I still owed him three hundred. Who do I pay now?",
+                "Dead. And who owes me for that old business? Nobody to collect from.",
+            } },
+        { who = "helper",
+            rus = {
+                "Не успел. Это была не царапина, у него весь бок...",
+                "Я шёл, а он уже. Какая царапина, там бок был.",
+            },
+            eng = {
+                "Didn't make it. It wasn't a scratch, his whole side...",
+                "I was on my way, and he was already gone. Scratch, my arse, his side was open.",
+            } },
+    },
+    parts = {
+        hail = {
+        rus = {
+            "Да сижу, отдыхаю. Нечего было бежать.",
+            "Я тут присел. Всё путём, зря ты.",
+            "Да не суетись. Посижу и пойду. Руку с боку пока не уберу, но это ничего.",
+        },
+        eng = {
+            "Just sitting, resting. No need to run.",
+            "Sitting here. All fine, you needn't have.",
+            "Don't rush. I just sat down. Can't take my hand off my side yet, but it's nothing.",
+        },
+            bandit = {
+            rus = {
+                "Ну ты и герой. Давай сюда сумку, не тяни.",
+                "Смотри-ка, живой. Давай сюда, что принёс, и разойдёмся.",
+            },
+            eng = {
+                "Aren't you the hero. Hand over the bag, come on.",
+                "Look at that, alive. Hand over what you brought and we'll be off.",
+            } },
+            army = {
+            rus = {
+                "Всё в порядке. У тебя кроме воды ничего нет?",
+                "Нормально. Чего-нибудь покрепче воды есть?",
+            },
+            eng = {
+                "All in order. Got anything stronger than water?",
+                "Fine. Anything to drink besides water?",
+            } },
+            dolg = {
+            rus = {
+                "Я могу встать. Сейчас... вот.",
+                "Службу тяну. Сейчас поднимусь... ох.",
+            },
+            eng = {
+                "I can stand. Now... there.",
+                "I'm on duty. I'll get up... ow.",
+            } },
+            freedom = {
+            rus = {
+                "Закурим? У меня есть... Только руки чё-то.",
+                "Давай по сигарете, а? У меня и зажигалка... руки трясутся.",
+            },
+            eng = {
+                "Smoke? I've got... Only my hands are shaking.",
+                "Have a cigarette, eh? I've got a lighter... hands won't keep still.",
+            } },
+        },
+    },
+    face = { rus = "$hail", eng = "$hail" },
+    thanks = {
+    rus = {
+        "Вот деньги. Только не рассказывай, насколько глубоко было.",
+        "Держи. И это, никому не говори, что там было на самом деле.",
+        "Спасибо. Вот, как договаривались. Только без подробностей, ладно?",
+    },
+    eng = {
+        "Here's the money. Just don't tell anyone how deep it was.",
+        "Take it. And don't go spreading how bad it really was.",
+        "Thanks. Here, as agreed. Just keep the details to yourself, eh?",
+    } },
+}

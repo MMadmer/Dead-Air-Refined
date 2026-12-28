@@ -1,0 +1,66 @@
+-- An old convict quietly advises the player whom not to sit with.
+return {
+    story = 1,
+    to_player = true,
+    loud = 45,
+    cast = { elder = { faction = {"bandit"}, rank = {"veteran", "master"}, knows_player = 4 } },
+    lines = {
+        {
+            rus = {
+                "Доброго вечера, мил человек. Прости, что отвлекаю. Видел тебя, $player, у костра, хлебом делился. Это хорошо. Да только не со всяким.",
+                "Не обессудь, что пишу. Сидел я на днях поодаль, смотрел: ты у костра хлеб делил. Хорошо, по-людски. Только, $player, не каждый за тот хлеб добром платит.",
+                "Здрав будь, $player. Извини за беспокойство. Приметил я тебя на днях у огня: хлеб отдал, не пожадничал. Это по-нашему. Да вот соседа твоего я бы за стол не сажал.",
+            },
+            eng = {
+                "Good evening, friend. Sorry to bother you. Saw you by the fire, $player, sharing bread. That's a good thing. Just not with everyone.",
+                "Forgive me for writing. I sat off to the side the other day and watched: you shared bread at the fire. Good, decent. Only, $player, not everyone pays you back in kind for that bread.",
+                "Hello, $player. Sorry for the trouble. I noticed you at the fire: gave away bread, didn't begrudge it. That's our way. But I wouldn't seat the fellow next to you at my table.",
+            } },
+        { after = {"6m", "25m"},
+          rus = {
+              "Тот, что рядом с тобой сидел, бойкий больно. Первым наливает, а сам только губы мочит. И по сторонам зыркает, патроны чужие глазами считает.",
+              "Приметил я, как он себе налил полный, а тебе каплю? Нет, наоборот: наливает всем, а сам не пьёт. И глазами так и шарит, у кого сколько патронов.",
+              "Парень этот сладкий, что мёд. Рюмку поднимает первым, а сам едва пригубит. Зато взглядом по поясам проходит, будто патроны пересчитывает.",
+          },
+          eng = {
+              "That one sitting by you was too quick. Pours first, but only wets his lips. And his eyes keep moving, counting other people's cartridges.",
+              "I noticed him: pours everybody a full glass, himself doesn't drink. And his eyes go over belts, like he's counting rounds.",
+              "Sweet as honey, that lad. Raises his glass first, barely sips. But his glance slides over every belt, as if counting cartridges.",
+          } },
+        {
+            {   -- he does not give advice for nothing
+                after = {"3m", "15m"}, when = { elder = { greed = 25 } },
+                rus = {
+                    "Денег за слово не возьму, это не по мне. А вот если попадётся пачка чаю хорошего, крупный лист, я бы не обиделся. Ну, это так, к слову.",
+                    "Советы я не продаю, мил человек. Но чайку бы хорошего, с крупным листом, не отказался. Если где увидишь, неси, не обижусь.",
+                },
+                eng = {
+                    "I won't take money for a word, that's not me. But if a packet of good tea turns up, the big leaf, I wouldn't be offended. Just saying.",
+                    "I don't sell advice, friend. But I wouldn't say no to good tea with big leaf. If you see some, bring it, I won't be offended.",
+                },
+            },
+            {   -- he is on good terms enough to tell how he knows
+                after = {"30m", "2h"}, when = { elder = { knows_player = 25 } },
+                rus = {
+                    "Я тебе так скажу, $player. Сам с ним у того же костра сидел, всё выложил. Через неделю схрон пустой, подмели чисто, даже банку жестяную унесли.",
+                    "Знаю не с чужих слов. Посидел раз с ним по-дружески, поговорил за жизнь. Через неделю пришёл к схрону, а там пусто. Даже коробку жестяную забрали.",
+                },
+                eng = {
+                    "I'll tell you this, $player. I sat by the same fire with him myself and told him everything. A week later my stash was empty, swept clean, even the tin box gone.",
+                    "I know it first-hand. Sat with him once, talked friendly. A week later I came to my stash and there was nothing. Even the tin box was taken.",
+                },
+            },
+            {   -- he covers his tracks
+                after = {"2m", "9m"},
+                rus = {
+                    "А если кто спросит, так я тебе про погоду писал. Дождь будет, возьми плащ. Всё, бывай.",
+                    "Ты это, если кто поинтересуется, у нас разговор про дождь был. Собирается, говорят. Плащ возьми, не помешает.",
+                },
+                eng = {
+                    "And if anyone asks, I was writing to you about the weather. Rain's coming, take a cape. That's all, take care.",
+                    "You know, if anyone wonders, we were talking about rain. They say it's coming. Take a cape, won't hurt.",
+                },
+            },
+        },
+    },
+}

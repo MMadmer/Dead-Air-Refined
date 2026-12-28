@@ -1,0 +1,203 @@
+-- A beast that was shot grows with every message, until somebody wants to come and measure it.
+return {
+    story = 1,
+    on = "hunted",
+    loud = 40,
+    rest = "2d",
+    cast = {
+        hunter = { part = {"did"} },
+        sceptic = { no = { with = "hunter" }, company = -10, tie = { hunter = {-30, 100} } },
+    },
+    lines = {
+        {
+            rus = {
+                "Мужики, я $beasts.whom_one $place уложил. Здоровый, мне по пояс был.",
+                "Только что $beasts.whom_one $place положил. Самый большой, какого видел, по пояс мне.",
+                "Народ, $beasts.whom_one $place завалил. Матёрый, по пояс, не меньше.",
+            },
+            eng = {
+                "Lads, I dropped $beasts.whom_one $place. Big one, up to my belt.",
+                "Just put down $beasts.whom_one $place. Biggest one I've seen, belt high on me.",
+                "Listen, I've killed $beasts.whom_one $place. A proper one, up to the belt, no less.",
+            }, tells = true,
+          voices = {
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "Пацаны, я $beasts.whom_one $place положил, по пояс мне. Зуб даю, что не гоню.",
+                    "Слышь, братва, я $beasts.whom_one $place завалил. Говорю, по пояс, сам аж дёргаюсь весь.",
+                    "Ну я дал! $beasts.whom_one $place уложил, размером по пояс. Божусь, что не заливаю.",
+                },
+                eng = {
+                    "Lads, I dropped $beasts.whom_one $place, belt high on me. Swear I ain't lying.",
+                    "Hey, brothers, I killed $beasts.whom_one $place. Up to the belt, I'm telling you, I'm still shaking all over.",
+                    "Well, look at me! $beasts.whom_one $place, belt high. I swear it's the truth.",
+                } },
+              { as = { faction = {"army"} },
+                rus = {
+                    "Докладываю: $beasts.whom_one уничтожил $place. По пояс будет, если кто сомневается, пусть сходит глянет.",
+                    "Уничтожил $beasts.whom_one $place. По пояс, можете сами проверить.",
+                },
+                eng = {
+                    "Reporting: destroyed $beasts.whom_one $place. Belt high, and if anyone doubts it they can go and look.",
+                    "Killed $beasts.whom_one $place. Belt high, you can check yourselves.",
+                } },
+              { as = { faction = {"dolg"} },
+                rus = {
+                    "$beasts.whom_one $place уничтожил. Хвастаться не стану, но размер по пояс, такое стоит отметить.",
+                    "Работа сделана: $beasts.whom_one $place, размером по пояс. Кто хочет, сходите гляньте.",
+                },
+                eng = {
+                    "Destroyed $beasts.whom_one $place. Won't brag, but the size, belt high, is worth noting.",
+                    "Job's done: $beasts.whom_one $place, belt high. Anyone who wants can go and look.",
+                } },
+              { as = { faction = {"freedom"} },
+                rus = {
+                    "Народ, вы не поверите, $beasts.whom_one $place, по пояс. Я до сих пор ржу, руки трясутся.",
+                    "Люди, $beasts.whom_one $place уложил, по пояс! До сих пор трясёт, и ведь со смеху.",
+                },
+                eng = {
+                    "People, you won't believe it, $beasts.whom_one $place, belt high. I'm still laughing, my hands are shaking.",
+                    "Guys, I dropped $beasts.whom_one $place, up to the belt! Still shaking, and it's from laughing.",
+                } },
+              { as = { rank = "novice" },
+                rus = {
+                    "Мужики, первый раз сам $beasts.whom_one $place завалил. По пояс, это считается большим?",
+                    "Я $beasts.whom_one $place уложил, впервые один. По пояс почти, нормальный такой? Подскажите.",
+                    "Ну что, $beasts.whom_one $place добыл своими руками. По пояс, я не зря старался?",
+                },
+                eng = {
+                    "Guys, first time on my own I killed $beasts.whom_one $place. Up to the belt, does that count as big?",
+                    "I killed $beasts.whom_one $place, first time alone. Almost up to the belt, that's decent, right?",
+                    "So, got $beasts.whom_one $place with my own hands. Up to the belt, wasn't wasted effort?",
+                } },
+              { as = { rank = {"veteran", "master"} },
+                rus = {
+                    "$beasts.whom_one $place завалил. По пояс, а за столько лет таких не видывал. Врать мне незачем, сами понимаете.",
+                    "Завалил $beasts.whom_one $place. По пояс. За столько лет таких не видел, а приукрашивать мне резону нет.",
+                },
+                eng = {
+                    "Killed $beasts.whom_one $place. Up to the belt, and in all my years I haven't seen one like that. No reason for me to lie, you know that.",
+                    "Killed $beasts.whom_one $place. Up to the belt. In all these years I haven't seen one like it, and I've got no reason to dress it up.",
+                } },
+          } },
+        { who = "sceptic", to = "hunter", after = {"2m", "10m"},
+          rus = {
+              "Пояс это у кого? Мне такие до колена попадались. Стоя мерил или лёжа?",
+              "Чей пояс-то? Ты стоя рядом мерил или как оно легло? Мне такие до колена попадались, если что.",
+              "А по чьему поясу считал? Здешние мне до колена попадались. Мерил на глаз или лёжа рядом?",
+          },
+          eng = {
+              "Whose belt? The ones I've seen come up to the knee. Did you measure it standing or lying down?",
+              "Whose belt, exactly? Did you stand over it with a tape, or was it lying? The ones I've seen reach the knee, for what it's worth.",
+              "A belt on who? The ones round here reach the knee. Did you measure it by eye or lying next to it?",
+          },
+          voices = {
+              { as = { tie = { hunter = 25 } },
+                rus = {
+                    "Да я ж тебя знаю, ты мне сам до пояса. По твоей мерке выходит курица.",
+                    "Да тебя ж обнять и то нагнуться. По твоему поясу это курица, не больше.",
+                },
+                eng = {
+                    "I know how tall you are, you come up to my belt. By your measure that's a chicken.",
+                    "I'd have to bend down just to hug you. By your belt, that's a hen at best.",
+                } },
+              { as = { faction = {"army", "dolg"} },
+                rus = {
+                    "Уточните, пожалуйста: по чьему поясу высота? И кто, кроме вас, может это подтвердить?",
+                    "Мне для доклада поточнее: по чьему поясу, кто видел. Без этого не запишу.",
+                },
+                eng = {
+                    "Please specify: whose belt is that height? And who besides you can confirm it?",
+                    "I need it precise for the report: whose belt, who saw it. Otherwise I can't write it down.",
+                } },
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "Слышь, а по пояс это когда ты сам на корточках, или как? Я так, для интереса спрашиваю.",
+                    "Пояс это у тебя на какой высоте, когда приседаешь? Я без наезда, просто любопытно.",
+                },
+                eng = {
+                    "Hey, belt high when you're squatting, or what? I'm only asking out of interest.",
+                    "Is that belt high while you're crouched down? No offence, just curious.",
+                } },
+          } },
+        { to = "sceptic", after = {"1m", "6m"},
+          rus = {
+              "До груди, если точно! Весь магазин в него ушёл, а он ещё смотрел на меня.",
+              "Да какой пояс, мне по грудь было. Я всю обойму высадил, а он стоит и смотрит.",
+              "По грудь, точнее не скажу. Магазин весь всадил, а он на меня глазел, падла.",
+          },
+          eng = {
+              "Up to the chest, if you want it exact! A whole magazine went into it, and it still looked at me.",
+              "Forget the belt, it was up to my chest. I emptied the mag, and it just stood there staring.",
+              "Chest high, that's the truth. I put the whole magazine in it, and the bastard kept looking at me.",
+          } },
+        {
+            {   -- he can go and see
+                who = "sceptic", to = "hunter", after = {"3m", "20m"}, when = { sceptic = { within = { hunter = "8h" }, courage = -10 } },
+                rus = {
+                    "Никому не давай трогать. Я иду с рулеткой, у меня для таких случаев блокнот есть.",
+                    "Стой у него и не подпускай никого. Сейчас приду, рулетку и блокнот возьму, всё запишем.",
+                    "Не трогай его до моего прихода. Я с меркой, у меня на такой случай блокнот заведён.",
+                },
+                eng = {
+                    "Don't let anyone touch it. I'm coming with a tape measure, I keep a notebook for cases like this.",
+                    "Stand by it and let nobody near. I'll come now, bring the tape and the notebook, we'll write it all down.",
+                    "Nobody touches it till I get there. I've got a measure, and a notebook kept for this sort of thing.",
+                },
+                does = { {"visit", "sceptic", "hunter"} },
+                lines = {
+                    { to = "sceptic", after = {"4m", "20m"},
+                      rus = {
+                          "Поздно, другие такие же утащили всё подчистую. Но табак захвати, раз уж идёшь.",
+                          "Да уволокли уже, ничего не осталось. Только табак принеси, если сейчас придёшь.",
+                          "Опоздал, растащили его всего. Но табак бери, раз собрался, посидим.",
+                      },
+                      eng = {
+                          "Too late, its kind dragged it off, all of it. But bring tobacco, since you're coming.",
+                          "It's gone, they hauled off what was left. Just bring tobacco if you're coming now.",
+                          "You're late, they've taken it all. Bring tobacco anyway, since you're already set on coming.",
+                      } },
+                },
+            },
+            {   -- it is far, or he is lazy
+                who = "sceptic", to = "hunter", after = {"3m", "20m"},
+                rus = {
+                    "С большим уважением, но тогда оно и в дверь избы вряд ли бы прошло.",
+                    "Тогда оно, при всём моём уважении, и в дверь избы не прошло бы.",
+                    "Тогда такое и в дверной проём избы не вошло бы. Примите моё почтение.",
+                },
+                eng = {
+                    "With great respect, then it would hardly have gone through the door of a hut either.",
+                    "Then, with all due respect, it wouldn't have gone through a hut door either.",
+                    "In that case it wouldn't fit through a doorway of a hut. My respects.",
+                },
+                lines = {
+                    { to = "sceptic", after = {"1m", "5m"},
+                      rus = {
+                          "Точно, не пролезло бы, даже боком! Вот хоть кто-то понял. А их, кстати, двое было.",
+                          "Вот именно, и боком не влезло бы. Ну наконец-то понимающий человек. Их два было, кстати.",
+                          "Именно, даже боком бы не прошло! Спасибо, хоть один разбирается. Их двое было, кстати.",
+                      },
+                      eng = {
+                          "Exactly, wouldn't fit, not even sideways! Finally someone understands. And there were two of them, by the way.",
+                          "Right, not even sideways. Good to find someone who gets it. There were two, actually.",
+                          "Just so, it wouldn't pass even sideways! At last someone here understands. There were two of them, by the way.",
+                      },
+                      stirs = { {"hunt", chance = 15, most = 2, reach = "6h"} } },
+                    { who = "sceptic", to = "hunter", after = {"2m", "10m"},
+                      rus = {
+                          "Записал: один, по колено.",
+                          "Понятно. Один, по колено.",
+                          "Всё, записал. Один, по колено.",
+                      },
+                      eng = {
+                          "Noted: one, up to the knee.",
+                          "I see. One, up to the knee.",
+                          "All right, written down. One, up to the knee.",
+                      },
+                      does = { {"tie", "hunter", "sceptic", -5} } },
+                },
+            },
+        },
+    },
+}

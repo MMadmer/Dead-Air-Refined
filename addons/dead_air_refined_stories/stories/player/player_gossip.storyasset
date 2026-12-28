@@ -1,0 +1,110 @@
+-- Somebody at a camp retells the player three things that are said of him, one of them his own invention.
+return {
+    story = 1,
+    to_player = true,
+    loud = 35,
+    cast = {
+        teller = { knows_player = 8, place = {"camp", "base"} },
+        other = { with = "teller", company = {-100, 40}, later = true },
+    },
+    lines = {
+        {
+            rus = {
+                "$player, а ты знаешь, что тут о тебе болтают? Будто ты богатый, спишь на деньгах. Это ж надо, а?",
+                "Слушай, $player, тут про тебя уже легенды ходят. Первое, говорят, ты деньгами набит и на них спокойно спишь.",
+                "Ты вообще в курсе, что о тебе судачат? Мол, богатый, как хрен знает кто, аж на деньгах спишь.",
+            },
+            eng = {
+                "$player, do you know what they're saying about you here? That you're rich and sleep on your money. Can you believe it?",
+                "Listen, $player, there are legends about you going round. First, they say you're stuffed with cash and sleep on it.",
+                "Do you even know what they're saying about you? That you're rich as hell and sleep right on your money.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Слушай, $player, тобой тут реально интересуются. Говорят, у тебя нычка размером с подвал.",
+                        "Братан, про тебя тут треплются. Первая тема: схрон у тебя с печкой и с кроватью, целая хата.",
+                    },
+                    eng = {
+                        "Listen, $player, people are really interested in you. They say your stash is the size of a cellar.",
+                        "Buddy, folks are talking about you. First story: your stash has a stove and a bed in it, a whole house.",
+                    } },
+                { as = { faction = {"army"} },
+                    rus = "Слышь, у курилки про тебя базар был. Мол, ты майор под прикрытием, только без погон.",
+                    eng = "Hey, in the smoking corner they were on about you. Saying you're a major undercover, just without the stripes." },
+                { as = { faction = {"dolg"} },
+                    rus = "У нас слухи не приветствуются, но говорят, будто у тебя два паспорта. Я только передаю, что слышал.",
+                    eng = "We don't encourage rumours here, but they say you've got two passports. I'm only passing on what I heard." },
+                { as = { faction = {"freedom"} },
+                    rus = "Ты тут легенда вообще, чувак. Первая тема: ты никогда не спишь. Совсем.",
+                    eng = "You're a legend here, dude. First one: you never sleep. At all." },
+                { as = { faction = {"ecolog"} },
+                    rus = "Я, признаться, коллекционирую здешние слухи. Первый гласит, что вы до Зоны были зубным врачом.",
+                    eng = "I confess I collect local rumours. The first says that before the Zone you were a dentist." },
+                { as = { rank = "novice" },
+                    rus = "Я бы не поверил, но тут ведь всякое бывает. Говорят, ты как-то всю зиму в котельной переждал. Правда?",
+                    eng = "I wouldn't believe it, but all sorts happens here. They say you once sat out a whole winter in a boiler room. Is that true?" },
+            },
+        },
+        { after = {"2m", "7m"},
+          rus = {
+              "А ещё мужик с перевязанным ухом принёс: ты, мол, от жены и трёх детей из деревни сбежал.",
+              "Второе, от того дедка с замотанным ухом: сбежал ты от жены и трёх детей. Из деревни.",
+              "Тот мужик с перевязанным ухом говорит, что ты от жены и трёх детей сбежал. Из какой-то деревни.",
+          },
+          eng = {
+              "And the man with the bandaged ear brought another: you ran away from a wife and three kids in some village.",
+              "Second one, from that old bloke with his ear wrapped up: you ran from your wife and three children. From a village.",
+              "That bloke with the bandaged ear says you ran off from a wife and three kids. From some village.",
+          },
+          voices = {
+              { as = { faction = {"ecolog"} },
+                rus = "Второй слух от мужчины с перевязанным ухом: вы якобы сбежали из деревни от жены и троих детей. Детей он даже назвал по именам.",
+                eng = "The second comes from a man with a bandaged ear: supposedly you ran away from a village, from a wife and three children. He even named the children." },
+          } },
+        { after = {"1m", "5m"},
+          rus = {
+              "Третья история, что ты на кабане верхом до лагеря доехал, а уже тут его и завалил. Сам придумал, и мне за это добавку дали.",
+              "И третье: будто ты на кабана с ножом пошёл, а тот тебя на спине принёс сюда. Это я сам сочинил, за такой рассказ мне вторую порцию дали.",
+              "Ну и финал: будто ты кабана голыми руками остановил, а потом на нём домой поехал. Вру, это я придумал. Мне за это добавки налили.",
+          },
+          eng = {
+              "Third story: you rode a boar all the way to camp and only finished it off here. I made that up myself, and they gave me seconds for it.",
+              "And third: you went at a boar with a knife and it carried you back here on its back. I made it up, and got a second helping for the tale.",
+              "And the last one: you stopped a boar with your bare hands and then rode it home. I'm lying, I made that up. They gave me extra for it.",
+          },
+          voices = {
+              { as = { faction = {"ecolog"} },
+                  rus = "Третий: вы задушили кабана, и он же потом донёс вас до лагеря. Это, должен признаться, сочинил я сам. Мне за него дали добавку.",
+                  eng = "The third: you strangled a boar, and it then carried you to the camp. That one, I must confess, I made up myself. They gave me a second helping for it." },
+          } },
+        {
+            who = "other", after = {"4m", "20m"},
+            rus = {
+                "Не слушай его. Про тебя говорили минут пять, потом про капусту.",
+                "Врёт он. Поболтали о тебе чуток и перешли на капусту.",
+                "Не верь. О тебе там пять минут, потом весь вечер про капусту.",
+            },
+            eng = {
+                "Don't listen to him. They talked about you for five minutes, then about cabbage.",
+                "He's lying. They chatted about you a bit and moved on to cabbage.",
+                "Don't believe him. Five minutes about you, then cabbage all evening.",
+            },
+            voices = {
+                { as = { faction = {"ecolog"} },
+                    rus = "Не принимайте всерьёз. О вас говорили минут пять, затем перешли на капусту.",
+                    eng = "Don't take it seriously. They talked about you for five minutes or so, then moved on to cabbage." },
+                { as = { rank = "novice" },
+                    rus = {
+                        "А с кабаном-то правда? Что там было-то?",
+                        "Слушай, а с кабаном всё-таки правда? Я просто уточняю.",
+                    },
+                    eng = {
+                        "But was the thing with the boar true? What actually happened?",
+                        "Listen, was the thing with the boar true after all? I'm just asking.",
+                    } },
+            },
+            does = { {"tie", "other", "teller", -4} },
+        },
+    },
+}

@@ -1,0 +1,454 @@
+-- He sells everything because he is leaving; only the kettle is not for sale.
+return {
+    story = 1,
+    call = "sale",
+    loud = 50,
+    rest = "10d",
+    cast = {
+        seller = { days = 20 },
+        friend = { later = true, tie = { seller = 12 }, no = { with = "seller" } },
+    },
+    lines = {
+        {
+            rus = {
+                "Домой собрался, скоро ухожу. Продаю, что нашёл, всё разом за $money. Там и $thing есть. Я $place.",
+                "Мужики, забирайте моё добро, мне с ним через посты не пройти. $money за всё, в куче $thing. Сижу $place, скоро домой.",
+                "Кому хабар оптом? $thing и ещё по мелочи, прошу $money. Домой еду скоро. Нахожусь $place.",
+                "Скоро ухожу домой, всё лишнее продаю. $money за кучу, сверху $thing лежит. Я $place, подходите.",
+            },
+            eng = {
+                "I'm going home, leaving soon. Selling what I found, the whole lot for $money. There's $thing in there too. I'm $place.",
+                "Take my stuff, guys, I can't get it past the posts. $money for everything, $thing's in the pile. I'm $place, going home soon.",
+                "Who wants loot wholesale? $thing and some small stuff, I'm asking $money. Heading home soon. I'm $place.",
+                "I'm off home soon, selling what I don't need. $money for the pile, $thing's right on top. I'm $place, come over.",
+            },
+            does = { {"dream", "seller", "home"} },
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Завязываю я, пацаны. Дома, может, ждёт ещё кто. Хабар отдаю за $money, там и $thing. Я $place, скоро ухожу.",
+                        "Отхожу от дел, уважаемые. Всё, что нажил, $money, и $thing туда же. Мать проведать надо, если жива. Сижу $place.",
+                        "Слышьте, соскакиваю я скоро. Товар с собой не потащу, забирайте за $money. Есть $thing, остальное помельче. Я $place.",
+                    },
+                    eng = {
+                        "I'm quitting, boys. Maybe there's still someone waiting at home. The loot goes for $money, $thing's in there. I'm $place, leaving soon.",
+                        "I'm retiring, gentlemen. All I've made here goes for $money, $thing with it. I should look in on my mother, if she's alive. I'm $place.",
+                        "Listen, I'm getting out soon. Not hauling the goods with me, take them for $money. There's $thing, the rest is smaller. I'm $place.",
+                    } },
+                { as = { faction = {"army"} },
+                    rus = {
+                        "Контракт кончается, скоро домой. На выходе шмон, а у меня $thing и ещё кое-что. За $money отдам всё, я $place.",
+                        "Мужики, увольняюсь скоро, с этим меня не выпустят. $thing и мелочь, $money за всё. Нахожусь $place.",
+                        "Кому надо, берите оптом, $money. Там $thing, и чтоб у меня в тумбочке этого не было. Скоро домой, я $place.",
+                    },
+                    eng = {
+                        "My contract's up, going home soon. They search you on the way out, and I've got $thing and a few other bits. $money takes the lot, I'm $place.",
+                        "Lads, I'm getting discharged soon and they won't let me out with this. $thing and some small stuff, $money for everything. I'm $place.",
+                        "Anyone who wants it, take it wholesale, $money. There's $thing, and I need it out of my locker. Home soon, I'm $place.",
+                    } },
+                { as = { faction = {"dolg"} },
+                    rus = {
+                        "Рапорт я подал, ухожу скоро. Стыдно, но подал. $thing и ещё находки отдам за $money. Я $place.",
+                        "Сдаю дела и скоро уезжаю, обсуждать не хочу. Находки одной партией, $money. В партии $thing. Нахожусь $place.",
+                    },
+                    eng = {
+                        "I've handed in my request, I'm leaving soon. I'm ashamed of it, but I did. $thing and some other finds, all for $money. I'm $place.",
+                        "I'm handing over and leaving soon, I don't want to discuss it. Finds go as one lot, $money. $thing is in the lot. I'm $place.",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Закрываюсь, пипл, всё на продажу! $money за кучу, там $thing. Хотел пошутить, не шутится. Домой скоро, я $place.",
+                        "Распродажа, чуваки. $thing плюс мешок мелочи, $money. Ухожу я скоро, домой. Вот так как-то. Сижу $place.",
+                    },
+                    eng = {
+                        "Closing down, people, everything goes! $money for the pile, $thing's in there. Wanted to make a joke, can't think of one. Home soon, I'm $place.",
+                        "Clearance sale, dudes. $thing plus a bag of small stuff, $money. I'm leaving soon, going home. So, yeah. I'm $place.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                    rus = {
+                        "Коллеги, моя командировка скоро кончается. Имеется $thing и ряд образцов, документов на них нет. Уступлю за $money, я $place.",
+                        "Скоро возвращаюсь на Большую землю. Вывезти находки официально не могу, отдаю за $money. Среди них $thing. Нахожусь $place.",
+                    },
+                    eng = {
+                        "Colleagues, my assignment ends soon. I have $thing and a number of samples, there are no papers for them. I'd part with all of it for $money, I'm $place.",
+                        "I'm returning to the Big Land soon. I can't take my finds out officially, so they go for $money. $thing is among them. I'm $place.",
+                    } },
+                { as = { faction = {"killer"} },
+                    rus = {
+                        "Закрываю дела. Одна партия: $thing и остальное, $money, без торга. Я $place, скоро ухожу.",
+                        "Ухожу скоро, распродаю запас. $money за всё, делить не буду. $thing в комплекте. Нахожусь $place.",
+                    },
+                    eng = {
+                        "Winding up. One lot: $thing and the rest, $money, no bargaining. I'm $place, leaving soon.",
+                        "Leaving soon, selling my stock. $money for everything, I won't split it. $thing is included. I'm $place.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Не моё это, мужики, домой поеду. Продаю всё за $money, мне как раз на дорогу. Там $thing есть. Я $place.",
+                        "Купит кто-нибудь у меня всё сразу? Есть $thing, случайно нашёл. $money, столько за проезд берут. Я скоро домой, сижу $place.",
+                    },
+                    eng = {
+                        "This isn't for me, guys, I'm going home. Selling it all for $money, that's just my fare. There's $thing in there. I'm $place.",
+                        "Would anyone buy everything I've got? There's $thing, I found it by accident. $money, that's what they charge for the ride. Going home soon, I'm $place.",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                    rus = {
+                        "Засиделся я тут, пора домой. Сколько лет, говорить не буду. $thing и остальное отдам за $money, я $place.",
+                        "Распродаю хозяйство, скоро ухожу. Копил дольше, чем надо было. $money за всё, там $thing. Сижу $place.",
+                        "Всё, набегался. Берите разом за $money, $thing сверху лежит. Год собирался уйти, теперь уж скоро. Я $place.",
+                    },
+                    eng = {
+                        "I've been here too long, time to go home. I won't say how many years. $thing and the rest go for $money, I'm $place.",
+                        "Selling up, I'm leaving soon. Took me longer than it should have to gather this. $money for everything, $thing's in there. I'm $place.",
+                        "That's it, I've done my running. Take the lot for $money, $thing's on top. I've been leaving for a year, it's soon now. I'm $place.",
+                    } },
+            },
+        },
+        {
+            who = "friend", to = "seller", after = {"10m", "30m"},
+            rus = {
+                "А чайник тоже продаёшь? Или он не в счёт?",
+                "Чайник в эту кучу входит? Я просто не вижу, чтоб ты про него написал.",
+                "Прочитал. Всё перечислил, а чайник где? Или он отдельно идёт?",
+                "Так, а чайник почём? Я список два раза посмотрел.",
+            },
+            eng = {
+                "Are you selling the kettle too? Or doesn't that count?",
+                "Does the kettle go in that pile? I just don't see that you wrote anything about it.",
+                "I read it. You've listed everything, so where's the kettle? Or does that go separately?",
+                "Right, and how much for the kettle? I went through that list twice.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "А чайник ты, значит, тоже из семьи выносишь? Или он пока остаётся?",
+                        "Список я посмотрел, чайника не вижу. Ты его тоже на сторону решил, или как?",
+                    },
+                    eng = {
+                        "And the kettle, you're taking that out of the family too, are you? Or is it staying for now?",
+                        "I looked through the list, I don't see the kettle. You letting that go to strangers as well, or what?",
+                    } },
+                { as = { faction = {"army", "dolg"} },
+                    rus = {
+                        "В перечне чайник не указан. Либо внеси, либо напиши, что он не продаётся.",
+                        "Уточни по чайнику. Он в партии или за тобой числится? Мне надо знать.",
+                    },
+                    eng = {
+                        "The kettle isn't on the list. Either enter it or write that it's not for sale.",
+                        "Clarify the kettle. Is it part of the lot or still signed out to you? I need to know.",
+                    } },
+            },
+        },
+        {
+            {
+                to = "friend", after = {"5m", "20m"}, when = { friend = { dead = false } },
+                rus = {
+                    "Чайник не продаётся. Да кому он нужен, чёрный весь, и крышка чужая. А ты чего, читаешь, что ли?",
+                    "Куда его продавать, он мятый. И крышка от другого. Не, чайник у меня останется. Не думал, что ты в сети.",
+                    "О, и ты тут. Чайник не трогаю, его и даром не возьмут, чёрный, с вмятиной. Крышка вообще от другого.",
+                    "Про чайник речи не было. Он же страшный, помнишь, как мы к нему крышку подбирали? Я думал, ты не читаешь.",
+                },
+                eng = {
+                    "The kettle's not for sale. Who'd want it, it's all black and the lid's not even its own. You're reading this, then?",
+                    "Sell that thing? It's dented. And the lid's off another one. No, the kettle stays with me. Didn't think you were on.",
+                    "Oh, you're here too. I'm not touching the kettle, they wouldn't take it for free, black with a dent in it. And that lid's from a different pot.",
+                    "Nobody said anything about the kettle. It's an ugly thing, remember us hunting for a lid that fits? I thought you weren't reading.",
+                },
+            },
+            {
+                after = {"30m", "1h"},
+                rus = {
+                    "Добавляю: лампа, спальник, носки тёплые, две пары. Чайник не отдам, мне сегодня ещё чай пить.",
+                    "Ещё нашёл лампу и спальник, туда же идут. Носки шерстяные, почти новые. А чайник не просите, он мне вечером нужен.",
+                    "К куче идёт лампа, спальник без молнии и тёплые носки. Чайника там нет, он на огне стоит.",
+                },
+                eng = {
+                    "Adding to that: a lamp, a sleeping bag, warm socks, two pairs. Not the kettle, I still need my tea tonight.",
+                    "Found a lamp and a sleeping bag, they go in too. Wool socks, nearly new. And don't ask for the kettle, I need it tonight.",
+                    "Adding to the pile: a lamp, a sleeping bag with no zip, warm socks. The kettle's not in it, it's on the fire.",
+                },
+            },
+        },
+        {
+            {   -- he goes about it with money, because he knows no other way
+                who = "friend", to = "seller", after = {"5m", "30m"}, when = { friend = { greed = 20 } },
+                rus = {
+                    "Три сотни за чайник. Ладно, четыре. Ну чего ты, это же деньги.",
+                    "Даю за него триста. Мало? Четыреста даю. Ты подумай, тебе на дорогу пригодится.",
+                    "Слушай, продай мне его. Триста рублей. Четыреста, и без крышки. С крышкой то есть.",
+                },
+                eng = {
+                    "Three hundred for the kettle. All right, four. Come on, that's real money.",
+                    "I'll give you three hundred for it. Not enough? Four hundred, then. Think about it, you could use it on the road.",
+                    "Listen, sell it to me. Three hundred roubles. Four hundred, without the lid. With the lid, I mean.",
+                },
+                lines = {
+                    { to = "friend", after = {"5m", "30m"},
+                      rus = {
+                          "Ты мне деньги за чайник суёшь? Ты? Попросил бы по-человечески, я бы так отдал.",
+                          "Убери свои четыреста. Я с тобой из него сколько выпил, а ты торгуешься. Сказал бы просто, отдай.",
+                          "С других беру, с тебя не хотел. Я его тебе и так оставить думал. А теперь не знаю.",
+                      },
+                      eng = {
+                          "You're shoving money at me for the kettle? You? If you'd asked like a human being I'd have given it to you.",
+                          "Put your four hundred away. All the tea we've had out of it and you're haggling. You could've just said, give it here.",
+                          "I take money from the others, I didn't want yours. I was going to leave it to you as it is. Now I don't know.",
+                      },
+                      does = { {"tie", "seller", "friend", -6} } },
+                },
+            },
+            {   -- he goes himself
+                who = "friend", to = "seller", after = {"5m", "30m"}, when = { friend = { dead = false } },
+                rus = {
+                    "Не убирай его пока. Зайду, попьём ещё раз. Сахар у меня есть.",
+                    "Ты его далеко не прячь, я приду. Сахару возьму, заварка твоя.",
+                    "Погоди паковать. Дойду до тебя, посидим с ним ещё разок. Сахар несу, кусковой.",
+                },
+                eng = {
+                    "Don't put it away yet. I'll come round, we'll have one more out of it. I've got sugar.",
+                    "Don't pack it too deep, I'm coming over. I'll bring sugar, the tea's on you.",
+                    "Hold off on the packing. I'll walk over and we'll sit with it one more time. I'm bringing sugar, lumps.",
+                },
+                does = { {"visit", "friend", "seller"}, {"tie", "seller", "friend", 8} },
+                lines = {
+                    { to = "friend", after = {"5m", "30m"},
+                      rus = {
+                          "Ну заходи, воду поставлю. И чайник потом забирай, с ним всё равно через пост не пустят.",
+                          "Приходи, я пока тут. Чайник себе возьмёшь, на посту его только отберут.",
+                          "Давай, жду. Он теперь твой, если хочешь. На посту и ложку отберут, не то что чайник.",
+                      },
+                      eng = {
+                          "Come on over then, I'll put the water on. And take the kettle after, they'd never let it past the post anyway.",
+                          "Come by, I'm still here. You can have the kettle, they'd only take it off me at the post.",
+                          "Come on, I'm waiting. It's yours now, if you want it. At the post they'll take your spoon off you, never mind a kettle.",
+                      } },
+                },
+            },
+        },
+    },
+    coming = {
+        {   -- he buys it to do him a kindness
+            to = "seller", when = { helper = { tie = { seller = 20 } } },
+            rus = {
+                "Возьму всё, не продавай никому. Мне оно ни к чему, но тебе в дорогу надо. Ты насовсем решил?",
+                "Придержи для меня, несу деньги. Куда я это дену, потом придумаю. Ты точно уходишь?",
+                "Беру целиком, не торгуюсь. Хоть поешь по дороге нормально. А это окончательно у тебя?",
+            },
+            eng = {
+                "I'll take it all, don't sell to anyone else. I've no use for it, but you need something for the road. Is it for good?",
+                "Hold it for me, I'm bringing the money. I'll work out later where to put it. You're really leaving?",
+                "I'll take the whole lot, no haggling. At least you'll eat properly on the way. And this is final, is it?",
+            },
+        },
+        {
+            to = "seller",
+            rus = {
+                "Иду с деньгами. Ты торопишься, я вижу. Может, сотню скинешь?",
+                "Беру. Только давай чуть меньше, тебе ж это не тащить потом. Скоро буду.",
+                "Выхожу, деньги при мне. За скорость обычно скидку дают, ты как?",
+                "Куплю всё. На посту у тебя это даром заберут, так что уступи немного.",
+            },
+            eng = {
+                "Coming with the money. You're in a hurry, I can see. Maybe knock off a hundred?",
+                "I'll take it. Just make it a bit less, you won't have to carry it after all. Be there soon.",
+                "Heading out, cash in hand. People usually give something off for speed, how about you?",
+                "I'll buy it all. At the post they'd take it for nothing, so come down a little.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Заберу твоё хозяйство. И мягкой тебе дороги. Это я серьёзно, без подначки.",
+                        "Возьму товар, не вопрос. Дай бог тебе доехать, мил человек. Это я от души, хоть звучит, наверное, не так.",
+                    },
+                    eng = {
+                        "I'll take the stuff off your hands. And a soft road to you. I mean it, I'm not being funny.",
+                        "I'll take the goods, no problem. God grant you get there, friend. That's from the heart, though I guess it don't sound it.",
+                    } },
+                { as = { faction = {"army"} },
+                    rus = {
+                        "Лучше мне продай, чем нашим на посту. Те вообще не заплатят, я сам там стоял. Иду.",
+                        "Беру, деньги несу. На выходе у тебя всё равно выгребли бы и спасибо не сказали.",
+                    },
+                    eng = {
+                        "Better sell to me than to our boys at the post. They won't pay you a thing, I've stood there myself. Coming.",
+                        "I'll have it, I'm bringing cash. They'd clean you out at the exit anyway and not say thanks.",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Беру, мэн. И как мы тут без тебя? Хотя мы с тобой, кажется, не знакомы. Иду.",
+                        "Чувак, ты чего, уходишь? Жалко. Я тебя, правда, один раз видел, со спины. Несу деньги.",
+                    },
+                    eng = {
+                        "I'll take it, man. What are we gonna do here without you? Though I don't think we've met. Coming.",
+                        "Dude, what, you're leaving? That's a shame. I only saw you once, mind, from the back. Bringing the money.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Я как раз копил на такое, уже иду! Только не пойму, как это, взять и уехать?",
+                        "Беру, у меня хватает, я считал. А почему ты уходишь? Я сюда полгода добирался.",
+                    },
+                    eng = {
+                        "I was saving up for something like that, on my way! I just don't get it, how can you up and leave?",
+                        "I'll take it, I've got enough, I counted. But why are you leaving? It took me half a year to get here.",
+                    } },
+            },
+        },
+    },
+    met = {
+        {
+            when = { friend = { dead = false } },
+            rus = {
+                "Всё, продал. Рюкзак пустой, назад не тянет. Один чайник остался, его не продаю.",
+                "Расторговался я. Поднял сумку, а там ничего. Чайник только, и куда я с ним.",
+                "Продано, больше не спрашивайте. Хожу налегке, непривычно. И про чайник не спрашивайте, не отдам.",
+            },
+            eng = {
+                "That's it, sold. The pack's empty, doesn't pull at all. Only the kettle's left, and I'm not selling that.",
+                "All sold out. Picked up my bag and there's nothing in it. Just the kettle, and what do I do with that.",
+                "Sold, don't ask anymore. I'm walking around light, it feels odd. And don't ask about the kettle, I'm keeping it.",
+            },
+        },
+        {
+            rus = {
+                "Продал всё, сумка пустая. Чайник вот остался, а кому его оставить, не знаю.",
+                "Отдал, деньги взял. Нести теперь нечего. Чайник есть старый, чёрный, кому-нибудь нужен? Бесплатно.",
+                "Всё, пустой я, даже идти странно. Куда чайник девать, не придумал. Выкинуть рука не поднимается.",
+                "Ушло одним махом. Остался чайник с чужой крышкой. Думал, кому отдать, и что-то никого не вспомнил.",
+            },
+            eng = {
+                "Sold everything, the bag's empty. The kettle's left, and I don't know who to leave it to.",
+                "Handed it over, got the money. Nothing to carry now. I've got an old kettle, black, does anyone need it? It's free.",
+                "That's it, I'm empty, even walking feels strange. Haven't figured out what to do with the kettle. I can't make myself throw it out.",
+                "It all went in one go. There's a kettle left, with some other pot's lid. I tried to think who to give it to and nobody came to mind.",
+            },
+        },
+    },
+    late = {
+    rus = {
+        "Покупателя нет. Я вечно ждать не буду, мне идти. Ладно, посижу ещё. Кто-нибудь другой возьмёт?",
+        "Обещал прийти с деньгами и пропал. Ещё час, и собираюсь. Ну, два. Может, кому другому надо?",
+        "Где мой покупатель? Я уже и сумку завязал, и развязал. Есть ещё желающие, пока я тут?",
+    },
+    eng = {
+        "No buyer. I'm not gonna wait forever, I've got to go. Okay, I'll sit a bit longer. Will someone else have it?",
+        "He promised to come with the money and he's vanished. One more hour and I'm packing. Well, two. Does anyone else want it?",
+        "Where's my buyer? I've tied my bag up and untied it again. Anybody else, while I'm still here?",
+    } },
+    nobody = {
+        rus = {
+            "Не купил никто. Ну, значит, не в этот раз. Ботинки у меня тоже не для такой дороги. Пойду чайник поставлю.",
+            "Ладно, разбираю сумку обратно. Куда я в этих ботинках, там грязи по колено. Чайник закипает уже.",
+            "Раз не берут, останусь пока. Подошва вон отходит, с такой далеко не уйдёшь. Чайник поставил, сижу.",
+        },
+        eng = {
+            "Nobody bought it. Well, not this time, then. My boots aren't up to that kind of road either. I'll go put the kettle on.",
+            "All right, I'm unpacking again. Where would I get to in these boots, the mud's knee-deep. The kettle's coming to the boil.",
+            "If nobody wants it I'll stay for now. The sole's coming off my boot, you don't get far on that. Put the kettle on, sitting here.",
+        },
+        does = { {"dream", "seller", "kit"} },
+    },
+    stranger = {
+    rus = {
+        "$player всё забрал. Деньги я два раза пересчитал, сходится. Сижу вот.",
+        "Продал, $player купил, не торговался даже. Пересчитал два раза. Надо бы вставать и идти, а я сижу.",
+        "Купил $player, не обманул. Деньги в кармане, считал дважды. Завтра, наверное, пойду. Или послезавтра.",
+    },
+    eng = {
+        "$player took it all. I counted the money twice, it's right. So I'm sitting here.",
+        "Sold it, $player bought it, didn't even haggle. Counted it twice. I should get up and go, and I'm still sitting here.",
+        "$player bought it, fair and square. The money's in my pocket, counted it twice. I'll go tomorrow, I think. Or the day after.",
+    } },
+    dead = { who = "friend",
+    rus = {
+        "Домой собирался и помер. У кого его чайник сейчас? Чёрный, с чужой крышкой. Я за ним приду.",
+        "Нет его, не уехал. Кто вещи забрал? Мне только чайник, мятый такой, остальное оставьте себе. Скажите, куда прийти.",
+        "Умер он, до дома так и не добрался. Там чайник должен быть, чёрный. Никому не отдавайте, я сам заберу.",
+    },
+    eng = {
+        "He was all set to go home and he's dead. Who's got his kettle now? Black, wrong lid. I'll come for it.",
+        "He's dead, he never left. Who took his things? I only want the kettle, the dented one, keep the rest. Tell me where to come.",
+        "He died, never made it home. There should be a kettle there, a black one. Don't give it to anyone, I'll pick it up.",
+    } },
+    silence = { who = "friend",
+    rus = {
+        "Молчит. Уехал, значит, и не попрощался. Ну и катись.",
+        "Третий раз пишу ему, без толку. Мог бы хоть сказать, что выходит. Чайник-то взял, зараза?",
+        "Ушёл уже, видать. Ни здрасьте, ни до свидания, вот же человек. А я сахар купил.",
+    },
+    eng = {
+        "Not a word. So he's gone and didn't say goodbye. Well, good riddance.",
+        "Third time I've written to him, no use. He could've said he was setting out. Did he take the kettle, at least, the bastard?",
+        "Must have left already. No hello, no goodbye, that's him all over. And I'd bought sugar.",
+    } },
+    parts = {
+        hail = {
+        rus = {
+            "Вот, на одеяле всё, смотри. Руками можно. Нет, чайник не отсюда, чайник оставь.",
+            "Заходи, выбирать не надо, тут всё вместе идёт. Чайник поставь на место, он мой.",
+            "Здорово. Разложил вот, чтоб видно было. Чайник просто рядом стоит, он не продаётся.",
+        },
+        eng = {
+            "There, it's all on the blanket, have a look. You can touch. No, the kettle's not part of it, leave the kettle.",
+            "Come in, no need to choose, it all goes together. Put the kettle back, that's mine.",
+            "Hey. I've laid it out so you can see. The kettle just happens to be standing there, it's not for sale.",
+        },
+            bandit = {
+            rus = {
+                "Вещи хорошие, от хороших людей. Откуда, не спрашивай. Деньги принёс?",
+                "Смотри, мил человек, товар чистый. Почти. Давай деньги, и я тебе ничего не рассказывал.",
+            },
+            eng = {
+                "Good things, from good people. Don't ask where from. You bring the money?",
+                "Have a look, friend, the goods are clean. Nearly. Hand over the money, and I never told you anything.",
+            } },
+            army = {
+            rus = {
+                "Давай быстрее, пока никто не идёт. Вот, забирай. Ты меня не видел.",
+                "Тихо. Деньги сюда, это в мешок. Спросят, ты это сам нашёл, понял?",
+            },
+            eng = {
+                "Hurry up, before someone comes. Here, take it. You never saw me.",
+                "Quiet. Money here, that goes in the sack. If they ask, you found it yourself, got it?",
+            } },
+            dolg = {
+            rus = {
+                "Сверяем по списку. Номер один, номер два... Не торопись, тут семь пунктов.",
+                "Всё по описи, в том же порядке лежит. Проверь и распишись. Нет, правда, распишись.",
+            },
+            eng = {
+                "We check it by the list. Number one, number two... Don't rush, there are seven items.",
+                "It's all on the list, laid out in the same order. Check it and sign. No, really, sign it.",
+            } },
+            freedom = {
+            rus = {
+                "Добро пожаловать в музей, чувак. Сегодня последний день, экспонаты на вынос. Касса тут.",
+                "Проходи, музей закрывается. Вот это я нашёл первым, все ещё смеялись. Бери, бери.",
+            },
+            eng = {
+                "Welcome to the museum, man. Last day today, exhibits to go. The till's over here.",
+                "Come on in, the museum's closing. This one was my first find, everybody laughed. Go on, take it.",
+            } },
+            ecolog = {
+            rus = {
+                "Прежде чем заберёте, запомните: хранить в сухом месте, голыми руками не трогать. Повторите, пожалуйста.",
+                "Присядьте, я объясню, как это хранить. Минут десять. Без этого, извините, не продам.",
+            },
+            eng = {
+                "Before you take it, please remember: keep it in a dry place, never touch it with bare hands. Now repeat that, please.",
+                "Do sit down, I'll explain how to store this. Ten minutes or so. I'm sorry, but I won't sell it otherwise.",
+            } },
+        },
+    },
+    face = { rus = "$hail", eng = "$hail" },
+    thanks = {
+    rus = {
+        "Да верю я, верю, чего считать. Чаю будешь? Я теперь никуда не тороплюсь.",
+        "Ну вот и всё. Деньги потом посмотрю. Посидишь, чаю выпьешь или тебе бежать?",
+        "Спасибо, пусть лежат. Кружка есть у тебя? Вода как раз горячая, а мне спешить некуда.",
+    },
+    eng = {
+        "I believe you, I believe you, no need to count. Want some tea? I'm in no rush now.",
+        "Well, that's that. I'll look at the money later. Will you sit and have some tea, or do you have to run?",
+        "Thanks, I'll just put that away. Have you got a mug? The water's hot, and I've nowhere to rush to.",
+    } },
+}

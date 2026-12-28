@@ -200,8 +200,13 @@ public:
         for (const life::Story& story : game.rules().stories)
             for (size_t i = 0; i < story.remarks; ++i)
             {
-                const life::Words& words = game.rules().remarks[story.first_remark + i].words;
-                std::fill_n(m_story_of.begin() + words.first, words.count, &story);
+                const auto belong = [&](const life::Words& words) {
+                    std::fill_n(m_story_of.begin() + words.first, words.count, &story);
+                };
+                const life::Remark& remark = game.rules().remarks[story.first_remark + i];
+                belong(remark.words);
+                for (size_t voice = 0; voice < remark.voices; ++voice)
+                    belong(game.rules().voices[remark.first_voice + voice].words);
             }
         m_acts.assign(2, std::vector<u32>(game.rules().activities.size()));
         sample(game);

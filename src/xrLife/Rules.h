@@ -516,6 +516,13 @@ enum : u8
 // One line somebody writes. Of several with one number the first is taken whose terms hold. Of a story in which no line
 // has an effect, a stir, a call or knowledge to hand on nothing would come: that is a fault of its file, which is said
 // and left out.
+struct Voice // other words of a line, for whoever is of such a kind
+{
+    u16 first_term = 0;
+    u8 terms = 0;
+    Words words;
+};
+
 struct Remark
 {
     u8 step = 0;             // 1 and on, or of Turns
@@ -525,8 +532,9 @@ struct Remark
     Time least = minute, most = 10 * minute; // after the last one
     Time patience = 0;       // how long its terms are waited for; then the story is over. 0: it is passed over
     Words words;
-    u16 first_term = 0, first_effect = 0, first_stir = 0;
+    u16 first_term = 0, first_effect = 0, first_stir = 0, first_voice = 0;
     u8 terms = 0, effects = 0, stirs = 0;
+    u8 voices = 0;           // the first whose terms hold speaks; when none does, `words`
     bool tells = false;      // hands on the entry it is about: whoever reads it knows it from now on
     bool ends = false;       // the talk is over with it, a call too
 };
@@ -590,6 +598,8 @@ struct Limit
     // Of the air: between two matters of what goes on, between two stories nothing caused, how many long ones run at
     // once.
     Time air_pause = 3 * hour, air_story = 16 * hour;
+    bool air_enemies = false;      // the player reads what his enemies write to everybody
+    bool manners = false;          // everybody talks to the player in his own way, where a text has one
     u32 air_stories = 3, air_talks = 24;
     Time air_person = 10 * hour;  // of one who has written, unless he is asked or in need
     Time air_news = 14 * hour;    // how long an entry is worth a line
@@ -625,6 +635,7 @@ struct Rules
     xr_vector<Story> stories;
     xr_vector<xr_string> events;      // names by which the scripts of the game tell stories that something happened
     xr_vector<Remark> remarks;        // those of one story together, by their steps
+    xr_vector<Voice> voices;          // those of one remark together
     xr_vector<Term> terms;
     xr_vector<Effect> effects;
     xr_vector<Stir> stirs;

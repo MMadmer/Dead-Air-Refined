@@ -1798,7 +1798,10 @@ inline void judge(const Game& game, const Judge& judge, Outside& outside)
         if (i == none || then == none || s.companies[i].generation != said.generation ||
             s.companies[i].count != was.companies[then].count || s.companies[i].goal != go->goal)
             continue;
-        const Company& c = s.companies[i];
+        // Whoever lost his home in the same step had set out from it.
+        Company c = s.companies[i];
+        if (c.home == none)
+            c.home = was.companies[then].home;
         const xr_string outing = go->outing < game.rules().outings.size() ? game.rules().outings[go->outing].name : "";
         const xr_string faction = c.community != none8 ? game.rules().communities[c.community].name : "";
         note(outside.journeys, judge.journey(s, c, *go), faction + ", " + outing);

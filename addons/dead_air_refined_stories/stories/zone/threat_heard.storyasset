@@ -1,0 +1,193 @@
+-- A man warns a friend over the common net that somebody is after him, and gives away where the friend spends his nights.
+return {
+    story = 1,
+    on = "threat",
+    loud = 60,
+    rest = "2d",
+    cast = {
+        friend = { tie = { victim = 15 } },
+        victim = { no = { player = true } },
+        doer = { no = { player = true } },
+    },
+    lines = {
+        { to = "victim",
+          rus = {
+              "$victim.last, тут одна личность про тебя спрашивала. Ты бы сегодня не ложился, где всегда ложишься.",
+              "$victim.last, на старом месте тебе нынче спать вредно. Сквозняк, и один человек интересовался. Ты понял, да?",
+              "$victim.last, как спина? Сменил бы ты койку на пару ночей. Ходит тут кое-кто, расспрашивает.",
+          },
+          eng = {
+              "$victim.last, a certain person was asking about you. Just don't sleep where you always sleep tonight.",
+              "$victim.last, your old spot's bad for the health tonight. There's a draft, and a certain man was interested. Get me?",
+              "$victim.last, how's your back? Change your bunk for a night or two. Somebody's asking around, I won't write who.",
+          }, tells = true,
+          voices = {
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "$victim.last, тебя тут люди спрашивали, не наши. Ты переночуй сегодня на другой шконке.",
+                    "Слышь, $victim.last, к тебе гости, и не из наших. Ляг сегодня в другом месте. Я аккуратно пишу, никто не просечёт.",
+                },
+                eng = {
+                    "$victim.last, some people were asking for you, not ours. You sleep in another bunk tonight.",
+                    "Hey, $victim.last, you've got visitors, and not our lot. Sleep someplace else tonight. I'm being careful here, nobody'll get it.",
+                } },
+              { as = { faction = {"army"} },
+                rus = {
+                    "$victim.last, я Берёза. Лисица ищет Кирпича, Кирпичу сегодня на своей койке не спать. Кирпич это ты.",
+                    "$victim.last, помнишь учения? Сорок семь, койка, восемь. Короче, не ночуй сегодня у себя, про восемь забудь.",
+                },
+                eng = {
+                    "$victim.last, this is Birch. Fox is looking for Brick, Brick doesn't sleep in his own bunk tonight. You're Brick.",
+                    "$victim.last, remember the exercises? Forty-seven, bunk, eight. Look, don't sleep at your place tonight. Forget the eight.",
+                } },
+              { as = { faction = {"dolg"} },
+                rus = {
+                    "$victim.last, рекомендую на сутки сменить место отдыха. Причину по открытому каналу назвать не имею права.",
+                    "$victim.last, есть основания ночевать сегодня в другом месте. Какие, не спрашивай, канал открытый. Вопросы есть?",
+                },
+                eng = {
+                    "$victim.last, I recommend a change of sleeping quarters for a day. I can't name the reason on an open channel.",
+                    "$victim.last, there are grounds for you to sleep elsewhere tonight. Don't ask, the channel's open. Any questions?",
+                } },
+              { as = { faction = {"freedom"} },
+                rus = {
+                    "$victim.last, мэн, ха, тут такое дело. Ходит один чувак с одним вопросом. Поспи сегодня где-нибудь ещё, ха, просто так.",
+                    "$victim.last, ты у себя сегодня не ночуй, ага? Я ржу, но ты правда не ночуй. Один тип про тебя спрашивал.",
+                },
+                eng = {
+                    "$victim.last, man, ha, there's a dude going around with a question. Crash somewhere else tonight, ha, no reason.",
+                    "$victim.last, don't sleep at your place tonight, okay? I'm laughing, but seriously, don't. Some guy's asking about you.",
+                } },
+              { as = { rank = "novice" },
+                rus = {
+                    "$victim.last, это шёпотом. Не спи сегодня у себя, ладно? И сделай вид, что ты этого не читал.",
+                    "$victim.last, ты только не отвечай, а то заметят. Про тебя спрашивали. Можешь сегодня в другом месте лечь?",
+                },
+                eng = {
+                    "$victim.last, I'm whispering. Don't sleep at your place tonight, okay? And pretend you never read this.",
+                    "$victim.last, don't answer or they'll notice. Somebody was asking about you. Could you sleep somewhere else tonight?",
+                } },
+          } },
+        { who = "victim", to = "friend", after = {"5m", "35m"},
+          rus = {
+              "Если ты про дежурство, то помню я. В понедельник отстою, сказал же. Чего загадками-то?",
+              "Чего? Я спал. Это из-за дежурства, что я тебе должен? Ну отстою в понедельник, не начинай.",
+              "Ничего не понял. Дежурство моё в понедельник, я ж не отказываюсь. Ты там выпил, что ли?",
+          },
+          eng = {
+              "If it's about the night watch, I remember. Monday, I told you. What's with the riddles?",
+              "What? I was asleep. Is it that night watch I owe you? I'll stand it on Monday, don't start.",
+              "Didn't get a word of that. My watch is Monday, I'm not backing out. Have you been drinking?",
+          } },
+        { who = "friend", to = "victim", after = {"1m", "4m"},
+          rus = {
+              "Да какое дежурство! $doer.last тебя ищет, и не один он. В сарай свой с печкой не ходи, вот чего.",
+              "Ты дурак или как? $doer.last тебя ищет, с ним ещё люди. Уйди ты из этого сарая с печкой.",
+              "Тьфу на твоё дежурство. $doer.last про тебя спрашивал, и он не один. Сарай, где печка, забудь, понял?",
+          },
+          eng = {
+              "To hell with the watch! $doer.last is looking for you, and he's not alone. Stay out of that shed with the stove.",
+              "Are you stupid or what? $doer.last is after you, he's got people. Get out of that shed with the stove.",
+              "Damn your watch. $doer.last was asking about you, and he's not alone. Forget that shed with the stove, got it?",
+          } },
+        { who = "doer", to = "friend", after = {"2m", "9m"},
+          rus = {
+              "За сарай спасибо, добрый человек. А печка там как, дымит ещё?",
+              "Вот это помог, благодарю. Я этот сарай помню. Печку там починили или так и дымит?",
+              "Спасибо, а то я со вчерашнего хожу и спрашиваю. Сарай с печкой, значит. Она у него не дымит?",
+          },
+          eng = {
+              "Thank you for the shed, kind man. How's the stove in there, does it still smoke?",
+              "Now that was a help, much obliged. I remember that shed. Does the stove still smoke?",
+              "Thanks, I've been asking around since yesterday. The shed with the stove, then. It doesn't smoke on him, does it?",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "Благодарствую, мил человек. Я этот сарай два дня искал, ноги стёр. За мной не пропадёт.",
+                    "Вот уважил, от души. Два дня по кустам лазим, а он с печкой живёт. Ты курящий? С меня пачка.",
+                    "Спасибо за сарайчик, земляк. Два дня людей спрашивали, все молчат, один ты сказал.",
+                },
+                eng = {
+                    "Much obliged, good man. Two days I've been looking for that shed, wore my feet out. I won't forget it.",
+                    "That's real kind of you. Two days we crawled through bushes, and he's got a stove. You smoke? I owe you a pack.",
+                    "Thanks for the little shed, friend. Two days we asked, and they all kept quiet, you're the only one who said.",
+                } },
+              { as = { faction = {"army", "dolg"} },
+                rus = {
+                    "Принято, за содействие благодарю. Уточните, дверь у сарая с какой стороны?",
+                    "Информацию принял, спасибо. А вход там один? И дверь куда смотрит?",
+                },
+                eng = {
+                    "Acknowledged, thank you for your assistance. Which side of the shed is the door on?",
+                    "Information received, thanks. Is there only the one way in? Which way does the door face?",
+                } },
+              { as = { faction = {"killer"} },
+                rus = {
+                    "Спасибо, день мне сэкономил.",
+                    "Принял. Сарай с печкой, благодарю. Это минус день работы.",
+                },
+                eng = {
+                    "Thanks, you've saved me a day.",
+                    "Received. Shed with a stove, thank you. That's one day less on the job.",
+                } },
+          } },
+        {
+            {   -- he has the courage to lie to him
+                who = "friend", to = "doer", after = {"1m", "5m"}, when = { friend = { courage = 5 } },
+                rus = {
+                    "Да он там с осени не живёт! Крыша рухнула, балка прямо на койку. Шифер я сам растаскивал, листов двадцать.",
+                    "Какой сарай, я перепутал. Там с осени крыши нет, три стропила торчат. Рубероид на берёзе до сих пор висит.",
+                    "Не, там давно никого. Крыша осенью села, сначала левый угол, потом труба. И дверь повело.",
+                },
+                eng = {
+                    "He hasn't lived there since autumn! The roof came down, a beam right on the bunk. I cleared twenty slates myself.",
+                    "What shed, I mixed it up. No roof there since autumn, just three rafters. The tar paper's still hanging on a birch.",
+                    "No, nobody's been there for ages. The roof sank in autumn, first the left corner, then the chimney. The door's warped, too.",
+                },
+                does = { {"tie", "doer", "friend", -18}, {"tie", "victim", "friend", 6} },
+                lines = {
+                    { who = "victim", to = "friend", after = {"15m", "1h"},
+                      rus = {
+                          "Всё, ушёл я. В одном тапке, второй в канаве. Увидимся, про хитрость твою поговорим.",
+                          "Фух, отбежал, вроде никого. Тапок потерял. Ты не спи, разговор есть про намёки твои.",
+                          "Бегу, дыхалки нет. На одной ноге тапок, другая босая. Ну погоди у меня, шпион хренов.",
+                      },
+                      eng = {
+                          "That's it, I'm out. One slipper on, the other's in a ditch. We'll meet and talk about how clever you are.",
+                          "Phew, got clear, nobody behind me, I think. Lost a slipper. Don't go to sleep, we need to talk about those hints of yours.",
+                          "Running, can't breathe. One slipper on, the other foot's bare. Just you wait, you lousy spy.",
+                      },
+                      does = { {"visit", "victim", "friend"} } },
+                },
+            },
+            {   -- he has not
+                who = "friend", to = "victim", after = {"3m", "12m"},
+                rus = {
+                    "Это не я писал, если что. Я на пару дней выключусь, а ты иди оттуда. Сейчас прямо иди.",
+                    "У меня батарея садится, меня не будет. Про сарай это кто-то другой напечатал. Ты ещё там? Уходи.",
+                    "Меня тут не было, понял? КПК я терял, кто угодно мог. Давай собирайся, чего сидишь.",
+                },
+                eng = {
+                    "That wasn't me writing, just so you know. I'm switching off for a couple of days, and you get out of there. Go now.",
+                    "My battery's dying, I won't be around. That about the shed, someone else typed it. Are you still there? Go.",
+                    "I wasn't here, got it? I lost my PDA, it could've been anybody. Pack up, what are you sitting there for.",
+                },
+                does = { {"tie", "victim", "friend", -20}, {"pursue", "doer", "victim"} },
+                lines = {
+                    { who = "victim", to = "friend", after = {"10m", "50m"},
+                      rus = {
+                          "Ушёл. Сука ты. Одеяло там осталось и муки полмешка.",
+                          "Спасибо, друг, мля. Иду вот по кустам, а мука в сарае, и одеяло. Муку-то за что?",
+                          "Успел, через окно. Чтоб у тебя язык отсох. Одеяло хрен с ним, а мука была хорошая.",
+                      },
+                      eng = {
+                          "I'm out. You bastard. My blanket's still in there, and half a sack of flour.",
+                          "Thanks a lot, friend, damn you. I'm in the bushes, and the flour's in the shed, and the blanket. Why the flour, too?",
+                          "Made it, through the window. May your tongue dry up. Never mind the blanket, but that was good flour.",
+                      } },
+                },
+            },
+        },
+    },
+}

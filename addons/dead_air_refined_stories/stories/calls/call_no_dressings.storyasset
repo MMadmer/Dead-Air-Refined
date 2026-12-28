@@ -1,0 +1,459 @@
+-- He is out of dressings, "for the stock"; it takes a while until he says that a man lies bleeding beside him.
+return {
+    story = 1,
+    call = "goods",
+    good = "dressings",
+    loud = 50,
+    rest = "3d",
+    reach = "10h",
+    cast = {
+        asker = { no = { wounded = true } },
+        hurt = { later = true, wounded = true, with = "asker" },
+    },
+    lines = {
+        {
+            rus = {
+                "Мужики, бинты кончились. Надо три-четыре в запас, лучше сегодня. Я $place.",
+                "Нужны перевязки, штуки три или четыре. Не срочно, но хорошо бы сегодня. Нахожусь $place.",
+                "Кто может продать бинты? Три-четыре штуки, желательно сегодня. Сижу $place.",
+                "Кончились перевязки. Надо бы три-четыре про запас, сегодня бы. Я $place.",
+            },
+            eng = {
+                "Guys, I'm out of bandages. Need three or four for stock, today if possible. I'm $place.",
+                "Need dressings, three or four. Not urgent, but today would be good. I'm $place.",
+                "Anyone selling bandages? Three or four, preferably today. Sitting $place.",
+                "Out of dressings. Need three or four for reserve, today would be good. I'm $place.",
+            },
+            voices = {
+                { as = { calling = {"medic"} },
+                    rus = {
+                        "У меня на полке пусто. Кто брал бинты, верните сегодня, надо три-четыре. Я $place.",
+                        "Перевязки закончились. Если кто брал без спроса, верните сегодня хотя бы три штуки. Нахожусь $place.",
+                        "Склад пуст, бинтов нет. Кто брал, занесите сегодня, четыре штуки нужны. Сижу $place.",
+                    },
+                    eng = {
+                        "My shelf is empty. Whoever took bandages, bring them back today, I need three or four. I'm $place.",
+                        "Dressings are gone. If anyone took some without asking, bring back at least three today. I'm $place.",
+                        "Store's empty, no bandages. Whoever took them, bring four today. Sitting $place.",
+                    } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Нужны тряпки на бинты, три-четыре штуки. Для кого, не ваше дело, вопросов не задавать. Сегодня надо. Я $place.",
+                        "Есть у кого перевязки? Три-четыре. Не для меня, и не спрашивайте. Желательно сегодня. Нахожусь $place.",
+                        "Надо бинтов, три-четыре, сегодня. Кому, не скажу. Без вопросов. Сижу $place.",
+                    },
+                    eng = {
+                        "Need rags for bandages, three or four. Who for, none of your business, no questions. Today. I'm $place.",
+                        "Anyone got dressings? Three or four. Not for me, don't ask. Today, preferably. I'm $place.",
+                        "Need bandages, three or four, today. Who for, won't say. No questions. Sitting $place.",
+                    } },
+                { as = { faction = {"army"} },
+                    rus = {
+                        "К аптечкам проверка, а бинтов не хватает. Нужно три-четыре, сегодня. Я $place.",
+                        "С инспекцией нагрянули, в аптечках пусто. Дай бог три-четыре перевязки сегодня. Нахожусь $place.",
+                        "Проверка на носу, а бинтов кот наплакал. Надо три-четыре, сегодня кровь из носу. Сижу $place.",
+                    },
+                    eng = {
+                        "First-aid kits are due for inspection, but bandages are short. Need three or four, today. I'm $place.",
+                        "Inspection's here, kits are empty. God willing, three or four dressings today. I'm $place.",
+                        "Inspection's coming, and there are hardly any bandages. Need three or four, today for sure. Sitting $place.",
+                    } },
+                { as = { faction = {"dolg"} },
+                    rus = {
+                        "Требуется пополнить запас перевязок. Три-четыре штуки, крайний срок сегодня. Я $place.",
+                        "Прошу помочь с бинтами, три-четыре в запас. Сегодня желательно. Нахожусь $place.",
+                    },
+                    eng = {
+                        "Need to replenish dressing supplies. Three or four, deadline today. I'm $place.",
+                        "Request assistance with bandages, three or four for stock. Today preferred. I'm $place.",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Бинты нужны, три-четыре. Сегодня. Без шуток. Я $place.",
+                        "Есть перевязки? Три-четыре штуки, сегодня. Всё, больше сказать нечего. Нахожусь $place.",
+                    },
+                    eng = {
+                        "Need bandages, three or four. Today. No jokes. I'm $place.",
+                        "Anyone got dressings? Three or four, today. That's it, nothing more to say. I'm $place.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                    rus = {
+                        "Коллеги, лабораторный запас перевязочных средств иссяк. Прошу три-четыре штуки сегодня, буду очень обязан. Я $place.",
+                        "У нас вышли бинты. Не могли бы вы помочь с тремя-четырьмя бинтами сегодня? Нахожусь $place.",
+                    },
+                    eng = {
+                        "Colleagues, the laboratory supply of dressings has run out. I ask for three or four today, much obliged. I'm $place.",
+                        "We've run out of bandages. Could you help with three or four bandages today? I'm $place.",
+                    } },
+                { as = { faction = {"killer"} },
+                    rus = {
+                        "Нужны бинты, три штуки. Сегодня. Для чего, не ваше дело. Я $place.",
+                        "Три перевязки, сегодня. Назначение обсуждать не будем. Нахожусь $place.",
+                    },
+                    eng = {
+                        "Need bandages, three. Today. What for, none of your business. I'm $place.",
+                        "Three dressings, today. We won't discuss the purpose. I'm $place.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Мужики, срочно бинты, три-четыре, сегодня! Зачем? Да так, надо. Я $place.",
+                        "Народ, выручайте, перевязки нужны, штуки три-четыре, прямо сегодня. Просто надо, всё. Нахожусь $place.",
+                        "Кто даст бинтов, три-четыре штуки, сегодня? Не спрашивайте зачем. Сижу $place.",
+                    },
+                    eng = {
+                        "Guys, need bandages fast, three or four, today! Why? Just need them. I'm $place.",
+                        "People, help me out, need dressings, three or four, today. Just need them, that's all. I'm $place.",
+                        "Who'll give me bandages, three or four, today? Don't ask why. Sitting $place.",
+                    } },
+            },
+        },
+        {
+            {   -- the man himself gives it away
+                who = "hurt", to = "asker", after = {"5m", "20m"},
+                rus = {
+                    "Я читаю, лежу рядом. Про запас, да? Ты пиши как есть, я не сахарный.",
+                    "Слышу, про запас. Пиши правду, я не рассыплюсь.",
+                    "Для склада, значит. Брось, напиши, что тут лежит раненый, я не из сахара.",
+                    "Я всё вижу, про запас пишешь. Давай как есть, нечего меня жалеть, я не стеклянный.",
+                },
+                eng = {
+                    "I'm reading, lying right here. For stock, is it? Write it as it is, I'm not made of sugar.",
+                    "I hear you, for stock. Write the truth, I won't fall apart.",
+                    "For the store, then. Come on, write that there's a wounded man here, I'm not made of sugar.",
+                    "I see it all, writing for stock. Tell it straight, don't pity me, I'm not glass.",
+                },
+                voices = {
+                    { as = { faction = {"bandit"} },
+                        rus = {
+                            "Значит, я и есть твой запас. А полка пусть сама себе бинты ищет, да?",
+                            "Выходит, запас это я. А склад пока постоит без перевязок, ничего.",
+                        },
+                        eng = {
+                            "So I'm your stock, then. And the shelf can go find its own bandages, right?",
+                            "So the stock is me. The store can stand without dressings for a bit, no problem.",
+                        } },
+                    { as = { faction = {"army", "dolg"} },
+                        rus = {
+                            "Не пугай людей. Возьми бинт поменьше и напиши толком.",
+                            "Хватит народ стращать. Скажи нормально да перевязку поуже возьми.",
+                        },
+                        eng = {
+                            "Don't scare people. Take a smaller bandage and write properly.",
+                            "Stop frightening everyone. Say it plainly and take a narrower dressing.",
+                        } },
+                    { as = { rank = "novice" },
+                        rus = {
+                            "Это ты про меня, что ли? Насколько всё плохо?",
+                            "Погоди, ты это про меня пишешь? Так плохо, да?",
+                        },
+                        eng = {
+                            "Is that about me? How bad is it?",
+                            "Wait, are you writing about me? It's that bad, huh?",
+                        } },
+                },
+            },
+            {
+                after = {"30m", "1h"},
+                rus = {
+                    "Ладно, три хватит. Два тоже хватит. Сам отдам патронами, только принесите. Зачем, неважно.",
+                    "Сойдёт и три, и два. Патронов дам сверху. Только не тяните, ладно?",
+                    "Пусть будет три, хотя бы два. Накину патронов. Не спрашивайте, для чего.",
+                },
+                eng = {
+                    "Fine, three will do. Two will do too. I'll pay in rounds, just bring them. Why, doesn't matter.",
+                    "Three or two is fine. I'll throw in rounds. Just don't drag it out, all right?",
+                    "Make it three, or two at least. I'll add rounds. Don't ask what for.",
+                },
+            },
+        },
+        {
+            {
+                to = "hurt", after = {"5m", "20m"}, when = { hurt = { dead = false } },
+                rus = {
+                    "Лежи, не дёргайся, КПК убери. Да, здесь раненый, плечо, последний бинт час назад ушёл. Несите.",
+                    "Я тебе сказал, лежи и не махай. Народ, здесь раненый, плечо. Последняя перевязка час как израсходована, несите ещё.",
+                    "Убери руки, лежи. Пишу как есть: у меня рядом человек, плечо, бинты кончились час назад, нужны три-четыре.",
+                    "Не вставай и КПК оставь. Всем: раненый рядом, в плечо, перевязок нет уже час, принесите кто может.",
+                },
+                eng = {
+                    "Lie still, don't jerk around, put the PDA away. Yes, there's a wounded man here, shoulder, last bandage went an hour ago. Bring them.",
+                    "I told you, lie still and stop waving. Everyone, wounded man here, shoulder. Last dressing used an hour ago, bring more.",
+                    "Hands off, lie still. Writing it straight: I've got a man beside me, shoulder, bandages ran out an hour ago, need three or four.",
+                    "Don't get up and leave the PDA. Everyone: wounded man here, shoulder, no dressings for an hour, bring what you can.",
+                },
+                does = { {"tie", "hurt", "asker", 10} },
+            },
+            {
+                after = {"30m", "1h"},
+                rus = {
+                    "Ладно, сознаюсь: рядом чужой мужик, подобран на дороге, плечо. Час назад последний бинт на него ушёл. Молчал, потому что тут хватает любителей заглянуть в чужой рюкзак.",
+                    "Хорошо. Тут лежит незнакомый, с дороги подобрал, рана в плечо. Перевязок нет час как. А не писал, потому что знаю, какие тут добрые люди.",
+                    "Сдаюсь. Рядом человек, имени не знаю, подобран на дороге, в плечо. Последний бинт час назад. Почему молчал? Да потому что тут некоторые только сумку и видят.",
+                    "Да, лежит тут один, чужой, с дороги. Плечо, бинт последний час назад. Не говорил, потому что есть тут умельцы чужим горем поживиться.",
+                },
+                eng = {
+                    "Fine, I confess: there's a stranger beside me, picked up on the road, shoulder. Last bandage went on him an hour ago. Kept quiet because there are plenty here who like to look in other people's packs.",
+                    "All right. A stranger's lying here, picked up on the road, wound in the shoulder. No dressings for an hour. Didn't write because I know how kind people are here.",
+                    "I give up. There's a man here, don't know his name, picked up on the road, shoulder. Last bandage an hour ago. Why quiet? Because some here only see the bag.",
+                    "Yes, there's a man here, a stranger, from the road. Shoulder, last bandage an hour ago. Didn't say because there are people here who live off someone else's trouble.",
+                },
+            },
+        },
+    },
+    coming = {
+        {   -- he knows who lies there
+            to = "hurt", when = { helper = { tie = { hurt = 15 } } },
+            rus = {
+                "Я уже бегу. И не вздумай помирать, ты мне ещё должок за ту тушёнку не вернул.",
+                "Слышу, слышу. Лежи, я скоро. Долг за патроны помнишь? Вот и живи.",
+                "Иду, не дёргайся. Ты мне ещё полпачки сигарет должен, так что держись.",
+            },
+            eng = {
+                "I'm already running. And don't you dare die, you still owe me for that stew.",
+                "I hear you. Lie still, I'll be there. Remember the debt for the rounds? So stay alive.",
+                "Coming, don't move. You still owe me half a pack of cigarettes, so hold on.",
+            },
+            does = { {"tie", "hurt", "helper", 12} },
+        },
+        {   -- he has read all of it
+            to = "asker", when = { hurt = { dead = false } },
+            rus = {
+                "Иду, у меня $thing. Плечо пока прижми и не отпускай. Раньше надо было писать, а не про запас.",
+                "Уже несу, $thing есть. Держи плечо, не шевелись. Сказал бы сразу, что человек лежит.",
+                "Скоро буду, $thing при мне. До моего прихода плечо прижимай. Молчал бы дальше, ага.",
+            },
+            eng = {
+                "On my way, I've got $thing. Press the shoulder and don't let go. Should've written sooner instead of saying stock.",
+                "Bringing it, got $thing. Hold the shoulder, don't move. Should've said someone was lying here.",
+                "Be there soon, I've got $thing. Keep pressing the shoulder till I come. Could've stayed quiet, huh.",
+            },
+        },
+        {
+            to = "asker",
+            rus = {
+                "Иду, у меня $thing. Про запас не спрашиваю, просто иду быстро.",
+                "Скоро буду, $thing со мной. Ничего не спрашиваю, шагаю.",
+                "Уже в пути, $thing есть. Зачем тебе, неважно, главное, быстро дойду.",
+                "У меня с собой $thing, выдвигаюсь. Вопросов не задаю.",
+            },
+            eng = {
+                "Coming, I've got $thing. Not asking about stock, just walking fast.",
+                "Be there soon, got $thing with me. Not asking anything, moving.",
+                "On the way, have $thing. What you need it for doesn't matter, I'll be quick.",
+                "Got $thing with me, heading out. No questions.",
+            },
+            voices = {
+                { as = { calling = {"medic"} },
+                    rus = {
+                        "Столько бинтов на ночь для полки никому не надо. Иду, а ты пока прижми сильнее.",
+                        "Три-четыре на склад срочно, не верю. Уже иду, держи рану крепче.",
+                    },
+                    eng = {
+                        "Nobody needs that many bandages for a shelf tonight. Coming, you press harder meanwhile.",
+                        "Three or four for stock in a hurry, I don't buy it. Already coming, hold the wound tight.",
+                    } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Принесу бинты. Кого ты там прячешь, мне без разницы.",
+                        "Ладно, будут тебе перевязки. Кто у тебя там, не моё дело.",
+                    },
+                    eng = {
+                        "I'll bring bandages. Who you're hiding there, I don't care.",
+                        "Fine, you'll have dressings. Who's with you, not my business.",
+                    } },
+                { as = { faction = {"army", "dolg"} },
+                    rus = {
+                        "Принесу из своей аптечки. Как-нибудь спишу, не твоя забота.",
+                        "Иду, бинты сниму со своего набора. Спишу потом, не переживай.",
+                    },
+                    eng = {
+                        "I'll bring some from my own kit. I'll write them off somehow, not your problem.",
+                        "On my way, I'll take bandages from my own kit. Write them off later, don't worry.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "У меня есть два своих бинта, целых. Принесу, отдам оба, лишь бы мне не понадобились.",
+                        "У меня два бинта, нераспечатанные. Отдам, только бы не понадобились.",
+                    },
+                    eng = {
+                        "I've got two bandages of my own, unopened. I'll bring them, give both, just hope I don't need them.",
+                        "I've got two bandages, still sealed. I'll give them, just hope I won't need them.",
+                    } },
+            },
+        },
+    },
+    met = {
+        {
+            who = "hurt", to = "asker", when = { hurt = { dead = false } },
+            rus = {
+                "Перевязал ты, конечно, на совесть. Дышать больно, зато кровь не идёт. Спасибо.",
+                "Ну и затянул! Как будто я тебе должен. Ладно, спасибо.",
+                "Туго, аж плечо немеет. Зато живой. Спасибо, что не бросил.",
+                "Слышь, полегче с узлами. Я не мешок. Всё равно спасибо.",
+            },
+            eng = {
+                "You bandaged me properly, all right. Hurts to breathe, but the blood's stopped. Thanks.",
+                "Tightened it, didn't you! As if I owe you. Fine, thanks.",
+                "So tight my shoulder's going numb. But I'm alive. Thanks for not leaving me.",
+                "Hey, easy with the knots. I'm not a sack. Thanks anyway.",
+            },
+            does = { {"bond", "hurt", "asker", "saviour"}, {"tie", "hurt", "asker", 15}, {"tie", "hurt", "helper", 10} },
+        },
+        {
+            to = "helper",
+            rus = {
+                "Спасибо. Все бинты на него ушли, теперь спит. А имени так и не сказал.",
+                "Он спит. Бинты все на него, ни одного не осталось. Как звать, до сих пор не сказал.",
+                "Уснул наконец. Перевязки все ушли на него, ни одной не осталось.",
+                "Тихо, спит. На него всё извёл, имени не спросил.",
+            },
+            eng = {
+                "Thanks. All the bandages went on him, now he's asleep. Still hasn't said his name.",
+                "He's asleep. All the bandages are on him, not one left. Still hasn't told me what he's called.",
+                "Finally asleep. All the dressings went on him, none left.",
+                "Quiet, he's sleeping. Used everything on him, didn't ask his name.",
+            },
+            does = { {"tie", "asker", "helper", 10} },
+        },
+    },
+    late = {
+    rus = {
+        "Никто не пришёл. Прошу второй раз: нужен хотя бы один бинт. Не для склада уже.",
+        "Второй раз пишу. Никого. Хоть одну перевязку, срочно.",
+        "Тишина. Ладно, без загадок: нужен хотя бы один бинт. Очень срочно.",
+    },
+    eng = {
+        "Nobody came. Asking a second time: need at least one bandage. Not for the store anymore.",
+        "Second time writing. Nobody. At least one dressing, urgently.",
+        "Silence. Fine, no more riddles: need at least one bandage. Very urgent.",
+    } },
+    nobody = {
+        {
+            when = { hurt = { dead = false } },
+            rus = {
+                "Никто не пришёл. Порвал свою рубаху, прокипятил, перевязал. До утра посижу с ним.",
+                "Пришлось рубаху на бинты пустить, кипятком обдал. Ничего, до утра просидим.",
+                "Так и не пришли. Разрезал рубаху, вскипятил тряпки. Буду сидеть рядом до утра.",
+            },
+            eng = {
+                "Nobody came. Tore up my shirt, boiled it, bandaged him. I'll sit with him till morning.",
+                "Had to use my shirt for bandages, scalded it with boiling water. Fine, we'll sit till morning.",
+                "Nobody came after all. Cut up my shirt, boiled the rags. I'll sit beside him till morning.",
+            },
+            does = { {"tie", "hurt", "asker", 12} },
+        },
+        {
+            rus = {
+                "Бинты уже не нужны. Не приходите. Больше ничего не скажу.",
+                "Отбой, перевязки не требуются. Кто собирался, не надо.",
+                "Всё, бинты не нужны. Не ходите сюда, и не спрашивайте.",
+            },
+            eng = {
+                "No bandages needed anymore. Don't come. I won't say more.",
+                "Stand down, no dressings required. Whoever was coming, don't.",
+                "That's it, no bandages needed. Don't come here, and don't ask.",
+            } },
+    },
+    stranger = {
+    rus = {
+        "$player принёс бинты. И на сумку лежащего рядом даже не посмотрел, хотя я ждал.",
+        "Меня выручил $player: принёс перевязки, чужую сумку не тронул. Вот это по-людски.",
+        "$player дал бинты и не полез к тому, кто лежит. Я, честно, уже ждал другого.",
+    },
+    eng = {
+        "$player brought bandages. Didn't even glance at the bag of the man lying here, and I was watching for it.",
+        "$player helped me out: brought dressings, didn't touch the other man's bag. Now that's decent.",
+        "$player gave me bandages and didn't go for the man lying here. Honestly, I expected worse.",
+    } },
+    dead = {
+        { who = "asker", when = { hurt = { dead = true } },
+            rus = {
+                "Он умер. Что делать с его ботинками и КПК? Я не знаю, кому отдать.",
+                "Всё, его не стало. Ботинки и КПК остались. Куда их теперь?",
+            },
+            eng = {
+                "He's dead. What do I do with his boots and PDA? I don't know who to give them to.",
+                "That's it, he's gone. His boots and PDA are left. What do I do with them?",
+            } },
+        { who = "hurt", when = { asker = { dead = true } },
+            rus = {
+                "Тот, кто меня перевязал, умер. Надо же, я его пережил.",
+                "Его больше нет. Перевязал меня и умер. Как так-то?",
+            },
+            eng = {
+                "The man who bandaged me is dead. Would you believe it, I outlived him.",
+                "He's gone. Bandaged me and died. How's that work?",
+            } },
+    },
+    parts = {
+        hail = {
+        rus = {
+            "Стой. Сначала покажи бинты. Покажи, тогда пущу к нему.",
+            "Погоди, дай глянуть, что принёс. Ага, бинты. Проходи.",
+            "Не так быстро. Покажи перевязки, потом иди.",
+        },
+        eng = {
+            "Stop. Show me the bandages first. Show me, then I'll let you through to him.",
+            "Wait, let me see what you brought. Yeah, bandages. Go on in.",
+            "Not so fast. Show the dressings, then go.",
+        },
+            bandit = {
+            rus = {
+                "Руки на виду держи. Принёс? Тогда давай сюда.",
+                "Стой, руки покажи. Бинты принёс или как?",
+            },
+            eng = {
+                "Keep your hands where I can see them. Brought it? Then hand it over.",
+                "Stop, show your hands. You brought bandages or what?",
+            } },
+            army = {
+            rus = {
+                "Бумаг не надо, вопросов не задаю. Он там лежит. Давай бинты.",
+                "Документы не спрашиваю. Иди сюда, он лежит здесь.",
+            },
+            eng = {
+                "No papers, no questions. He's lying over there. Give me the bandages.",
+                "Not asking for documents. Come here, he's lying here.",
+            } },
+            dolg = {
+            rus = {
+                "Мне сказано никого не пускать. Ладно, проходи, только быстро.",
+                "Посторонних не велено, но ты с бинтами. Заходи.",
+            },
+            eng = {
+                "I was told to let nobody in. Fine, go through, just be quick.",
+                "No outsiders allowed, but you've got bandages. Come in.",
+            } },
+            freedom = {
+            rus = {
+                "Тихо. Он только заснул. Давай сюда, что принёс.",
+                "Не шуми, он уснул. Бинты? Давай скорее.",
+            },
+            eng = {
+                "Quiet. He just fell asleep. Hand over what you brought.",
+                "Don't make noise, he's asleep. Bandages? Give them here, quick.",
+            } },
+            ecolog = {
+            rus = {
+                "Извините, не могу пожать руку. Видите, руки в крови. Вы с перевязками?",
+                "Прошу прощения, руки у меня не для рукопожатия. Вы принесли бинты?",
+            },
+            eng = {
+                "Forgive me, I can't shake hands. You see, my hands are bloody. You have dressings?",
+                "My apologies, my hands aren't for shaking. Have you brought bandages?",
+            } },
+        },
+    },
+    face = { rus = "$hail", eng = "$hail" },
+    thanks = {
+    rus = {
+        "Давай сюда. Уже зубами пакет рву, подержи край.",
+        "Спасибо. Подержи конец, а то у меня руки в крови, не развяжу.",
+        "Есть, держи край, я зубами разорву. Сейчас перевяжем.",
+    },
+    eng = {
+        "Give it here. I'm already tearing the packet with my teeth, hold the edge.",
+        "Thanks. Hold the end, my hands are bloody and I can't untie it.",
+        "Got it, hold the edge, I'll rip it with my teeth. We'll bandage him now.",
+    } },
+}

@@ -1,4 +1,4 @@
--- After a fight one of the others is still breathing. Said to his own people alone.
+-- After a fight one of the others is still breathing. Said to his own people alone, and one of them cannot listen to it.
 return {
     story = 1,
     edit = "news_finishes",
@@ -10,7 +10,67 @@ return {
 
     cast = {
         killer = {},
-        doubter = { later = true, fellow = "killer", loyalty = 25 },
+        doubter = { later = true, fellow = "killer", with = "killer", loyalty = 25 },
+    },
+
+    parts = {
+        in_person = {
+            rus = {
+                "Это сгоряча писали, чего теперь. Не хочу я про это. Патронов пачку до утра не одолжишь?",
+                "Было и было. Ты лучше скажи, у вас патроны сегодня раздавали? Нам только обещали.",
+                "Давай не будем, а? Я и так весь день на взводе. Ты патроны на что-нибудь меняешь?",
+            },
+            eng = {
+                "That was in the heat of it. I don't want to go over it. Could you lend me a box of rounds till morning?",
+                "What's done is done. Tell me something else, did they hand out rounds at yours today? We only got promises.",
+                "Let's not, all right? I've been wound up all day as it is. Would you swap some rounds for something?",
+            },
+            bandit = {
+            rus = {
+                "Что свои своим пишут, то между своими и остаётся. Ты никому не показывал? Точно?",
+                "Прочёл и забыл, договорились? Там лишнего понаписали. А кто ещё видел, не знаешь?",
+            },
+            eng = {
+                "What we write to our own stays with our own. You didn't show it to anybody? You sure?",
+                "You read it, you forgot it, deal? There's too much written there. Who else saw it, any idea?",
+            } },
+            army = {
+            rus = {
+                "Какое сообщение? Не было ничего такого. Я его сотру сегодня, только найду, где тут стирается.",
+                "Ничего там не было. Сержант велел всем удалить. У тебя удалилось? У меня нет.",
+            },
+            eng = {
+                "What message? There was nothing of the kind. I'll delete it today, soon as I find out how you delete here.",
+                "Nothing happened there. Sarge told everyone to delete it. Did yours go away? Mine didn't.",
+            } },
+            dolg = {
+            rus = {
+                "Рапорт будет, я пишу. Третий лист порчу, формулировка не идёт. Может, ты глянешь?",
+                "Всё изложу в рапорте, там и прочтёшь. Вот сижу, слово подбираю. С обеда сижу.",
+            },
+            eng = {
+                "There'll be a report, I'm writing it. That's the third sheet spoiled, I can't get the wording. Want to take a look?",
+                "It'll all be in the report, read it there. I'm looking for the right word. Been looking since noon.",
+            } },
+            freedom = {
+            rus = {
+                "Не, чувак, давай не про это. Огоньку лучше дай, у меня руки заняты.",
+                "Проехали, ладно? Дай прикурить. Вот сюда, в зубы, я ствол разобрал, всё в масле.",
+            },
+            eng = {
+                "Nah, man, let's not. Give me a light instead, my hands are full.",
+                "Drop it, okay? Give me a light. Right here, in my teeth, I've got the rifle in pieces and oil all over.",
+            } },
+            killer = {
+            rus = {
+                "Работа закрыта. Добавить мне нечего. У вас ко мне что-то ещё?",
+                "Там всё сказано, и даже лишнее. Мы уже на другом объекте. Вы по делу или так?",
+            },
+            eng = {
+                "The job's closed. I've got nothing to add. Anything else you want from me?",
+                "It's all been said, more than it should. We're on another job by now. Is this business, or just talk?",
+            } },
+        },
     },
 
     lines = {
@@ -25,13 +85,284 @@ return {
                     "That is what you get for coming uninvited!",
                     "One is still alive. Wait, maybe we can shake something out of him.", "Waste him!",
                     "Give up, you bastard! We know you are wounded!", "This one is wounded, finish him." },
+            voices = {
+                { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                  rus = {
+                      "Пацаны, тут один дышит ещё. Кто возьмётся? Я прошлого делал, теперь не моя очередь.",
+                      "Чё делать-то, этот живой. Давайте кто другой, я в тот раз уже, все видели. Ну, кто видел, те видели.",
+                  },
+                  eng = {
+                      "Boys, one of them's still breathing. Who's gonna do it? I did the last one, it's not my turn.",
+                      "What do we do, this one's alive. Let somebody else, I did it last time, everybody saw. Well, some of you saw.",
+                  } },
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "Один живой лежит. Пусть сначала расскажет, где у них что припрятано. А там подумаем, куда торопиться.",
+                      "Не суетитесь, этот дышит. Воды ему дайте и спросите вежливо, где ихнее добро лежит. Остальное потом решим.",
+                  },
+                  eng = {
+                      "One of them's alive. Let him tell us first where they keep their things. Then we'll think, no hurry.",
+                      "Easy now, this one's breathing. Give him water and ask him nicely where their goods are. The rest can wait.",
+                  } },
+                { as = { faction = {"army"} },
+                  rus = {
+                      "Тут один ихний живой, шевелится. Это докладывать или как? Тащ сержант, подойдите, гляньте сами.",
+                      "Мужики, у них один живой остался. Где сержант? Пусть сам посмотрит, я в журнал такое писать не умею.",
+                  },
+                  eng = {
+                      "One of theirs is alive here, he's moving. Do I report that or what? Sarge, come and have a look yourself.",
+                      "Guys, one of them's still alive. Where's Sarge? Let him look, I don't know how you put that in the log.",
+                  } },
+                { as = { faction = {"dolg"} },
+                  rus = {
+                      "Один из них жив. По приказу за спиной никого не оставляем. Кто возьмёт на себя?",
+                      "Докладываю: один дышит. Приказ на этот счёт все знают. Кому поручить? Пишите сюда, я отмечу.",
+                  },
+                  eng = {
+                      "One of them is alive. Orders are to leave nobody behind us. Who takes it on?",
+                      "Reporting: one is breathing. You all know the order about that. Who gets it? Write here, I'll put it down.",
+                  } },
+                { as = { faction = {"freedom"} },
+                  rus = {
+                      "Народ, тут один лежит и на меня смотрит. Может, кто другой подойдёт? Я бы лучше стволы пособирал.",
+                      "Тут это, живой один. Чуваки, подмените меня, а? Я патроны по карманам соберу, толку больше будет.",
+                  },
+                  eng = {
+                      "People, there's one lying here looking at me. Could somebody else come? I'd rather collect the rifles.",
+                      "Uh, one of them's alive. Dudes, take over from me, will you? I'll go collect the rounds, I'm more use there.",
+                  } },
+                { as = { faction = {"killer"} },
+                  rus = {
+                      "Один не закончен. Чей был, тот пусть и подойдёт. Тихо, второй магазин на это не тратить.",
+                      "Живой остался. По договорённости каждый доводит своё. Чей он? Побыстрее, пожалуйста.",
+                  },
+                  eng = {
+                      "One isn't finished. Whoever's he was, come and see to it. Quietly, and don't waste a second magazine on it.",
+                      "There's a live one left. The deal was everybody finishes his own. Whose is he? Quick as you can, please.",
+                  } },
+                { as = { faction = {"ecolog"} },
+                  rus = {
+                      "Простите, один из этих людей ещё дышит. Пистолет у меня есть, выдали. Но что, собственно, полагается делать?",
+                      "Коллеги, тут раненый, и он, видите ли, не наш. У меня пистолет в руке. Кто-нибудь подойдёт?",
+                  },
+                  eng = {
+                      "Excuse me, one of these people is still breathing. I was issued a pistol. But what exactly is one supposed to do?",
+                      "Colleagues, there's a wounded man here, and he isn't one of ours, you see. I'm holding a pistol. Will somebody come?",
+                  } },
+                { as = { faction = {"csky"} },
+                  rus = {
+                      "Живой один у них. А перевязок две на всех, я пересчитал. Сейчас ещё раз пересчитаю.",
+                      "Тут один дышит, из тех. Бинтов у нас два осталось. Два. Кто решать будет?",
+                  },
+                  eng = {
+                      "One of theirs is alive. And we've got two dressings for everyone, I counted. I'll count them again.",
+                      "One of them's breathing here. We've got two bandages left. Two. Who's going to decide?",
+                  } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Он живой, он говорит что-то. Я не могу, правда. Придите кто-нибудь, только быстро, ладно?",
+                        "Тут один живой! Руку поднял, показывает что-то. Я не знаю, что с ним делать. Кто-нибудь подойдёт, а?",
+                    },
+                    eng = {
+                        "He's alive, he's saying something. I can't, really. Someone come here, just be quick, okay?",
+                        "One of them's alive! He's got his hand up, he's pointing at something. I don't know what to do. Will someone come?",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "Один дышит ещё. Молодые пусть вещи идут собирать. Я тут побуду.",
+                      "Живой тут один. Уведите молодёжь, пускай стволы сложат да посчитают. С ним я сам посижу.",
+                  },
+                  eng = {
+                      "One's still breathing. Let the young ones go and gather the things. I'll stay here.",
+                      "There's a live one here. Take the kids away, let them stack the rifles and count them. I'll sit with him myself.",
+                  } },
+            },
         },
         {
-            who = "doubter", to = "killer", after = {"1m", "5m"},
-            when = { chance = 45 },
-            rus = { "Оставь его. Хватит на сегодня.", "Не мучай. Решай уже что-нибудь." },
-            eng = { "Leave him. Enough for today.", "Do not torture him. Make up your mind." },
+            who = "doubter", to = "killer", after = {"1m", "5m"}, when = { chance = 60 },
+            rus = {
+                "Ты зачем это всем пишешь? Помочь нечем, так хоть молча посиди. Хватит на сегодня, наслушались.",
+                "Не надо про это в сеть, а? Делай, что можешь, и всё. Потом сядь, покури.",
+                "Кому ты это пишешь, нам? Мы рядом были, сами видели. Хватит на один день.",
+            },
+            eng = {
+                "Why are you writing this to everyone? If you can't help, at least sit there quietly. That's enough for one day.",
+                "Don't put that on the net, will you? Do what you can, that's all. Then sit down, have a smoke.",
+                "Who are you writing to, us? We were right there, we saw. That's enough for one day.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "Про лежачего на всю округу не орут. Не принято так, сам знаешь. Или старшие тебе не говорили?",
+                      "Ты потише. Человек лежит, а ты из него объявление сделал. За такое раньше спрашивали.",
+                  },
+                  eng = {
+                      "You don't shout about a man who's down. It isn't done, you know that. Or did the old ones never tell you?",
+                      "Keep it down. The man's lying there and you've made a poster out of him. People used to answer for that.",
+                  } },
+                { as = { faction = {"army"} },
+                  rus = {
+                      "Раз живой, значит, пленный. Кормить его теперь, на довольствие ставить. И не ори ты в сеть, читают же.",
+                      "Да тише ты. Это пленный, на него бумагу заводить. Кашу с кем будем делить, с тобой?",
+                  },
+                  eng = {
+                      "If he's alive he's a prisoner. So now we feed him and write him down. And quit yelling in the net, people read it.",
+                      "Keep it down, will you. He's a prisoner, that means paperwork. Whose porridge does he get, yours?",
+                  } },
+                { as = { faction = {"dolg"} },
+                  rus = {
+                      "Раненого в штаб, это тоже где-то написано. И желающих тут искать нечего, здесь не субботник.",
+                      "Отставить желающих. Раненых сдают в штаб, пункт не помню, но он есть. Носилки у нас целы?",
+                  },
+                  eng = {
+                      "A wounded man goes to the staff, that's written somewhere too. And don't ask for volunteers, this isn't a picnic.",
+                      "Forget the volunteers. Wounded are handed over to the staff, I don't recall the article, but there is one. Is the stretcher in one piece?",
+                  } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Чувак, мы что, «Долг»? Убери ствол и иди поешь. Там картошка осталась.",
+                        "Э, притормози. Мы вроде не «Долг», чтобы так. Повесь винтовку, иди к нам, тебе налили уже.",
+                    },
+                    eng = {
+                        "Dude, what are we, Duty? Put the gun away and come and eat. There's some potatoes left.",
+                        "Hey, slow down. We're not Duty, last I looked. Hang up that rifle and come over, they've poured you one.",
+                    } },
+                { as = { faction = {"killer"} },
+                    rus = {
+                        "За него никто не платит. Группа ждёт. Две минуты, и уходим без вас.",
+                        "Этого в заказе нет. Оставьте его, нас ждут, и ждут не из вежливости.",
+                    },
+                    eng = {
+                        "Nobody's paying for him. The group's waiting. Two minutes and we leave without you.",
+                        "That one's not in the contract. Leave him, people are waiting, and not out of politeness.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                  rus = {
+                      "Умоляю, ничего не трогайте. Йод во второй сумке, на дне, под тетрадями. Я сейчас подойду.",
+                      "Коллега, отойдите от него, пожалуйста. И положите оружие. Йод во второй сумке, внизу, надо только найти.",
+                  },
+                  eng = {
+                      "I beg you, don't touch anything. There's iodine in the second bag, at the bottom, under the notebooks. I'm coming.",
+                      "Colleague, please step away from him. And put the weapon down. The iodine's in the second bag, one just has to find it.",
+                  } },
+                { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "Отойди от него. Сядь, воды попей. И отдай кому-нибудь КПК, не пиши больше.",
+                      "Так. Два шага назад и сядь где-нибудь. Вода у меня есть. А КПК дай сюда, потом верну.",
+                  },
+                  eng = {
+                      "Step away from him. Sit down, drink some water. And give somebody your PDA, no more writing.",
+                      "Right. Two steps back and sit down somewhere. I've got water. And hand me the PDA, you'll get it back later.",
+                  } },
+            },
             does = { {"tie", "doubter", "killer", -6} },
+            lines = {
+                {
+                    {   -- he has been waiting for somebody to say it
+                        to = "doubter", after = {"2m", "8m"}, when = { killer = { loyalty = 10 } },
+                        rus = {
+                            "Тогда сам иди сюда. Я не знаю, зачем написал. Третья сигарета ломается.",
+                            "Приходи и сделай что-нибудь, раз такой умный. Не, правда, приходи. У меня руки ходуном, прикурить не могу.",
+                            "Да не знаю я, зачем. Думал, скажет кто-нибудь. Подойди сюда, а? И зажигалку захвати, моя не слушается.",
+                        },
+                        eng = {
+                            "Then come here yourself. I don't know why I wrote it. That's the third cigarette I've broken.",
+                            "Come and do something, if you're so smart. No, really, come. My hands are shaking, I can't light up.",
+                            "I don't know why. I thought someone would say something. Come over, will you? And bring a lighter, mine won't work.",
+                        },
+                        voices = {
+                            { as = { faction = {"bandit"} },
+                              rus = {
+                                  "Пускай старший решает, я один за это отвечать не буду. Всё, курить пошёл.",
+                                  "Ну и ладно. Зови старшего, как скажет, так и будет. А я за угол, покурю пока.",
+                              },
+                              eng = {
+                                  "Let the boss decide, I'm not answering for this alone. That's it, I'm off for a smoke.",
+                                  "Fine. Call the boss, what he says goes. I'll be round the corner having a smoke.",
+                              } },
+                            { as = { faction = {"army", "dolg"} },
+                              rus = {
+                                  "Тогда принимай. С этой минуты раненый за тобой числится. Время я записал.",
+                                  "Вот и забирай его к себе. Сдал, принял, всё. Я пойду руки помою.",
+                              },
+                              eng = {
+                                  "Then take him over. From this minute the wounded man is on your list. I've put down the time.",
+                                  "Then you have him. Handed over, taken over, done. I'm going to wash my hands.",
+                              } },
+                            { as = { rank = "novice" },
+                                rus = {
+                                    "Я думал, так надо. Все же говорили, что надо. Вы на меня теперь злитесь?",
+                                    "Я ничего ему не сделал, правда. Только написал. Мне теперь что-то будет?",
+                                },
+                                eng = {
+                                    "I thought you had to. Everyone said you have to. Are you all angry with me now?",
+                                    "I didn't do anything to him, really. I just wrote it. Am I in trouble now?",
+                                } },
+                        },
+                        does = { {"tie", "doubter", "killer", 12}, {"tie", "killer", "doubter", 6} },
+                    },
+                    {   -- he has not
+                        to = "doubter", after = {"1m", "6m"},
+                        rus = {
+                            "А час назад ты где был? За стенкой лежал. Вот выходи теперь и будь добрым тут, при нём.",
+                            "Сейчас-то чего. Когда стреляли, я тебя что-то не слышал. Вылезай из-за своей стенки и сам с ним разбирайся.",
+                            "О, голос прорезался. А то я думал, тебя там за стеной завалило. Иди сюда и жалей, я пока магазины набью.",
+                        },
+                        eng = {
+                            "And where were you an hour ago? Lying behind the wall. So come out now and be kind here, in front of him.",
+                            "Now you talk. I didn't hear much of you when they were shooting. Get out from behind that wall and deal with him yourself.",
+                            "Oh, he's found his voice. I thought that wall had come down on you. Come and be sorry for him, I'll load my magazines.",
+                        },
+                        voices = {
+                            { as = { faction = {"bandit"} },
+                              rus = {
+                                  "Ты, мил человек, сегодня всю дорогу за стеночкой пролежал. Я ж промолчал. Вот и ты бы помолчал.",
+                                  "А кто у нас сегодня за стеной отдыхал? Я никому не говорил пока. Так что не учи меня, как принято.",
+                              },
+                              eng = {
+                                  "You, my good man, spent the whole thing lying behind the wall. I kept quiet about it. You might do the same.",
+                                  "And who was having a rest behind the wall today? I haven't told anybody yet. So don't teach me what's done.",
+                              } },
+                            { as = { faction = {"army", "dolg"} },
+                              rus = {
+                                  "Доложи расход боеприпасов за сегодня. Твой личный. Подсумки-то полные, я видел.",
+                                  "А сколько ты сегодня патронов израсходовал? Ни одного? То-то я смотрю, подсумок у тебя не похудел.",
+                              },
+                              eng = {
+                                  "Report your ammunition used today. Yours personally. Your pouches are full, I saw them.",
+                                  "And how many rounds have you used up today? None? I thought that pouch of yours hadn't lost any weight.",
+                              } },
+                            { as = { faction = {"freedom"} },
+                              rus = {
+                                  "О, совесть из подвала вылезла. Чего так рано? Посидела бы ещё, тут только стрелять перестали.",
+                                  "Гляньте, кто нашёлся. Совесть наша, в подвале сидела, вся в паутине. Ты в другой раз к началу приходи.",
+                              },
+                              eng = {
+                                  "Oh look, the conscience has come out of the cellar. Why so early? They've only just stopped shooting.",
+                                  "Look who's turned up. Our conscience, all cobwebs, straight from the cellar. Come for the beginning next time.",
+                              } },
+                        },
+                        does = { {"tie", "killer", "doubter", -10} },
+                        lines = {
+                            {
+                                who = "doubter", to = "killer", after = {"4m", "20m"},
+                                rus = {
+                                    "Там внутри фонарь кто-то не выключил. Батарейки общие, между прочим.",
+                                    "Фонарь погасите, кто последний выходил. Уже час горит. Батарейки у нас одни на всех.",
+                                    "Там лампа горит, внутри. Кто оставил? Батарейки общие, опять потом скидываться.",
+                                },
+                                eng = {
+                                    "Somebody left a torch on in there. Those batteries belong to all of us, by the way.",
+                                    "Whoever was the last one out, switch off the torch. It's been on for an hour. It's one set of batteries for everyone.",
+                                    "There's a lamp on in there. Who left it? The batteries are common ones, we'll have to chip in again.",
+                                },
+                            },
+                        },
+                    },
+                },
+            },
         },
     },
+
+    face = { rus = "$in_person", eng = "$in_person" },
 }

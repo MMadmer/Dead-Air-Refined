@@ -1,0 +1,76 @@
+-- A customer calls off a mercenary and learns that he was not the only customer.
+return {
+    story = 1,
+    loud = 60,
+    cast = {
+        customer = { faction = {"stalker", "bandit"}, days = 10 },
+        killer = { faction = {"killer"} },
+    },
+    lines = {
+        {
+            to = "killer",
+            rus = "Здорово. Я насчёт того дела. Отменяется, у нас всё хорошо, помирились. Аванс можно обратно?",
+            eng = "Hello. It's about that business. It's off, we've made up, everything's fine. Could I get the advance back?",
+            voices = {
+                { as = { faction = {"bandit"} },
+                  rus = "Слышь, насчёт того дела. Мы сами порешали, по-людски. Так что аванс бы домой вернуть, а?",
+                  eng = "Hey, about that business. We sorted it out ourselves, like people. So the advance ought to come home, eh?" },
+            },
+        },
+        { who = "killer", to = "customer", after = {"6m", "20m"},
+            rus = "Здравствуйте. Уточните, какое именно дело. От какого числа и с каким авансом? У меня их сейчас несколько.",
+            eng = "Hello. Which business exactly, please? What date, and what advance? I have several open at the moment." },
+        { to = "killer", after = {"1m", "3m"},
+          rus = "Полторы тысячи, третьего числа. Насчёт Жмыха, напарника моего. Золотой мужик оказался, вот сидит, колбасу режет.",
+          eng = "Fifteen hundred, on the third. About Zhmykh, my partner. He's pure gold, turns out, he's right here slicing sausage.",
+          voices = {
+              { as = { faction = {"bandit"} },
+                rus = "Полтора косаря, третьего числа. За Жмыха. Мы с ним столько прошли, а я, дурак... Вон сидит, колбасу режет.",
+                eng = "Fifteen hundred, on the third. On Zhmykh. We've been through so much, him and me, and I'm a fool... There he sits, slicing sausage." },
+          } },
+        { who = "killer", to = "customer", after = {"3m", "9m"},
+          rus = "Аванс не возвращается. Две ночи на сырой земле, дорога, одни испорченные брюки. Могу прислать перечень.",
+          eng = "An advance is not returned. Two nights on wet ground, travel, one pair of trousers. I can send a list." },
+        { to = "killer", after = {"2m", "6m"},
+            rus = "Ну хоть половину. Мы за второй бутылкой послать хотим. Я ему теперь поставить должен, за такое-то дело.",
+            eng = "Half, at least. We want to send out for another bottle. I owe him a drink, after a thing like that." },
+        { who = "killer", to = "customer", after = {"5m", "15m"},
+          rus = "Уточню для порядка. Он точно сейчас рядом с вами? У меня записан ещё один заказ, на неделю старше вашего, и он от него.",
+          eng = "One point, for the books. Is he definitely next to you? I have another order here, a week older than yours, and it's from him." },
+        { to = "killer", after = {"10m", "30m"},
+            rus = "На меня? Погоди, у него КПК в рюкзаке, не увидит. Сколько он дал?",
+            eng = "On me? Hang on, his PDA's in his bag, he won't see this. How much did he give?" },
+        { who = "killer", to = "customer", after = {"3m", "9m"},
+          rus = "Чужих сумм не называю. Немного меньше вашей. Что мне делать с обоими заказами?",
+          eng = "I don't name other people's sums. Slightly less than yours. What would you like me to do with the two orders?" },
+        {
+            {   -- he lets it be
+                to = "killer", after = {"8m", "25m"}, when = { customer = { loyalty = 0 } },
+                rus = "Вычёркивай оба. За второй триста отправил, больше нет. И ему не говори, что я знаю.",
+                eng = "Strike them both out. I've sent three hundred for the second one, that's all I have. And don't tell him I know.",
+                does = { {"pay", "customer", "killer", 300} },
+                lines = {
+                    { who = "killer", to = "customer", after = {"2m", "8m"},
+                      rus = "Оба закрыты. За брюки доплаты не нужно. А колбаса какая? Впрочем, не отвечайте, это лишнее.",
+                      eng = "Both closed. I won't charge for the trousers. What kind of sausage is it? Actually, don't answer that, it's not my business." },
+                },
+            },
+            {   -- he does not
+                to = "killer", after = {"8m", "25m"},
+                rus = "Его вычеркни, вот пятьсот. А мой пусть пока полежит в книге. Я подумаю. Он тут песню запел.",
+                eng = "Strike his out, here's five hundred. Leave mine in the book for now. I'll think about it. He's started singing over here.",
+                voices = {
+                    { as = { faction = {"bandit"} },
+                      rus = "Его вычёркивай, пятьсот отправил. Мой пусть лежит. Я с ним сперва сам поговорю, за жизнь.",
+                      eng = "Strike his out, five hundred's sent. Mine can stay put. I'm gonna have a talk with him first, about life." },
+                },
+                does = { {"pay", "customer", "killer", 500}, {"tie", "customer", "killer", 6} },
+                lines = {
+                    { who = "killer", to = "customer", after = {"2m", "8m"},
+                      rus = "Принято, отметил. Посоветую как клиенту, курткой сегодня ни с кем не меняйтесь.",
+                      eng = "Accepted, it's noted down. Speaking to you as a client, I wouldn't swap jackets with anyone tonight." },
+                },
+            },
+        },
+    },
+}

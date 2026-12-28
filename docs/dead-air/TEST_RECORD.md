@@ -780,3 +780,7 @@ load.
 The suites `life_core`, `life_clock`, `life_frame`, `life_rules`, `life_shapes`, `life_saves`, `life_stories`,
 `life_people`, `life_facade`, `life_world`, `alife`, `save_parts` and `frame` pass on Windows and on Linux. The fuzzers
 `life_record`, `life_facts`, `life_digest` and `stories` ran for a minute each under AddressSanitizer: nothing found.
+
+The stories of the module have been written anew since: 359 files, which the game and the editor read without a fault. With
+the voices of a line and the manners of a talk `life_core`, `life_rules`, `life_stories`, `life_saves`, `life_world` and
+`life_frame` pass on Windows and on Linux.

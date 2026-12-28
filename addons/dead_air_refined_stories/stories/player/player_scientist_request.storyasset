@@ -1,0 +1,112 @@
+-- A scientist asks the player, if it is no trouble, not to shoot at a certain dog.
+return {
+    story = 1,
+    to_player = true,
+    loud = 40,
+    when = { hour = {11, 15} },
+    cast = { scientist = { faction = {"ecolog"}, knows_player = 3 } },
+    lines = {
+        {
+            rus = {
+                "Простите, что отвлекаю. Тут ходит собака, хромает, ухо порвано, на ремне номер 14. Прошу вас, не стреляйте в неё, если можно.",
+                "Извините. Наблюдаю собаку: хромает на заднюю лапу, рваное ухо, на ремне номер 14. Прошу вас, не стреляйте в неё, если она вам не помешает.",
+                "Добрый день. Не могли бы вы не стрелять в одну собаку? Она хромая, ухо рваное, на ремне номер 14. Это важно. Извините.",
+            },
+            eng = {
+                "Sorry to bother you. There is a dog about here with a limp, a torn ear and number 14 on a strap. Please do not shoot her, if you can help it.",
+                "Excuse me. I am observing a dog: lame in a hind leg, torn ear, number 14 on a strap. Please do not shoot her, unless she gives you trouble.",
+                "Good day. I wonder if I might ask you not to shoot a certain dog. She limps, one ear is torn, number 14 on a strap. It matters. Sorry.",
+            },
+            voices = {
+                { as = { rank = "novice" },
+                  rus = {
+                      "Здравствуйте. Там собака с номером 14, хромая, ухо рваное. Не стреляйте в неё, ладно? Только профессору не говорите, что я писал.",
+                      "Слушайте, это насчёт собаки с номером четырнадцать. Она хромая, ухо порвано. Не стреляйте. И профессору не передавайте, пожалуйста.",
+                  },
+                  eng = {
+                      "Hello. There's a dog with number 14, she limps, one ear's torn. Don't shoot her, okay? Just don't tell the professor I wrote.",
+                      "Listen, it's about the dog with number fourteen. She limps, one ear's torn. Please don't shoot her. And don't pass this on to the professor.",
+                  } },
+            },
+        },
+        {
+            after = {"4m", "15m"},
+            rus = {
+                "Я веду наблюдения за ней четыре месяца, есть таблицы, промеры. Это уникальный экземпляр, насколько это слово применимо. Прошу отнестись с пониманием.",
+                "Дело в том, что за ней записано четыре месяца наблюдений, замеры, несколько таблиц. С точки зрения данных она представляет определённый интерес. Возможно, чрезмерный для одной собаки.",
+                "Видите ли, у меня по ней уже четыре месяца записей, таблицы, длина шага, рацион, сон. Рост в холке сорок девять сантиметров, у остальных в районе меньше. Не стреляйте.",
+            },
+            eng = {
+                "I have been observing her for four months, there are tables, measurements. A unique specimen, as far as that word applies. Please understand.",
+                "The thing is, I have four months of observations on her, measurements, several tables. From the point of view of data she is of some interest. Possibly excessive for one dog.",
+                "You see, I have four months of records on her, tables, length of stride, diet, sleep. Forty-nine centimetres at the withers, the others in the district are smaller. Do not shoot.",
+            },
+            voices = {
+                { as = { rank = "novice" },
+                    rus = {
+                        "Её тут четыре месяца уже изучают, таблицы есть. Я сам записываю, что она ест. Ну, и ест она у меня, в общем-то.",
+                        "Это для науки, четыре месяца записей. Я за них отвечаю. И она не злая, я ей ухо мазал, даже не зарычала.",
+                    },
+                    eng = {
+                        "They've been studying her for four months, there are tables. I write down what she eats myself. Well, and she eats at my place, as it happens.",
+                        "It's for science, four months of records. I'm responsible for them. And she isn't fierce, I put ointment on her ear and she didn't even growl.",
+                    } },
+            },
+        },
+        {
+            {   -- a warmer one gives himself away
+                after = {"10m", "40m"}, when = { scientist = { company = 0 } },
+                rus = {
+                    "Если она подойдёт близко... её зовут Перловка, глупо, конечно, и она любит кашу без соли. Это не для отчёта, вы понимаете.",
+                    "Она, кстати, на имя отзывается. Перловка. Не я придумал. И кашу ест без соли. Только это между нами, в записях такого нет.",
+                },
+                eng = {
+                    "If she comes close... her name is Barley, silly, of course, and she likes porridge without salt. This is not for the record, you understand.",
+                    "She answers to a name, by the way. Barley. It wasn't my idea. And she eats porridge without salt. Just between us, there is nothing of that in the records.",
+                },
+                voices = {
+                    { as = { rank = "novice" },
+                        rus = {
+                            "Если подойдёт, скажите ей «Перловка». И каши дайте, только без соли. Профессор про имя не знает.",
+                            "Её Перловка зовут, она подойдёт, если позвать. Кашу любит без соли. Профессору я про это не говорил.",
+                        },
+                        eng = {
+                            "If she comes up, just say \"Barley\" to her. And give her some porridge, only without salt. The professor doesn't know about the name.",
+                            "She's called Barley, she comes if you call her. She likes porridge without salt. I haven't told the professor about that.",
+                        } },
+                },
+            },
+            {   -- a colder one prepares for the worst
+                after = {"10m", "40m"},
+                rus = {
+                    "Если с ней уже что-то случилось, не говорите мне. Я запишу, что животное покинуло район.",
+                    "Если вы уже стреляли, лучше не рассказывайте. В журнале будет отметка, что собака ушла из района.",
+                },
+                eng = {
+                    "If something has already happened to her, do not tell me. I will enter that the animal has left the district.",
+                    "If you have shot already, better not tell me. The journal will note that the dog left the area.",
+                },
+            },
+        },
+        {
+            { after = {"7h", "9h"}, when = { chance = 65 },
+              rus = {
+                  "Номер четырнадцать пришёл в шесть, поел и ушёл. Спасибо. Извините за беспокойство. Просьба остаётся в силе.",
+                  "Номер 14 приходил в шесть, поел и ушёл. Благодарю, что не тронули. Всё ещё прошу не стрелять.",
+              },
+              eng = {
+                  "Number fourteen came at six, ate and left. Thank you. Sorry for the trouble. The request still stands.",
+                  "Number 14 came by at six, ate and left. Thank you for not shooting. My request stands, if you don't mind.",
+              } },
+            { after = {"7h", "9h"},
+                rus = {
+                    "Сегодня в шесть она не пришла. Я ничего не прошу, просто сообщаю. Каша остыла.",
+                    "В шесть её не было. Это не просьба, я просто к вашему сведению. Каша, разумеется, уже холодная.",
+                },
+                eng = {
+                    "She did not come at six today. I am not asking for anything, just reporting. The porridge has gone cold.",
+                    "At six she was not there. This is not a request, just for your information. The porridge, of course, is cold already.",
+                } },
+        },
+    },
+}

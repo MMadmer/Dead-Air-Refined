@@ -591,6 +591,10 @@ TEST(life_core, the_air_keeps_to_its_files)
                     { after = "10m", eng = "c" } } })"},
                 {{}, "stories/old.storyasset", R"(return { story = 1, on = "fought", rest = "1h",
                     when = { ago = {"1h", "3h"} }, cast = { a = {} }, lines = { { eng = "a", tells = true } } })"},
+                {{}, "stories/voices.storyasset", R"(return { story = 1, rest = "1h", cast = { a = {}, b = {} }, lines = {
+                    { to = "b", eng = "a", does = { "tie", "a", "b", 1 }, voices = {
+                        { as = { rank = "novice" }, eng = "b" },
+                        { as = { tie = { b = 1 } }, when = { b = { rank = "novice" } }, eng = {"c", "d"} } } } } })"},
                 {{}, "stories/storm.storyasset", R"(return { story = 1, on = "emission", cast = { a = {} },
                     lines = { { eng = "a", tells = true } } })"},
                 {{}, "stories/news.storyasset", R"(return { story = 1, on = "killed", rest = "1h",
@@ -628,6 +632,9 @@ TEST(life_core, the_air_keeps_to_its_files)
                 ++said[id];
                 const auto talk = std::ranges::find(s.talks, line.talk, &life::Talk::key);
                 const life::Entry* const entry = talk == s.talks.end() ? nullptr : s.entry(talk->entry);
+                if (const Index by = s.person(line.who); id.starts_with("voices/") && by != none)
+                    CHECK(id.starts_with("voices/1~1/") == !s.people[by].step, "%s, and his step is %u", id.c_str(),
+                        s.people[by].step);
                 if (id.starts_with("old/") && entry)
                     CHECK(line.time - entry->time >= hour && line.time - entry->time <= 3 * hour, "told after %u s",
                         line.time - entry->time);
@@ -662,6 +669,9 @@ TEST(life_core, the_air_keeps_to_its_files)
         said["patient/1/1"], said["patient/2/1"], said["patient/3/1"]);
     CHECK(said["old/1/1"], "no fight was told of");
     CHECK(said["storm/1/1"], "nobody spoke of an emission");
+    CHECK(said["voices/1/1"] && said["voices/1~1/1"] && (said["voices/1~2/1"] || said["voices/1~2/2"]),
+        "%u lines of anybody, %u of novices, %u and %u to a novice", said["voices/1/1"], said["voices/1~1/1"],
+        said["voices/1~2/1"], said["voices/1~2/2"]);
     CHECK(said["news/1/1"] && said["news/2/1"], "%u killings told of, %u friends of the dead", said["news/1/1"],
         said["news/2/1"]);
     CHECK(mourned && wondered, "%u lines of a death, %u of a silence", mourned, wondered);

@@ -1,0 +1,263 @@
+-- A hunter has hung a hide up to dry; it stinks, nobody wants it, and he keeps lowering the price.
+return {
+    story = 1,
+    on = "hunted",
+    loud = 30,
+    rest = "2d",
+    cast = {
+        neighbour = { with = "doer", place = {"base", "camp", "shelter"} },
+        buyer = { faction = {"ecolog"}, later = true },
+        doer = { no = { player = true } },
+    },
+    lines = {
+        {
+            to = "doer",
+            rus = {
+                "Слушай, $doer.last, это не твоё барахло у печи висит? Хлеб уже этим пахнет.",
+                "Это что у печки висит, твоё, $doer.last? Я ужин есть не могу, хлеб и тот воняет.",
+                "Слышь, $doer.last, шкура у печи твоя? У меня хлеб прямо ею пропитался.",
+            },
+            eng = {
+                "Listen, $doer.last, is that thing by the stove yours? The bread's starting to smell of it.",
+                "What's hanging by the stove, yours, $doer.last? I can't eat supper, even the bread stinks.",
+                "Hey, $doer.last, is that hide by the stove yours? My bread tastes of it right through.",
+            },
+            voices = {
+                { as = { tie = { doer = 25 } },
+                    rus = {
+                        "Слушай, $doer.last, я тебя как брата люблю, но или эта дрянь тут не ночует, или я.",
+                        "$doer.last, ты мне как родной, но выбирай: либо она у печи, либо я тут. Вместе никак.",
+                    },
+                    eng = {
+                        "Look, $doer.last, I love you like a brother, but either that filth isn't sleeping here tonight or I'm not.",
+                        "$doer.last, you're like family to me, but pick one: either it lives by the stove or I live here. Not both.",
+                    } },
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "$doer.last, тут серьёзные люди сидят, а воняет как в хлеву. Что у печи висит?",
+                      "Э, $doer.last, мы тут солидные люди, а запах как из свинарника. Чьё это у печки?",
+                  },
+                  eng = {
+                      "$doer.last, serious people are sitting here and it stinks like a pigsty. What's hanging by the stove?",
+                      "Hey, $doer.last, we're respectable folk here, and it smells like a pigpen. Whose is that by the stove?",
+                  } },
+                { as = { faction = {"army", "dolg"} },
+                    rus = {
+                        "По службе: чей предмет у печи, $doer.last? В шесть обход.",
+                        "$doer.last, доложить, что за объект у печки. В шесть проверка.",
+                    },
+                    eng = {
+                        "Official: whose item is that by the stove, $doer.last? Inspection at six.",
+                        "$doer.last, report what that object by the stove is. Check at six.",
+                    } },
+                { as = { faction = {"freedom"} },
+                  rus = {
+                      "$doer.last, я из-за этой штуки у печки уже матрас на крыльцо вынес. Долго ей там висеть?",
+                      "Слышь, $doer.last, эта дрянь у печи надолго? Я тогда к соседям спать пойду, пока место есть.",
+                  },
+                  eng = {
+                      "$doer.last, I've already moved my mattress out to the porch because of that thing by the stove. Is it staying long?",
+                      "Listen, $doer.last, is that rubbish by the stove here for long? Then I'm off to sleep next door while there's room.",
+                  } },
+                { as = { faction = {"ecolog"} },
+                    rus = {
+                        "$doer.last, прошу убрать биологический материал из жилого помещения. Он мешает работать и дышать.",
+                        "Уважаемый $doer.last, уберите биологический образец из жилого блока. Здесь не лаборатория.",
+                    },
+                    eng = {
+                        "$doer.last, please remove the biological material from the living quarters. It interferes with work and breathing.",
+                        "Dear $doer.last, take the biological specimen out of the living block. This is not a laboratory.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Извините, $doer.last, а то, что у печки, оно так и должно пахнуть? Или уже пропало?",
+                        "Извините, а у печки оно так и должно пахнуть? Или уже испортилось?",
+                    },
+                    eng = {
+                        "Excuse me, $doer.last, is that thing by the stove supposed to smell like that, or has it gone off?",
+                        "Sorry to ask, is it meant to smell like that by the stove? Or is it already spoiled?",
+                    } },
+            },
+        },
+        {
+            who = "doer", after = {"2m", "10m"}, tells = true,
+            rus = {
+                "Мужики, продаю шкуру $beasts.whom_one, снял сам $place! Большая, толстая, хоть пальто шей. Кому?",
+                "Шкура $beasts.whom_one, добыл лично $place. На вид как кожаная куртка, только дешевле. Нужна кому?",
+                "Кому шкуру $beasts.whom_one? Сам взял $place. Хорошая, толстая, как куртка. Берите.",
+                "Продаю шкуру $beasts.whom_one, добыча моя, $place. Лучше любого спальника, честное слово. Кто?",
+            },
+            eng = {
+                "Guys, selling a hide of $beasts.whom_one, shot it myself $place! Big and thick, enough for a coat. Anyone?",
+                "Hide of $beasts.whom_one, got it personally $place. Looks like a leather jacket, only cheaper. Need one?",
+                "Who wants the hide of $beasts.whom_one? I took it $place myself. Good and thick, like a coat. Take it.",
+                "For sale, hide of $beasts.whom_one, my own catch, $place. Better than any sleeping bag, honest. Who?",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "Для людей с понятием товар: шкура $beasts.whom_one, добыл $place. Пацанам уступлю дешевле.",
+                      "Есть вещь для ценителей: шкура $beasts.whom_one, $place. Своим, пацанам, отдам подешевле.",
+                  },
+                  eng = {
+                      "Goods for people with taste: hide of $beasts.whom_one, got it $place. For the lads, cheaper.",
+                      "Something for connoisseurs: hide of $beasts.whom_one, $place. Cheaper for my own lads.",
+                  } },
+                { as = { faction = {"dolg", "army"} },
+                  rus = {
+                      "Предлагаю шкуру $beasts.whom_one, взял $place. Это личное, в свободное от службы время.",
+                      "Кому шкура $beasts.whom_one? Добыта $place. Всё в личное время, вещь не казённая.",
+                  },
+                  eng = {
+                      "Offering the hide of $beasts.whom_one, taken $place. This is private, done in my off-duty time.",
+                      "Anyone want a hide of $beasts.whom_one? Got it $place. All in my own time, this is mine.",
+                  } },
+                { as = { faction = {"freedom"} },
+                  rus = {
+                      "Коврик для одиноких вечеров: шкура $beasts.whom_one, встретил $place. Кусаться уже почти не умеет.",
+                      "Отдам недорого в добрые руки: шкура $beasts.whom_one, повстречал $place. Больше не кусается.",
+                  },
+                  eng = {
+                      "A rug for lonely evenings: hide of $beasts.whom_one, met $place. Doesn't bite much any more.",
+                      "Going cheap to a good home: the hide of $beasts.whom_one, we met $place. It doesn't bite any more.",
+                  } },
+                { as = { rank = "novice" },
+                  rus = {
+                      "Мой первый! Шкура $beasts.whom_one, $place. Сколько за такую обычно просят? Не знаю просто.",
+                      "В первый раз взял $beasts.whom_one, $place. Сколько за шкуру берут? Я не в курсе.",
+                  },
+                  eng = {
+                      "My first! The hide of $beasts.whom_one, $place. What do people usually ask for one? I just don't know.",
+                      "First time I've taken $beasts.whom_one, $place. What does the hide go for? I've no idea.",
+                  } },
+                { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "Продаю шкуру $beasts.whom_one, $place. Дырка одна, под лопаткой.",
+                      "Шкура $beasts.whom_one, $place, продаю. Дырка одна, и та с краю.",
+                  },
+                  eng = {
+                      "Selling a hide of $beasts.whom_one, $place. One hole, under the shoulder blade.",
+                      "Hide of $beasts.whom_one, $place, for sale. One hole, and that's at the edge.",
+                  } },
+            },
+        },
+        {
+            who = "doer", after = {"1h", "3h"},
+            rus = {
+                "Что-то все молчат. Ладно, за пачку сигарет отдам. Или за соль. Кто первый?",
+                "Мужики, ну кто-нибудь. Отдам за сигареты, можно за соль.",
+                "Слышу, все заняты. Хорошо, сигареты или соль, и забирайте.",
+            },
+            eng = {
+                "Everyone's gone quiet. Fine, I'll take a pack of cigarettes. Or salt. First come.",
+                "Guys, come on, somebody. I'll let it go for cigarettes, or salt will do.",
+                "All busy, I see. All right, cigarettes or salt and it's yours.",
+            },
+        },
+        {
+            {
+                who = "buyer", to = "doer", after = {"10m", "1h"}, when = { doer = { no = { faction = {"army", "killer"} } } },
+                does = { {"pay", "buyer", "doer", 300}, {"visit", "doer", "buyer"} },
+                rus = {
+                    "$doer.last, я заинтересован. Сколько часов она висит? Как солили? Принесите, я заплачу.",
+                    "$doer.last, это может быть интересно. Сколько она уже висит и сколько соли ушло? Доставьте, деньги будут.",
+                    "Здравствуйте, $doer.last. Опишите: сколько часов висит, чем и когда солили? Готов заплатить, если принесёте.",
+                },
+                eng = {
+                    "$doer.last, I'm interested. How many hours has it been hanging? How was it salted? Bring it and I'll pay.",
+                    "$doer.last, this could be of interest. How long has it been hanging, and how much salt went into it? Bring it over and you'll be paid.",
+                    "Hello, $doer.last. Describe it: how many hours hanging, when and how salted? I'll pay if you bring it.",
+                },
+                lines = {
+                    { who = "doer", to = "buyer", after = {"2m", "8m"},
+                      rus = {
+                          "Да я сейчас, соли сколько было, столько и сыпал! Иду, уже выхожу.",
+                          "Соли не хватало, сыпал сколько было. Уже бегу, только не передумайте.",
+                          "Соль была, всю и высыпал! Я выхожу, скоро буду.",
+                      },
+                      eng = {
+                          "I'm coming right now, I used whatever salt there was! On my way, I'm already out the door.",
+                          "Salt was short, I put on what I had. I'm running, don't change your mind.",
+                          "There was some salt, I poured all of it on! I'm leaving now, be there soon.",
+                      } },
+                    { to = "doer", after = {"5m", "20m"},
+                        rus = {
+                            "Гвоздь, на котором висит, тоже забери. И таз под ней.",
+                            "И гвоздь сними вместе с ней, и бак вынеси, там накапало.",
+                        },
+                        eng = {
+                            "Take the nail it's hanging on as well. And the basin from under it.",
+                            "Pull the nail out and take it along, and empty the bucket underneath, it's been dripping.",
+                        },
+                      voices = {
+                          { as = { faction = {"ecolog"}, tie = { doer = {-100, 24} } },
+                            rus = {
+                                "Будьте добры, заберите и гвоздь, на котором она висит. И таз под ней.",
+                                "Гвоздь, пожалуйста, тоже снимите. И таз вынесите, туда уже накапало.",
+                            },
+                            eng = {
+                                "Please take the nail it hangs on as well. And the basin under it.",
+                                "Do take the nail down too, please. And empty the basin, it has been dripping.",
+                            } },
+                          { as = { faction = {"stalker", "csky", "killer"}, rank = "novice", tie = { doer = {-100, 24} } },
+                            rus = {
+                                "А гвоздь можете тоже забрать? И таз, который под ней стоит.",
+                                "И гвоздь снимите, ладно? И ещё таз, там накапало.",
+                            },
+                            eng = {
+                                "Could you take the nail too? And the basin that's under it.",
+                                "And pull the nail out, all right? And the basin, it's been dripping.",
+                            } },
+                      } },
+                },
+            },
+            {
+                who = "neighbour", to = "doer", after = {"10m", "1h"},
+                does = { {"tie", "neighbour", "doer", -4} },
+                rus = {
+                    "Никто не купит. Или эта дрянь сейчас же летит за дверь, или я её в печку, вместе с гвоздём.",
+                    "Всё, хорош. Или она в эту минуту за дверь, или я её сам в печь суну, с гвоздём и всем прочим.",
+                    "Никто не придёт. Убирай сейчас же, или я вместе с гвоздём в печь засуну.",
+                },
+                eng = {
+                    "Nobody's coming. Either that stuff goes out the door this minute, or I put it in the stove, nail and all.",
+                    "Right, enough. Either it's outside this very minute, or I shove it in the stove with the nail.",
+                    "Nobody will buy it. Take it out now, or I'll put it in the stove with the nail myself.",
+                },
+                voices = {
+                    { as = { faction = {"ecolog"}, tie = { doer = {-100, 24} } },
+                      rus = {
+                          "Покупателей, как видите, нет. Уберите её сию же минуту, иначе она отправится в печь вместе с гвоздём.",
+                          "Никто не отозвался. Я вынужден настаивать: или за дверь, немедленно, или в печь. С гвоздём.",
+                      },
+                      eng = {
+                          "There are no buyers, as you can see. Remove it this minute, or it goes into the stove together with the nail.",
+                          "Nobody has answered. I must insist: either out of the door, at once, or into the stove. With the nail.",
+                      } },
+                    { as = { faction = {"stalker", "csky", "killer"}, rank = "novice", tie = { doer = {-100, 24} } },
+                      rus = {
+                          "Её, наверное, не купит никто. Вынесите прямо сейчас, пожалуйста. А то я её в печку, вместе с гвоздём, честно.",
+                          "Никто же не идёт. Вынесите её, я вас очень прошу. Или я сам её в печь, с гвоздём.",
+                      },
+                      eng = {
+                          "I don't think anyone's going to buy it. Please take it out right now. Or it goes in the stove, nail and all, honest.",
+                          "Nobody's coming. Take it out, please, I'm asking you. Or I'll put it in the stove myself, with the nail.",
+                      } },
+                },
+                lines = {
+                    { who = "doer", to = "neighbour", after = {"2h", "7h"},
+                      rus = {
+                          "С тех пор на улице лежит. Даже крысы не подошли. Обидно, я старался. Мыло у кого есть?",
+                          "Вынес тогда. На улице лежит, крысы и те нос воротят. Хоть бы мыло кто дал.",
+                          "Лежит на улице, никто не тронул, даже крысы. Я, между прочим, старался. Мыло найдётся?",
+                      },
+                      eng = {
+                          "It's been lying outside ever since. Even the rats didn't go near it. It's a shame, I did my best. Anyone got soap?",
+                          "I took it out in the end. It's lying outside, even the rats turn up their noses. Somebody could at least spare me some soap.",
+                          "It's lying outside, nobody's touched it, not even the rats. I did try, you know. Anybody got soap?",
+                      } },
+                },
+            },
+        },
+    },
+}

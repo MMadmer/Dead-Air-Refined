@@ -1,0 +1,129 @@
+-- Somebody has found a glove that he takes for the player's.
+return {
+    story = 1,
+    to_player = true,
+    loud = 25,
+    cast = { finder = { knows_player = 5 } },
+    lines = {
+        {
+            rus = {
+                "$player, я тут у старого костра перчатку нашёл. Левая, вязаная, палец подпалён. Не твоя?",
+                "Слушай, у потухшего костра валялась перчатка. Левая, ладонь кожаная, палец прожжён. Вроде на твою похожа.",
+                "Вот, нашёл одну штуку. Левая перчатка, вязаная, с кожаной ладонью, палец обгорел. Ты такие носишь, $player?",
+            },
+            eng = {
+                "$player, I found a glove by an old fire. Left one, knitted, thumb burnt. Not yours?",
+                "Listen, there was a glove lying by a dead fire. Left, leather palm, thumb scorched. Looks like yours.",
+                "Here, found a thing. A left glove, knitted, leather palm, thumb burnt. You wear these, $player?",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Я её нашёл, а не тырил, понял? Левая, вязаная, палец подпалён. У старого костра. Не твоя, $player?",
+                        "Нашёл, не взял, заруби себе. Перчатка левая, палец обожжён, у старого костра лежала. Не твоя?",
+                    },
+                    eng = {
+                        "I found it, didn't nick it, got that? Left, knitted, thumb burnt. By the old fire. Not yours, $player?",
+                        "Found it, didn't take it off anybody, get that straight. Left glove, thumb burnt, it was lying by the old fire. Not yours?",
+                    } },
+                { as = { faction = {"army"} },
+                    rus = "На обходе нашёл, одна перчатка. Левая, вязаная, палец прожжён. По уставу надо сдать, но не сдал. Не твоя?",
+                    eng = "Found it on patrol, one glove. Left, knitted, thumb burnt. I should hand it in, I haven't. Not yours?" },
+                { as = { faction = {"dolg"} },
+                    rus = "Обнаружено: перчатка левая, вязаная, ладонь кожаная, большой палец обожжён. Найдена у старого костра. Не твоя?",
+                    eng = "Lost property: one glove, left, knitted, leather palm, thumb burnt. Found by an old fire. Not yours?" },
+                { as = { faction = {"freedom"} },
+                    rus = "Одинокая перчатка ищет свою руку. Левая, вязаная, палец подпалён. У старого костра скучает. Не твоя, чувак?",
+                    eng = "A lonely glove is looking for its hand. Left, knitted, thumb burnt. Moping by an old fire. Not yours, dude?" },
+                { as = { faction = {"ecolog"} },
+                    rus = "По перчатке можно кое-что сказать о владельце. Левая, вязаная, палец прожжён. Значит, курит и рассеян. Не ваша ли?",
+                    eng = "One can tell something of the owner from this glove. Left, knitted, thumb burnt. So he smokes and is absent-minded. Not yours, is it?" },
+                { as = { rank = "novice" },
+                    rus = "Смотри, что нашёл, настоящая перчатка! Левая, вязаная, палец подпалён. Наверное, бывалого сталкера. Не твоя?",
+                    eng = "Look what I found, a real glove! Left, knitted, thumb burnt. Must be an old stalker's. Not yours?" },
+            },
+        },
+        {
+            {   -- he lets it go
+                after = {"15m", "1h"}, when = { finder = { greed = 25 } },
+                rus = {
+                    "Пока лежит у меня, сухая, не пропадёт. Только место занимает. Полпачки за постой дашь, и она твоя.",
+                    "Я её убрал, не намокнет. Но место в рюкзаке нынче дорогое. Полпачки табаку, и считай, что она твоя.",
+                },
+                eng = {
+                    "It's with me for now, dry, won't spoil. Only takes up room. Half a pack for board and it's yours.",
+                    "I put it away, won't get wet. But room in a pack is dear these days. Half a pack of tobacco and it's yours.",
+                },
+                voices = {
+                    { as = { faction = {"ecolog"} },
+                        rus = "Перчатка пока у меня, я её просушил. Хранение, конечно, чего-то стоит. Скажем, полпачки сигарет, и можете забирать.",
+                        eng = "I have the glove here for now, I've dried it. Storage does cost something, of course. Say, half a pack of cigarettes, and you can collect it." },
+                },
+                lines = {
+                    { after = {"3h", "9h"},
+                      rus = {
+                          "Тут объявился мужик с одной левой рукой. Ему вторая без надобности. Ну, продал. Ты не серчай.",
+                          "Нашёлся человек, у него только левая рука. Вторая ему ни к чему. Так что продал, не сердись.",
+                      },
+                      eng = {
+                          "A fellow turned up with only his left hand. He had no use for a second. Well, I sold it. Don't be cross.",
+                          "A man turned up with just a left hand. A second one's no use to him. So I sold it, don't be angry.",
+                      },
+                      voices = {
+                          { as = { faction = {"ecolog"} },
+                              rus = "Должен вас огорчить. Пришёл человек, у которого только левая рука, и перчатка ему подошла идеально. Я её продал. Не сердитесь.",
+                              eng = "I'm afraid I have bad news. A man came by who has only a left hand, and the glove fitted him perfectly. I sold it. Don't be angry." },
+                      } },
+                },
+            },
+            {   -- it was his own
+                after = {"1h", "4h"}, when = { chance = 45 },
+                rus = {
+                    "Отбой. Полез в свой карман, а там только правая. Вот почему она мне так ладно села.",
+                    "Ложная тревога. У себя в кармане нашёл только правую. Теперь понятно, почему она села как родная.",
+                },
+                eng = {
+                    "Stand down. I looked in my own pocket and there's only the right one. That's why it fitted so well.",
+                    "False alarm. Found only the right one in my own pocket. Now I see why it sat so snug.",
+                },
+                voices = {
+                    { as = { faction = {"ecolog"} },
+                      rus = "Вынужден отозвать свой вывод. У меня в кармане нашлась только правая. И я, кстати, даже не курю.",
+                      eng = "I have to withdraw my conclusion. There's only the right one in my own pocket. And I don't even smoke, by the way." },
+                },
+            },
+            {   -- there was something in it
+                after = {"10m", "40m"},
+                rus = {
+                    "В перчатке была записка. Список: соль, спички, нитки, «позвони маме». Я прочитал, извини.",
+                    "Там записка оказалась. Соль, спички, нитки и «позвони маме». Прости, что прочитал.",
+                },
+                eng = {
+                    "There was a note in the glove. A list: salt, matches, thread, 'ring mother'. I read it, sorry.",
+                    "There was a note in there. Salt, matches, thread and 'ring mother'. Sorry I read it.",
+                },
+                voices = {
+                    { as = { faction = {"ecolog"} },
+                        rus = "В перчатке оказалась записка: соль, спички, нитки, «позвонить маме». Извините, я прочёл. Почерк, кстати, разборчивый.",
+                        eng = "There turned out to be a note in the glove: salt, matches, thread, 'ring mother'. Sorry, I read it. The handwriting's quite legible, by the way." },
+                },
+                lines = {
+                    { after = {"2h", "7h"},
+                      rus = {
+                          "Если не твоя, то не знаю чья. Висит у меня на гвозде, рядом нитки лежат. Придёшь, заберёшь.",
+                          "Не твоя? Тогда не знаю. Пусть висит у меня на гвозде, я рядом нитки положил.",
+                      },
+                      eng = {
+                          "If it's not yours, I don't know whose. It's hanging on a nail at my place, thread beside it. Come and take it.",
+                          "Not yours? Then I don't know. Let it hang on my nail, I've put the thread by it.",
+                      },
+                      voices = {
+                          { as = { faction = {"ecolog"} },
+                              rus = "Если она не ваша, то я не знаю, чья. Висит у меня на гвозде, нитки я положил рядом. Заходите, когда будет удобно.",
+                              eng = "If it isn't yours, I don't know whose it is. It's hanging on a nail at my place, I've put some thread beside it. Come by when it suits you." },
+                      } },
+                },
+            },
+        },
+    },
+}

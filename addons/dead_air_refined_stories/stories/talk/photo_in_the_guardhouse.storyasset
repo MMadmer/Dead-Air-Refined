@@ -1,0 +1,62 @@
+-- A soldier asks for a photograph to be taken off a guardhouse wall, and for more than that he cannot find words.
+return {
+    story = 1,
+    loud = 45,
+    cast = {
+        boy = { faction = {"army"}, rank = "novice" },
+        keeper = { faction = {"army"}, rank = {"experienced", "veteran"}, no = { with = "boy" } },
+    },
+    lines = {
+        {
+            rus = "Кто сейчас в старой караулке сидит? Я там до вас стоял. Шофёр говорит, у вас карточка над столом. Это кто повесил?",
+            eng = "Who's in the old guardhouse now? I was there before you. The driver says you've got a picture over the table. Who put it up?" },
+        { who = "keeper", to = "boy", after = {"2m", "9m"},
+          rus = "Я повесил. В журнале дежурств лежала, открытка, актриса какая-то. Мы с ней всей сменой здороваемся. А тебе что?",
+          eng = "I did. It was lying in the duty book, a postcard, some actress. The whole shift says good morning to her. What's it to you?" },
+        { to = "keeper", after = {"2m", "5m"},
+          rus = "Это не актриса. Там на обороте написано. Переверните, пожалуйста.",
+          eng = "She's not an actress. There's something written on the back. Turn it over, please." },
+        { who = "keeper", to = "boy", after = {"3m", "8m"},
+          rus = "Перевернул. Так. Ты не думай, про неё никто ничего такого не говорил. Ну, почти. Хочешь, шофёр привезёт? Я заверну.",
+          eng = "Turned it over. Right. Don't get me wrong, nobody's said anything bad about her. Well, hardly. Do you want the driver to bring it? I'll wrap it up." },
+        { to = "keeper", after = {"1m", "4m"},
+          rus = "Не надо привозить. Вы её просто снимите. Только не выбрасывайте, пусть лежит где-нибудь. Или не знаю.",
+          eng = "No need to bring it. Just take it down. Only don't throw it out, let it lie somewhere. Or I don't know." },
+        { who = "keeper", to = "boy", after = {"2m", "6m"},
+          rus = "Погоди. Она тебе писала?",
+          eng = "Hang on. Did she write to you?" },
+        { to = "keeper", after = {"4m", "14m"},
+          rus = "Месяц назад. А печка у вас всё дымит, когда ветер с реки?",
+          eng = "A month ago. Does the stove still smoke when the wind's from the river?" },
+        {
+            {   -- he does not take money for such things
+                who = "keeper", to = "boy", after = {"3m", "9m"}, when = { keeper = { greed = {-100, 15} } },
+                rus = "Дымит, зараза. Снял я её, в банке лежит, где пломбы. На стене пятно осталось, календарь туда повешу.",
+                eng = "It smokes, damn thing. I've taken her down, she's in the tin with the seals. It's left a pale patch on the wall, I'll hang a calendar there.",
+                does = { {"tie", "boy", "keeper", 12} },
+                lines = {
+                    { who = "boy", to = "keeper", after = {"2h", "7h"},
+                      rus = "Я тут подумал. Если вы привыкли, повесьте обратно. Мне всё равно.",
+                      eng = "I've been thinking. If you're used to her, hang her back up. It's all the same to me." },
+                    { who = "keeper", to = "boy", after = {"2m", "10m"},
+                      rus = "Там уже календарь висит, с трактором. Месяц, правда, не тот.",
+                      eng = "There's a calendar up there already, with a tractor. It's the wrong month, though." },
+                },
+            },
+            {
+                who = "keeper", to = "boy", after = {"3m", "9m"},
+                rus = "Дымит. Снять сниму, только ребята к ней привыкли. Две пачки, и я их как-нибудь утешу.",
+                eng = "It smokes. I'll take her down, only the lads have got used to her. Two packs and I'll console them somehow.",
+                does = { {"pay", "boy", "keeper", 40}, {"tie", "boy", "keeper", -12} },
+                lines = {
+                    { who = "boy", to = "keeper", after = {"1m", "3m"},
+                      rus = "Хорошо, две. Только сегодня, ладно? Пока смена не пришла.",
+                      eng = "All right, two. Only today, OK? Before the next shift comes in." },
+                    { who = "keeper", to = "boy", after = {"5m", "20m"},
+                      rus = "Снял. И это, одной пачки хватит.",
+                      eng = "She's down. And look, one pack will do." },
+                },
+            },
+        },
+    },
+}

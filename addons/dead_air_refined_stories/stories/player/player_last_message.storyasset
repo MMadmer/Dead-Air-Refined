@@ -1,0 +1,100 @@
+-- A friend tells the player, bored and just in case, where his things are hidden.
+return {
+    story = 1,
+    to_player = true,
+    loud = 50,
+    cast = { friend = { knows_player = 20, days = 12 } },
+    lines = {
+        {
+            rus = {
+                "Слушай, если чё со мной, дом, где мы дождь пережидали. Печка, третий кирпич слева. Там всё.",
+                "Запиши на всякий: та халупа, где дождь пересиживали. Над печкой, третий кирпич слева. Запомнил?",
+                "Ты это, запомни: дом, где нас дождь застал, над печкой третий кирпич слева. Если что, там.",
+            },
+            eng = {
+                "Listen, if anything happens to me: that house where we sat out the rain. The stove, third brick from the left. Everything's there.",
+                "Mark this down just in case: the shack where we waited out the rain. Above the stove, third brick from the left. Got it?",
+                "Here, remember this: the house where the rain caught us, over the stove, third brick from the left. If anything, it's there.",
+            },
+            voices = {
+                { as = { faction = {"ecolog"} },
+                  rus = "$player, это на всякий случай, не пугайся. Помнишь дом, где мы пережидали дождь? Над печкой, третий кирпич слева.",
+                  eng = "$player, this is just in case, don't be alarmed. Remember the house where we waited out the rain? Over the stove, third brick from the left." },
+                { as = { wounded = true },
+                  rus = {
+                      "Нога ерунда. Не в том дело. Дом, где дождь пережидали. Печка, третий кирпич слева. Запомни.",
+                      "Нога тут ни при чём, сразу говорю. Помнишь дом, где дождь пересидели? Над печкой третий кирпич слева.",
+                  },
+                  eng = {
+                      "The leg's nothing. That's not the point. The house where we waited out the rain. Stove, third brick from the left. Remember.",
+                      "It's got nothing to do with the leg, I'll say that right away. Remember the house where we sat out the rain? Over the stove, third brick from the left.",
+                  } },
+                { as = { faction = {"bandit"} },
+                  rus = "Своим не сказал, нечего им. Дом, где мы дождь пережидали, над печкой третий кирпич слева. Если что.",
+                  eng = "Haven't told my boys. You're first. The house where we waited out the rain, over the stove, third brick from the left. In case." },
+                { as = { faction = {"army"} },
+                  rus = "На всякий случай. Тот дом, где дождь пережидали, печка, третий кирпич слева. Без вопросов.",
+                  eng = "Just in case. That house where we waited out the rain, the stove, third brick from the left. No questions." },
+                { as = { faction = {"dolg"} },
+                  rus = "По уставу всё своё надо сдавать. Это я не сдал. Дом, где дождь пережидали, над печкой третий кирпич слева. Если что.",
+                  eng = "Regulations say a man hands in all his own. This I didn't hand in. The house where we waited out the rain, over the stove, third brick from the left. Just in case." },
+                { as = { faction = {"freedom"} },
+                    rus = "Скучно тебе? Вот тебе клад: дом, где дождь пережидали, над печкой третий кирпич слева. Только печку не разбирай всю.",
+                    eng = "Bored? Here's a treasure hunt: the house where we waited out the rain, over the stove, third brick from the left. Don't tear the whole stove apart." },
+                { as = { faction = {"killer"} },
+                  rus = "Если срок кончится раньше, чем думаю. Дом, где мы дождь пережидали, печка, третий кирпич слева. Всё там.",
+                  eng = "In case the term runs out sooner than I think. The house where we waited out the rain, stove, third brick from the left. It's all there." },
+                { as = { rank = {"veteran", "master"} },
+                  rus = "Помнишь дом, где мы дождь пережидали? Третий кирпич слева, над печкой. Всё.",
+                  eng = "You remember the house where we waited out the rain? Third brick from the left, over the stove. That's it." },
+            },
+        },
+        { after = {"2m", "7m"},
+          rus = {
+              "В свёртке сухие носки, банка тушёнки, восемьсот рублей. И письмо без марки. Отдай любому, кто на Большую землю пойдёт, адрес на конверте.",
+              "Там носки, сухие. Тушёнка одна. Восемьсот рублей. Письмо без марки, не читай, отдай любому, кто наружу пойдёт, адрес там.",
+              "Короче, там носки сухие, тушёнка, восемьсот. Письмо без марки, адрес на нём. Отдай любому, кто на Большую землю пойдёт.",
+          },
+          eng = {
+              "In the bundle: dry socks, a tin of stew, eight hundred roubles. And a letter with no stamp, hand it to anyone going out, the address is on it.",
+              "There are socks there, dry ones. One tin. Eight hundred roubles. A letter with no stamp, don't read it, give it to anyone heading out, address is there.",
+              "Short version: dry socks, stew, eight hundred. Letter has no stamp, address on it. Give it to anyone going to the mainland.",
+          } },
+        {
+            {   -- he is hurt and bored
+                after = {"3h", "9h"}, when = { friend = { wounded = true } },
+                rus = {
+                    "Не спится. Вычеркни тушёнку из списка. Я её сам осенью съел, забыл.",
+                    "Сна всё равно нет. И тушёнки там нет, я её съел, когда дожди стояли. Осенью, что ли. Забыл.",
+                },
+                eng = {
+                    "Can't sleep. Cross the stew off the list. I ate it myself in autumn, forgot.",
+                    "No sleep anyway. And there's no stew there either, I ate it when the rains came. In autumn, I think. Forgot.",
+                },
+            },
+            {   -- he has thought of leaving
+                after = {"10m", "50m"}, when = { friend = { days = 45 } },
+                rus = {
+                    "Я тут просто спросил, сколько сейчас дорога наружу стоит. Ничего это не значит. Спросил и спросил.",
+                    "Не думай ничего. Я только узнавал, почём теперь до Большой земли добраться. Узнал и всё.",
+                },
+                eng = {
+                    "I just asked what the road out costs now. It doesn't mean anything. Asked, that's all.",
+                    "Don't think anything. I only checked what it costs to get to the mainland now. Checked and that's it.",
+                },
+                does = { {"dream", "friend", "home"} },
+            },
+            {   -- he makes light of it
+                after = {"20m", "2h"},
+                rus = {
+                    "Только ты не думай ничего. И раньше времени туда не лезь. Тушёнку съешь, я тебя знаю.",
+                    "Не надумывай себе лишнего. И в тот дом пока не ходи, тушёнка пусть полежит. Знаю я тебя.",
+                },
+                eng = {
+                    "Just don't you go imagining things. And don't go there before time. You'd eat the stew, I know you.",
+                    "Don't get ideas. And don't go to that house yet, leave the stew where it is. I know you.",
+                },
+            },
+        },
+    },
+}

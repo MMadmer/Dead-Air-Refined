@@ -1,0 +1,96 @@
+-- A bandit who has not forgotten sends the player his polite regards.
+return {
+    story = 1,
+    to_player = true,
+    loud = 40,
+    cast = { foe = { faction = {"bandit"}, knows_player = {-100, -8} } },
+    lines = {
+        {
+            rus = {
+                "Доброго здоровья, $player. Как сам? Слышал, куртку новую справил. Хорошая вещь, носи на здоровье.",
+                "Здравствуй, $player. Ты как, не хвораешь? Люди говорят, обновка у тебя, куртка. Носи.",
+                "День добрый, $player. Как здоровье? Говорят, ты куртку новую взял. Ничего, хорошая куртка.",
+            },
+            eng = {
+                "Good health to you, $player. How are you? Heard you got a new jacket. Good thing, wear it and stay well.",
+                "Hello, $player. Keeping well? Folk say you've got a new coat. Wear it in good health.",
+                "Good day, $player. How's your health? They say you've got a new jacket. Not bad, a good jacket.",
+            },
+            voices = {
+                { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "Ты как спишь, $player? У меня вот колено ноет на сырость. Говорят, куртку новую справил. Носи, мил человек.",
+                      "Как ночь прошла, $player? Моё колено опять на погоду тянет. А ты, слышал, курткой обзавёлся. Хорошая куртка. Носи.",
+                  },
+                  eng = {
+                      "How do you sleep, $player? My knee aches in this damp. They say you've got a new jacket. Wear it, friend.",
+                      "How was your night, $player? My knee's playing up with the weather again. And you've got a coat now, I hear. A good one. Wear it.",
+                  } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Здрав будь, $player. Старшие говорят: общак дороже уважения. Или наоборот? Забыл. Слышал, куртка новая. Носи, только чужого не бери.",
+                        "Привет, $player. Слышь, как ты? Старшие говорят: кто с уважением, тот при общаке. Или как-то так. Куртка новая, да? Хорошая. Ну, бывай.",
+                    },
+                    eng = {
+                        "Greetings, $player. The elders say the common fund is dearer than respect. Or the other way round? I forget. Heard you've got a new jacket. Wear it, just don't take what isn't yours.",
+                        "Hi, $player. How are you? The elders say he who has respect is in with the common fund. Or something like that. New jacket, eh? Good one. Well, see you.",
+                    } },
+            },
+        },
+        {
+            after = {"20m", "2h"},
+            rus = {
+                "Кстати, сапоги новые взял. Хорошие, но не те. Те в канаве остались, а я потом двое суток сох.",
+                "Да, обувь новую справил. Старая в канаве осталась, хромовая была. Сохнуть после канавы, чтоб ты знал, двое суток.",
+            },
+            eng = {
+                "By the way, I got new boots. Good ones, but not like those. Those stayed in the ditch, and I took two days to dry out after.",
+                "Yes, got new footwear. The old pair stayed in the ditch, box calf they were. Takes two days to dry out after a ditch, just so you know.",
+            },
+            voices = {
+                { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "Я про сапоги не в укор, $player. Вспомнил просто, вечером. Те в канаве остались, а у меня теперь другие.",
+                      "Ты не подумай, я не жалуюсь. Сапоги новые есть. Просто вечером вспомнились те старые, что в канаве остались.",
+                  },
+                  eng = {
+                      "I'm not reproaching you about the boots, $player. Just remembered, of an evening. Those stayed in the ditch, and I've got others now.",
+                      "Don't think I'm complaining. I've got new boots. It's just that tonight I remembered the old ones, the ones left in the ditch.",
+                  } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "У меня теперь новые сапоги, не как те, но это ничего. А за те, которые в канаве остались, я тебя... Да ладно, шучу, шучу.",
+                        "Ты мне за те сапоги ответишь, $player. Я из-за тебя в канаве сутки... А, нет, это я так, шучу. Новые уже есть, не как те.",
+                    },
+                    eng = {
+                        "I've got new boots now, not like those, but never mind. And for the ones left in the ditch I'll... Ha, joking, joking.",
+                        "You'll answer for those boots, $player. Because of you I lay a day in that ditch... No, I'm joking. I've got new ones already, not like those.",
+                    } },
+            },
+        },
+        {
+            {   -- an old one lets it lie
+                after = {"7h", "15h"}, when = { foe = { rank = {"veteran", "master"} } },
+                rus = {
+                    "Сапоги те нашлись. На одном человеке. Так что тот вопрос закрыт. Остался только ты, $player. Спокойной ночи.",
+                    "Обувь нашлась, на живом человеке. С тем делом покончено. Теперь только ты. Доброй ночи, $player.",
+                },
+                eng = {
+                    "Those boots turned up. On a man. So that matter's closed. Only you left now, $player. Good night.",
+                    "The boots were found, on a living man. That business is finished. Now it's just you. Good night, $player.",
+                },
+            },
+            {   -- a young one has been told off
+                after = {"3h", "9h"},
+                rus = {
+                    "Старшие прочитали, сказали, что так не делается. Ну, извини. С уважением. И это, забудь моё прошлое сообщение.",
+                    "Мне старшие объяснили, что я не так всё сказал. Бывает. Так что с уважением, и про то сообщение забудь.",
+                },
+                eng = {
+                    "The elders read it and said that's not how it's done. Well, sorry. Respect. And forget my last message.",
+                    "The elders explained I'd put it wrong. It happens. So, with respect, and forget that message.",
+                },
+            },
+        },
+    },
+}

@@ -1,0 +1,458 @@
+-- He is hurt and asks for a dressing as if he had stepped on somebody's foot.
+return {
+    story = 1,
+    call = "wounded",
+    loud = 45,
+    rest = "3d",
+    reach = "8h",
+    cast = {
+        asker = { wounded = true, courage = {-100, 19} },
+        gruff = { later = true, rank = {"veteran", "master"}, no = { with = "asker" } },
+    },
+    lines = {
+        {
+            rus = {
+                "Извините, что отвлекаю. Я тут $place, зацепило меня маленько, а перевязать нечем. У кого бинт найдётся?",
+                "Простите ради бога. Сижу $place, самую малость поранился, а из перевязочного ни шиша. Может, есть у кого?",
+                "Не хочу никого дёргать, но я $place и у меня царапина, а перевязывать нечем. Вдруг кто рядом случится?",
+                "Извиняюсь заранее. $place сижу, зацепило слегка, перевязочного нет совсем. Кто может поделиться?",
+            },
+            eng = {
+                "Sorry to bother you. I'm $place, got a little nicked, and I've nothing to dress it with. Anyone got a bandage?",
+                "Forgive me for asking. I'm $place, hurt myself a little, and not a scrap of dressing on me. Maybe someone has some?",
+                "I hate to trouble anyone, but I'm $place and I've got a scratch with nothing to wrap it with. Anyone nearby happen to have a bandage?",
+                "Sorry in advance. I'm $place, took a small hit, and have nothing to dress it. Can anyone spare a bandage?",
+            },
+            voices = {
+                { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                    rus = {
+                        "Мужики, я $place, меня чуть задело, а перевязать нечем. Только вы это, не трепите никому, ладно?",
+                        "Слышьте, я $place... немного поранился, бинта нет. Не говорите пацанам, позорище же.",
+                    },
+                    eng = {
+                        "Guys, I'm $place, got nicked a bit and have nothing to dress it. Just don't spread it around, yeah?",
+                        "Listen, I'm $place... hurt myself a little, no bandage. Don't tell the lads, it's embarrassing.",
+                    } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Прошу прощения у честной компании. Нахожусь $place, малость поцарапался, а перевязать нечем. Не обессудьте.",
+                        "Добрые люди, извините, что беспокою. Я $place, рана пустячная, да бинта при себе нет.",
+                    },
+                    eng = {
+                        "Begging your pardon, good people. I'm $place, scratched myself a little, and have nothing to dress it with. Don't judge me.",
+                        "Good people, sorry to trouble you. I'm $place, the wound's a trifle, but I've no bandage on me.",
+                    } },
+                { as = { faction = {"army"} },
+                    rus = {
+                        "Товарищи, я $place, вообще не должен здесь торчать, зацепило малость, а перевязать нечем. Командиру не говорите, ладно?",
+                        "Извините, мужики. $place нахожусь, маленько поранился, бинта нет. Скажите хоть, где перевязку взять, только не капитану.",
+                    },
+                    eng = {
+                        "Comrades, I'm $place, shouldn't be here at all, got nicked a little, and have nothing to dress it. Don't tell the CO, eh?",
+                        "Sorry, lads. I'm $place, hurt myself a bit, no bandage. Just tell me where to get a dressing, but not the captain.",
+                    } },
+                { as = { faction = {"dolg"} },
+                    rus = {
+                        "Виноват, сам виноват, что полез. Сижу $place, зацепило слегка, перевязочного нет. С поста никого не снимайте ради меня.",
+                        "Прошу прощения. $place я, ранение пустячное, но бинта нет. Не хочу, чтобы кто-то из-за меня пост бросал.",
+                    },
+                    eng = {
+                        "My fault, my own fault for going in. I'm $place, got nicked a little, nothing to dress it with. Don't pull anyone off a post for me.",
+                        "Sorry. I'm $place, the wound is trifling, but I've no bandage. I don't want someone leaving his post over me.",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Ха, ну и хромой вечерок. Я $place, чуть приложился, перевязать нечем. Не хочется никому гулянку портить, но вдруг у кого бинт.",
+                        "Ну, подцепило слегка, жить буду. Я $place, перевязочного нет. Может, кто рядом с бинтом?",
+                    },
+                    eng = {
+                        "Ha, some limping evening. I'm $place, took a knock, have nothing to dress it. Don't want to spoil anyone's evening, but maybe someone has a bandage?",
+                        "Well, that's a fine limp. I'm $place, got a little kiss from the Zone, no dressing. Anybody got a bandage, don't want to ruin the party.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                    rus = {
+                        "Коллеги, прошу прощения, что отрываю. Я $place, получил небольшое повреждение, а перевязочного материала нет. Не мог бы кто помочь?",
+                        "Извините, что отвлекаю. Я $place, ранка небольшая, а перевязать нечем. Может, кто-нибудь выручит?",
+                    },
+                    eng = {
+                        "Colleagues, forgive me for interrupting. I'm $place, received a minor injury, and have no dressing material. Could someone help?",
+                        "Sorry to distract you. I'm $place, a small wound and no bandage. Would anyone be so kind?",
+                    } },
+                { as = { faction = {"killer"} },
+                    rus = {
+                        "Заминка по работе. Я $place, небольшое ранение, перевязочного нет. Платить вперёд нечем, извините.",
+                        "Ищу того, у кого есть бинт. Я $place, зацепило немного, перевязочного нет. Заплатить сейчас не могу, но не забуду.",
+                    },
+                    eng = {
+                        "A work delay. I'm $place, minor injury, no dressing. I can't pay up front, sorry, but I won't forget it.",
+                        "Looking for someone with a bandage. I'm $place, got nicked, no dressing. Can't pay now, but I'll owe you.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Мужики, а тут вообще можно писать про такое? Я $place, немного порезался, а перевязать нечем. Извините, если не в тему.",
+                        "Не знаю, по адресу ли пишу. Я $place, царапнуло малость, бинта нет. Простите, что спрашиваю.",
+                        "Скажите, если чё не так. Я $place, поранился маленько, перевязывать нечем. Извините.",
+                    },
+                    eng = {
+                        "Guys, are we even allowed to write about this here? I'm $place, cut myself a bit, and have nothing to dress it. Sorry if it's off topic.",
+                        "Don't know if this is the right place. I'm $place, got scratched a little, no bandage. Sorry for asking.",
+                        "Tell me if I'm doing something wrong. I'm $place, hurt myself a bit, nothing to wrap it with. Sorry.",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                    rus = {
+                        "Стыдно, а придётся. Я $place, зацепило малость, перевязочного нет. У кого есть бинт?",
+                        "В мои годы уже совестно про такое писать. Я $place, малость подранен, а замотать нечем. Есть у кого перевязка?",
+                    },
+                    eng = {
+                        "Shame, but I'll have to. I'm $place, got nicked a little, nothing to dress it with. Anyone got a bandage?",
+                        "At my age it's embarrassing to write this. I'm $place, a little cut, and nothing to wrap it. Anyone got a dressing?",
+                    } },
+            },
+        },
+        {
+            who = "gruff", to = "asker", after = {"5m", "30m"},
+            rus = {
+                "Ты брось эти расшаркивания. Где именно и с какого времени?",
+                "Хватит вилять. Что у тебя, где и когда это началось?",
+                "Прощения просишь, а где дыра и с каких пор, молчишь. Давай конкретно.",
+            },
+            eng = {
+                "Drop the bowing and scraping. Where exactly, and since when?",
+                "Stop dodging. What is it, where, and when did it start?",
+                "You write apologies but not where the hole is or since when. Spit it out.",
+            },
+            voices = {
+                { as = { calling = {"medic"} },
+                    rus = {
+                        "Кого там перевязать? Где и с каких пор, и чем уже замотано?",
+                        "Разбудили, ну. Где резано, с какого часа и чем перевязано?",
+                    },
+                    eng = {
+                        "Who needs bandaging? Where, since when, and what's it already wrapped with?",
+                        "Woken up for this, fine. Where's the cut, since what time, and what's on it?",
+                    } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Ты не суетись, мил человек. Скажи спокойно: куда именно угодило и с какого часа.",
+                        "Давай без спешки. Где у тебя и с каких пор?",
+                    },
+                    eng = {
+                        "Don't fuss, my good man. Calmly: where exactly did it hit, and since what hour?",
+                        "No jumping around. Where is it and since when?",
+                    } },
+                { as = { faction = {"army", "dolg"} },
+                    rus = {
+                        "Доложи как положено: где именно и с какого времени.",
+                        "Без соплей. Где и с каких пор?",
+                    },
+                    eng = {
+                        "Report properly: where exactly and since when.",
+                        "No whining. Where and since when?",
+                    } },
+            },
+        },
+        {
+            {   -- he is really frightened
+                to = "gruff", after = {"10m", "30m"}, when = { gruff = { dead = false }, asker = { courage = {-100, -20} } },
+                rus = {
+                    "Бедро. С утра. Стопа уже холодная... Это плохо, да?",
+                    "Бедро пробило, ещё утром. Ступню не чую уже. Скажи честно, это сильно плохо?",
+                    "Бедро, с самого утра. Нога ниже колена холодная стала. Это ведь нехорошо, да?",
+                },
+                eng = {
+                    "The thigh. Since morning. The foot's cold already... That's bad, isn't it?",
+                    "Thigh, hit this morning. My foot doesn't feel anything. Tell me straight, is it bad?",
+                    "Thigh, since first thing. The leg's cold below the knee. That's not good, is it?",
+                },
+                does = { {"tie", "asker", "gruff", 8} },
+            },
+            {   -- he goes on being no trouble
+                to = "gruff", after = {"10m", "30m"}, when = { gruff = { dead = false } },
+                rus = {
+                    "Бедро, с утра. Тряпка уже насквозь. Но если люди заняты, я до завтра как-нибудь.",
+                    "В бедро попали, ещё утром. Перевязка вся промокла. Могу подождать, если сейчас некому.",
+                    "Бедро. С утра кровь не останавливается, тряпка мокрая насквозь. Да я потерплю до утра, если все делами заняты.",
+                },
+                eng = {
+                    "Thigh, since morning. The rag's soaked through. But if people are busy, I can wait till tomorrow.",
+                    "Got it in the thigh, this morning. The dressing's soaked. I can wait if no one's free now.",
+                    "Thigh. It hasn't stopped since morning, the rag's wet through. I'll last till tomorrow if everyone's busy.",
+                },
+                does = { {"tie", "asker", "gruff", 4} },
+            },
+            {   -- nobody has asked him anything
+                after = {"30m", "1h"},
+                rus = {
+                    "Извините, что снова. Просто это с утра так, а я всё жду. Может, кто освободился?",
+                    "Простите ещё раз, не хотел напоминать. У меня с утра не проходит. Кто-нибудь может?",
+                    "Второй раз уже беспокою, извините. С утра зацепило, а перевязки всё нет. Может, кто рядом?",
+                },
+                eng = {
+                    "Sorry to write again. It's just been like this since morning and I keep waiting. Maybe someone's free now?",
+                    "Forgive me for reminding you. It hasn't stopped since morning. Can anyone help?",
+                    "Bothering you a second time, sorry. Got hit this morning, still no dressing. Anyone nearby?",
+                },
+            },
+        },
+        {
+            who = "gruff", after = {"10m", "30m"},
+            rus = {
+                "Народ, тут один с утра истекает и извиняется. Кто рядом, вставайте, он $place.",
+                "Слушайте все: человек с утра кровью истекает и ещё прощения просит. Кто ближе, бегите, он $place.",
+                "Мужики, чего сидим? Тут человек с утра истекает и только извиняется. Кто поблизости, поднимайтесь, он $place.",
+            },
+            eng = {
+                "Guys, there's a man bleeding since morning and apologising for it. Whoever's closest, get up, he's $place.",
+                "Listen, everyone: a man's been bleeding since morning and still asking pardon. Whoever's closest, run, he's $place.",
+                "What are we sitting for? A man's bleeding since morning and only apologising. Anyone close, get up, he's $place.",
+            },
+            does = { {"tie", "gruff", "asker", 5} },
+        },
+    },
+    coming = {
+        {   -- the old hand has told what it is worth
+            to = "asker", when = { gruff = { dead = false }, helper = { rank = {"novice", "experienced"} } },
+            rus = {
+                "Иду. Кто меня тормошил, не скажу. Прижми тряпкой, любой чистой, до меня потерпи.",
+                "Уже иду. Не спрашивай, кто меня поднял. Пока прижми к ране что-нибудь чистое и не отпускай.",
+                "Вышел. Кто меня пнул, не твоё дело. До меня держи на ране ткань, если чистая есть.",
+            },
+            eng = {
+                "Coming. Who kicked me out of bed I won't say. Press something clean on it till I get there.",
+                "On my way. Don't ask who shamed me into it. Hold something clean on the wound and don't let go.",
+                "Set out. Who nudged me isn't your business. Till I'm there, keep a cloth on it, clean if you've got one.",
+            },
+        },
+        {
+            to = "asker",
+            rus = {
+                "Иду, иду. Хватит извиняться, лучше прижми рану чем-нибудь чистым.",
+                "Не извиняйся. Уже иду. До меня прижми к ране тряпку и не отпускай.",
+                "Всё, иду. Прекрати прощения просить. До меня дави на рану тканью, только чистой.",
+            },
+            eng = {
+                "Coming, coming. Stop apologising and press something clean on the wound.",
+                "Don't apologise. On my way. Press a rag on it and hold it there.",
+                "Right, I'm coming. Quit saying sorry. Keep pressure on it with a cloth, clean if possible.",
+            },
+            voices = {
+                { as = { tie = { asker = 25 } },
+                    rus = {
+                        "Ты почему мне не написал, а по всей сети прощения просишь? Я уже бегу, слышишь.",
+                        "Совсем дурак? Мне не написал, а перед чужими извиняешься. Бегу.",
+                        "Слушай, ты чего мне не сказал? Сейчас примчусь. И перестань перед всеми распинаться.",
+                    },
+                    eng = {
+                        "Why didn't you write to me instead of apologising to everyone? I'm running already.",
+                        "Are you daft? Didn't write me, but begging strangers' pardon. Running.",
+                        "Why didn't you tell me? I'm coming now. And stop bowing to everyone.",
+                    } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Иду. Только запомни, я такого не забываю, потом сочтёмся.",
+                        "Сейчас приду. И знай, ты теперь мне должен, но об этом после.",
+                    },
+                    eng = {
+                        "Coming. Just remember, I don't forget this sort of thing, we'll settle later.",
+                        "I'll be there. And know this, you owe me one now, but we'll talk after.",
+                    } },
+                { as = { faction = {"army", "dolg"} },
+                    rus = {
+                        "Лежать и не шевелиться. Буду через час.",
+                        "Не вставать, ждать. Через полчаса буду.",
+                    },
+                    eng = {
+                        "Lie still and don't move. I'll be there in an hour.",
+                        "Don't get up, wait. Half an hour.",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Эй, ты только не спи. Я уже иду, тут у одного тушёнку видел, чуть слюной не захлебнулся...",
+                        "Слышь, глаза не закрывай. Иду. Тут мужик с собакой, я его обошёл, чтоб не орал.",
+                    },
+                    eng = {
+                        "Hey, don't fall asleep. I'm on my way, saw some stew on a man's fire, nearly drooled all over myself...",
+                        "Keep your eyes open. Coming. There's a bloke with a dog, went round so he wouldn't bark.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                    rus = {
+                        "Я иду, но предупреждаю: перевязку я только на бумаге видел. Постараюсь.",
+                        "Выдвинулся. Боюсь, на практике я это делал всего пару раз и то не помню, чем кончилось.",
+                    },
+                    eng = {
+                        "I'm coming, but I warn you, I've only seen bandaging on paper. I'll try.",
+                        "Set off. I fear I've done it only a couple of times in practice and don't remember how it ended.",
+                    } },
+            },
+        },
+    },
+    met = {
+        to = "helper",
+        rus = {
+            "Замотали. Слышь, я тебе куртку кровью залил. Вот из-за этого паршивее всего.",
+            "Перевязано, спасибо. А рукав-то у тебя теперь... И вечер из-за меня пропал.",
+            "Всё, забинтовано. Ты куртку не отмоешь уже. И ведь шёл бы себе вечером...",
+            "Готово. Только я тебе и рукав попортил, и вечер. Ну извини.",
+        },
+        eng = {
+            "There, dressed. Listen, sorry I got blood on your sleeve. And ruined your evening.",
+            "Bandaged, thanks. Your sleeve's ruined now... And your evening's gone because of me.",
+            "All done. You won't wash that jacket. And you'd have had a quiet evening...",
+            "Done. Only I've spoiled your sleeve and your evening. Sorry.",
+        },
+        voices = { { as = { rank = "novice" },
+        rus = {
+            "Слушайте все! Шёл он ко мне, встал на колено, размотал... Я чуть не отключился, а он... Ой, да спасибо тебе!",
+            "Мужики, вы бы видели, как он бинтовал. Я думал, всё, конец, а он... Спасибо, короче. Простите, что забыл.",
+        },
+        eng = {
+            "Listen, everyone! He came over, knelt down, unwrapped it... I nearly passed out, and he... Oh, and thank you!",
+            "Guys, you should've seen how he bandaged it. I thought I was done, and he... Thanks, anyway. Sorry I forgot.",
+        } } },
+        does = { {"tie", "asker", "helper", 10} },
+    },
+    late = {
+    rus = {
+        "Тут человек обещал подойти с перевязкой. До сих пор нет. Может, кто видел его?",
+        "Обещал один прийти, а его всё нет. Не за себя переживаю, мало ли что по дороге. Кто встречал?",
+        "Ждал тут одного, должен был прийти. Не идёт. Видел кто?",
+    },
+    eng = {
+        "A man promised to come with a dressing. Still not here. Anyone seen him?",
+        "Someone said he'd come, and he's not here. I'm not worried for myself, anything could've happened on the way. Anyone met him?",
+        "Waiting for a man who was supposed to come. He's not coming. Seen him?",
+    } },
+    nobody = {
+    rus = {
+        "Никто не пришёл, ладно. Я тут рубаху порвал, замотал. Извините, что всех беспокоил.",
+        "Не пришёл никто. Рубаху свою порвал, перевязался. Простите, что зря шум поднял.",
+        "Всё, разобрался: рубаху разорвал, тряпку примотал. Извиняюсь, что дёргал.",
+    },
+    eng = {
+        "Nobody came, fine. I tore my shirt and wrapped it. Sorry for bothering everyone.",
+        "No one came. Tore my shirt, dressed it myself. Sorry for the noise.",
+        "All right, sorted: tore my shirt, tied a rag on. Sorry for dragging you all into it.",
+    } },
+    stranger = {
+    rus = {
+        "Забыл сказать спасибо тому, кто перевязал. Спасибо. Просто не сообразил тогда.",
+        "Тот, кто меня бинтовал, спасибо тебе. Я в глаза забыл сказать, теперь тут говорю.",
+        "Кто перевязывал, спасибо. Хотел лично сказать, да растерялся. Спасибо всем.",
+    },
+    eng = {
+        "Forgot to thank whoever bandaged me. Thank you. Just didn't think at the time.",
+        "Whoever dressed me, thank you. Forgot to say it to your face, saying it here.",
+        "To the one who bandaged me, thank you. Wanted to say it personally, got flustered. Thank you all.",
+    } },
+    dead = {
+        { who = "gruff",
+            rus = {
+                "Умер. Тьфу. И ведь всё «извините» да «не хочу беспокоить»...",
+                "Нет его больше. Из-за вежливости своей дурацкой, козёл.",
+            },
+            eng = {
+                "He's dead. Damn it. All that 'sorry' and 'don't want to trouble you'...",
+                "He's gone. Killed by his own damn politeness, the fool.",
+            } },
+        { who = "helper",
+            rus = {
+                "Я шёл к нему с бинтом. Пришёл, а он уже...",
+                "Не успел. Бинт вот в руке, не знаю теперь, куда его.",
+            },
+            eng = {
+                "I was walking to him with a bandage. Got there and he was already...",
+                "Didn't make it. Bandage still in my hand, don't know what to do with it.",
+            } },
+    },
+    silence = {
+        { who = "gruff",
+            rus = {
+                "Ты живой там? Ответь.",
+                "Ты где? Отзовись.",
+            },
+            eng = {
+                "You alive there? Answer.",
+                "Where are you? Say something.",
+            } },
+        { who = "helper",
+            rus = {
+                "Тот вежливый, который с утра, больше не писал? Кто слышал?",
+                "Тот мужик, что всё извинялся, не объявлялся? А то тихо.",
+            },
+            eng = {
+                "That polite one from the morning, has he written? Anyone heard?",
+                "The man who kept apologising, has he shown up? It's quiet.",
+            } },
+    },
+    parts = {
+        hail = {
+        rus = {
+            "Ох, спасибо. Ты уж извини, что из-за меня бегать пришлось.",
+            "Спасибо тебе. Я боялся, что ты пошёл куда-то далеко ради этого.",
+            "Благодарю. Не хотелось человека в такую даль гонять.",
+        },
+        eng = {
+            "Oh, thank you. Sorry you had to run because of me.",
+            "Thanks. I was afraid you'd gone far out of your way for this.",
+            "Thank you. I hate that you had to walk all that way.",
+        },
+            bandit = {
+            rus = {
+                "Да я сейчас встану, не надо... Ох, не выходит. Ты садись, садись.",
+                "Сейчас, сейчас поднимусь... Тьфу, нога не слушается. Ладно, спасибо.",
+            },
+            eng = {
+                "I'll get up, no need... Oh, doesn't work. Sit down, sit.",
+                "Hold on, I'll stand up... Damn, the leg won't do it. All right, thanks.",
+            } },
+            army = {
+            rus = {
+                "Тебя командир послал? Только скажи прямо.",
+                "Ты от командира? Он узнал?",
+            },
+            eng = {
+                "Did the CO send you? Tell me straight.",
+                "Are you from the commander? Did he find out?",
+            } },
+            dolg = {
+            rus = {
+                "Виноват. Сам полез, сам и получил. Держу вот, не шевелю.",
+                "Моя вина. Не надо было соваться. Руку не убираю.",
+            },
+            eng = {
+                "My fault. I went in myself, got it myself. Holding it, not moving it.",
+                "My blame. Shouldn't have poked my nose in. Not taking my hand off it.",
+            } },
+            freedom = {
+            rus = {
+                "Спасибо, брат. Угостить нечем, извини. Даже папироски нет.",
+                "Благодарю. У меня ни закурить, ни выпить, вот так.",
+            },
+            eng = {
+                "Thanks, mate. Nothing to treat you with, sorry. Not even a smoke.",
+                "Thanks. I've got nothing to offer, no smoke, no drink.",
+            } },
+            ecolog = {
+            rus = {
+                "Ох, неловко. Вынужден лежать без штанов, а вам возиться.",
+                "Прошу прощения за вид. Не каждый день меня в таком виде видят.",
+            },
+            eng = {
+                "Awkward. Have to lie here without my trousers while you bother with me.",
+                "Forgive the sight. Not every day I'm seen like this.",
+            } },
+        },
+    },
+    face = { rus = "$hail", eng = "$hail" },
+    thanks = {
+    rus = {
+        "Спасибо. У меня тушёнка есть, возьми хоть банку. Далеко шёл?",
+        "Вот, держи хоть сухари, или чай есть. Спасибо. Далеко шёл-то?",
+        "Спасибо. Возьми хоть чаю, чем богат. Ты издалека?",
+    },
+    eng = {
+        "Thanks. I've got a tin of stew, take it. Was it far to walk?",
+        "Here, take some crackers, or tea. Thank you. Was it a long way?",
+        "Thanks. Have some tea, it's all I've got. You came far?",
+    } },
+}

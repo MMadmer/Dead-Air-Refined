@@ -4,17 +4,109 @@ return {
     edit = "trade_found_artefact",
     on = "found",
     loud = 30,
-
     cast = {
         finder = { part = {"did"}, has = { valuables = 60 } },
-        shady = { later = true, faction = {"bandit"}, no = { with = "finder" } },
+        shady = { later = true, faction = {"bandit"}, no = { with = "finder", fellow = "finder" } },
     },
-
     lines = {
         {
             rus = { "Ого, $thing! Вот это пруха!", "$thing! Ну теперь и на пенсию можно.",
                     "О-па, $thing! Думаю, Сахарову понравится." },
             eng = { "Wow, $thing! What luck!", "$thing! Now I can retire.", "Well, well, $thing! I think Sakharov will like it." },
+            voices = {
+                { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                  rus = {
+                      "Пацаны, гляньте, $thing! Сам нашёл, ни у кого не отжал. Даже непривычно как-то.",
+                      "Кто говорил, что я без старших рубля не подниму? $thing, вот, на ладони. Никого не тряс, честно.",
+                  },
+                  eng = {
+                      "Boys, look at that, $thing! Found it myself, didn't take it off anyone. Feels kind of strange.",
+                      "Who said I couldn't make a ruble without the older guys? $thing, right here in my hand. Didn't shake anybody down, honest.",
+                  } },
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "Порадовали старика. $thing, ноги сами привели. Теперь вот считаю, сколько с этого на общее занести.",
+                      "$thing. Давно я так не улыбался, аж щека болит. Общаку долю, само собой, а мне бы на табак осталось.",
+                  },
+                  eng = {
+                      "Made an old man happy. $thing, my legs took me there by themselves. Now I'm counting what goes into the common pot.",
+                      "$thing. Haven't smiled like that in ages, my cheek hurts. The pot gets its share, of course. If there's enough left for tobacco, good.",
+                  } },
+                { as = { faction = {"army"} },
+                    rus = {
+                        "Мужики, вы не поверите, тут $thing! Прямо за постом, я сейчас... то есть сразу сдам, товарищ капитан.",
+                        "Кто не спит, бегом сюда, тут $thing! Толкнём и на всех... Отставить. Офицеры же читают. Сдам по описи.",
+                    },
+                    eng = {
+                        "Guys, you won't believe it, $thing! Right behind the post, I'm gonna... I mean, handing it in right away, Captain.",
+                        "Whoever's awake, get over here, there's $thing! We'll sell it and split... Belay that. The officers read this. I'll hand it in.",
+                    } },
+                { as = { faction = {"dolg"} },
+                    rus = {
+                        "Докладываю: $thing, обнаружен артефакт при обходе. Подлежит сдаче. Сдам к вечеру, посмотрю только ещё немного.",
+                        "Нашёл сегодня, буду сдавать. $thing, красивая штука, между прочим. Кто сейчас на приёме, до скольки он сидит?",
+                    },
+                    eng = {
+                        "Reporting: $thing, an artefact, found on my round. To be handed in. I'll do it by evening, just want to look at it a bit longer.",
+                        "Found it today, handing it in. $thing, a pretty thing, by the way. Who's on intake now, how late does he sit?",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Пипл, я отошёл на минуту за куст. А за кустом $thing. Я даже ремень застегнуть забыл.",
+                        "Отлучился по нужде, а там $thing. И кто теперь скажет, что я слишком часто отлучаюсь?",
+                    },
+                    eng = {
+                        "People, I went behind a bush for a minute. And behind the bush, $thing. I forgot to do up my belt.",
+                        "Went to take a leak and there's $thing. Now who's gonna tell me I go too often, huh?",
+                    } },
+                { as = { faction = {"killer"} },
+                    rus = {
+                        "$thing, по дороге с объекта. К заказу отношения не имеет. Неплохой день, если честно.",
+                        "Работу сделал, на обратном пути $thing. Повезло мне. Последнее можно не читать.",
+                    },
+                    eng = {
+                        "$thing, on the way back from the site. No bearing on the order. Not a bad day, to be honest.",
+                        "Job done, and on the way back, $thing. Lucky me. You can skip that last part.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                    rus = {
+                        "Коллеги, не хочу никого расстраивать, но у меня в руках $thing. Кто говорил, что я зря хожу гулять?",
+                        "Позвольте поделиться радостью: $thing. В превосходном состоянии. Третьему корпусу передайте, я по-прежнему жду извинений.",
+                    },
+                    eng = {
+                        "Colleagues, I don't wish to upset anyone, but I am holding $thing. Who was it that called my walks a waste of time?",
+                        "Allow me to share my joy: $thing. In superb condition. Tell building three that I am still waiting for an apology.",
+                    } },
+                { as = { faction = {"csky"} },
+                    rus = {
+                        "Наши, слышите? Тут $thing. Теперь и насос новый купим, и провода. Может, и на сапоги останется.",
+                        "$thing, первый раз за месяц. Старый насос больше не чиним, берём новый. Кто дома, повычерпывайте ещё денёк.",
+                    },
+                    eng = {
+                        "Our people, you hear me? $thing. Now we'll get a new pump, and wire. Might even be some left for boots.",
+                        "$thing, the first in a month. No more patching the old pump, we're getting a new one. If you're home, bail water one more day.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Это же $thing, да? Настоящий артефакт, мой первый! А как его держать, голыми руками можно?",
+                        "Нашёл. Тут $thing, я сначала палкой потрогал. Можно маме написать, или про такое лучше не надо?",
+                        "$thing, у меня прямо руки трясутся. Его в рюкзак класть или в банку? И ничего, что греет?",
+                    },
+                    eng = {
+                        "That's $thing, right? A real artefact, my first one! How do you hold it, can I use my bare hands?",
+                        "Found one. It's $thing, I poked it with a stick first. Can I write to my mum about it or better not?",
+                        "$thing, my hands are shaking. Does it go in the pack or in a jar? And is it okay that it's warm?",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                    rus = {
+                        "$thing. Года два такого не попадалось. Посижу посмотрю, потом пойду.",
+                        "Надо же, $thing. Я думал, тут всё давно повыбрали. Колено, правда, отсидел, пока доставал.",
+                    },
+                    eng = {
+                        "$thing. Haven't come across one in a couple of years. I'll sit and look at it a while, then I'll go.",
+                        "Well, what do you know, $thing. I thought this place was picked clean. My knee went dead getting it out, though.",
+                    } },
+            },
             tells = true,
             stirs = {
                 { "waylay", chance = 6, most = 1, reach = "4h", when = { reader = { faction = {"bandit"} } } },
@@ -22,16 +114,212 @@ return {
             },
         },
         {
-            who = "shady", to = "finder", after = {"3m", "20m"},
-            when = { chance = 50 },
-            rus = { "Поздравляю. А ты сейчас где?", "И куда ты с таким добром, один?" },
-            eng = { "Congratulations. And where are you now?", "And where are you going with a thing like that, all alone?" },
+            who = "shady", to = "finder", after = {"3m", "20m"}, when = { chance = 60 },
+            rus = {
+                "О, поздравляю, братан! Красиво поднял. Ты там один идёшь или с кем? И в какую сторону, если не секрет?",
+                "Нормально тебе попёрло, рад за тебя. А сейчас куда топаешь? Просто спрашиваю, может, нам по пути.",
+                "Уважаю, с находкой! Скучно, наверно, одному-то идти. Или ты не один? Ты скажи где, я тут недалеко.",
+                "Во даёт, с почином! Домой теперь или ещё походишь? Дороги нынче плохие, одному не очень.",
+            },
+            eng = {
+                "Oh, congrats, pal! Nice pickup. You walking alone out there or with someone? And which way, if it's no secret?",
+                "You got lucky there, good for you. So where you headed now? Just asking, maybe we're going the same way.",
+                "Respect, what a find! Must be boring, walking all alone. Or are you not alone? Tell me where, I'm not far.",
+                "Look at you, nice one! Going home now or walking around some more? Roads are bad these days, not great on your own.",
+            },
+            voices = {
+                { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "Хорошему человеку и находка хорошая. Только тяжело ведь одному такое нести. Ты какой дорогой идёшь, мил человек?",
+                      "Рад за тебя, искренне. Вещь дорогая, а ты, поди, один. Может, встретить тебя, проводить?",
+                      "Душа радуется, что кому-то везёт. Неспокойно мне только за тебя, люди разные ходят. Скажи хоть, где ты.",
+                  },
+                  eng = {
+                      "A good find for a good man. Heavy thing to carry all alone, though. Which road are you taking, my friend?",
+                      "I'm glad for you, truly. It's a dear thing, and you're on your own, I suppose. Shall I meet you, walk you home?",
+                      "Warms my heart when someone has luck. I'm only uneasy for you, all sorts walk around. At least tell me where you are.",
+                  } },
+            },
             does = { {"tie", "finder", "shady", -5} },
         },
         {
-            who = "finder", to = "shady", after = {"2m", "15m"},
-            rus = { "Далеко. И не один.", "Там, где тебя нет." },
-            eng = { "Far away. And not alone.", "Where you are not." },
+            {   -- he is not afraid, or does not think
+                to = "shady", after = {"2m", "15m"}, when = { shady = { dead = false }, finder = { courage = 35 } },
+                rus = {
+                    "Я $place. Приходи, чего гадать. Тут один уже спрашивал вроде тебя, рядом с ним и ляжешь.",
+                    "$place я, один. Приходи, место есть. Прошлый любопытный там же остался, скучает.",
+                    "Записывай: $place. Сижу, никуда не ухожу. Прошлый тоже дорогу спрашивал, у тропы лежит, не ошибёшься.",
+                },
+                eng = {
+                    "I'm $place. Come on over, no need to guess. There was one who asked just like you, you can lie down next to him.",
+                    "I'm $place, alone. Come, there's room. The last curious one stayed right here, he's bored.",
+                    "Write it down: $place. I'm sitting here, not going anywhere. The last one asked the way too, he's by the path, you can't miss him.",
+                },
+                voices = {
+                    { as = { faction = {"ecolog"} },
+                        rus = {
+                            "Нахожусь $place, если вас интересует точность. Предыдущий любопытствующий тоже здесь. Он вам ничего не расскажет.",
+                            "Извольте: $place. Приходите, места хватит. Один молодой человек уже приходил, лежит в тени, хорошо сохранился.",
+                        },
+                        eng = {
+                            "I am $place, if you want it exactly. The previous inquirer is here as well. He will not tell you anything.",
+                            "By all means: $place. Do come, there is room enough. One young man came before you, he lies in the shade, well preserved.",
+                        } },
+                    { as = { faction = {"army", "dolg"} },
+                        rus = {
+                            "Докладываю местоположение: $place. Приём посетителей круглосуточно. Прошлый тоже спрашивал, один ли я.",
+                            "Нахожусь $place. Приходить можно в любое время. Оружие к осмотру приготовь заранее, у меня быстро.",
+                        },
+                        eng = {
+                            "Reporting my position: $place. Visitors received round the clock. The last one also asked whether I was alone.",
+                            "I am $place. You can come at any time. Have your weapon ready for inspection, I don't take long.",
+                        } },
+                },
+                does = { {"tie", "shady", "finder", -8} },
+                stirs = { { "waylay", chance = 20, most = 1, reach = "4h", when = { reader = { faction = {"bandit"} } } } },
+            },
+            {   -- there are several of them
+                to = "shady", after = {"2m", "15m"}, when = { shady = { dead = false }, finder = { people = 3 } },
+                rus = {
+                    "Не один, не переживай. Впереди мужик с пулемётом, потом я. А сзади парень идёт, ему с утра скучно.",
+                    "Нас тут много, идём цепочкой. Первый с дробовиком, он глуховат, стреляет сразу. Последний скучает. Кого позвать?",
+                    "Спасибо за заботу, я с ребятами. Спереди автомат, сбоку автомат. Замыкающий жалуется, что день пустой.",
+                },
+                eng = {
+                    "Not alone, don't you worry. There's a man with a machine gun in front, then me. And the guy at the back's been bored all day.",
+                    "There's a lot of us, walking in file. First one's got a shotgun, he's hard of hearing, shoots at once. Last one's bored. Who do you want?",
+                    "Thanks for caring, I'm with the lads. Rifle in front, rifle on the side. The one at the back complains it's a slow day.",
+                },
+                does = { {"tie", "shady", "finder", -3} },
+            },
+            {   -- he lies
+                to = "shady", after = {"2m", "15m"}, when = { shady = { dead = false } },
+                rus = {
+                    "Да это и не артефакт оказался, стекляшка. И я его уже продал. И вообще я далеко, туда полдня идти.",
+                    "Поздно, отдал уже. Знакомому. Он уехал... ушёл то есть. И ноги у меня болят, и связь тут плохая.",
+                    "Ой, да я пошутил. Нету ничего, выпили мы тут с ребятами. То есть я один, но не там, где ты думаешь.",
+                    "Выкинул я его. Фонило сильно, да и ненастоящий. Сейчас в другую сторону иду, к врачу, у меня живот.",
+                },
+                eng = {
+                    "It wasn't even an artefact, just a bit of glass. And I've already sold it. And I'm far away, half a day's walk.",
+                    "Too late, gave it away. To a friend. He drove off... walked off, I mean. And my feet hurt, and the signal's bad here.",
+                    "Oh, I was only joking. There's nothing, me and the lads had a drink. I mean, I'm alone, but not where you think.",
+                    "I threw it away. It was hot, and a fake anyway. I'm going the other way now, to the doctor, it's my stomach.",
+                },
+                voices = {
+                    { as = { rank = "novice" },
+                        rus = {
+                            "Нас тут десять человек! Ну, восемь, двое спят. А артефакт сам погас, только что. Приходить незачем.",
+                            "Я не один, нас восемь. Или десять, я не считал. И он потух, представляете? Просто камень теперь.",
+                            "А мы уже дома сидим, десять человек. Двое вышли, значит, восемь. И штука эта больше не светится.",
+                        },
+                        eng = {
+                            "There's ten of us here! Well, eight, two are asleep. And the artefact just went out by itself. No point in coming.",
+                            "I'm not alone, there's eight of us. Or ten, I didn't count. And it went out, can you imagine? It's just a stone now.",
+                            "We're already home, ten of us. Two went out, so eight. And that thing doesn't glow any more.",
+                        } },
+                    { as = { faction = {"ecolog"} },
+                        rus = {
+                            "Прошу извинить, произошла ошибка прибора. Никакого артефакта нет. Предыдущее сообщение я отзываю.",
+                            "Вынужден огорчить: датчик был не откалиброван. Это обычный шлак. Кроме того, нас тут целая экспедиция.",
+                        },
+                        eng = {
+                            "My apologies, there was an instrument error. There is no artefact. I withdraw the previous message.",
+                            "I must disappoint you: the sensor was not calibrated. It is ordinary slag. Besides, we are a whole expedition here.",
+                        } },
+                    { as = { rank = {"veteran", "master"} },
+                        rus = {
+                            "На Большой земле я, пиво пью.",
+                            "У генерала в бане. Веник тебе оставить?",
+                        },
+                        eng = {
+                            "I'm out on the mainland, having a beer.",
+                            "In the general's sauna. Want me to save you a towel?",
+                        } },
+                },
+                lines = {
+                    {
+                        who = "shady", to = "finder", after = {"3m", "15m"},
+                        rus = {
+                            "Верю, верю, чего ты. Жалко, такая вещь была. Если вдруг опять найдётся, ты мне первому напиши, ладно?",
+                            "Ну что ж, бывает. Я так и подумал. А вспомнишь, где положил, я на связи, мне спешить некуда.",
+                            "Вот обидно-то. А я уже за тебя порадовался. Ты карманы ещё раз проверь, потом черкни мне.",
+                            "Понял тебя, брат, всё понял. Здоровье береги. А найдёшь ещё чего, кому писать, знаешь.",
+                        },
+                        eng = {
+                            "I believe you, sure I do. Pity, a thing like that. If it happens to turn up again, write to me first, okay?",
+                            "Oh well, it happens. That's what I thought. If you remember where you put it, I'm here, I'm in no hurry.",
+                            "Now that's a shame. And I was so happy for you. Check your pockets once more, then drop me a line.",
+                            "Got you, brother, I got it all. Look after yourself. And if you find something else, you know who to write to.",
+                        },
+                        does = { {"tie", "finder", "shady", -4} },
+                    },
+                },
+            },
+            {   -- nobody has asked, and that is what he does not like
+                after = {"20m", "1h"}, when = { chance = 85 },
+                rus = {
+                    "Мужики, насчёт той находки. Ошибся я, ерунда оказалась. Дешёвка, так что никто не беспокойтесь.",
+                    "Это снова я. Там не то оказалось, что я писал. Ценности никакой. Всем спасибо, можно не приходить.",
+                    "Кто читал про мою находку, забудьте. Присмотрелся, копейки. И иду я уже другой дорогой, если кому интересно.",
+                    "По поводу того сообщения. Погорячился, вещь пустая. Да и выбросил я её, кажется. Точно выбросил.",
+                },
+                eng = {
+                    "Guys, about that find. I got it wrong, it's junk. Cheap stuff, so nobody trouble yourselves.",
+                    "It's me again. It wasn't what I wrote it was. Not worth a thing. Thanks everyone, no need to come.",
+                    "If you read about my find, forget it. Had a closer look, it's pennies. And I'm taking another road now, if anyone cares.",
+                    "About that message. I got carried away, it's worthless. I think I threw it out, too. Yes, definitely threw it out.",
+                },
+                voices = {
+                    { as = { faction = {"ecolog"} },
+                        rus = {
+                            "Коллеги, я поторопился с сообщением. Повторный осмотр ценности не выявил. Приходить смотреть не нужно, прошу вас.",
+                            "Прошу считать моё сообщение предварительным. Предварительные данные не подтвердились. Да и нахожусь я уже не там.",
+                        },
+                        eng = {
+                            "Colleagues, my announcement was premature. A second look showed no value whatever. There is no need to come and see it, please.",
+                            "Please regard my message as preliminary. The preliminary data were not confirmed. Besides, I am no longer there.",
+                        } },
+                    { as = { faction = {"bandit"} },
+                        rus = {
+                            "Расслабьтесь, пацаны, шутка была. Хотел глянуть, кто первый прибежит. Двоих записал.",
+                            "Не было никакой находки, проверка это. Смотрел, кто у нас до чужого добра быстрый. Кто уже вышел, возвращайтесь.",
+                        },
+                        eng = {
+                            "Relax, boys, it was a joke. Wanted to see who'd come running first. I've got two names down.",
+                            "There was no find, it was a test. Wanted to see who's quick when it's another man's goods. If you've set out, go back.",
+                        } },
+                    { as = { faction = {"army", "dolg"} },
+                        rus = {
+                            "Прошу предыдущее сообщение считать неотправленным. Находка не подтвердилась. Вопросы по этому поводу не принимаю.",
+                            "Прошлое сообщение прошу не учитывать, отправлено по ошибке. Сдавать нечего. Кто записал, вычеркните.",
+                        },
+                        eng = {
+                            "Please regard my last message as not sent. The find was not confirmed. I am not taking questions on this.",
+                            "Disregard my last message, it was sent in error. Nothing to hand in. If anyone wrote it down, cross it out.",
+                        } },
+                    { as = { faction = {"freedom"} },
+                        rus = {
+                            "Короче, пипл, я протрезвел и посмотрел ещё раз. Камень. Хороший камень, гладкий, но камень.",
+                            "Отбой, чуваки. Трезвыми глазами глянул, булыжник обычный. Симпатичный, правда. Дверь им подопру.",
+                        },
+                        eng = {
+                            "So, people, I sobered up and had another look. It's a stone. A nice stone, smooth, but a stone.",
+                            "Stand down, dudes. Looked at it sober, it's a plain old rock. Cute one, though. I'll prop the door with it.",
+                        } },
+                    { as = { rank = "novice" },
+                        rus = {
+                            "А как тут сообщение стереть? Это не мне, это друг спрашивает. Он случайно лишнее написал.",
+                            "Скажите, а если что-то уже отправил, это все видят? И бандиты? Друг интересуется, он сильно переживает.",
+                            "Кто разбирается в КПК? Надо одно сообщение убрать, лучше побыстрее. Это товарищ просит, он рядом. Нет, ушёл уже.",
+                        },
+                        eng = {
+                            "How do you delete a message on this thing? It's not for me, a friend's asking. He wrote too much by accident.",
+                            "Tell me, once you've sent something, does everyone see it? Bandits too? A friend wants to know, he's really worried.",
+                            "Anyone good with PDAs? I need one message gone, the sooner the better. It's for a pal, he's right here. No, he's left.",
+                        } },
+                },
+            },
         },
     },
 }

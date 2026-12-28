@@ -1,51 +1,610 @@
--- He has more medicine than he needs. The player may buy it from him.
+-- He sells medicine that he has to spare, and is answered by a man to whom he swore two days ago that he had none. The player may buy it from him.
 return {
     story = 1,
     edit = "trade_sell_medicine",
     call = "sale",
     good = "dressings",
     loud = 30,
-
-    cast = { seller = { no = { wounded = true } } },
-
+    cast = {
+        seller = { no = { wounded = true } },
+        refused = { later = true, after = { wounded = "6d" }, no = { with = "seller" } },
+    },
     lines = {
         {
             rus = "Мужики, медицину кто лучше скупает? $thing имеется, мне не особо нужно. Я $place.",
             eng = "Guys, who pays best for medicine? I have $thing, do not really need it. I am $place.",
+            voices = {
+                { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                  rus = {
+                      "С кого течёт, подходите. $thing. Я $place, цена сегодня нормальная.",
+                      "Кому заштопаться? Есть $thing. Сижу $place, беру деньгами, в долг не лечу.",
+                      "Пацаны, кого зацепило? $thing в наличии. Нахожусь $place, цена пока добрая, потом подниму.",
+                  },
+                  eng = {
+                      "If you're leaking, come on over. $thing. I'm $place, the price is all right today.",
+                      "Who needs patching up? Got $thing. Sitting $place, cash only, I don't heal on credit.",
+                      "Boys, who got hit? $thing in stock. I'm $place, the price is kind for now, I'll put it up later.",
+                  } },
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "За здоровье торговаться грех, но и даром не раздаю. $thing у меня, сижу $place, приходите.",
+                      "У меня $thing. С больного лишнего не возьму, но и подарков не делаю. Я $place, заходите спокойно.",
+                  },
+                  eng = {
+                      "It's a sin to haggle over health. But I don't hand it out for free. I've got $thing, sitting $place, come over.",
+                      "I've got $thing. I won't overcharge a sick man, but I don't give presents either. I'm $place, no rush.",
+                  } },
+                { as = { faction = {"army"} },
+                    rus = {
+                        "В санчасти списали, а я подобрал. $thing, всё целое. Я $place, кому надо?",
+                        "Есть $thing. По бумагам санчасти уже нет, а у меня есть. Нахожусь $place, подходите по-тихому.",
+                        "Мужики, кому $thing? Санчасть списала, я нет. Сижу $place, до отбоя отдам недорого.",
+                    },
+                    eng = {
+                        "The infirmary wrote it off, I picked it up. $thing, all in one piece. I'm $place, who needs it?",
+                        "There's $thing. By the infirmary's papers it's gone, but I've got it. I'm $place, come over quietly.",
+                        "Guys, who wants $thing? The infirmary wrote it off, I didn't. Sitting $place, going cheap till lights-out.",
+                    } },
+                { as = { faction = {"dolg"} },
+                    rus = {
+                        "Имею сверх нормы на одного человека: $thing. Излишек могу уступить за деньги. Я $place.",
+                        "$thing, больше, чем мне положено. Ничего незаконного. Нахожусь $place, расчёт на месте.",
+                    },
+                    eng = {
+                        "I have more than the norm for one man: $thing. I can part with the surplus for money. I'm $place.",
+                        "$thing, more than I am entitled to. Nothing unlawful about it. I am $place, payment on the spot.",
+                    } },
+                { as = { faction = {"freedom"} },
+                  rus = {
+                      "Чуваки, хотел похмелье лечить, а там написано, что не от того. $thing, я $place. Может, кому по назначению?",
+                      "Есть $thing. От головы с утра не помогает, проверено. Кому по делу, сижу $place, продам.",
+                      "Пипл, кто раненый? У меня $thing, а болит только голова. Нахожусь $place, меняю на деньги.",
+                  },
+                  eng = {
+                      "Dudes, I wanted to cure my hangover and it says it's not for that. $thing, I'm $place. Anyone need it for the real thing?",
+                      "There's $thing. Doesn't do a thing for a morning head, I checked. If you need it for real, I'm $place, selling.",
+                      "People, who's wounded? I've got $thing and all that hurts is my head. I'm $place, I'll trade it for cash.",
+                  } },
+                { as = { faction = {"killer"} },
+                    rus = {
+                        "Последний заказ прошёл без царапины. Осталось лишнее, $thing. Я $place, в долг не отпускаю.",
+                        "$thing, на задании не понадобилось. Продам. Нахожусь $place, оплата сразу.",
+                    },
+                    eng = {
+                        "The last order went off without a scratch. Some left over, $thing. I'm $place, no credit.",
+                        "$thing, not needed on the job. For sale. I'm $place, payment up front.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                    rus = {
+                        "Имеется $thing. Температуру хранения соблюдал лично, ручаюсь. Я $place. Кому-нибудь требуется?",
+                        "Уступлю излишки: $thing. Термометр всё время лежал рядом, журнал прилагаю. Нахожусь $place.",
+                    },
+                    eng = {
+                        "I have $thing. I kept it at the right temperature myself, I can vouch for that. I am $place. Does anyone need it?",
+                        "I can part with a surplus: $thing. The thermometer lay beside it all along, the log is included. I am $place.",
+                    } },
+                { as = { faction = {"csky"} },
+                    rus = {
+                        "$thing. От сырости не помогает, мы пробовали. От остального вроде да. Я $place.",
+                        "Кому лекарства? Есть $thing. Кашель болотный не лечит, раны вполне. Сижу $place, недорого.",
+                    },
+                    eng = {
+                        "$thing. No good against the damp, we tried. For the rest it seems to work. I'm $place.",
+                        "Who needs medicine? There's $thing. Won't touch a swamp cough, but it's fine for wounds. Sitting $place, not expensive.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Я перед дорогой полрюкзака лекарств набрал, а плащ не взял. $thing, кому надо? Я $place.",
+                        "Мне бы на плащ собрать. $thing, всё новое, ещё из дома. Сижу $place, мокрый весь.",
+                        "Думал, тут каждый день ранят. А тут каждый день дождь. $thing, купите, я $place!",
+                    },
+                    eng = {
+                        "Before I came I packed half a bag of medicine and no raincoat. $thing, who needs it? I'm $place.",
+                        "I'm trying to save up for a raincoat. $thing, all new, from home. Sitting $place, wet through.",
+                        "I thought people got wounded here every day. It just rains every day. $thing, please buy it, I'm $place!",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                    rus = {
+                        "Себе оставил, сколько надо. Остальное продам, $thing. Я $place. Перекупщикам не отвечаю.",
+                        "$thing, лишнее. Для дела отдам недорого, для лавки не отдам вообще. Сижу $place.",
+                        "Перебрал рюкзак, свой запас отложил. Что сверху, на продажу: $thing. Нахожусь $place, барыг прошу мимо.",
+                    },
+                    eng = {
+                        "Kept as much as I need. The rest is for sale, $thing. I'm $place. I don't answer dealers.",
+                        "$thing, more than I need. Cheap if you're going to use it, not at all if it's for a shop. Sitting $place.",
+                        "Went through my pack, put my own supply aside. What's over is for sale: $thing. I'm $place, dealers can walk on by.",
+                    } },
+            },
+        },
+        {
+            who = "refused", to = "seller", after = {"5m", "20m"}, when = { chance = 65 },
+            rus = {
+                "Я у тебя позавчера один бинт просил. Ты сказал, нет. Рюкзак ещё передо мной вывернул, пустой.",
+                "Подожди. Позавчера ведь ничего не было? Мне один бинт был нужен, ты мешок наизнанку показывал.",
+                "Интересно. Позавчера ты мне рюкзак вытряхнул, одни крошки. Я один бинт просил. Один.",
+                "А позавчера? Я к тебе за одним бинтом пришёл. Ты сумку вывернул, пусто, руками развёл.",
+            },
+            eng = {
+                "The day before yesterday I asked you for one bandage. You said no. You even turned your pack out for me, empty.",
+                "Wait. There was nothing the day before yesterday, was there? I needed one bandage, you showed me your bag inside out.",
+                "Interesting. The day before yesterday you shook your pack out for me, nothing but crumbs. I asked for one bandage. One.",
+                "And the day before yesterday? I came to you for one bandage. You turned your bag out, empty, and spread your hands.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "Разбогател ты, гляжу, с позавчера. Одного бинта не было, рюкзак пустой показывал. А сегодня торгуешь?",
+                      "Рад за тебя, дела пошли. Позавчера-то рюкзак наизнанку, ни одного бинта. Откуда что берётся, а?",
+                      "А позавчера что было? Я один бинт просил, ты мешок тряс, пусто. Я ж не забыл, мил человек.",
+                  },
+                  eng = {
+                      "You've got rich since the day before yesterday, I see. Not one bandage, you showed me an empty pack. And today you're trading?",
+                      "Happy for you, business is good. The day before yesterday the pack was inside out, not one bandage. Where does it all come from, eh?",
+                      "And what about the day before yesterday? I asked for one bandage, you shook your bag, empty. I haven't forgotten, my friend.",
+                  } },
+                { as = { faction = {"army", "dolg"} },
+                  rus = {
+                      "Прошу объяснить. Позавчера я просил один бинт, ты вывернул рюкзак, там было пусто. Сегодня продаёшь?",
+                      "Не сходится у тебя. Позавчера рюкзак вывернут, пусто, одного бинта нет. Сегодня излишек. Откуда?",
+                  },
+                  eng = {
+                      "Explain this. The day before yesterday I asked for one bandage, you turned out your pack, it was empty. Today you're selling?",
+                      "It doesn't add up. The day before yesterday, pack turned out, empty, not one bandage. Today there's a surplus. Where from?",
+                  } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Хотел пошутить, не получается. Позавчера я у тебя один бинт просил. Ты рюкзак вывернул, и я поверил, чувак.",
+                        "Знаешь, я ведь тебя ещё пожалел. Позавчера, когда ты пустой рюкзак тряс. Один бинт, мэн.",
+                    },
+                    eng = {
+                        "Wanted to make a joke, it's not coming. The day before yesterday I asked you for one bandage. You turned your pack out and I believed you, dude.",
+                        "You know, I actually felt sorry for you. The day before yesterday, when you were shaking that empty pack. One bandage, man.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                    rus = {
+                        "Вероятно, я чего-то не понял. Позавчера я просил у вас один бинт. Вы вывернули рюкзак, он был пуст. Как же так?",
+                        "Простите, я, должно быть, ошибаюсь. Но позавчера ваш рюкзак был пуст, вы показали. Речь шла об одном бинте.",
+                    },
+                    eng = {
+                        "I must have misunderstood something. The day before yesterday I asked you for one bandage. You turned out your pack, it was empty. How so?",
+                        "Forgive me, I must be mistaken. But your pack was empty the day before yesterday, you showed me. It was about one bandage.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Я же ещё извинялся, что спрашиваю. Один бинт, позавчера. А вы рюкзак вывернули. Зачем было показывать-то?",
+                        "Позавчера не было, а теперь есть? Я один бинт просил. Вы мне пустой рюкзак показали, я ещё прощения попросил.",
+                    },
+                    eng = {
+                        "I even apologized for asking. One bandage, the day before yesterday. And you turned your pack out. Why did you have to show me?",
+                        "There was none the day before yesterday and today there is? I asked for one bandage. You showed me an empty pack and I said sorry.",
+                    } },
+            },
+            does = { {"tie", "refused", "seller", -4} },
+            lines = {
+                {
+                    {   -- he is ashamed
+                        to = "refused", after = {"5m", "20m"}, when = { seller = { loyalty = 10 } },
+                        rus = {
+                            "Да было у меня. В куртке лежало, не в рюкзаке. Свинья я, чего тут скажешь. Приходи, возьми, денег не надо.",
+                            "Слушай, я тогда... Короче, в куртке он был. Зря я так. Приходи, отдам бинт, денег не надо.",
+                            "Соврал я тогда. За пазухой лежал, в куртке. Не знаю, чего я. Зайди, отдам так, без денег.",
+                            "Нехорошо вышло, да. В куртке было, а я тебе рюкзак показал. Приходи, бинт твой, бесплатно.",
+                        },
+                        eng = {
+                            "Yes, I had it. It was in my coat, not in the pack. I'm a swine, what can I say. Come and take one, no money.",
+                            "Listen, that time I... Well, it was in my coat. I shouldn't have done that. Come over, I'll give you a bandage, no money.",
+                            "I lied that time. It was inside my coat. I don't know what got into me. Come by, I'll give you one for nothing.",
+                            "It wasn't good of me, no. It was in my coat and I showed you the pack. Come over, the bandage is yours, free.",
+                        },
+                        voices = {
+                            { as = { faction = {"ecolog"} },
+                                rus = {
+                                    "Видите ли, я тогда... Это непростительно. Он лежал у меня в пальто. Приходите, пожалуйста, возьмите, денег не нужно.",
+                                    "Я должен объяснить. Нет, объяснить это нельзя. В пальто было, не в рюкзаке. Зайдите за бинтом, прошу, это даром.",
+                                },
+                                eng = {
+                                    "You see, at the time I... It is unforgivable. It was in my coat. Please come and take one, I want no money.",
+                                    "I ought to explain. No, there is no explaining it. It was in my coat, not in the pack. Please come for a bandage, free of charge.",
+                                } },
+                            { as = { faction = {"bandit"} },
+                              rus = {
+                                  "Некрасиво я тогда, признаю. Лежит тут для тебя один, в куртке был. Без денег, приходи.",
+                                  "Тут ты прав, косяк мой. В куртке было, не сказал. Забирай бинт, платить не надо, и закроем это.",
+                              },
+                              eng = {
+                                  "That wasn't decent of me, I admit it. There's one here for you, it was in my coat. No money, come over.",
+                                  "You're right there, my screwup. It was in my coat and I didn't say. Take a bandage, no charge, and let's close this.",
+                              } },
+                            { as = { faction = {"army", "dolg"} },
+                              rus = {
+                                  "Оправдываться нечем. Лежало в куртке, я промолчал. Приходи и получи свой бинт.",
+                                  "Виноват. В бушлате было, не в рюкзаке. Зайди, выдам один, без записи и без денег.",
+                              },
+                              eng = {
+                                  "I have no excuse. It was in my coat and I said nothing. Come and collect your bandage.",
+                                  "My fault. It was in my jacket, not in the pack. Come by, I'll issue you one, off the books, no money.",
+                              } },
+                        },
+                        lines = {
+                            {
+                                who = "refused", to = "seller", after = {"5m", "20m"},
+                                rus = {
+                                    "Я на это рубаху порвал. Последнюю чистую. Иду, тряпку всё равно менять пора, а спасибо потом, может.",
+                                    "Рубахой перевязался, вот так. Присохла уже. Приду, заберу. Спасибо пока не скажу.",
+                                    "Обошёлся рубашкой, на полосы порвал. Сейчас подойду, её менять надо. Благодарить пока не буду.",
+                                    "Ладно, приду. Рубаху жалко, порвал я её. Теперь это тряпка, и она промокла. О спасибо поговорим потом.",
+                                },
+                                eng = {
+                                    "I tore up a shirt for that. My last clean one. I'm coming, the rag needs changing anyway, and thanks maybe later.",
+                                    "I used my shirt for a bandage, that's how. It's stuck by now. I'll come and get it. I'm not thanking you yet.",
+                                    "I made do with my shirt, tore it into strips. I'll be over, it needs changing. I'm not going to thank you yet.",
+                                    "All right, I'll come. Pity about the shirt, I tore it up. Now it's a rag and it's soaked. We'll talk about thanks later.",
+                                },
+                                does = { {"visit", "refused", "seller"}, {"give", "seller", "refused", "dressings", 1}, {"tie", "refused", "seller", 9} },
+                            },
+                        },
+                    },
+                    {   -- he does not see what is wrong with it
+                        to = "refused", after = {"5m", "20m"}, when = { seller = { greed = 20 } },
+                        rus = {
+                            "На продажу было, за спасибо не было. Деньги у тебя были? Ну вот.",
+                            "А ты купить просил или так? За деньги я бы нашёл. За спасибо у меня и сегодня нет.",
+                            "Я что, санчасть? Было, да не даром. А ты с деньгами приходил?",
+                            "Ну было. Ты же без копейки пришёл, я сразу понял, что за спасибо. Мне на спасибо ничего не продадут.",
+                        },
+                        eng = {
+                            "There was one for sale, there wasn't one for a thank-you. Did you have money? Well then.",
+                            "Did you ask to buy it or just to have it? For money I'd have found one. For a thank-you I've got none today either.",
+                            "What am I, the infirmary? I had some, but not for free. Did you bring money?",
+                            "Okay, I had some. You came without a kopeck, I knew at once it'd be for a thank-you. Nobody sells me anything for thanks.",
+                        },
+                        does = { {"tie", "refused", "seller", -12} },
+                        lines = {
+                            {
+                                who = "refused", to = "seller", after = {"5m", "20m"},
+                                rus = {
+                                    "Рубаху порвал из-за этого. Ладно, молчу. Только у костра моего ты тоже не за деньги грелся.",
+                                    "Мне это в рубаху обошлось. Больше ничего не скажу. Хотя скажу. К огню-то я пускал без денег.",
+                                    "Понятно. Рубаху на полосы пустил, рука и так заживёт. А за костёр мой, выходит, тоже надо было брать?",
+                                    "Рубаха была одна, теперь тряпки. Всё, говорить не о чем... А за огонь я тогда ничего не попросил, кстати.",
+                                },
+                                eng = {
+                                    "I tore up a shirt because of that. Fine, I'll shut up. Only you didn't pay to sit at my fire either.",
+                                    "It cost me a shirt. I'm not saying any more. No, I will. I let you sit at my fire without money.",
+                                    "I see. I cut up my shirt, the hand will heal as it is. So I should have charged you for my fire too?",
+                                    "I had one shirt, now it's rags. That's it, nothing to talk about... I never asked anything for the fire, though.",
+                                },
+                            },
+                        },
+                    },
+                    {   -- he lies on
+                        to = "refused", after = {"5m", "20m"},
+                        rus = {
+                            "Так то позавчера! А это я сегодня нашёл. На дороге лежало, честно. И ещё купил немного. Совпало так.",
+                            "Позавчера и не было, я ж не вру. Сегодня только взял, у одного мужика. Ты его не знаешь, он уже ушёл.",
+                            "Это другое, это свежее. Шёл, гляжу, на дороге лежит. Я ещё подумал, вот, позавчера бы тебе. Честное слово.",
+                            "Да мне только сегодня отдали, за долг. А может, и вчера. Но не позавчера, позавчера точно пусто, ты же видел.",
+                        },
+                        eng = {
+                            "But that was the day before yesterday! I only found this today. Lying on the road, honest. And I bought a few. Just worked out that way.",
+                            "There wasn't any then, I'm not lying. I only got it today, off some guy. You don't know him, he's left already.",
+                            "That's different, this is fresh. I'm walking and there it is on the road. I even thought, pity it wasn't there for you. My word.",
+                            "I only got it today, for a debt. Or maybe yesterday. But not the day before, it was empty then, you saw it yourself.",
+                        },
+                        voices = {
+                            { as = { rank = "novice" },
+                                rus = {
+                                    "Это не моё, это я для одного храню. То есть моё, но новое. Позавчера ещё не было, правда!",
+                                    "Мне дали подержать. Ну, не подержать, отдали. Сегодня. Я бы тогда дал, честно, если бы было.",
+                                },
+                                eng = {
+                                    "It's not mine, I'm keeping it for someone. I mean, it's mine, but it's new. I didn't have it then, really!",
+                                    "I was given it to hold. Well, not to hold, to keep. Today. I'd have given you one, honest, if I'd had it.",
+                                } },
+                        },
+                        does = { {"tie", "refused", "seller", -8} },
+                        lines = {
+                            {
+                                who = "refused", after = {"5m", "20m"},
+                                rus = {
+                                    "Кто будет у него покупать, попросите куртку показать. В рюкзаке у него пусто. А я рубаху на бинты порвал.",
+                                    "Совет покупателям. Пусть вывернет ещё и карманы в куртке. Я после его пустого рюкзака рубахой перевязывался.",
+                                    "Сказки. Кто к нему идёт, гляньте и в куртку, не только в рюкзак. Мне это рубахи стоило.",
+                                    "Будете брать, пощупайте ему куртку. Мне он божился, что пусто. Рубаха моя теперь на полоски порвана.",
+                                },
+                                eng = {
+                                    "Whoever's buying from him, ask him to show you his coat. His pack's always empty. And I tore up a shirt for bandages.",
+                                    "Advice for buyers. Have him turn out his coat pockets, too. After that empty pack of his I bandaged myself with my shirt.",
+                                    "Fairy tales. If you're going to him, look in his coat, not just the pack. It cost me a shirt.",
+                                    "If you're buying, feel his coat. He swore to me he had nothing. My shirt's in strips now.",
+                                },
+                                does = { {"tie", "seller", "refused", -8} },
+                            },
+                        },
+                    },
+                },
+            },
         },
     },
-
-    face = {
-        rus = "За товаром? Сначала покажи деньги.",
-        eng = "Here for the goods? Show me the money first.",
-    },
-    thanks = {
-        rus = "Приятно иметь дело.",
-        eng = "A pleasure doing business.",
-    },
-
     coming = {
-        rus = { "Придержи для меня. Иду с деньгами.", "Не отдавай никому, я уже вышел." },
-        eng = { "Hold it for me. I am coming with the money.", "Do not give it to anybody, I am on my way." },
+        {   -- he needs it himself
+            to = "seller", when = { helper = { wounded = true } },
+            rus = {
+                "Это мне самому. Иду, но медленно. Отложи, пожалуйста, и цену не поднимай, когда меня увидишь.",
+                "Придержи, я приду. Не скоро, нога не идёт. И давай без торга, когда меня увидишь, ладно?",
+                "Беру, для себя. Дойду потихоньку, ты только никому не отдай. Или увидишь меня и накинешь?",
+                "Оставь мне. Иду с остановками. Не смотри потом, что куртка в крови, цену не меняй.",
+            },
+            eng = {
+                "It's for me. I'm coming, but slowly. Please put it aside, and don't raise the price when you see me.",
+                "Hold it, I'll come. Not soon, my leg won't go. And no bargaining when you see me, okay?",
+                "I'll take it, for myself. I'll get there bit by bit, just don't let it go. Or will you add to the price when you see me?",
+                "Keep it for me. I'm walking with stops. Don't mind the blood on my coat and don't change the price.",
+            },
+        },
+        {   -- it is his trade
+            to = "seller", when = { helper = { calling = {"medic"} } },
+            rus = {
+                "Забираю всё, у меня люди лежат. Надеюсь, ты ничего не вскрывал посмотреть?",
+                "Медик я. Беру, сколько есть. И не дай бог ты там распечатал хоть одну из любопытства. Иду.",
+            },
+            eng = {
+                "I'll take all of it, I've got people lying here. I hope you didn't open anything to have a look?",
+                "I'm a medic. I'll take what you've got. And God help you if you unsealed even one out of curiosity. Coming.",
+            },
+        },
+        {
+            to = "seller",
+            rus = {
+                "Беру про запас. Мне сейчас не надо, тьфу-тьфу. Деньги со мной, скоро буду.",
+                "Куплю, пусть на полке лежит. Когда понадобится, поздно бегать будет. Подожди меня, я при деньгах.",
+                "Возьму себе в аптечку, а то там одна зубная щётка. Иду, плачу сразу.",
+                "Отложи для меня. Здоров пока, потому и беру. Деньги есть, только дождись, ладно?",
+            },
+            eng = {
+                "I'll take it, just in case. Don't need it now, knock on wood. I've got the money, I'll be there soon.",
+                "I'll buy it, let it sit on the shelf. When you need it, it's too late to run around. Wait for me, I've got the money.",
+                "It's for my medkit, there's only a toothbrush in there. I'm on my way, I'll pay at once.",
+                "Put it aside for me. I'm well so far, that's why I'm buying. I've got the money, just wait for me, all right?",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "У нас один приболел. Как приболел, не спрашивай. Деньги есть, иду.",
+                        "Возьму. Человеку нашему нездоровится, упал неудачно. Вопросов не задавай, заплачу хорошо.",
+                    },
+                    eng = {
+                        "One of ours has been taken ill. Don't ask how. I've got the money, I'm coming.",
+                        "I'll take it. One of our guys is unwell, had a bad fall. No questions and I'll pay you well.",
+                    } },
+                { as = { faction = {"army", "dolg"} },
+                  rus = {
+                      "Беру на отделение. Заявка месяц лежит, ждать устали. Скоро буду, деньги собрали.",
+                      "Забираю для своих. Месяц назад подали заявку, ответа нет. Проще самим купить. Выхожу.",
+                  },
+                  eng = {
+                      "I'm taking it for my section. Our request's been lying on some desk for a month, we're tired of waiting. Be there soon, we've got the money together.",
+                      "I'll have it for my men. We put in a request a month ago, no answer. Easier to buy it ourselves. Setting out.",
+                  } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Мы вчера у костра танцевали. Слишком близко. Не спрашивай, чувак, я уже иду.",
+                        "Беру! Кое-кто вчера прыгал через костёр и не перепрыгнул. Детали потом, выхожу.",
+                    },
+                    eng = {
+                        "We were dancing by the fire last night. Too close. Don't ask, dude, I'm on my way.",
+                        "I'll take it! Someone was jumping over the fire last night and didn't get across. Details later, I'm off.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                    rus = {
+                        "Я приобрету, выхожу к вам. Инструкцию, пожалуйста, не выбрасывайте. Я их действительно читаю.",
+                        "Скоро буду у вас. Инструкцию, пожалуйста, сохраните. В прошлый раз мне продали без неё, я не знал, как быть.",
+                    },
+                    eng = {
+                        "I shall buy it, I'm leaving now. Please do not throw away the instructions. I really do read them.",
+                        "I'll be with you shortly. Please keep the instructions. Last time it was sold to me without them, and I did not know what to do.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Мне говорили, без этого не выходить. А я вышел. Я куплю, можно? Уже иду к вам.",
+                        "Возьму, а то у меня вообще ничего нет. Мне все говорили, а я забыл. Подождёте минут двадцать?",
+                    },
+                    eng = {
+                        "They told me never to go out without it. And I went out. Can I buy it? I'm already on my way.",
+                        "I'll take it, I've got nothing at all. Everyone told me and I forgot. Will you wait twenty minutes?",
+                    } },
+            },
+        },
     },
-
     met = {
-        rus = { "Продал. Не болейте.", "Всё, забрали." },
-        eng = { "Sold. Stay healthy.", "It is taken." },
+        rus = {
+            "Забрали. Сижу считаю, себе-то хватит? Вроде хватит. Ещё раз пересчитаю.",
+            "Всё, продал. Теперь думаю, не много ли отдал. Себе вроде оставил. Сейчас посмотрю.",
+            "Ушло, спасибо. Себе чуть-чуть оставил. Или мало оставил? Тьфу, опять считать.",
+            "Купили, больше не спрашивайте. Рюкзак проверил, своё на месте. Потом ещё раз проверю, на ночь.",
+        },
+        eng = {
+            "It's taken. I'm sitting here counting, is there enough for me? Seems enough. I'll count again.",
+            "That's it, sold. Now I'm wondering if I gave away too much. I think I kept some. I'll have a look.",
+            "It's gone, thanks. Kept a little for myself. Or was that too little? Damn, got to count again.",
+            "Bought, no more questions. Checked my pack, mine's still there. I'll check once more before I sleep.",
+        },
+        voices = {
+            { as = { faction = {"bandit"} },
+                rus = {
+                    "Ушло в хорошие руки. Дай бог, чтоб не пригодилось. Всем здоровья.",
+                    "Продано, человек довольный. Пусть у него это в рюкзаке до пенсии лежит.",
+                },
+                eng = {
+                    "Gone into good hands. God grant he never needs it. Good health to all.",
+                    "Sold, the man's happy. May it lie in his pack till he retires.",
+                } },
+            { as = { faction = {"army", "dolg"} },
+                rus = {
+                    "Выдано полностью, остатка нет. Следующую партию сдам в санчасть. Наверное.",
+                    "Всё реализовано. Больше не обращаться. Если ещё появится, пойдёт в санчасть, как положено.",
+                },
+                eng = {
+                    "Issued in full, nothing remaining. The next lot goes to the infirmary. Probably.",
+                    "All disposed of. No further requests. If any more turns up, it goes to the infirmary, as it should.",
+                } },
+            { as = { faction = {"freedom"} },
+                rus = {
+                    "Аптека закрыта, пипл. Аптекарь пошёл пропивать выручку. Кто болеет, потерпите.",
+                    "Всё, разобрали. Пойду выручку пропью. А завтра сам буду искать, у кого лекарство есть.",
+                },
+                eng = {
+                    "The drugstore's closed, people. The druggist's gone to drink up the takings. If you're ill, hold on a bit.",
+                    "That's it, all gone. I'm off to drink the money. And tomorrow I'll be asking around for medicine myself.",
+                } },
+        },
     },
-
-    nobody = {
-        rus = { "Здоровые все, что ли? Ну и хорошо.", "Не надо - так не надо. Пригодится." },
-        eng = { "Everybody healthy? Good for you.", "No means no. It will come in handy." },
-    },
-
     late = {
-        rus = "Покупатель не дошёл. Ещё продаю.",
-        eng = "The buyer did not make it. Still for sale.",
+        rus = {
+            "Человек шёл за лекарством и не дошёл. Надеюсь, по дороге не понадобилось. Пока ещё продаю.",
+            "Кто обещал зайти, ты там цел? Я жду ещё. Если что, другим тоже продам.",
+            "Нет его и нет. Может, здоров уже, дай бог. Кому ещё надо, лежит пока.",
+            "Что-то покупатель задерживается, нехорошо это. Отзовись, если читаешь. А товар пока есть, подходите.",
+        },
+        eng = {
+            "A man was coming for the medicine and he isn't here. Hope he didn't need it on the way. It's still for sale.",
+            "You who promised to come by, are you in one piece? I'm still waiting. If not, I'll sell to someone else.",
+            "Still no sign of him. Maybe he's better already, God willing. If anyone else needs it, it's still here.",
+            "My buyer's taking a long time, I don't like it. Answer me if you're reading this. I've still got it, come on over.",
+        },
     },
-
+    nobody = {
+        rus = {
+            "Никому не надо, и хорошо, все здоровые. Уберу в куртку. Только бы самому не понадобилось.",
+            "Не пришёл никто. Значит, целы. А у меня осталось, и как-то не по себе. Положу в куртку, поближе.",
+            "Ну и слава богу, что некому. Суну за пазуху. Зря я, наверно, сегодня вслух про это заговорил.",
+            "Выходит, все здоровы. Ладно, в куртку его, под рукой пусть будет. Сплюну на всякий случай.",
+        },
+        eng = {
+            "Nobody needs it, and that's good, you're all well. It goes in my coat. As long as I don't end up needing it.",
+            "Nobody came. So you're all in one piece. And I've got it left over, gives me a funny feeling. I'll keep it close, in my coat.",
+            "Well, thank God there's nobody to need it. Into my coat with it. Maybe I shouldn't have talked about it out loud today.",
+            "So everyone's healthy. Okay, in my coat then, where I can reach it. I'll knock on wood, just in case.",
+        },
+        voices = {
+            { as = { faction = {"bandit"} },
+                rus = {
+                    "Сегодня никому не надо. Ничего, я никуда не ухожу. Придёте.",
+                    "Здоровые все, приятно. Я тут посижу, дни разные бывают. Кому станет плохо, знаете, где я.",
+                },
+                eng = {
+                    "Nobody needs it today. That's all right, I'm not going anywhere. You'll come.",
+                    "All healthy, that's nice. I'll sit here a while, there's all kinds of days. If you get sick, you know where I am.",
+                } },
+            { as = { rank = "novice" },
+                rus = {
+                    "Никто не купил, пусть у меня будет. А как это одной рукой завязывают? Я попробовал, не выходит.",
+                    "Тогда себе оставлю. А если в руку попадут, как её самому завязать? Или надо попросить кого?",
+                },
+                eng = {
+                    "Nobody bought it, so I'll keep it. How do you tie it with one hand? I tried and it doesn't work.",
+                    "Then I'll keep it. But if I get hit in the arm, how do I tie it myself? Or do you have to ask someone?",
+                } },
+        },
+    },
     stranger = {
-        rus = "Продано. Можно больше не писать.",
-        eng = "Sold. No need to write any more.",
+        rus = {
+            "$player купил. На вид здоровый, ни царапины. Значит, для кого-то несёт.",
+            "Забрал $player. Ты же здоровый, говорю, а он плечами пожал. Кому понёс, не сказал.",
+            "Продано, взял $player. Своими ногами пришёл, не хромал. Кому-то, выходит, сейчас похуже.",
+            "$player всё купил. Сам вроде целый. Интересно, кто там у него лежит?",
+        },
+        eng = {
+            "$player bought it. Looked healthy, not a scratch. So he's taking it to someone.",
+            "$player took it. You're fine, I told him, and he shrugged. Didn't say who it's for.",
+            "Sold, $player has it. Came on his own two feet, no limp. So somebody else is in worse shape.",
+            "$player bought all of it. He looks in one piece. I wonder who he's got lying there?",
+        },
+        voices = {
+            { as = { faction = {"army", "dolg"} },
+                rus = {
+                    "Передано за плату, получатель $player. Вопрос закрыт, спасибо всем.",
+                    "Отпущено, принял $player, рассчитался полностью. Больше по этому вопросу не писать.",
+                },
+                eng = {
+                    "Handed over against payment, recipient $player. The matter is closed, thank you all.",
+                    "Issued, received by $player, paid in full. No more messages on this, please.",
+                } },
+        },
     },
+    parts = {
+        hail = {
+        rus = {
+            "Ты сам-то цел? Дай гляну. Ладно, цена всё равно одна. Сейчас, в куртке у меня.",
+            "Кровь на тебе твоя? Нет? Ну и хорошо, цена не меняется. Погоди, за пазухой держу.",
+            "Стоишь ровно, не бледный. Значит, не себе? Мне-то всё равно, стоит одинаково. Вот, из куртки достану.",
+            "Повернись-ка. Дырок нет вроде. Дешевле бы и с дыркой не отдал, врать не буду. На, смотри.",
+        },
+        eng = {
+            "Are you all right yourself? Let me see. Okay, the price is the same anyway. Hold on, it's in my coat.",
+            "Is that your blood? No? Good, the price doesn't change either way. Wait, I keep it inside my coat.",
+            "Standing straight, not pale. So it's not for you? All the same to me, it costs what it costs. Here, out of the coat.",
+            "Turn round. No holes in you, looks like. Wouldn't have been cheaper with a hole, I won't lie. Here, look.",
+        },
+            bandit = {
+            rus = {
+                "Всё чистое, закрытое, мамой клянусь. Деньги с собой? Ну покажи.",
+                "Не вскрывал, не нюхал, зуб даю. Можешь каждую проверить. А я пока твои деньги проверю.",
+            },
+            eng = {
+                "All clean, all sealed, I swear on my mother. Have you got the money on you? Show me, then.",
+                "Didn't open it, didn't sniff it, I swear. You can check every one. And I'll check your money meanwhile.",
+            } },
+            army = {
+            rus = {
+                "Тебе самому, что ли? Ладно, не отвечай. Там крест красный, ты его оторви, как отойдёшь.",
+                "Себе берёшь? Ладно, твоё дело. Крест с упаковки сорви, а то спросят, откуда.",
+            },
+            eng = {
+                "For yourself, is it? All right, don't answer. There's a red cross on it, tear it off once you've gone.",
+                "Is it for you? All right, your business. Tear the cross off the wrapping, or they'll ask where you got it.",
+            } },
+            dolg = {
+            rus = {
+                "Сначала слушайте. Жгут выше раны, время записать, больше часа не держать. Запомнили? Теперь о деньгах.",
+                "Перевязывать умеете? Сначала жгут, потом бинт. Повторите. Ладно, сойдёт. Теперь деньги.",
+            },
+            eng = {
+                "Listen first. The tourniquet goes above the wound, write down the time, an hour at the most. Got that? Now, about the money.",
+                "Do you know how to dress a wound? First the tourniquet, then the bandage. Repeat it. All right, that'll do. Now the money.",
+            } },
+            freedom = {
+            rus = {
+                "Где болит? Всё, не рассказывай, вижу. Вот, лечись, чувак. Деньги сюда.",
+                "На что жалуемся? Понятно, понятно. У меня от всего одно средство, и вот оно. Платить вперёд.",
+            },
+            eng = {
+                "Where does it hurt? Don't tell me, I can see it. Here, get well, dude. Money over here.",
+                "What seems to be the trouble? I see, I see. I've got one cure for everything, man, and this is it. Pay first.",
+            } },
+            ecolog = {
+            rus = {
+                "Здравствуйте. Аллергия на что-нибудь есть? Я не отдам, пока не ответите. Подумайте, вспомните.",
+                "Один вопрос: аллергические реакции бывали? Сыпь, отёк? Без ответа, извините, не продам.",
+            },
+            eng = {
+                "Good day. Are you allergic to anything? I will not hand it over until you answer. Think, try to remember.",
+                "One question: have you had any allergic reactions? A rash, swelling? Without an answer I'm afraid I can't sell it.",
+            } },
+        },
+    },
+    face = { rus = "$hail", eng = "$hail" },
+    thanks = {
+    rus = {
+        "Спасибо. Ноги в сухости держи, половина болячек оттуда. А это пусть лежит, не пригодится.",
+        "Всё верно, убрал. Портянки суши, слышишь? И чтоб я тебя с этой покупкой больше не видел.",
+        "Ну, не болей. Ноги не промочи, это я тебе бесплатно говорю. Пусть так в рюкзаке и проваляется.",
+        "Деньги хорошие, спасибо. Промокнешь, сразу сушись. Через год покажешь мне, что так и не открыл.",
+    },
+    eng = {
+        "Thanks. Keep your feet dry, half of all sickness comes from that. And let this lie, you won't need it.",
+        "All correct, I've put it away. Dry your foot wraps, you hear? And don't let me see you with that opened.",
+        "Well, stay healthy. Don't get your feet wet, that advice is free. I hope it just lies around in your pack.",
+        "Good money, thanks. If you get wet, dry off right away. In a year you can show me you never opened it.",
+    } },
 }

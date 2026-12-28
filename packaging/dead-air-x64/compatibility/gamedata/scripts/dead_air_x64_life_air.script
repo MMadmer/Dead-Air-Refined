@@ -21,15 +21,13 @@ local word = dead_air_x64_life_word
 local talk = nil								-- the conversation that is open
 
 -- ============================================================================ texts
--- One of the wordings <id>, <id>_2, <id>_3, ...; which of them follows from the number.
 local function own(id, number, words)
-	local rows, row = {}, TEXT .. id
-	while (game.translate_string(row) ~= row) do
-		rows[#rows + 1] = game.translate_string(row)
-		row = TEXT .. id .. "_" .. (#rows + 1)
-	end
-	if (#rows == 0) then return nil end
-	return (string.gsub(rows[(number or 0) % #rows + 1], "%$(%a+)", words or {}))
+	return word.say(TEXT .. id, words, number)
+end
+
+-- What somebody says, in the words of his kind.
+local function his(npc, id, number, words)
+	return word.say(TEXT .. id, words, number, life_engine.word_person(npc:id()))
 end
 
 -- Asked by the engine: where an object of the server is, in the words the news of the game have for it.
@@ -195,7 +193,8 @@ local function settle(matter, npc, money)
 	if (money > 0) then dialogs.relocate_money(npc, money, "in") end
 	if (money < 0) then dialogs.relocate_money(npc, -money, "out") end
 	life_engine.air_answer(matter.key, true, money)
-	talk = { answer = matter.thanks or own("thanks_" .. matter.call, matter.serial) or own("thanks", matter.serial) }
+	talk = { answer = matter.thanks or his(npc, "thanks_" .. matter.call, matter.serial)
+		or his(npc, "thanks", matter.serial) }
 end
 
 function greet(first, second)
@@ -204,12 +203,12 @@ function greet(first, second)
 	local words = { money = matter.amount }
 	if (matter.owes) then return settle(matter, npc, matter.amount) end
 	if (matter.done) then
-		talk = { answer = own(matter.by_player and "done_by_you" or "done_by_others", matter.serial) }
+		talk = { answer = his(npc, matter.by_player and "done_by_you" or "done_by_others", matter.serial) }
 	elseif (matter.call == "sale" and #wares_of(npc, matter.good_kind) == 0) then
 		life_engine.air_answer(matter.key, true, 0)
-		talk = { answer = own("sold", matter.serial) }
+		talk = { answer = his(npc, "sold", matter.serial) }
 	else
-		talk = { answer = matter.face or matter.call and own("face_" .. matter.call, matter.serial, words) }
+		talk = { answer = matter.face or matter.call and his(npc, "face_" .. matter.call, matter.serial, words) }
 	end
 end
 
@@ -305,9 +304,9 @@ function may_undertake(first, second)
 end
 
 function undertake(first, second)
-	local matter = matter_with(first, second)
+	local matter, npc = matter_with(first, second)
 	local taken = matter and matter.offer and word.take(matter.offer)
-	talk = { answer = own(taken and "undertaken" or "done_by_others", matter and matter.serial) }
+	talk = { answer = npc and his(npc, taken and "undertaken" or "done_by_others", matter and matter.serial) }
 end
 
 -- ============================================================================ a game begins

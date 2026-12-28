@@ -1,0 +1,131 @@
+-- A friend at a camp invites the player to tea, and the list of what need not be brought grows longer.
+return {
+    story = 1,
+    to_player = true,
+    loud = 30,
+    when = { hour = {9, 22} },
+    cast = { host = { knows_player = 22, place = {"camp", "base"} } },
+    lines = {
+        {
+            rus = {
+                "Если мимо будешь идти, заходи на чай. Ничего не неси, у меня всё есть.",
+                "Слышь, $player, загляни на чай, если рядом. Всё своё, ничего брать не надо.",
+                "Забежал бы на чай, чайник как раз. Не тащи ничего, у меня полный стол.",
+            },
+            eng = {
+                "If you're passing by, drop in for tea. Don't bring anything, I've got everything.",
+                "Hey, $player, come by for tea if you're close. I've got the lot, just bring yourself.",
+                "You should pop in for tea, kettle's just on. Don't bring anything, my table's full.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "Заходи, $player, чай крепкий, как положено. Ничего не бери, обижусь.",
+                      "Приходи, посидим за чаем. Только без своих припасов, не позорь меня.",
+                  },
+                  eng = {
+                      "Come in, $player, tea's strong as it should be. Don't bring anything, I'd be offended.",
+                      "Come over, we'll sit down to tea. Just don't bring your own supplies, don't shame me.",
+                  } },
+                { as = { faction = {"army"} },
+                    rus = "Подходи к той стороне, где дыра в заборе, там чай. Ничего с собой не бери, сам налью.",
+                    eng = "Come up to the side where there's a hole in the fence, there's tea. Don't bring anything, I'll pour." },
+                { as = { faction = {"dolg"} },
+                    rus = "Чай у нас в это время всегда. Гостю можно, своих припасов не требуется.",
+                    eng = "We always have tea at this hour. A guest is allowed, he needn't bring provisions of his own." },
+                { as = { faction = {"freedom"} },
+                    rus = "Заскакивай, чувак, у нас чай с мятой, кто-то сушил. Ничего не бери, расслабься.",
+                    eng = "Drop by, dude, we've got mint tea, somebody dried it. Don't bring anything, chill." },
+                { as = { faction = {"ecolog"} },
+                    rus = "Буду рад видеть вас за чаем. Пожалуйста, не утруждайтесь, приносить ничего не нужно.",
+                    eng = "I'd be glad to see you at tea. Please don't trouble to bring anything." },
+                { as = { faction = {"csky"} },
+                  rus = "Сыро тут, печь протопил, чай есть. Ничего не надо, только по доскам осторожно, там гниль.",
+                  eng = "It's damp here, stove's lit, there's tea. Nothing needed, just mind the planks, they're rotten." },
+                { as = { rank = "novice" },
+                    rus = "Я сам чайник поставил, и он вроде даже нормально закипел. Приходи, ничего не надо.",
+                    eng = "I put the kettle on myself and it even boiled all right. Come by, nothing needed." },
+            },
+        },
+        { after = {"1m", "3m"},
+            rus = {
+                "Хлеба, если есть кусок лишний, захвати. Полбуханки хватит.",
+                "Слушай, если хлеб есть, возьми половинку. Ну так, к чаю.",
+            },
+            eng = {
+                "Bring some bread if you've got a spare piece. Half a loaf will do.",
+                "Listen, if there's bread, grab half a loaf. Just, you know, for tea.",
+            },
+          voices = {
+              { as = { faction = {"ecolog"} },
+                  rus = "Разве что хлеба, если он у вас всё равно есть. Половины буханки, я думаю, хватит.",
+                  eng = "Except perhaps some bread, if you have it anyway. Half a loaf should do, I think." },
+          } },
+        { after = {"2m", "9m"},
+            rus = {
+                "В жестянку заглянул... чай, выходит, ещё во вторник кончился. Ну захвати щепотку, воды-то полно.",
+                "Тут в банке пусто, чай я ещё во вторник добил. Так что щепотку заодно, а кипятку на всех хватит.",
+            },
+            eng = {
+                "Looked in the tin... turns out the tea ran out on Tuesday. Well, bring a pinch then, plenty of water.",
+                "The tin's empty, I finished the tea on Tuesday. So bring a pinch too, there's plenty of hot water for everyone.",
+            },
+          voices = {
+              { as = { faction = {"ecolog"} },
+                  rus = "Заглянул в банку с чаем. Она, как выяснилось, пуста со вторника. Захватите щепотку, если можно, а кипяток я обеспечу.",
+                  eng = "I've looked into the tea tin. It turns out it's been empty since Tuesday. Do bring a pinch, if you can, and I'll provide the hot water." },
+          } },
+        {
+            {   -- he is alone there
+                after = {"30m", "3h"}, when = { host = { people = {1, 1} } },
+                rus = {
+                    "Я тут ещё раз чайник поставил. Не тороплю, ты как сможешь. Просто говорю, что он на плите.",
+                    "Кипяток опять подогрел. Силком не зову, захочешь, приходи. Сказал, что чайник греется, и всё.",
+                },
+                eng = {
+                    "I've put the kettle on again. Not rushing you, come when you can. Just saying it's on the stove.",
+                    "Heated the water again. Not dragging anyone here, come if you feel like it. I said the kettle's on, that's all.",
+                },
+                voices = {
+                    { as = { faction = {"ecolog"} },
+                        rus = "Я ещё раз поставил чайник. Ни в коем случае вас не тороплю, просто сообщаю, что он на плите.",
+                        eng = "I've put the kettle on again. I'm not rushing you in any way, just letting you know it's on the stove." },
+                },
+            },
+            {   -- the others have heard of it
+                after = {"5m", "25m"},
+                rus = {
+                    "Тут через плечо прочитали, уже просят: один иголки, другой аспирин, третий жену. Ты их не слушай, но аспирин прихвати.",
+                    "Прочитали всей оравой: кому иголки, кому аспирин, кому жену. Забей, только аспирин возьми.",
+                },
+                eng = {
+                    "They read it over my shoulder and now they're asking: one wants needles, one aspirin, one a wife. Ignore them, but bring the aspirin.",
+                    "The whole lot read it: some want needles, some aspirin, some a wife. Forget it, just grab the aspirin.",
+                },
+                voices = {
+                    { as = { faction = {"ecolog"} },
+                      rus = "Коллеги прочли через плечо и просят кто иголки, кто аспирин, а один жену. Не обращайте внимания. Аспирин, впрочем, захватите.",
+                      eng = "My colleagues read it over my shoulder: one asks for needles, one for aspirin, one for a wife. Pay no attention. Do bring the aspirin, though." },
+                },
+            },
+        },
+    },
+    parts = {
+        greeting = {
+        rus = {
+            "О, заходи, заходи. Садись вот сюда, я подвинусь. Так... а хлеб-то взял? Да ладно, сухари есть.",
+            "Давай, устраивайся, я место освобожу. Чайник кипит. Хлеб принёс? Ну и бог с ним, сухарей погрызём.",
+            "Проходи, садись. Сейчас налью. Ты... э... хлеб взял? Нет, я просто спрашиваю, сухари у меня есть.",
+        },
+        eng = {
+            "Oh, come in, come in. Sit here, I'll move over. So... did you bring the bread? Never mind, I've got rusks.",
+            "Come on, make yourself comfortable, I'll make room. Kettle's boiling. Brought the bread? Well, never mind, we'll chew rusks.",
+            "Come in, sit down. I'll pour. Did you... er... bring bread? No, I'm just asking, I've got rusks.",
+        },
+            ecolog = {
+            rus = "Проходите, садитесь, я сейчас бумаги уберу. Чайник вот-вот закипит. А хлеб вы, случайно, не захватили? Впрочем, есть галеты.",
+            eng = "Come in, sit down, I'll just move these papers. The kettle's nearly boiled. You didn't happen to bring any bread? Never mind, there are biscuits." },
+        },
+    },
+    face = { rus = "$greeting", eng = "$greeting" },
+}

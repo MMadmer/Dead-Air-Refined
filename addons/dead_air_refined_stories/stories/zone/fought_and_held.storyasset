@@ -1,0 +1,314 @@
+-- A squad has held its ground; it counts its rounds and its people and asks for tea.
+return {
+    story = 1,
+    on = "fought",
+    loud = 50,
+    rest = "2d",
+    cast = {
+        quarter = { fellow = "doer", no = { with = "doer" } },
+        doer = { no = { player = true } },
+    },
+    lines = {
+        {
+            to = "doer",
+            rus = {
+                "Стрельба у вас кончилась, а ты молчишь. Напиши хоть что-нибудь. Точку поставь, я не привередливый.",
+                "Ну что там? Стрелять перестало. Ты живой вообще? Напиши хоть точку, что ли.",
+                "Слышь, $doer.last, стихло вроде. Почему не пишешь? Поставь хоть точку, любую.",
+            },
+            eng = {
+                "The shooting's stopped but you're silent. Write anything. A dot, I'm not fussy.",
+                "Well? It's gone quiet over there. Are you even alive? Send me a dot at least.",
+                "Hey, $doer.last, it's gone quiet. Why no word? Write even a full stop, anything.",
+            },
+            voices = {
+                { as = { tie = { doer = 30 } },
+                    rus = {
+                        "Ты вообще охренел, $doer.last? У меня ужин остыл. Я тут сижу как дурак, жду от тебя хоть строчку.",
+                        "Да чтоб тебя, $doer.last. Из-за тебя картошка холодная, а он молчит. Напиши хоть что-то.",
+                    },
+                    eng = {
+                        "Have you lost it completely, $doer.last? My supper's gone cold. I'm sitting here like an idiot waiting for a line from you.",
+                        "Damn you, $doer.last. My potatoes are cold, and he says nothing. Write something.",
+                    } },
+                { as = { faction = {"army"} },
+                  rus = {
+                      "$doer.last, доложи обстановку. Капитан стоит у меня за спиной, не подведи.",
+                      "$doer.last, на связи. Что у тебя? Капитан уже второй раз спрашивает.",
+                  },
+                  eng = {
+                      "$doer.last, report your situation. The captain is standing right behind me.",
+                      "$doer.last, radio check, what's happening? The captain's asked twice already.",
+                  } },
+                { as = { faction = {"dolg"} },
+                    rus = {
+                        "$doer.last, доложить обстановку. Это уже третий запрос, я не по уставу спрашиваю.",
+                        "Ну что там у вас, $doer.last? Третий раз запрашиваю, уже не по форме.",
+                    },
+                    eng = {
+                        "$doer.last, report. This is the third request. I'm past doing it by the book.",
+                        "Well, $doer.last? Third time I'm asking, and not by the form any more.",
+                    } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Слышь, $doer.last, у людей тут нервы. Ты сидишь, стоишь или лежишь?",
+                        "Э, $doer.last, народ притих. Ты там вообще в каком положении?",
+                    },
+                    eng = {
+                        "Listen, $doer.last, people here are jumpy. Are you sitting, standing or lying down?",
+                        "Hey, $doer.last, everyone's gone quiet. What's your position, so to speak?",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Ну это же не дело, $doer.last, так молчать. Скажи хоть что-нибудь, можно матом.",
+                        "Э, $doer.last, так не делают, чувак. Скажи хоть что-нибудь, даже грубое.",
+                    },
+                    eng = {
+                        "Come on, $doer.last, man, you don't just go silent like that. Say something, be rude if you have to.",
+                        "Hey, $doer.last, that's not how it's done, dude. Say at least something nasty.",
+                    } },
+                { as = { rank = "novice" },
+                  rus = {
+                      "Я у себя всё слышал, $doer.last. Это уже конец? Оно к нам не пойдёт, а?",
+                      "Мужик, тут всё слышно было. Всё, да? К нам это не припрётся, $doer.last?",
+                  },
+                  eng = {
+                      "I heard all of it from here, $doer.last. Is it over? It's not coming this way, is it?",
+                      "Man, we could hear it all. Is it done now? Will it come here, $doer.last?",
+                  } },
+            },
+        },
+        {
+            {
+                who = "doer", to = "quarter", after = {"5m", "30m"}, when = { by = {"beast"} }, tells = true,
+                rus = {
+                    "Устояли. $beasts.whom отогнали, $place. Патроны считаю по одному, сбился, начал заново.",
+                    "Держимся. $beasts.whom погнали, $place. Считаю патроны поштучно, уже сбился.",
+                    "Отошли. Нет, $beasts.whom отбили, $place. Сижу патроны пересчитываю, на середине сбиваюсь.",
+                },
+                eng = {
+                    "We held. Drove the $beasts.whom off, $place. Counting rounds one by one, lost count, started again.",
+                    "Still here. $beasts.whom pushed back, $place. Counting each round, got mixed up, starting over.",
+                    "Held them. $beasts.whom chased off, $place. Rounds counted one at a time, lost it, beginning again.",
+                },
+                voices = {
+                    { as = { faction = {"army", "dolg"} },
+                      rus = {
+                          "Позиция $place удержана, $beasts.whom отогнали. Боеприпасы пересчитываю поштучно. Всё, больше не могу.",
+                          "Рубеж $place держим, $beasts.whom отбили. Патроны по одному. Отстань, а.",
+                      },
+                      eng = {
+                          "Position $place held, $beasts.whom driven off. Counting the rounds one by one. That's it, I can't do any more.",
+                          "Line $place held, $beasts.whom pushed back. Ammo counted one by one. Leave me be.",
+                      } },
+                    { as = { faction = {"freedom"} },
+                        rus = {
+                            "Отбились от $beasts.whom, $place. Шутки кончились, в ушах звенит.",
+                            "Ну всё, $beasts.whom прогнали, $place. Какие шутки, у меня звенит в башке.",
+                        },
+                        eng = {
+                            "We held off $beasts.whom, $place. No jokes left, ears are ringing.",
+                            "Alright, $beasts.whom pushed back, $place. What jokes, my head's ringing.",
+                        } },
+                    { as = { rank = {"novice", "experienced"} },
+                      rus = {
+                          "Стоим $place. $beasts.whom отогнали. Всё, что ли? Я вслух считаю, не верю.",
+                          "Держим $place. $beasts.whom прогнали. Не верю, что всё, вслух уже считаю.",
+                      },
+                      eng = {
+                          "We're $place. $beasts.whom driven off. Is it over? I'm counting out loud, can't believe it.",
+                          "Holding $place. $beasts.whom gone. That's it? I'm saying numbers out loud, still don't believe it.",
+                      } },
+                },
+            },
+            {
+                who = "doer", to = "quarter", after = {"5m", "30m"}, tells = true,
+                rus = {
+                    "Удержались $place. Те ушли. Патроны считаю по одному, сбился, начал заново.",
+                    "Отстояли $place, чужие ушли. Пересчитываю патроны поштучно, опять сбился.",
+                    "Ну всё, устояли $place. Тех уже нет. Патроны поштучно, сбиваюсь, начинаю снова.",
+                },
+                eng = {
+                    "We held out $place. That lot are gone. Counting rounds one by one, lost count, started over.",
+                    "We stood our ground $place, the others left. Counting the rounds one at a time, lost count again.",
+                    "That's it, we held $place. They're gone. Rounds one by one, I keep losing count and starting again.",
+                },
+                voices = {
+                    { as = { faction = {"army", "dolg"} },
+                      rus = {
+                          "Позиция $place удержана, противник отошёл. Боеприпасы поштучно. Всё, выдохнем.",
+                          "Рубеж $place удержан, противник отошёл. Патроны поштучно. Хватит с меня на сегодня.",
+                      },
+                      eng = {
+                          "Position $place held, the enemy has pulled back. Ammo by the piece. Right, let's breathe.",
+                          "Line $place held, enemy withdrew. Rounds counted by the piece. That's enough for today.",
+                      } },
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "Постояли $place. Сегодня эти больше не сунутся. Патронов на всех с горстку.",
+                          "Отбились $place, больше сегодня не придут. Патронов у нас всего ничего.",
+                      },
+                      eng = {
+                          "We stood our ground $place. That lot won't come back today. There's a handful of rounds between all of us.",
+                          "We fought them off $place, they won't come again today. We've got next to no rounds left.",
+                      } },
+                    { as = { faction = {"freedom"} },
+                      rus = {
+                          "Место ещё наше, $place. Кто хочет радоваться, пусть радуется. Я посижу.",
+                          "Ещё держим $place. Радуйтесь, кто может. А я посижу пока.",
+                      },
+                      eng = {
+                          "Place is still ours, $place. Whoever wants to celebrate, go ahead. I'll sit here a while.",
+                          "We're still holding $place. Let those who can be glad be glad. I'm sitting down.",
+                      } },
+                },
+            },
+        },
+        {
+            to = "doer", after = {"1m", "6m"},
+            rus = {
+                "Патроны потом. Людей пересчитал? Что вам туда нужно?",
+                "Брось ты патроны. Люди-то все целы? Пересчитал? Что вам принести?",
+                "Патроны подождут. Ты людей-то пересчитал? Что там вам надо?",
+            },
+            eng = {
+                "Forget the rounds. Have you counted the men? What do you need there?",
+                "Leave the rounds. Are the people all right? Have you counted them? What should we bring you?",
+                "Rounds after. Did you count everyone? What do you need there?",
+            },
+            voices = {
+                { as = { faction = {"army", "dolg"} },
+                    rus = {
+                        "Патроны впишем. И личный состав тоже. Что прислать?",
+                        "Боеприпасы учтём, людей тоже. Что вам отправить?",
+                    },
+                    eng = {
+                        "The rounds will go in the book. So will the personnel. What should we send?",
+                        "Ammunition noted, people as well. What do we send you?",
+                    } },
+            },
+        },
+        {
+            who = "doer", to = "quarter", after = {"2m", "9m"},
+            rus = {
+                "Людей пересчитал два раза, теперь сходится. Ничего не надо. Чаю бы. Чай кончился. И чтоб молчал кто-нибудь.",
+                "С личным составом дважды сверился, теперь всё верно. Ничего не нужно. Ну, чай. Чай вышел. И кто-нибудь, кто не разговаривает.",
+                "Народ дважды пересчитал, теперь правильно. Не надо ничего. Чаю. Чая нет. И кого-нибудь, кто просто посидит молча.",
+            },
+            eng = {
+                "Counted the men twice, now it adds up. Need nothing. Well, tea. Out of tea. And someone who just sits quiet.",
+                "Went over the roster twice, it's right now. Nothing needed. Tea, though. No tea left. And somebody who won't talk.",
+                "Counted everyone twice, now correct. Don't need anything. Tea. We're out of tea. And someone to sit here silent.",
+            },
+        },
+        {
+            {   -- the other side has something to ask
+                who = "victim", to = "doer", after = {"5m", "35m"},
+                when = { by = {"person"}, amount = 1, doer = { no = { faction = {"army", "killer"} } },
+                         victim = { no = { player = true, faction = {"army", "killer"} } } },
+                rus = {
+                    "Писать тяжело. Один наш там остался лежать. Пусти двоих подойти, без оружия.",
+                    "Нелегко мне это писать. У меня человек там лежит. Двоих пусти, оружие не возьмут.",
+                    "Один из наших не ушёл, лежит у вас. Разреши двоих без оружия, заберём.",
+                },
+                eng = {
+                    "Hard to write. One of ours is lying there. Let two come over, no weapons.",
+                    "It's not easy to write this. I've got a man lying there. Let two in, they won't carry guns.",
+                    "One of ours didn't get out, he's lying on your side. Let two come without weapons, we'll take him.",
+                },
+                voices = {
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "Дела делами, а у нас там человек лежит. Дай забрать по-людски.",
+                          "Счёт потом, а сейчас один наш там лежит. Пусти подойти по-человечески.",
+                      },
+                      eng = {
+                          "Business is business, but we've got a man lying there. Let us take him away decently.",
+                          "We'll settle up later, right now one of ours is lying there. Let us come and get him, like human beings.",
+                      } },
+                    { as = { faction = {"dolg"} },
+                      rus = {
+                          "Прошу не открывать огонь. Надо вынести одного нашего. Пожалуйста.",
+                          "Требую... нет, прошу паузу. У нас там человек лежит. Дайте забрать.",
+                      },
+                      eng = {
+                          "Request that you hold your fire. We have to bring out one of ours. Please.",
+                          "I demand... no, I'm asking for a pause. We've got a man lying there. Let us take him.",
+                      } },
+                    { as = { faction = {"freedom"} },
+                      rus = {
+                          "Без подколов. Наш лежит у стены. Двое подойдут, не стреляйте.",
+                          "Тут не до шуток, чувак. Один наш у стены лежит. Двое придут, стрелять не надо.",
+                      },
+                      eng = {
+                          "No jokes. One of ours is lying by the wall. Two will come, nobody shoot.",
+                          "Not kidding around, man. One of ours is by the wall. Two of us come, don't shoot.",
+                      } },
+                },
+                lines = {
+                    {
+                        { who = "doer", to = "victim", after = {"4m", "20m"}, when = { doer = { loyalty = -10 } },
+                          does = { {"tie", "victim", "doer", 14}, {"tie", "doer", "victim", 4} },
+                          rus = {
+                              "Сейчас, пока тихо. Двое, руки на виду. Он уже укрыт. Благодарностей не надо.",
+                              "Подождите, своих предупрежу. Двоих пущу, но руки чтоб видел. Накрою его сам. Спасибо не надо.",
+                              "Час у вас. Два человека, без резких движений. Он уже под брезентом. Обойдёмся без благодарностей.",
+                          },
+                          eng = {
+                              "Now, while it's quiet. Two men, hands where I can see them. He's already covered. No thanks needed.",
+                              "Wait, I'll warn my people. I'll let two in, but I want to see their hands. I'll cover him myself. Don't thank me.",
+                              "You've got an hour. Two men, no sudden moves. He's already under a tarp. We'll do without the thanks.",
+                          } },
+                        { who = "doer", to = "victim", after = {"4m", "20m"},
+                          does = { {"bond", "victim", "doer", "foe"} },
+                          rus = {
+                              "Нет. В прошлый раз так же просили, вышло по-другому. Забирать не пущу, похороним сами.",
+                              "Не пущу. В прошлый раз договорились, а закончилось стрельбой. Сами похороним.",
+                              "Нет. Уже было такое, и вышло не по-доброму. Сами его похороним.",
+                          },
+                          eng = {
+                              "No. Last time they asked the same way and it turned out different. I'm not letting you in, we'll bury him ourselves.",
+                              "I won't let you in. Last time we had a deal and it ended in shooting. We'll bury him ourselves.",
+                              "No. We've been through this before and it didn't end well. We'll bury him.",
+                          } },
+                    },
+                },
+            },
+            { to = "doer", after = {"3m", "15m"}, when = { quarter = { company = 0 } },
+              does = { {"visit", "quarter", "doer"}, {"tie", "doer", "quarter", 10} },
+              rus = {
+                  "Чай принесу сам, уже ботинки надеваю. Кружки у вас там хоть есть? Я как бы просто мимо шёл.",
+                  "Сейчас поднимусь и приду. Кружки найдутся? Да не, я мимоходом.",
+                  "Иду, уже зашнуровываюсь. Кружки у вас какие? Я не специально, рядом было.",
+              },
+              eng = {
+                  "I'll bring the tea myself, I'm already putting my boots on. Have you got mugs there at least? I was sort of passing by anyway.",
+                  "I'll just get up and come over. Will there be mugs? No, no, I was going past anyway.",
+                  "On my way, lacing up. What mugs have you got there? I'm not doing it specially, I was nearby.",
+              } },
+            { to = "doer", after = {"3m", "15m"},
+              does = { {"tie", "doer", "quarter", -4} },
+              rus = {
+                  "У нас чая с четверга нет. Сахар есть. Завтра обязательно у кого-то спрошу.",
+                  "Чая у меня тоже с четверга не осталось. Сахар найдётся. Завтра поспрашиваю, точно.",
+                  "Чая нет с четверга. Сахар есть, подсыплю. Завтра кого-нибудь точно спрошу.",
+              },
+              eng = {
+                  "We've had no tea here since Thursday either. Got sugar. I'll ask someone tomorrow, for sure.",
+                  "Out of tea here too, since Thursday. There's sugar. I'll ask around tomorrow, definitely.",
+                  "No tea since Thursday. I have sugar, I'll put some in. I'll definitely ask someone tomorrow.",
+              } },
+        },
+        {
+            who = "doer", to = "quarter", after = {"2m", "12m"},
+            rus = {
+                "Чай как получится. Спички пусть кто-нибудь передаст, наши намокли. Всё.",
+                "С чаем как выйдет. Спички нужны, у нас все размокли. Отбой.",
+            },
+            eng = {
+                "The tea, we'll see about that. Somebody send matches, ours got wet. That's all.",
+                "The tea, however it turns out. We need matches, ours are soaked. Signing off.",
+            },
+        },
+    },
+}

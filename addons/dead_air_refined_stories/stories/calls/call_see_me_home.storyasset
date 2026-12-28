@@ -1,0 +1,434 @@
+-- He is afraid to walk home alone and invents a load that takes two to carry.
+return {
+    story = 1,
+    call = "escort",
+    pay = 25,
+    loud = 45,
+    rest = "3d",
+    reach = "8h",
+    cast = {
+        asker = { courage = {-100, 10}, purse = 400 },
+        mate = { later = true, fellow = "asker", tie = { asker = 5 }, no = { with = "asker" } },
+    },
+    lines = {
+        {
+            rus = {
+                "Нужен второй человек, груз до дома дотащить. Мешок, тяжёлый, одному никак. Я $place, заплачу.",
+                "Мужики, есть кто свободный? У меня мешок, его вдвоём надо нести, за углы. Плачу. Сижу $place.",
+                "Кто хочет подзаработать? Надо мешок до дома донести. Я его один поднял и сразу положил. Нахожусь $place.",
+                "Ищу помощника, груз ко мне домой, на двоих. Одному там спину сорвать. Деньги есть, я $place.",
+            },
+            eng = {
+                "Need a second man to get a load home. A sack, heavy, can't do it alone. I'm $place, I'll pay.",
+                "Anyone free, guys? I've got a sack here, it takes two, one at each end. I pay. Sitting $place.",
+                "Who wants to earn a bit? There's a sack to carry to my place. I lifted it alone and put it right back down. I'm $place.",
+                "Looking for a hand with a load, to my place, a two-man job. You'd do your back in alone. I've got the money, I'm $place.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Пацаны, груз серьёзный, нужен один крепкий. До дома донести. Вопросов не задавать, плачу сразу. Я $place.",
+                        "Есть мешок, есть бабки. Нужен человек со спиной и без языка. Несём ко мне, я $place.",
+                        "Слышь, народ, кто здоровый? Тут вещь тяжёлая, в одного не взять. Чё внутри, не ваше дело. $place жду, не обижу.",
+                    },
+                    eng = {
+                        "Boys, the goods are serious, I need one strong man. Carry it to my place. No questions, I pay on the spot. I'm $place.",
+                        "Got a sack, got cash. Need a man with a back and no tongue. It goes to my place, I'm $place.",
+                        "Hey, who's got muscles? There's a heavy thing here, can't shift it solo. What's in it is none of your business. Waiting $place, I'll see you right.",
+                    } },
+                { as = { faction = {"army"} },
+                    rus = {
+                        "Имущество в часть надо доставить, мешок. На такой положено двое, а я один. Я $place, плачу из своих.",
+                        "Мужики, кто поможет груз до части донести? Второго мне не дали. Заплачу сам, нахожусь $place.",
+                        "Я $place, со мной мешок для старшины. Тяжёлый, зараза. Одному не положено. Кто поможет, заплачу.",
+                    },
+                    eng = {
+                        "Got property to deliver to the unit, a sack. It's down as a two-man load and there's one of me. I'm $place, paying out of my own pocket.",
+                        "Lads, who'll help carry a load to the unit? They didn't give me a second man. I'll pay myself, I'm $place.",
+                        "I'm $place with a sack for the sergeant-major. Heavy as hell. Regulations say not alone. I'll pay whoever helps.",
+                    } },
+                { as = { faction = {"dolg"} },
+                    rus = {
+                        "Груз свыше сорока килограммов переносят двое, так в наставлении. У меня такой мешок, до расположения. Я $place, оплачу.",
+                        "Требуется один человек, груз до базы. По норме двое, второй я сам. Нахожусь $place, работу оплачу.",
+                    },
+                    eng = {
+                        "Loads over forty kilos are carried by two men, it's in the manual. I have such a sack, to our quarters. I'm $place, I'll pay.",
+                        "One man required, load to our base. The norm is two, I'm the other. I'm $place, the work will be paid.",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Чуваки, барахло надо домой дотащить, мешок. Выбросить жалко, а спина у меня никакая. Я $place, заплачу честно.",
+                        "Есть у кого спина лишняя? Моя всё. А мешок мне дорог, до дома бы его. Сижу $place, с меня деньги.",
+                    },
+                    eng = {
+                        "Dudes, I gotta get some junk home, a sack of it. Can't bear to chuck it and my back's shot. I'm $place, I'll pay, honest.",
+                        "Anyone got a spare back? Mine's done. And I'm fond of this sack, it needs to get home. I'm $place, money's on me.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                    rus = {
+                        "Коллеги, требуется помощник в дорогу. Несу домой оборудование, наклонять нельзя. Я $place, труд оплачу.",
+                        "Прошу помочь с переноской аппаратуры, до нашей базы. Мешок тяжёлый, кантовать запрещено. Оплата сразу, нахожусь $place.",
+                    },
+                    eng = {
+                        "Colleagues, I need an assistant for the road. I'm taking equipment home, it mustn't be tilted. I'm $place and will pay for your trouble.",
+                        "I'd ask for help carrying apparatus to our base. The sack is heavy and must not be turned over. Payment at once, I'm $place.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Нужен второй, нести мешок ко мне. Сорок три килограмма, я взвешивал. Брать лучше снизу, там узел. Я $place, деньги есть!",
+                        "Мужики, помогите мешок до дома донести. Один берёт за углы, второй за верёвку. Я $place, я заплачу.",
+                        "Я $place с мешком. Длина метр, вес сорок три кило. До дома за раз дойдём, плачу сколько скажете. Ну, в разумных.",
+                    },
+                    eng = {
+                        "Need a second man to carry a sack to mine. Forty-three kilos, I weighed it. Best to take it from below, by the knot. I'm $place, I've got money!",
+                        "Guys, help me carry a sack home. One takes the corners, the other takes the rope. I'm $place, I'll pay.",
+                        "I'm $place with a sack. One metre long, forty-three kilos. We'd get it home in one go, I'll pay what you ask. Within reason.",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                    rus = {
+                        "Мешок на двоих, нести ко мне. Почему сам не могу, не спрашивать. Плачу, сижу $place.",
+                        "Нужна вторая пара рук, груз до дома. Да, тяжёлый. Нет, сам не могу. Я $place, заплачу нормально.",
+                    },
+                    eng = {
+                        "Sack for two, goes to my place. Don't ask why I can't do it myself. I pay, I'm $place.",
+                        "Need a second pair of hands, load to my place. Yes, it's heavy. No, I can't manage. I'm $place, I'll pay decent.",
+                    } },
+            },
+        },
+        {
+            who = "mate", to = "asker", after = {"5m", "20m"},
+            rus = {
+                "Какой груз, я ж тебя сам провожал. У тебя рюкзак полупустой был. Где взял-то?",
+                "О, а откуда у тебя мешок? Ты ж налегке ушёл, хлеб да фонарь. Нашёл чего, да?",
+                "Погоди, ты с пустой почти сумкой выходил. Я ещё спросил, чего так мало. Что за мешок?",
+                "Это когда ж ты успел? Я тебя до угла довёл, там и нести нечего было. Прямо тяжёлый?",
+            },
+            eng = {
+                "What load, I saw you off myself. Your bag was half empty. Where'd you get it?",
+                "Oh, where's the sack from? You left with nothing, some bread and a torch. Found something, did you?",
+                "Hold on, your bag was next to empty when you left. I even asked why so little. What sack is this?",
+                "When did you manage that? I walked you to the corner, you had nothing to carry. Really heavy, is it?",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Братан, какой груз? Пацаны не в курсе. Ты ж пустой уходил, я видел. Может, там и нам чё причитается?",
+                        "Интересно получается. Ушёл с одной сумкой, а теперь груз. Старшим сказать или сам поделишься?",
+                    },
+                    eng = {
+                        "Bro, what load? The boys don't know about it. You left with nothing, I saw you. Maybe there's something in it for us too?",
+                        "Now that's interesting. Left with one bag and now there's a load. Should I tell the older boys or will you share by yourself?",
+                    } },
+                { as = { faction = {"army", "dolg"} },
+                    rus = {
+                        "Я тебя сам выпускал, в журнале записано: сумка одна, полупустая. Откуда груз?",
+                        "Не понял. На выходе у тебя сумка была, и всё. Никакого мешка я не записывал. Ты где его взял?",
+                    },
+                    eng = {
+                        "I signed you out myself, it's in the log: one bag, half empty. Where's the load from?",
+                        "I don't follow. Going out you had a bag, that's all. I never wrote down any sack. Where did you get it?",
+                    } },
+            },
+        },
+        {
+            {   -- he cannot keep it up
+                to = "mate", after = {"5m", "30m"}, when = { mate = { dead = false }, asker = { loyalty = 5 } },
+                rus = {
+                    "Ладно. Собаки. Я два часа на крыше остановки просидел, пока ушли. Один мимо неё не пойду. Только не смейтесь.",
+                    "Ну раз спросили. Там остановка по дороге, я на ней сверху два часа сидел, а внизу псы. Мне одному там никак. Без смеха, ладно?",
+                    "Собаки там, вот что. Загнали меня на остановку, на крышу, часа на два. Один я туда больше не ходок. Смеяться дома будем.",
+                    "Хорошо, скажу, всё равно все читают. Я от собак на остановку залез и два часа слезть не мог. Другой дороги домой нету. Без смеха только.",
+                },
+                eng = {
+                    "Fine. Dogs. I sat two hours on the roof of a bus stop till they went. I'm not going past it alone. Just don't laugh.",
+                    "Well, since you ask. There's a bus stop on the way, I sat on top of it two hours with dogs underneath. I can't do that bit alone. No laughing, okay?",
+                    "It's dogs, that's what. Chased me up on the roof of a bus stop, two hours or so. I'm not walking there alone again. We'll laugh when I'm home.",
+                    "All right, I'll say it, everyone's reading anyway. I climbed a bus stop to get away from dogs and couldn't get down for two hours. There's no other way home. No laughing.",
+                },
+                does = { {"tie", "asker", "mate", 6} },
+            },
+            {   -- he sticks to it
+                to = "mate", after = {"5m", "30m"}, when = { mate = { dead = false } },
+                rus = {
+                    "По дороге взял. Тебе-то что? Люди читают, между прочим. Тяжёлый мешок, и всё тут.",
+                    "Где взял, там уже нет. Ты бы помолчал, тут вся сеть. Мешок есть, он тяжёлый.",
+                    "Подобрал, бывает такое. Я тебя про твои мешки спрашивал? Вот и не надо при всех. А он тяжёлый, да.",
+                    "Не твоё дело, где. Тяжёлый он, говорю, руку оттянул. Ты помогать собрался или допрашивать?",
+                },
+                eng = {
+                    "Picked it up on the way. What's it to you? People are reading this, by the way. It's a heavy sack, and that's that.",
+                    "Got it where there's none left. You might keep it down, the whole net's here. There's a sack and it's heavy.",
+                    "Found it, it happens. Did I ever ask you about your sacks? So don't do it in front of everyone. And yes, it's heavy.",
+                    "None of your business where. It's heavy, I'm telling you, my arm's a foot longer. Are you here to help or to question me?",
+                },
+                does = { {"tie", "asker", "mate", -8} },
+            },
+            {
+                after = {"30m", "1h"},
+                rus = {
+                    "Про мешок забыл сказать, его можно по очереди нести. Не течёт, не пахнет. Мне главное, чтобы двое было.",
+                    "Если кто из-за груза сомневается, он не кусается. Просто вдвоём надо.",
+                    "Могу сам больше половины дороги нести. Он сухой, не звенит. Нужен только второй рядом.",
+                },
+                eng = {
+                    "Forgot to say about the sack, we can take turns. Doesn't leak, doesn't smell. The main thing is there's two of us.",
+                    "If anyone's not sure about the load, it doesn't bite. It just needs two.",
+                    "I can carry it more than half the way myself. It's dry, it doesn't rattle. I just need a second man next to me.",
+                },
+            },
+        },
+        {
+            who = "mate", after = {"5m", "20m"}, when = { mate = { dead = false } },
+            rus = {
+                "Мужики, сходите за ним кто-нибудь, он нормальный. И про мешок не спрашивайте.",
+                "Кто там рядом, заберите человека. Я бы сам, да мне далеко. Про мешок лучше молчите, пусть несёт.",
+                "Проводите его кто-нибудь, хороший мужик. Дорога там поганая. А мешок, ну, мешок и мешок.",
+            },
+            eng = {
+                "Guys, someone go and get him, he's all right. And don't ask about the sack.",
+                "Whoever's near, go fetch the man. I'd do it, but I'm a long way off. Best say nothing about the sack, let him carry it.",
+                "Someone walk him home, he's a good man. It's a rotten road. And the sack, well, a sack's a sack.",
+            },
+            does = { {"tie", "asker", "mate", 6} },
+        },
+    },
+    coming = {
+        {   -- he comes for money
+            to = "asker", when = { why = {"pay"} },
+            rus = {
+                "Сколько весит и сколько идти? Платишь за вес или за дорогу? Я выхожу уже.",
+                "Иду. Скажи сразу, там кило тридцать или все шестьдесят? И далеко ли тащить. От этого и цена.",
+                "Вышел к тебе. Ты за килограммы платишь или за километры? Можно и за то и за другое.",
+            },
+            eng = {
+                "What's it weigh and how far is it? You paying by weight or by distance? I'm heading out now.",
+                "Coming. Tell me now, is it thirty kilos or the full sixty? And how far we're lugging it. That's the price right there.",
+                "On my way. Do you pay by the kilo or by the kilometre? Both is fine too.",
+            },
+        },
+        {
+            to = "asker",
+            rus = {
+                "Иду, подождёт твой мешок. Странный какой-то груз, ну да ладно.",
+                "Помогу донести. Я и спрашивать не буду, почему ты один боишься. В смысле, не можешь.",
+                "Выхожу к тебе. Мешок, значит, мешок. Ствол я тоже возьму, пригодится.",
+                "Сейчас приду. Интересно, что там такое тяжёлое. Хотя можешь не говорить.",
+            },
+            eng = {
+                "Coming, your sack can wait. Funny sort of load, but never mind.",
+                "I'll help you carry it. I won't even ask why you're scared to go alone. I mean, why you can't.",
+                "Heading over. If it's a sack, it's a sack. I'll bring my gun too, might come in handy.",
+                "Be right there. I wonder what's so heavy in there. You don't have to tell me, though.",
+            },
+            voices = {
+                { as = { tie = { asker = 25 } },
+                    rus = {
+                        "Какой ещё груз, я тебя первый год знаю? Сиди там, сам заберу. Один не выходи.",
+                        "Мешок у него. Ты мне в прошлый раз тоже про больной зуб рассказывал. Жди, с места не сходи.",
+                        "Нет у тебя никакого груза, потом расскажешь. Вместе пойдём, и не вздумай сам.",
+                    },
+                    eng = {
+                        "What load, you think I met you yesterday? Sit there, I'll come get you. Don't set out alone.",
+                        "A sack, he says. Last time it was a bad tooth you told me about. Wait for me, stay where you are.",
+                        "You've got no load, you can tell me later. We'll go together, and don't you dare try it alone.",
+                    } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Подсоблю, донесём. Внутрь не полезу, слово даю. Мне чужое без надобности.",
+                        "Иду, братан. Хорошему человеку и мешок понесу. Что в нём, не спрошу, зуб даю.",
+                    },
+                    eng = {
+                        "I'll lend a hand, we'll get it there. I won't look inside, you have my word. I've no use for other people's stuff.",
+                        "Coming, bro. For a good man I'll carry a sack. Won't ask what's in it, swear on my teeth.",
+                    } },
+                { as = { faction = {"army", "dolg"} },
+                    rus = {
+                        "Выдвигаюсь. Порядок такой: я впереди, ты с грузом сзади. Через километр меняемся.",
+                        "Скоро буду. Иду первым, дистанция пять шагов. Мешок несёшь ты, пока я не скажу. Понял?",
+                    },
+                    eng = {
+                        "Moving out. Here's the order: I go in front, you behind with the load. We swap after a kilometre.",
+                        "Be there soon. I go first, five paces between us. You carry the sack till I say so. Got it?",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Ой, а мне как раз в ту сторону! Я один там ходить боялся, если честно. Уже бегу.",
+                        "Можно я с тобой? Давно попутчика ищу, одному стрёмно. Мешок понесу, мне не тяжело.",
+                    },
+                    eng = {
+                        "Oh, I'm going that way too! I was scared to walk there alone, to be honest. Running already.",
+                        "Can I go with you? I've been looking for company, it's creepy alone. I'll carry the sack, I don't mind.",
+                    } },
+            },
+        },
+    },
+    met = {
+        {   -- at home, and his conscience has caught up with him
+            to = "helper", when = { asker = { loyalty = 5 } },
+            rus = {
+                "Я дома. Слушай, там кирпичи были, в мешке. Сам наложил. Ты прости, я денег сверху докинул.",
+                "Дошли. Только не злись, мы с тобой кирпичи несли. Я их сам туда сложил. Там в деньгах сотня лишняя, это тебе.",
+                "Спину не сорвал? А то в мешке кирпич был, двенадцать штук. Мне одному идти не хотелось. Сотню сверху положил, посмотри.",
+                "Спасибо, дошёл бы я без тебя, как же. А кирпичи можешь выкинуть, я их сам насовал. Денег добавил немного.",
+            },
+            eng = {
+                "I'm home. Listen, that was bricks in the sack. I put them in there. I'm sorry, I've added some money on top.",
+                "We made it. Just don't be mad, we were carrying bricks. I packed them myself. There's an extra hundred in the money, that's yours.",
+                "Your back all right? It was bricks in that sack, twelve of them. I didn't want to walk alone. I put in an extra hundred, have a look.",
+                "Thanks, like hell I'd have made it without you. You can dump the bricks, I stuffed them in myself. I've added a bit of money.",
+            },
+            does = { {"pay", "asker", "helper", 100}, {"tie", "asker", "helper", 10} },
+        },
+        {   -- the lie has come home with him
+            rus = {
+                "Груз на месте, всё цело. Спасибо носильщику. Вещь, между прочим, в хозяйстве нужная.",
+                "Доставили. Спасибо человеку, крепкий попался. И зря тут некоторые сомневались, груз полезный.",
+                "Всё, мешок дома, стоит в углу. Что там, говорить не буду, но пригодится. Носильщику спасибо.",
+            },
+            eng = {
+                "Load's here, all in one piece. Thanks to the porter. Useful thing to have about the place, by the way.",
+                "Delivered. Thanks to the man, he's a strong one. And some people had no business doubting, it's a useful load.",
+                "Right, the sack's home, it's in the corner. I won't say what's in it, but it'll come in handy. Thanks to the porter.",
+            },
+            does = { {"tie", "helper", "asker", -5} },
+        },
+    },
+    cheated = {
+        to = "asker",
+        rus = {
+            "Я тебе мешок кирпичей через всю дорогу пёр. Кирпичей! Деньги ладно, ты мне скажи, зачем?",
+            "Не заплатил, бог с ним. Но кирпичи. У вас там своих нету? Я два раза отдыхать садился.",
+            "Плечо синее, в кармане пусто, в мешке кирпич. Ты б хоть предупредил, я бы половину выложил.",
+        },
+        eng = {
+            "I hauled a sack of bricks for you the whole damn way. Bricks! Forget the money, just tell me what for?",
+            "He didn't pay, so be it. But bricks. Don't you have any there? I had to sit down twice for a rest.",
+            "Shoulder's blue, pocket's empty, and it's bricks in the sack. You could've warned me, I'd have taken half of them out.",
+        },
+    },
+    late = {
+    rus = {
+        "Носильщика нет. Может, передумал, бывает. Мешок ждёт, я жду. Кто ещё поможет?",
+        "Обещали за мной прийти и не пришли. Груз тут, деньги тут. Может, ещё кто?",
+        "Так и не дошёл мой помощник. Если застрял где, отзовись, я пойму. А нести всё равно надо.",
+    },
+    eng = {
+        "No porter. Maybe he changed his mind, it happens. The sack's waiting, I'm waiting. Who else can help?",
+        "Someone said he'd come for me and didn't. The load's here, the money's here. Anyone else?",
+        "My helper never got here. If you're stuck somewhere, say so, I'll understand. It still needs carrying, though.",
+    } },
+    nobody = {
+    rus = {
+        "Ладно, не надо никому. Мешок полежит, не скиснет. Переночую тут.",
+        "Не идёт никто, понятно. Груз не молоко, не испортится. Останусь где сижу, дверь вроде закрывается.",
+        "Отменяю. Дома подождут, мешок тоже. Ночую здесь. Завтра в ту сторону никто не идёт?",
+    },
+    eng = {
+        "Never mind then. The sack can lie here, it won't go sour. I'll stay the night.",
+        "Nobody's coming, I get it. The load's not milk, it won't go off. I'll stay where I am, the door seems to shut.",
+        "Calling it off. They can wait at home, so can the sack. I'm sleeping here. Is anyone going that way tomorrow?",
+    } },
+    stranger = {
+    rus = {
+        "Дома. $player проводил, всю дорогу впереди шёл и ни разу не оглянулся. Хороший мужик.",
+        "Меня $player довёл. Он спереди, ружьё наготове, я за ним. Спасибо, что сказать.",
+        "Спасибо, $player, я уже дверь запер. Ты всё время первым шёл, я заметил. Там, у поворота, особенно.",
+    },
+    eng = {
+        "Home. $player walked me, he was in front the whole way and never looked back once. Good man.",
+        "$player got me home. Him in front with his gun ready, me behind. Thanks is all I can say.",
+        "Thanks, $player, I've locked the door behind me. You went first the whole time, I noticed. Specially there by the turn.",
+    } },
+    dead = {
+        { who = "mate",
+            rus = {
+                "Не дошёл он до дома, помер. А я ещё при всех полез, что у тебя за груз да откуда.",
+                "Умер он. Я у него тут про мешок выспрашивал, при людях. Надо было встать и сходить.",
+            },
+            eng = {
+                "He never got home, he's dead. And I had to go asking in front of everyone, what load, where from.",
+                "He's dead. I was quizzing him about that sack here, with people reading. Should've got up and gone.",
+            } },
+        { who = "helper",
+            rus = {
+                "Он умер, мешок у меня остался. Я развязал посмотреть, а там кирпичи. Кому их везли-то?",
+                "Не довёл я его, помер. Мешок вот стоит. Думал, вещи его, а там кирпич. Ничего не понимаю.",
+            },
+            eng = {
+                "He's dead and I've still got the sack. I untied it to have a look and it's bricks. Who were they for?",
+                "I didn't get him home, he died. Here's the sack. I thought it was his things, and it's bricks. I don't get it.",
+            } },
+    },
+    parts = {
+        hail = {
+        rus = {
+            "Вот он, мешок. Попробуй подними, а? То-то. Пошли, пока дорогу видно.",
+            "Здорово. Видал, какой? Кило сорок, не меньше. Давай сразу двинем, чтоб засветло.",
+            "Пришёл? Отлично. За этот угол бери, тяжёлый, скажи? Рассиживаться не будем, темнеет рано.",
+        },
+        eng = {
+            "There it is, the sack. Go on, try and lift it. See? Let's go while we can see the road.",
+            "Hey there. Look at the size of it. Forty kilos, easy. Let's get moving while there's light.",
+            "You're here? Great. Take this corner, heavy, isn't it? We won't sit around, it gets dark early.",
+        },
+            bandit = {
+            rus = {
+                "Что в мешке, не спрашивай. И это, ты вперёд иди. Так надёжнее.",
+                "Груз видишь? Забудь, что видел. Пойдёшь первым, я сзади присмотрю, чтоб не выпало ничего.",
+            },
+            eng = {
+                "Don't ask what's in the sack. And, uh, you go in front. It's safer that way.",
+                "See the load? Forget you saw it. You walk first, I'll keep an eye out behind, so nothing drops out.",
+            } },
+            army = {
+            rus = {
+                "Держи вот за этот край. Взял? Теперь здорово. Пошли.",
+                "Лови конец, я второй беру. И раз. А, да, привет, я тебя ждал.",
+            },
+            eng = {
+                "Grab this end here. Got it? Now, hello. Let's go.",
+                "Catch this end, I've got the other. And up. Oh, right, hi, I was waiting for you.",
+            } },
+            dolg = {
+            rus = {
+                "Порядок движения: ты впереди, я в середине. Сзади? Сзади никого. Всё равно я в середине.",
+                "Ставлю задачу. Ты головной, груз посередине, и я там же. Тыл смотрим по очереди.",
+            },
+            eng = {
+                "Order of march: you in front, me in the middle. Behind? Nobody behind. I'm still in the middle.",
+                "Here's the task. You take the lead, the load's in the middle and so am I. We watch the rear in turns.",
+            } },
+            freedom = {
+            rus = {
+                "О, здорово. А ты с собаками как, ладишь? Да просто так спросил. Бери мешок.",
+                "Привет, чувак. У тебя собака дома была? А большая? Ну всё, пошли.",
+            },
+            eng = {
+                "Oh, hey. How are you with dogs, you get along? No reason, just asking. Grab the sack.",
+                "Hi, man. Ever have a dog at home? A big one? Okay then, let's go.",
+            } },
+            ecolog = {
+            rus = {
+                "Осторожнее, не уроните, прошу вас. И ещё один вопрос, вы хорошо стреляете?",
+                "Здравствуйте. Берите снизу и ни в коем случае не бросайте. А из этого вашего ружья вы часто попадаете?",
+            },
+            eng = {
+                "Careful, don't drop it, I beg you. And one more question, are you a good shot?",
+                "Good day. Take it from below and on no account let it fall. And this gun of yours, do you often hit things with it?",
+            } },
+        },
+    },
+    face = { rus = "$hail", eng = "$hail" },
+    thanks = {
+    rus = {
+        "Вот деньги, спасибо. Мешок прямо тут оставь, у двери. Не-не, внутрь не надо.",
+        "Дошли, надо же. Держи, как обещал. А это ставь где стоишь, я потом занесу. Может быть.",
+        "Выручил, спасибо. Деньги вот. Мешок брось на улице, не украдут.",
+    },
+    eng = {
+        "Here's the money, thanks. Leave the sack right here by the door. No, no, not inside.",
+        "We made it, how about that. Here, as promised. Put that down where you are, I'll take it in later. Maybe.",
+        "You saved me, thanks. Here's the money. Dump the sack outside, nobody'll steal it.",
+    } },
+}

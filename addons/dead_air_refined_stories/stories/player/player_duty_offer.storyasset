@@ -1,0 +1,89 @@
+-- A Duty man has heard that the player cleared a lair and invites him to join, point by point, with the rations.
+return {
+    story = 1,
+    to_player = true,
+    on = "nest_cleared",
+    loud = 40,
+    rest = "30d",
+    cast = {
+        recruiter = { faction = {"dolg"}, rank = {"experienced", "master"}, no = { fellow = "doer", knows_player = {-100, -1} } },
+        doer = { player = true },
+    },
+    lines = {
+        {
+            rus = {
+                "$player, о том, как ты $beasts.whom выбил $place, уже доложено. Отмечено. Пункт первый: в Долге для тебя есть место.",
+                "$player, за то, что ты $beasts.whom вычистил $place, тебе благодарность. Отмечено в списках. Пункт первый: в Долге тебе найдётся место.",
+                "$player, мы отметили, что ты $beasts.whom выбил $place. Работа чистая. Пункт первый: Долг предлагает тебе место в своих рядах.",
+            },
+            eng = {
+                "$player, the lair where you cleared out $beasts.whom $place has been reported. Noted. Point one: there's a place for you in Duty.",
+                "$player, for the lair where you cleared out $beasts.whom $place, you have our thanks. It's in the records. Point one: Duty has a place for you.",
+                "$player, we noted that you cleared out $beasts.whom $place. Clean work. Point one: Duty offers you a place in its ranks.",
+            },
+            voices = {
+                { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "$player. Ты $beasts.whom выбил. Работа чистая. Пункт первый: место у нас найдётся, если сам не против.",
+                      "$player, про тебя уже доложили: $beasts.whom выбил чисто. Хвалить не буду. Пункт первый: место в Долге найдётся.",
+                  },
+                  eng = {
+                      "$player. You cleared out $beasts.whom. Clean work. Point one: there's a place here if you want it.",
+                      "$player, word's already come: you cleared out $beasts.whom clean. I won't praise you. Point one: there's a place in Duty.",
+                  } },
+            },
+        },
+        { after = {"2m", "7m"},
+          rus = {
+              "Пункт второй: каша и чай два раза в день, мыло раз в месяц. Пункт третий: банка на двоих. Пункт четвёртый: сапоги выдают, но размер только сорок первый и сорок пятый.",
+              "Пункт второй: кормят кашей дважды в день. Чай есть, мыло раз в месяц. Пункт третий: банка на двоих. Пункт четвёртый: сапоги казённые, но только сорок первый и сорок пятый, учти.",
+              "Пункт второй: каша дважды в день. Пункт третий: чай есть, мыло раз в месяц. Банка на двоих. Пункт четвёртый: сапоги есть, но только сорок первый или сорок пятый.",
+          },
+          eng = {
+              "Point two: porridge and tea twice a day, soap once a month. Point three: a tin between two. Point four: boots are issued, but only size forty-one and forty-five.",
+              "Point two: porridge twice a day. There's tea, soap once a month. Point three: a tin between two. Point four: boots are issued, but only forty-one and forty-five, mind that.",
+              "Point two: porridge twice a day. Point three: there's tea, soap once a month. A tin between two. Point four: there are boots, but only forty-one or forty-five.",
+          } },
+        {
+            {   -- a zealous one stays with the form
+                after = {"3m", "15m"}, when = { recruiter = { diligence = 15 } },
+                rus = {
+                    "Пункт пятый: пить, в карты играть и соваться к Свободе запрещено. Уставом всё сказано. И без пункта добавлю: по воскресеньям в каше мясо.",
+                    "Пункт пятый: спиртного нельзя, карты нельзя, со Свободой разговоров никаких. Ну и, без номера: по воскресеньям в каше мясо, это тебе не абы что.",
+                    "Последний пункт: не пить, в карты не играть, к Свободе не ходить. Всё по уставу. Да, и ещё, без пункта: в воскресенье в каше мясо.",
+                },
+                eng = {
+                    "Point five: drinking, cards and going near Freedom are forbidden. The regulations cover it. And without a point: on Sundays there's meat in the porridge.",
+                    "Point five: no booze, no cards, no talking to Freedom. And, without a number: on Sundays there's meat in the porridge, and you won't get that everywhere.",
+                    "Last point: don't drink, don't play cards, don't go to Freedom. All per regulations. Oh, and one more, no number: Sunday porridge has meat.",
+                },
+                does = { {"tie", "recruiter", "doer", 5} },
+            },
+            {   -- another one gives it up
+                after = {"20m", "2h"},
+                rus = {
+                    "Слушай, без пунктов. Я третью ночь на посту, сменить некому. Сапоги снять боюсь, обратно не влезу.",
+                    "Да ну их, пункты. Третьи сутки на посту стою, двое слегли. Мне бы хоть до обеда поспать.",
+                    "Без списка скажу: стою третью ночь, подменить некому. Я уже с фонарём здороваться начал.",
+                },
+                eng = {
+                    "Listen, no points. I'm on my third night on guard, nobody to relieve me. I'm scared to take my boots off, I'd never get them back on.",
+                    "Sod the points. Third day on post, two of ours are down sick. I'd just like to sleep till dinner.",
+                    "Without the list: standing my third night, no one to swap with. I've started saying hello to the lamp.",
+                },
+                lines = {
+                    { after = {"5m", "20m"},
+                        rus = {
+                            "Считай, предыдущее сообщение не отправлял. Пункты в силе. Приходи, ага?",
+                            "Ты это, забудь про последнюю строку, не писал я её. Пункты все в силе. Если надумаешь, приходи.",
+                        },
+                        eng = {
+                            "Consider the last message unsent. The points stand. Come round, yeah?",
+                            "Hey, forget that last line, I didn't write it. All the points remain. If you decide, come by.",
+                        },
+                      does = { {"tie", "recruiter", "doer", 8} } },
+                },
+            },
+        },
+    },
+}

@@ -1,0 +1,57 @@
+-- A Freedom man returns a borrowed pot burnt black and tries to pay it off; it is not a pot one pays for.
+return {
+    story = 1,
+    loud = 40,
+    cast = {
+        free = { faction = {"freedom"}, rank = {"novice", "veteran"} },
+        owner = { faction = {"stalker"}, rank = {"experienced", "master"}, days = 12, no = { with = "free" } },
+    },
+    lines = {
+        { to = "owner",
+            rus = "Спасибо за кастрюлю! Оставил у двери, суп вышел что надо. Я её, кстати, отмыл, аж блестит.",
+            eng = "Thanks for the pot! Left it by your door, the soup turned out great. I scrubbed it till it shines, by the way." },
+        { who = "owner", to = "free", after = {"3m", "12m"},
+            rus = "А что ещё в ней варили, кроме супа?",
+            eng = "And what else did you cook in it besides soup?" },
+        { to = "owner", after = {"1m", "4m"},
+            rus = "Суп. Ну, суп два раза. Потом ещё гудрон немного погрели, для ботинок, на минуту.",
+            eng = "Soup. Well, soup twice. Then someone warmed up a bit of tar for his boots, for a minute." },
+        { who = "owner", to = "free", after = {"2m", "6m"},
+          rus = "Так. Дно прожжено, ручка на одной заклёпке. И крышка не моя.",
+          eng = "Right. Bottom's burnt through, one handle on one rivet. And the lid isn't mine." },
+        { to = "owner", after = {"1m", "3m"},
+            rus = "Да это ж просто кастрюля, мужик. Я тебе две принесу, армейские, алюминиевые, почти новые.",
+            eng = "It's just a pot, man. I'll bring you two, army ones, aluminium, nearly new." },
+        { who = "owner", to = "free", after = {"8m", "30m"},
+          rus = "Две мне не надо. Я её, когда от жены уходил, забрал. И ключи по ошибке. Она просит и то и другое, я собирался отправить.",
+          eng = "I don't need two. I took it when I left my wife. And the keys by mistake. She asks for both, I was going to send them." },
+        {
+            {   -- one who can work with his hands
+                who = "free", to = "owner", after = {"15m", "50m"}, when = { free = { diligence = 0 } },
+                rus = "Ладно, без шуток. Песком или золой чистить? У меня мужик знакомый, заклёпки ставит. Я сейчас за ней приду.",
+                eng = "Alright, no jokes. Sand or ash to clean it? I know a man who sets rivets. I'm coming to fetch it.",
+                does = { {"tie", "owner", "free", 8}, {"visit", "free", "owner"} },
+                lines = {
+                    { who = "owner", to = "free", after = {"2m", "9m"},
+                        rus = "Золой. И без железной щётки. И крышку сначала найди.",
+                        eng = "Ash. And no wire brush. And find the right lid first." },
+                },
+            },
+            {   -- one who cannot
+                who = "free", to = "owner", after = {"3m", "12m"},
+                rus = "Слушай, я тебе денег кину, с запасом. Больше, чем кастрюля стоит. Сдачи не надо. Купишь ей новую.",
+                eng = "Listen, I'll send you money, with extra. More than any pot costs. Keep the change. Buy her a new one.",
+                does = { {"pay", "free", "owner", 200} },
+                lines = {
+                    { who = "owner", to = "free", after = {"5m", "20m"},
+                        rus = "Деньги я тебе обратно отправлю, а варите теперь в касках.",
+                        eng = "I'll send the money straight back, and you can cook in your helmets from now on.",
+                      does = { {"pay", "owner", "free", 200}, {"tie", "owner", "free", -20} } },
+                    { who = "free", to = "owner", after = {"2h", "6h"},
+                      rus = "Крышка нашлась, из неё кто-то пепельницу сделал. Куда её положить?",
+                      eng = "Found the lid, someone's made an ashtray out of it. Where should I put it?" },
+                },
+            },
+        },
+    },
+}

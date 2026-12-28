@@ -1,0 +1,258 @@
+-- A scientist tells how many hours are left until the emission, and is asked by somebody whether he can still go to the toilet.
+return {
+    story = 1,
+    on = "studied",
+    loud = 45,
+    rest = "2d",
+    when = { amount = {8, 120} },
+    cast = {
+        one = { part = {"did"}, faction = {"ecolog"} },
+        simple = { no = { faction = {"ecolog"}, with = "one" }, within = { one = "6h" } },
+    },
+    lines = {
+        {
+            rus = {
+                "По моим замерам до выброса $hours ч., плюс-минус. Прошу отнестись серьёзно.",
+                "Говорю для всех: до выброса $hours ч. по моим приборам, с допуском. Лучше не тянуть.",
+                "Сейчас у меня выходит $hours ч. до выброса. Цифра не точная, но ориентир такой.",
+                "У меня $hours ч. до выброса, допускаю погрешность. Всё же прошу найти укрытие заранее.",
+            },
+            eng = {
+                "By my measurements, $hours hours remain until the emission, give or take. Please take it seriously.",
+                "For everyone: $hours hours until the emission by my instruments, with a margin. Better not wait.",
+                "I'm getting $hours hours until the emission. The figure isn't exact, but it's something to go by.",
+                "I have $hours hours until the emission, allowing for error. Still, please look for shelter in advance.",
+            }, tells = true,
+          voices = {
+              { as = { rank = {"novice", "experienced"} },
+                rus = {
+                    "У меня $hours ч. вышло два раза подряд. Профессор бы написал «примерно», но цифры сходятся.",
+                    "Пересчитал, $hours ч., два раза одинаково. Профессор бы сказал «примерно», а я скажу как есть.",
+                    "Два раза получил $hours ч. Профессор бы приписал «примерно». Но у меня сходится.",
+                },
+                eng = {
+                    "I got $hours hours twice in a row. The professor would have written 'approximately', but the figures match.",
+                    "Counted again, $hours hours, the same both times. The professor would say 'approximately', I'll say it as it is.",
+                    "Got $hours hours twice. The professor would add 'approximately'. Mine come out the same.",
+                } },
+          },
+          stirs = { {"home", chance = 12, most = 4} } },
+        { who = "simple", to = "one", after = {"2m", "9m"},
+          rus = {
+              "$one.last, а в сортир ещё можно? Мне туда сорок метров. Скажи да или нет.",
+              "$one.last, по-простому: бежать в туалет или уже поздно? Сорок метров, мне одно слово.",
+              "Слушай, до ветру сходить успею? Сорок метров. В прошлый раз ты на четыре часа промахнулся. Так да или нет?",
+              "Сорок метров до будки, успею? Мне бы да или нет, а то в прошлый раз ты на четыре часа ошибся.",
+          },
+          eng = {
+              "$one.last, can I still run to the john? It's forty metres. Say yes or no.",
+              "$one.last, plain question: can I make the latrine or is it too late? Forty metres, one word.",
+              "Listen, can I nip out for a piss? Forty metres. Last time you were four hours out. So is it yes or no?",
+              "Forty metres to the shed, can I make it? Just yes or no, last time you were wrong by four hours.",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "К науке уважение есть, но до будки сорок метров. Успею? Не хочу, чтоб меня там нашли.",
+                    "Слушай, учёный, сорок метров до параши. Успею или в укрытии придётся? Не хочу там остаться.",
+                    "Я к науке с уважением, но сорок метров туда. Успею сбегать? Неохота потом лежать там.",
+                },
+                eng = {
+                    "I respect science, but the latrine's forty metres off. Can I make it? Don't want to be found there.",
+                    "Listen, scientist, forty metres to the bog. Will I make it, or do I have to go in the shelter? Don't want to stay out there for good.",
+                    "No disrespect to science, but it's forty metres each way. Can I make it? I'd rather not be caught there.",
+                } },
+              { as = { faction = {"army"} },
+                rus = {
+                    "Я на посту. До сортира сорок метров. Сержант велел у науки спросить.",
+                    "С поста отойти надо, уборная в сорока метрах. Сержант говорит, спроси у учёных.",
+                    "На посту стою, сорок метров до сортира. Успею или сержанта будить, чтоб постоял за меня?",
+                },
+                eng = {
+                    "I'm on post. The latrine's forty metres off. The sergeant says ask science.",
+                    "I have to leave my post, the latrine's forty metres away. Sergeant says ask the scientists.",
+                    "Standing on post, forty metres to the latrine. Can I make it, or do I wake the sergeant to stand in for me?",
+                } },
+              { as = { faction = {"dolg"} },
+                rus = {
+                    "Прошу уточнить для планирования: отходить на сорок метров по нужде разрешается?",
+                    "Нужно для расчёта: сорок метров на санитарные нужды, время есть?",
+                },
+                eng = {
+                    "Request clarification for planning: is a forty-metre absence for sanitation permitted?",
+                    "Need it for calculations: forty metres for sanitary needs, is there time?",
+                } },
+              { as = { faction = {"freedom"} },
+                rus = {
+                    "Профессор, вопрос сугубо практический. Туалет, сорок метров, очередь из трёх. Успеем?",
+                    "Мэн, сорок метров до толчка, в очереди трое. Что скажешь, успеем?",
+                    "Учёный, не до теории. Сортир в сорока метрах, народ уже нервничает. Успеем или нет?",
+                },
+                eng = {
+                    "Professor, purely practical. Toilet, forty metres, queue of three. Will we make it?",
+                    "Man, forty metres to the bog, three in the queue. What do you say, can we make it?",
+                    "Scientist, no time for theory. Latrine's forty metres off, people are getting nervous. Yes or no?",
+                } },
+              { as = { rank = "novice" },
+                rus = {
+                    "Извините за вопрос. Я с утра терплю, до будки сорок метров. Не знаю, как быстро оно накроет.",
+                    "Стыдно спрашивать, но я с утра держусь. Сорок метров, успею или уже всё?",
+                    "Простите, что лезу. Терплю с утра, до сортира сорок метров. Оно резко начинается?",
+                },
+                eng = {
+                    "Sorry for the question. I've been holding it since morning, forty metres to the shed. Don't know how fast it comes.",
+                    "Embarrassing to ask, but I've been holding since morning. Forty metres, will I make it or not?",
+                    "Forgive me for asking. Holding since morning, forty metres to the toilet. Does it come on suddenly?",
+                } },
+          } },
+        { to = "simple", after = {"3m", "12m"},
+          rus = {
+              "Сорок метров туда, сорок обратно. Даже с запасом успеете. Только ничего с собой не берите, чтобы не зачитаться.",
+              "Считаю: сорок туда и обратно, плюс запас. Успеете. И не берите с собой ничего почитать.",
+              "Сорок метров в обе стороны, запас времени есть. Разрешаю. Но без книжек там.",
+          },
+          eng = {
+              "Forty metres there, forty back. Even with a margin you'll make it. Only don't take anything to read.",
+              "Counting: forty there and back, plus a margin. You'll manage. And don't take anything to read.",
+              "Forty metres both ways, there's time to spare. Permission granted. But no reading material.",
+          } },
+        { who = "simple", to = "one", after = {"8m", "25m"},
+          rus = {
+              "Сбегал уже. А ты сам где пересидишь?",
+              "Всё, успел. Ты-то где выброс пережидаешь?",
+              "Был уже. А ты сам куда спрячешься?",
+          },
+          eng = {
+              "Been already. And where are you going to sit it out yourself?",
+              "Done, made it. Where are you waiting out the emission?",
+              "Already went. Where will you hide yourself?",
+          },
+          voices = {
+              { as = { faction = {"dolg"} },
+                rus = {
+                    "Вернулся, вопрос снят. А вы сами в каком укрытии будете?",
+                    "Отлучка закончена, я на месте. Сами вы где пережидать собираетесь? Мне для списка.",
+                },
+                eng = {
+                    "I'm back, question closed. And which shelter will you be in yourself?",
+                    "Absence over, I'm back in place. Where are you going to wait it out yourself? I need it for the list.",
+                } },
+              { as = { faction = {"stalker", "csky", "killer"}, rank = "novice" },
+                rus = {
+                    "Сбегал, успел, спасибо вам большое. А вы сами где будете пережидать?",
+                    "Всё, я быстро. Спасибо. А вы-то сами куда спрячетесь?",
+                },
+                eng = {
+                    "I went and I made it, thank you very much. And where will you be waiting it out?",
+                    "That's it, I was quick. Thanks. And where are you going to hide yourself?",
+                } },
+          } },
+        { to = "simple", after = {"6m", "25m"},
+          rus = {
+              "Хороший вопрос. Лаборант ушёл с проводником, а я тут у штатива. Кусты все одинаковые.",
+              "Прекрасный вопрос. Лаборант с проводником ушли, я остался у штатива. И кусты тут на одно лицо.",
+              "Собственно, лаборант ушёл с проводником, а я у штатива. Кусты одинаковые, да.",
+          },
+          eng = {
+              "Good question. The assistant went off with the guide, and I'm here by the tripod. The bushes all look alike.",
+              "Excellent question. The assistant and the guide went off, I stayed by the tripod. And every bush looks the same.",
+              "As it happens, the assistant went with the guide, and I'm at the tripod. Bushes are all alike, yes.",
+          } },
+        {
+            {   -- he goes for him
+                who = "simple", to = "one", after = {"2m", "8m"}, when = { simple = { courage = 0 } },
+                rus = {
+                    "Тьфу, твою мать. Стой у штатива, не дёргайся и маши чем-нибудь светлым. Иду.",
+                    "Ладно, хрен с тобой. Не сходи с места, маши чем-нибудь ярким. Я иду.",
+                    "Да чтоб тебя. Стой там, маши хоть чем-нибудь светлым. Сейчас дойду.",
+                },
+                eng = {
+                    "Damn it. Stay by the tripod, don't move, wave something bright. I'm coming.",
+                    "All right, to hell with it. Don't leave the spot, wave something bright. I'm on my way.",
+                    "For crying out loud. Stay there and wave something light-coloured. I'll be there.",
+                },
+                voices = {
+                    { as = { faction = {"dolg"} },
+                      rus = {
+                          "Оставайтесь у штатива, с места не сходить. Машите чем-нибудь светлым. Выхожу к вам.",
+                          "Понял. Стойте, где стоите, и машите чем-нибудь светлым. Иду, под мою ответственность.",
+                      },
+                      eng = {
+                          "Stay by the tripod, don't leave the spot. Wave something bright. I'm coming out to you.",
+                          "Understood. Stay where you are and wave something bright. I'm on my way, on my own responsibility.",
+                      } },
+                    { as = { faction = {"stalker", "csky", "killer"}, rank = "novice" },
+                      rus = {
+                          "Вы только стойте у штатива, ладно? И машите чем-нибудь светлым. Я сейчас, я быстро хожу.",
+                          "Как же вы так... Не уходите никуда, машите чем-нибудь светлым. Я иду, куртку только возьму.",
+                      },
+                      eng = {
+                          "Just stay by the tripod, all right? And wave something bright. I'm coming, I walk fast.",
+                          "How did you manage that... Don't go anywhere, wave something bright. I'm coming, I'll just get my jacket.",
+                      } },
+                },
+                does = { {"visit", "simple", "one"}, {"tie", "one", "simple", 16} },
+                lines = {
+                    { to = "simple", after = {"2m", "9m"},
+                      rus = {
+                          "У меня только планшет светлый. Воды не захватите? Совсем пить хочется.",
+                          "Светлое у меня одно, планшет. И воды принесите, если можно, у меня во рту сухо.",
+                          "Планшет подойдёт? И воды бы, очень надо.",
+                      },
+                      eng = {
+                          "All I've got bright is my clipboard. Could you bring water? I'm terribly thirsty.",
+                          "The only bright thing is my clipboard. Bring some water if you can, my mouth's dry.",
+                          "Will a clipboard do? And some water, please, I need it.",
+                      } },
+                },
+            },
+            {   -- he does not
+                who = "simple", to = "one", after = {"3m", "15m"},
+                rus = {
+                    "Сам я не пойду, извини. Ты кабель к штативу тянул? По нему и возвращайся.",
+                    "Не, я туда не полезу. Ты кабель тянул? Вот по нему и иди.",
+                    "Я не пойду, не обижайся. Ты провод туда разматывал? По нему и выйдешь.",
+                },
+                eng = {
+                    "I'm not coming myself, sorry. Did you run a cable to the tripod? Follow it back.",
+                    "No, I'm not going out there. You were running a cable, weren't you? Follow it.",
+                    "I won't go, no offence. Did you unroll a line out there? Follow that.",
+                },
+                voices = {
+                    { as = { faction = {"dolg"} },
+                      rus = {
+                          "Людей послать не могу, и пост не брошу. Вы кабель к штативу тянули? По нему и возвращайтесь.",
+                          "Говорю прямо, никто к вам не выйдет. Кабель разматывали? Идите по нему обратно.",
+                      },
+                      eng = {
+                          "I can't send anybody and I won't leave my post. Did you run a cable to the tripod? Follow it back.",
+                          "I'll be straight with you, nobody's coming out to you. Did you unroll a cable? Follow it back.",
+                      } },
+                    { as = { faction = {"stalker", "csky", "killer"}, rank = "novice" },
+                      rus = {
+                          "Я туда сам не дойду, простите. А кабеля у вас там нет, к штативу? По нему бы и вышли.",
+                          "Мне одному туда нельзя, извините. Вы кабель не тянули? Может, по нему вернётесь?",
+                      },
+                      eng = {
+                          "I'd never get there myself, sorry. Isn't there a cable, to the tripod? You could follow it out.",
+                          "I'm not allowed out there alone, sorry. Did you run a cable? Maybe you can follow it back?",
+                      } },
+                },
+                does = { {"tie", "one", "simple", 5} },
+                lines = {
+                    { to = "simple", after = {"2m", "9m"},
+                      rus = {
+                          "Кабель, да. Я его, кажется, начал сматывать.",
+                          "Верно, кабель. Я его уже подтягивать начал.",
+                          "Ах, кабель. Конечно. Я его уже почти весь смотал.",
+                      },
+                      eng = {
+                          "The cable, yes. I think I'd started rolling it up.",
+                          "Right, the cable. I'd already begun pulling it in.",
+                          "Ah, the cable. Of course. I've already wound up nearly all of it.",
+                      } },
+                },
+            },
+        },
+    },
+}

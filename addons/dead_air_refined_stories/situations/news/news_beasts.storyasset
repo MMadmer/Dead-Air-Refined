@@ -1,4 +1,4 @@
--- Beasts have settled somewhere. Whoever saw them warns the rest, whoever was told of them passes it on.
+-- Beasts have settled somewhere. Whoever saw them warns the rest, and a man who has to go that way wants to know who has really seen them.
 return {
     story = 1,
     edit = "news_beasts",
@@ -21,6 +21,63 @@ return {
                     "I would not go there if I were you.", "Anybody want to check?",
                     "Damn, better get away from there." },
         },
+        in_person = {
+            rus = {
+                "Читал, значит. Ну, как написано, так и есть. А ты сам в какую сторону идёшь? Не туда же?",
+                "Да, писали мы такое. Ты, надеюсь, не мимо них собрался? Тогда скажи хоть, когда назад.",
+                "А, ты про зверьё. В сети всё написано, я больше не знаю. Тебе сегодня куда вообще?",
+            },
+            eng = {
+                "So you read it. Well, it's like it says there. Which way are you headed? Not over there, are you?",
+                "Yeah, we wrote that. You're not walking past them, I hope? If you are, say when you'll be back.",
+                "Oh, the beasts. It's all in the net, I don't know any more. Where are you off to today, anyway?",
+            },
+            bandit = {
+            rus = {
+                "Что написано, то написано. За подробности люди обычно приносят что-нибудь. Ты что принёс?",
+                "Прочёл, и молодец, грамотный. Хочешь ещё послушать, так с пустыми руками не ходят. Что у тебя там, в мешке?",
+            },
+            eng = {
+                "What's written is written. For the details people usually bring something. What did you bring?",
+                "You read it, good for you. If you want to hear more, don't come empty-handed. What's that in your sack?",
+            } },
+            army = {
+            rus = {
+                "Я и начальству доложил. Подшили в папку. Папка синяя, толстая, там таких уже штук сорок.",
+                "Докладывал я про это, а как же. Лейтенант бумагу в папку положил, папку в сейф. А ты куда идёшь-то?",
+            },
+            eng = {
+                "I reported it to the brass too. They filed it. Fat blue folder, must be forty of those in there.",
+                "Sure I reported it. The lieutenant put it in a folder and the folder in the safe. Where are you going, anyway?",
+            } },
+            dolg = {
+            rus = {
+                "Пока место не зачистили, ходить туда не советую. Людей обещали к четвергу. У тебя самого новости оттуда есть?",
+                "Читал, и хорошо. До зачистки обходи стороной, говорю тебе по-человечески. Сам оттуда ничего не слышал?",
+            },
+            eng = {
+                "I don't advise going there till it's cleared. They promised us men by Thursday. You got any news from there?",
+                "You read it, good. Go round till it's been cleared, I mean it. You haven't heard anything from there?",
+            } },
+            freedom = {
+            rus = {
+                "Смешно, а я с тех пор сплю паршиво. Лежу и слушаю. Вчера на ежа с ружьём вышел.",
+                "Написали, а теперь сами не спим. Сосед во сне рычит, так я в него вчера миской кинул. Ты ведь не туда?",
+            },
+            eng = {
+                "Funny, but I've been sleeping like crap since. I lie there and listen. Last night I took a gun to a hedgehog.",
+                "We wrote it, and now we can't sleep. My neighbour growls in his sleep, I threw a bowl at him. You're not going there?",
+            } },
+            ecolog = {
+            rus = {
+                "Вы читали? Очень приятно, я думал, этого никто не читает. Позвольте повторить: близко не подходите, даже если они лежат и кажутся спокойными.",
+                "Хорошо, что хоть кто-то читает. Повторю: туда нельзя, даже ненадолго и даже с ружьём. Вы ведь не туда?",
+            },
+            eng = {
+                "You read it? I'm delighted, I thought nobody did. Let me repeat: don't go near them, even if they're lying down and look calm.",
+                "It's good that someone reads. I'll repeat: you mustn't go there, not even briefly, not even with a gun. You aren't, are you?",
+            } },
+        },
     },
 
     lines = {
@@ -33,6 +90,98 @@ return {
                 eng = { "Passing by, I caught a glimpse of $beasts $place. $ending",
                         "Noticed $beasts lately $place. $ending", "I think I saw $beasts $place. $ending",
                         "Guys! I swear I saw $beasts myself $place. $ending" },
+                voices = {
+                    { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                      rus = {
+                          "Пацаны, сам видел $beasts.whom $place. Я не бежал, если чё. Я ушёл быстрым шагом, дело было.",
+                          "Короче, $place $beasts, своими глазами видел. Кто скажет, что я драпал, тот гонит.",
+                      },
+                      eng = {
+                          "Boys, saw $beasts myself $place. I didn't run, just so you know. I walked off fast, had stuff to do.",
+                          "So, there's $beasts $place, saw them with my own eyes. Anyone says I legged it, he's lying.",
+                      } },
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "Видел я $beasts.whom $place. Кто с грузом, тому бы пока другой дорогой походить, подальше. Дело, конечно, ваше.",
+                          "Уважаемые, $place теперь $beasts, сам наблюдал. Груз туда не носите пару дней. Потом посмотрим, может, уйдут.",
+                      },
+                      eng = {
+                          "I saw $beasts $place. If you've got a load, better take another road for now. It's up to you, of course.",
+                          "Good people, there are $beasts $place now, saw them myself. Don't carry anything there for a couple of days. Then we'll see.",
+                      } },
+                    { as = { faction = {"army"} },
+                      rus = {
+                          "Проезжали мы $place, а там $beasts. Водила сразу на газ, у меня каска под лавку улетела. Кто там сегодня в ночь стоит?",
+                          "С машины видели $beasts.whom $place. Пахомов так газанул, что борт открылся. Мужики, а кому там сегодня в наряд?",
+                      },
+                      eng = {
+                          "We were driving $place, and there were $beasts. Driver stepped on it, my helmet flew off. Who's got night duty there?",
+                          "Saw $beasts $place from the truck. Pakhomov hit the gas so hard the tailgate opened. Who's got the post there tonight?",
+                      } },
+                    { as = { faction = {"dolg"} },
+                      rus = {
+                          "Лично наблюдал $beasts.whom $place. Поодиночке там не ходить, пока не пришлём людей. Когда пришлём, сообщу.",
+                          "$beasts $place, видел сам. До прибытия группы не соваться. Группу, правда, ещё собрать надо.",
+                      },
+                      eng = {
+                          "Observed $beasts $place in person. Nobody walks there alone until we send people. I'll let you know when.",
+                          "There are $beasts $place, saw them myself. Keep out until the squad gets there. We still have to put the squad together.",
+                      } },
+                    { as = { faction = {"freedom"} },
+                      rus = {
+                          "Присел я $place под кустик, голову поднимаю, а там $beasts. Так и ушёл, штаны в руках. Ржать потом будете.",
+                          "Чуваки, $place $beasts. Смотрели прямо на меня, а я там за кустом по делу сидел. Дело пришлось отложить.",
+                      },
+                      eng = {
+                          "So I squat down $place, look up, and there are $beasts. I left with my pants in my hands. You can laugh later.",
+                          "Dudes, $beasts $place. They looked straight at me, and I was behind that bush on business. Had to put it off.",
+                      } },
+                    { as = { faction = {"killer"} },
+                      rus = {
+                          "$beasts $place. Дорога там закрыта. У кого по ней срок, закладывайте крюк, часа три лишних.",
+                          "Видел $beasts.whom $place. У кого доставка через то место, предупредите клиента сейчас. В обход дольше.",
+                      },
+                      eng = {
+                          "$beasts $place. That road is shut. If you've got a deadline there, allow for the detour, three extra hours or so.",
+                          "Saw $beasts $place. If you've got a delivery through there, warn the client now. Going round takes longer.",
+                      } },
+                    { as = { faction = {"ecolog"} },
+                      rus = {
+                          "Наблюдал $beasts.whom $place, группа осёдлая. Там остался мой складной стул. Возвращаться за ним я не намерен.",
+                          "Коллеги, $place поселились $beasts. Ушёл оттуда без стула. Стул казённый, кому писать объяснительную?",
+                      },
+                      eng = {
+                          "I observed $beasts $place, a settled group. My folding chair is still there. I don't intend to go back for it.",
+                          "Colleagues, $beasts have settled $place. I left without my chair. It belongs to the institute, whom do I write to?",
+                      } },
+                    { as = { faction = {"csky"} },
+                      rus = {
+                          "$beasts $place. На той неделе их там ещё не было, я проходил. Кто сейчас не дома, отпишитесь, как вернётесь.",
+                          "Видел $beasts.whom $place, устроились надолго. Наши, кто вышел, дайте знать, когда придёте.",
+                      },
+                      eng = {
+                          "There are $beasts $place. They weren't there last week, I walked by. Whoever's out now, drop a line when you're back.",
+                          "Saw $beasts $place, they've made themselves at home. If you're one of ours and you're out, let us know when you get in.",
+                      } },
+                    { as = { rank = "novice" },
+                      rus = {
+                          "Мужики, я правда видел $beasts.whom $place. А они человека оттуда чуют? И ночью далеко отходят?",
+                          "$place $beasts, сам видел. Лежал и не дышал почти. Они ночью далеко ходят? До нас дойдут, например?",
+                      },
+                      eng = {
+                          "Guys, I really did see $beasts $place. Can they smell a man from there? And do they go far at night?",
+                          "There are $beasts $place, saw them myself. I lay there and hardly breathed. How far do they go at night? Could they get to us?",
+                      } },
+                    { as = { rank = {"veteran", "master"} },
+                      rus = {
+                          "$beasts $place. Справа, если от дороги идти, ещё пролезешь. Слева не лезьте.",
+                          "Сидят $place $beasts. Я с подветренной прошёл, не учуяли. Дальше как хотите.",
+                      },
+                      eng = {
+                          "There are $beasts $place. Coming from the road, you can still squeeze by on the right. Keep off the left.",
+                          "$beasts are sitting $place. I passed on the lee side, they didn't catch my scent. The rest is up to you.",
+                      } },
+                },
                 tells = true,
                 stirs = {
                     { "avoid", chance = 60, most = 8 },
@@ -52,6 +201,98 @@ return {
                         "Stalkers are back from a raid, they say they ran into $beasts $place. $ending",
                         "The local drunks rave that Monolith itself brought $beasts $place. $ending",
                         "The guys tell tales of seeing $beasts $place. $ending" },
+                voices = {
+                    { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                      rus = {
+                          "Пацаны божатся, что $place $beasts. Я не верю. Но проверять не пойду, мне и тут нормально.",
+                          "Говорят, $beasts $place завелись. По мне так гонят, лень людям ходить. Сгоняет кто-нибудь глянуть?",
+                      },
+                      eng = {
+                          "The boys swear there are $beasts $place. I don't believe it. But I'm not going to check, I'm fine right here.",
+                          "They say there are $beasts $place now. If you ask me it's crap, they're just lazy. Anybody gonna take a look?",
+                      } },
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "Человек один сказал, а он зря не болтает: $beasts $place. Я передаю, а там сами решайте.",
+                          "Приходил ко мне человек серьёзный, говорит, $place теперь $beasts. Я передал. Кому надо, тот понял.",
+                      },
+                      eng = {
+                          "A certain man told me, and he doesn't waste words: $beasts $place. I'm passing it on, you decide for yourselves.",
+                          "A serious man came to see me, he says there are $beasts $place now. I've passed it on. Them that need it got it.",
+                      } },
+                    { as = { faction = {"army"} },
+                      rus = {
+                          "В столовке говорят, $place $beasts. Офицеры не в курсе. Значит, скорее всего, правда.",
+                          "Мужики, водитель с хлебом говорит, $beasts $place. Я у лейтенанта спросил, он глаза вылупил. Похоже, не врут.",
+                      },
+                      eng = {
+                          "They're saying in the canteen there are $beasts $place. The officers know nothing about it. So it's most likely true.",
+                          "Guys, the bread driver says there are $beasts $place. I asked the lieutenant and his eyes popped. Looks like it's true.",
+                      } },
+                    { as = { faction = {"dolg"} },
+                      rus = {
+                          "С соседнего поста передали: $beasts $place. Нашими не проверено. До проверки считать, что они там.",
+                          "По сведениям соседей, $place $beasts. Сам не видел. Приказано учитывать при выходе. Кто сегодня выходит?",
+                      },
+                      eng = {
+                          "Word from the next post: $beasts $place. Not checked by our own men. Until it is, assume they're there and move accordingly.",
+                          "The neighbours say there are $beasts $place. I haven't seen them. Orders are to reckon with it. Who's going out today?",
+                      } },
+                    { as = { faction = {"freedom"} },
+                      rus = {
+                          "Вчера их было двое, сегодня уже стадо. Но что $beasts сидят $place, это все говорят одинаково.",
+                          "Пипл, про $beasts.whom мне уже пятый рассказывает. Число у всех разное, а что $place, все сходятся. Верим?",
+                      },
+                      eng = {
+                          "Yesterday there were two of them, today it's a herd. But that $beasts sit $place, everyone tells it the same.",
+                          "People, I've heard about these $beasts from five guys now. The number changes, but they all say it's $place. Do we believe it?",
+                      } },
+                    { as = { faction = {"killer"} },
+                      rus = {
+                          "$beasts $place. Сказал человек, которому платят за точность. Гарантий не даю, я сам ему не платил.",
+                          "Есть сведения: $place $beasts. Источник обычно не ошибается. Проверять мне никто не поручал.",
+                      },
+                      eng = {
+                          "$beasts $place. I have it from a man who gets paid for being right. No guarantee, I didn't pay him myself.",
+                          "There's information: $beasts $place. The source is usually right. Nobody hired me to check it.",
+                      } },
+                    { as = { faction = {"ecolog"} },
+                      rus = {
+                          "Коллега сообщает про $beasts.whom $place. Он, признаться, однажды описал собственную тень. Кто-нибудь может подтвердить?",
+                          "Мне передали, будто $place обосновались $beasts. Наблюдатель был без очков. Кто-нибудь ещё их видел?",
+                      },
+                      eng = {
+                          "A colleague reports $beasts $place. He did once describe his own shadow, I confess. Can anyone confirm it?",
+                          "I'm told that $beasts have settled $place. The observer wasn't wearing his glasses. Has anyone else seen them?",
+                      } },
+                    { as = { faction = {"csky"} },
+                      rus = {
+                          "Двое наших сегодня с полдороги повернули. Говорят, $beasts $place. Раньше они не поворачивали.",
+                          "Вернулись двое раньше времени, мокрые, злые. Говорят, $place $beasts. Давайте пока в обход, хоть и дольше.",
+                      },
+                      eng = {
+                          "Two of ours turned back halfway today. They say there are $beasts $place. They never turned back before.",
+                          "Two men came back early, wet and angry. They say there are $beasts $place. Let's go round for now, even if it's longer.",
+                      } },
+                    { as = { rank = "novice" },
+                      rus = {
+                          "Тут все говорят, что $beasts $place. А это далеко? Туда вообще кто-нибудь ходит, или это только меня пугают?",
+                          "Мужики, а про $beasts.whom это правда? Ну, что они $place. Мне рассказали и ржали потом, я не понял.",
+                      },
+                      eng = {
+                          "Everyone says there are $beasts $place. Is that far? Does anyone even go there, or are they just scaring me?",
+                          "Guys, is it true about the $beasts? That they're $place, I mean. They told me and then laughed, I didn't get it.",
+                      } },
+                    { as = { rank = {"veteran", "master"} },
+                      rus = {
+                          "Третий человек уже говорит: $beasts $place. Одному бы не поверил. Обойду, полдня не жалко.",
+                          "Опять про $beasts.whom, $place. Двое соврать могли, третий трезвый был. Пойду кругом.",
+                      },
+                      eng = {
+                          "That's the third man now: $beasts $place. I wouldn't have believed one. I'll go round, I can spare half a day.",
+                          "$beasts $place again. Two could've been lying, the third one was sober. I'm going the long way.",
+                      } },
+                },
                 tells = true,
                 stirs = {
                     { "avoid", chance = 40, most = 6 },
@@ -60,11 +301,209 @@ return {
             },
         },
         {
-            who = "reader", to = "teller", after = {"5m", "40m"},
-            when = { chance = 50 },
-            rus = { "Принял. Обойду.", "Спасибо, что сказал. Я как раз туда собирался.", "Сколько их? Хотя ладно, сам посчитаю." },
-            eng = { "Got it. I will go around.", "Thanks for telling. I was just about to go there.", "How many? Never mind, I will count them myself." },
-            does = { {"tie", "reader", "teller", 4} },
+            who = "reader", to = "teller", after = {"5m", "40m"}, when = { chance = 65 },
+            rus = {
+                "Мне завтра мимо идти, у меня там рядом кое-что лежит. Давай без баек. Ты лично их видел?",
+                "Погоди, мне через то место завтра надо. Забрать кое-что. Ты сам-то их видел или так, разговоры?",
+                "Вот чёрт, а я туда завтра. Ну, не совсем туда, рядом, неважно. Тебе самому они на глаза попадались?",
+            },
+            eng = {
+                "I'm walking past there tomorrow, I've got something lying near by. No tall tales, okay? Did you see them in person?",
+                "Hold on, I need to get through there tomorrow. To pick something up. Did you see them yourself, or is it just talk?",
+                "Oh hell, I'm going there tomorrow. Well, not right there, near by, doesn't matter. Did you actually lay eyes on them yourself?",
+            },
+            voices = {
+                { as = { tie = { teller = 25 } },
+                  rus = {
+                      "В прошлый раз у тебя кровосос оказался кучей тряпья. Я завтра мимо иду. Ты их точно сам видел?",
+                      "Мне завтра мимо идти. Сам их видел? А то я помню, как мы с тобой тряпьё на заборе окружали.",
+                  },
+                  eng = {
+                      "Last time your bloodsucker was a heap of rags. I'm walking past there tomorrow. Are you sure you saw them yourself?",
+                      "I've got to pass there tomorrow. Did you see them yourself? I still remember us surrounding those rags on a fence.",
+                  } },
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "Завтра люди мимо пойдут, с грузом. Кто их видел, ты сам или дядя какой-то?",
+                      "Слышь, у нас там завтра груз идёт. Ты за слова отвечаешь? Сам видел или тебе напели?",
+                  },
+                  eng = {
+                      "People are walking past there tomorrow with a load. Who saw them, you or some guy you met?",
+                      "Hey, we've got a load going there tomorrow. You stand by your words? You see them, or did someone feed you that?",
+                  } },
+                { as = { calling = {"guide"} },
+                  rus = {
+                      "Я завтра двоих мимо веду, деньги уже взял. Поэтому отвечай точно: ты их сам видел?",
+                      "У меня завтра двое, и идти нам как раз там. Аванс я уже проел. Сам видел или слышал от кого?",
+                  },
+                  eng = {
+                      "I'm leading two men past there tomorrow, the money's taken. So give me a straight answer: did you see them yourself?",
+                      "I've got two clients tomorrow and that's our way. I've already spent the advance. Did you see them, or hear about them?",
+                  } },
+                { as = { calling = {"hunter"} },
+                    rus = {
+                        "Собираюсь туда завтра. Они лежат или бродят? Ты это сам видел или пересказываешь?",
+                        "Мне завтра за добычей, как раз туда. Ты их сам разглядел? Если сам, скажи, тощие они или сытые.",
+                    },
+                    eng = {
+                        "I'm going there tomorrow. Do they lie down or walk about? Did you see it yourself or are you passing it on?",
+                        "I'm hunting there tomorrow. Did you get a look at them yourself? If you did, tell me, are they lean or fed?",
+                    } },
+            },
+            lines = {
+                {
+                    {   -- he was there
+                        to = "reader", after = {"2m", "12m"}, when = { teller = { part = {"saw"} } },
+                        rus = {
+                            "Сам. Штук пять, может, шесть, у стены лежали. Я со стороны дороги смотрел, второй раз пересчитывать не остался.",
+                            "Да видел я, видел. Пять точно было, остальные за бугром возились. Я от дороги глянул, и назад.",
+                            "Лично. С полдюжины, бродили туда-сюда, будто потеряли чего. Я минуты две смотрел, с дороги, и хватит с меня.",
+                        },
+                        eng = {
+                            "Myself. Five, maybe six, lying by a wall. I was looking from the road side, didn't stay to count them twice.",
+                            "I saw them, I saw them. Five for sure, the rest were busy behind a mound. I took a look from the road, and back I went.",
+                            "In person. Half a dozen, wandering about like they'd lost something. I watched from the road for two minutes, that'll do me.",
+                        },
+                        voices = {
+                            { as = { faction = {"bandit"} },
+                              rus = {
+                                  "Видел, как этот экран. Семь рыл. Если пойдёшь, иди днём, и чтоб тихо, без песен.",
+                                  "Сам, кто ж ещё. Рыл семь, одно хромое. Я бы на твоём месте днём пошёл.",
+                              },
+                              eng = {
+                                  "Saw them like I see this screen. Seven of them. If you go, go in the daytime, and quiet, no singing.",
+                                  "Me, who else. Seven or so, one of them limping. If I was you I'd go in the daytime.",
+                              } },
+                            { as = { faction = {"army", "dolg"} },
+                              rus = {
+                                  "Лично, дистанция двести шагов. Шесть особей. Бинокль, правда, запотел, может, и пять.",
+                                  "Сам. Шагов сто пятьдесят, голов шесть. Ну как видел, дождь шёл, стёкла мокрые. Но кто-то там точно ходит.",
+                              },
+                              eng = {
+                                  "In person, range two hundred paces. Six of them. My binoculars were fogged up though, might've been five.",
+                                  "Myself. A hundred and fifty paces, six head. Well, it was raining and the glasses were wet. But there's something there.",
+                              } },
+                            { as = { faction = {"ecolog"} },
+                              rus = {
+                                  "Собственными глазами. Семь особей, плюс-минус две, они всё время перемещались. Прошу вас, не ходите туда.",
+                                  "Да, лично. Я насчитал восемь, хотя одну мог посчитать дважды. Вам непременно надо идти именно завтра?",
+                              },
+                              eng = {
+                                  "With my own eyes. Seven of them, give or take two, they kept moving. Please, I beg you, don't go there.",
+                                  "Yes, in person. I counted eight, although I may have counted one twice. Must you really go tomorrow?",
+                              } },
+                            { as = { rank = "novice" },
+                                rus = {
+                                    "Сам. Четыре. Ну, четыре я увидел, пока не побежал. Сзади, по-моему, ещё были.",
+                                    "Сам видел, честное слово. Штуки три или четыре. Дальше я уже не смотрел, я бежал.",
+                                },
+                                eng = {
+                                    "Myself. Four. Well, four is what I saw before I started running. I think there were more behind.",
+                                    "Saw them myself, word of honour. Three or four of them. I didn't look any more after that, I was running.",
+                                } },
+                            { as = { rank = {"veteran", "master"} },
+                                rus = {
+                                    "Сам. Шестеро. До девяти утра проходи, они в это время лежат.",
+                                    "Видел, шесть штук. Пойдёшь, так выходи затемно, до девяти они лежат. Потом уже не суйся.",
+                                },
+                                eng = {
+                                    "Myself. Six of them. Get past before nine in the morning, they're lying down then.",
+                                    "I saw them, six. If you go, set out before light, they lie down till nine. After that keep away.",
+                                } },
+                        },
+                        does = { {"tie", "reader", "teller", 6} },
+                    },
+                    {   -- he was not
+                        to = "reader", after = {"4m", "25m"},
+                        rus = {
+                            "Ну, сам не сам... Человек сказал. А ему ещё кто-то. Но не стали бы люди просто так врать, правильно?",
+                            "Не то чтобы лично. С одним говорил, который оттуда шёл. Или туда, я не понял.",
+                            "Врать не буду, сам близко не подходил. А человеку зачем выдумывать? Ему с этого ничего.",
+                        },
+                        eng = {
+                            "Well, not exactly myself... A man told me. Someone told him. But people wouldn't just lie, right?",
+                            "Not in person, no. I talked to a man who was coming from there. Or going there, I didn't get it.",
+                            "I won't lie, I didn't go near myself. But why would the man make it up? He gets nothing out of it.",
+                        },
+                        voices = {
+                            { as = { faction = {"bandit"} },
+                              rus = {
+                                  "Люди сказали. Имён я тебе тут называть не буду. Ну ладно, один человек сказал.",
+                                  "Чё ты сразу на измене? Народ говорит. Ну, один человек. Он днём почти не пьёт.",
+                              },
+                              eng = {
+                                  "People said so. I'm not giving you any names here. Well all right, one man said so.",
+                                  "Why so jumpy? People are talking. Well, one man is. He hardly drinks in the daytime.",
+                              } },
+                            { as = { faction = {"army", "dolg"} },
+                              rus = {
+                                  "Сведения поступили через дежурного. Откуда они у дежурного, не знаю. Он сменился и спит.",
+                                  "Лично не наблюдал. Передал дежурный. Кто сказал дежурному, сейчас выясняю, журнал куда-то дели.",
+                              },
+                              eng = {
+                                  "The information came through the duty officer. Where he got it, I don't know. He's off duty and asleep.",
+                                  "Not in person. It came from the duty officer. Who told him, I'm trying to find out, they've lost the log.",
+                              } },
+                            { as = { faction = {"ecolog"} },
+                              rus = {
+                                  "Строго говоря, нет. Имеются два независимых сообщения. Хотя, если вдуматься, оба от одного лаборанта.",
+                                  "Лично не наблюдал, увы. Есть два свидетельства. Оба, видите ли, от нашего лаборанта, а он близорук.",
+                              },
+                              eng = {
+                                  "Strictly speaking, no. There are two independent reports. Although both, come to think of it, are from one assistant.",
+                                  "Not in person, alas. There are two accounts. Both of them, you see, come from our assistant, and he's short-sighted.",
+                              } },
+                            { as = { rank = "novice" },
+                                rus = {
+                                    "Нет... Мне рассказали, я и написал. Хотел как лучше, чтоб люди не влезли. Извини, если зря.",
+                                    "Сам нет. Но мне так рассказывали, прямо с подробностями. Я думал, надо предупредить. Не надо было?",
+                                },
+                                eng = {
+                                    "No... They told me and I wrote it down. I didn't want anyone to walk into it. Sorry if I shouldn't have.",
+                                    "Not myself, no. But they told it with all the details. I thought I had to warn people. Wasn't I supposed to?",
+                                } },
+                        },
+                        does = { {"tie", "reader", "teller", -4} },
+                        lines = {
+                            {
+                                who = "reader", to = "teller", after = {"2m", "15m"},
+                                rus = {
+                                    "То есть никто ничего не видел. Здорово. Теперь выходить на два часа раньше и самому всё смотреть.",
+                                    "Понятно всё с вами. Значит, сам пойду и гляну. Вставать теперь в четыре, спасибо тебе большое.",
+                                    "Так бы и писал, что не видел. Я уже крюк на полдня прикинул. Ладно, выйду пораньше, сам проверю.",
+                                },
+                                eng = {
+                                    "So nobody has seen anything. Great. Now I have to leave two hours earlier and look for myself.",
+                                    "I get it. So I'll go and take a look myself. That means getting up at four, thank you very much.",
+                                    "You could've said you hadn't seen them. I'd already planned a detour. Fine, I'll leave early and check it myself.",
+                                },
+                                voices = {
+                                    { as = { faction = {"bandit"} },
+                                      rus = {
+                                          "В другой раз сразу пиши, кто сказал. У людей там груз, они полночи дорогу меняли.",
+                                          "Короче, не видел. Ты в следующий раз с этого начинай, ладно? Люди груз уже распаковали из-за тебя.",
+                                      },
+                                      eng = {
+                                          "Next time write straight away who told you. People have a load there, they spent half the night changing the route.",
+                                          "So you didn't see them. Start with that next time, will you? People have already unpacked the load because of you.",
+                                      } },
+                                    { as = { calling = {"hunter"} },
+                                        rus = {
+                                            "Так и думал. Всё равно схожу, мне к пятнице заказ сдавать.",
+                                            "Ну, я другого и не ждал. Пойду, посмотрю сам. Если там пусто, с тебя патроны за дорогу.",
+                                        },
+                                        eng = {
+                                            "Thought as much. I'm going all the same, I've got an order to hand in by Friday.",
+                                            "Well, what did I expect. I'll go and see for myself. If the place is empty, you owe me rounds for the walk.",
+                                        } },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
         },
     },
+
+    face = { rus = "$in_person", eng = "$in_person" },
 }

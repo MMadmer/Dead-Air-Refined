@@ -750,12 +750,15 @@ function init_toll_dialog(dialog)
 	add_phrase(dialog, 3, 0, "", {text = "refuse_text", act = "refuse", ends = true})
 end
 
-function demand_text()
+function demand_text(first, second)
 	local asks = talk ~= nil and talk.amount > 0
-	local words = asks and string.format(game.translate_string("st_da_x64_life_toll_demand"), talk.amount) or
-		game.translate_string("st_da_x64_life_toll_pass")
+	local person = life_engine.word_person(dialogs.who_is_npc(first, second):id())
+	local function his(id)
+		return dead_air_x64_life_word.say("st_da_x64_life_" .. id, nil, person and person.serial, person)
+	end
+	local words = asks and string.format(his("toll_demand"), talk.amount) or his("toll_pass")
 	if wounded_of_talk() then
-		words = words .. " " .. game.translate_string(asks and "st_da_x64_life_toll_wounded" or "st_da_x64_life_pass_wounded")
+		words = words .. " " .. his(asks and "toll_wounded" or "pass_wounded")
 	end
 	return words
 end

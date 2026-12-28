@@ -1,0 +1,184 @@
+-- A truce; two sentries who have shot at each other for a month exchange their first words.
+return {
+    story = 1,
+    on = "truce_made",
+    loud = 55,
+    rest = "3d",
+    cast = {
+        post = { fellow = "doer", part = {"saw", "heard", "told"} },
+        opposite = { fellow = "victim" },
+        doer = {},
+        victim = {},
+    },
+    lines = {
+        { to = "opposite", tells = true,
+          rus = {
+              "Говорят, перемирие, дней на $count. Плащ мой на проволоке висит, между нами. Можно я выйду и заберу?",
+              "Это с поста напротив. Нам сказали, перемирие, дней на $count, а у меня плащ на проволоке остался. Схожу?",
+              "Здравствуйте, что ли. Перемирие вроде, дней на $count. Плащ на проволоке мой, хочу забрать. Вы как?",
+          },
+          eng = {
+              "They say it's a truce, $count days or so. That's my raincoat on the wire between us. Can I come out and get it?",
+              "This is the post opposite. We're told it's a truce, $count days or so, and I left a raincoat on the wire. Can I get it?",
+              "Hello, I suppose. It's a truce, about $count days. The raincoat on the wire's mine, I want it back. What do you say?",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "Э, напротив. Старшие договорились, дней на $count тишина, так я за плащом выйду. Палить не будете? Точно?",
+                      "Слышь, соседи, перемирие, дней на $count. Плащ мой на проволоке, я схожу, только вы не стреляйте. Не будете ведь?",
+                      "Плащ на проволоке мой, пойду сниму. Перемирие же, дней на $count, вы не стреляете? Ещё раз спрошу, не стреляете?",
+                  },
+                  eng = {
+                      "Oi, opposite. The bosses made a deal, $count days or so, so I'm going for my raincoat on the wire. You won't shoot? Sure?",
+                      "Hey, neighbours, it's a truce, about $count days. I'm going for my raincoat on the wire, just don't shoot. You won't, will you?",
+                      "That raincoat on the wire's mine, I'm going for it. It's a truce, $count days or so, you're not shooting? I'll ask again, you're not?",
+                  } },
+              { as = { faction = {"dolg"} },
+                  rus = {
+                      "Согласно перемирию, дней на $count, прошу разрешить выход к проволоке. Цель: изъятие плаща, одна штука, имущество подразделения.",
+                      "Пост напротив, огонь прекращён, дней на $count. На проволоке плащ, одна штука, числится за нами. Прошу не препятствовать.",
+                  },
+                  eng = {
+                      "Under the truce, $count days or so, I request access to the wire. Purpose: recovery of a raincoat, one, property of the unit.",
+                      "Post opposite, fire has ceased, $count days or so. On the wire is a raincoat, one, on our books. Please do not interfere.",
+                  } },
+              { as = { faction = {"freedom"} },
+                  rus = {
+                      "Привет, соседи! Перемирие, дней на $count, живём. Я к проволоке выйду, плащ свой снять. Вы же не против, да?",
+                      "Ну что, чуваки, дней на $count дружим? Тогда я за плащом схожу, на проволоке висит. Мокну без него месяц уже.",
+                  },
+                  eng = {
+                      "Hi, neighbours! A truce, like $count days, how about that. I'm gonna get my raincoat off the wire. You don't mind, do you?",
+                      "So, dudes, friends for $count days or so? Then I'll get my raincoat off the wire. I've been soaked for a month.",
+                  } },
+              { as = { faction = {"army"} },
+                  rus = {
+                      "Мужики напротив, перемирие же, дней на $count. На проволоке плащ, он на мне числится. Дадите снять? Из получки вычтут.",
+                      "Разрешите к проволоке, раз перемирие, дней на $count. Плащ там казённый, мой. Не принесу, буду платить.",
+                  },
+                  eng = {
+                      "Lads opposite, it's a truce, $count days or so. That raincoat on the wire's signed out to me. Can I get it? They'll dock my pay.",
+                      "Permission to go to the wire, seeing it's a truce, $count days or so. Army raincoat, mine. No raincoat, I pay for it.",
+                  } },
+          } },
+        { who = "opposite", to = "post", after = {"3m", "12m"},
+          rus = {
+              "Забирай. Только мы по нему винтовки пристреливали, так что плаща там осталось немного.",
+              "Иди, никто не тронет. Плащ так себе уже. Мы по нему прицелы проверяли, каждое утро.",
+              "Да бери. Мы думали, он ничей, вот и пристреливались. Там дыра на дыре, ты не удивляйся.",
+          },
+          eng = {
+              "Take it. Only we've been sighting our rifles by it, so there's not much raincoat left.",
+              "Go on, nobody will touch you. It's not much of a raincoat now. We checked our sights on it, every morning.",
+              "Go ahead. We thought it was nobody's, so we zeroed our rifles on it. It's all holes, don't be surprised.",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "Иди, не обидим. Мы на капюшон спорили, кто попадёт, я три банки тушёнки проиграл. Так что плащ там не новый.",
+                      "Бери свой плащ. Капюшон, правда, отстрелили, на него ставки были. Остальное вроде держится.",
+                  },
+                  eng = {
+                      "Go on, we won't hurt you. We had bets on the hood and I lost three tins of meat, so that raincoat's not exactly new.",
+                      "Take your raincoat. The hood got shot off, mind, we had money on it. The rest is holding, I think.",
+                  } },
+              { as = { faction = {"dolg", "army"} },
+                  rus = {
+                      "Выход разрешаю, десять минут, без оружия. И это... спина у него вся в дырах, по нему пристреливались.",
+                      "Десять минут, без оружия. Предупреждаю, плащ к носке непригоден, по нему стреляли. Ну, воротник цел.",
+                  },
+                  eng = {
+                      "Permission granted, ten minutes, no weapon. And, er... the back's full of holes, it was used for zeroing.",
+                      "Ten minutes, no weapon. Be warned, the raincoat has been shot at and is not fit for wear. Well, the collar's all right.",
+                  } },
+              { as = { faction = {"freedom"} },
+                  rus = {
+                      "Да иди, конечно, чувак. Только там с рукавом неловко вышло. Мы по нему пристреливались, думали, ничей.",
+                      "Забирай, не вопрос. За левый рукав извини, это я. Правый не я, но тоже извини.",
+                  },
+                  eng = {
+                      "Sure, go ahead, dude. Only it's kind of awkward about the sleeve. We were zeroing on it, we thought it was nobody's.",
+                      "Take it, no problem, man. Sorry about the left sleeve, that was me. The right one wasn't, but sorry anyway.",
+                  } },
+          } },
+        { to = "opposite", after = {"15m", "50m"},
+            rus = {
+                "Забрал. Девятнадцать дыр, я посчитал. Это за месяц-то? Я думал, вы лучше стреляете.",
+                "Снял, спасибо. Двадцать три дырки, одна в кармане, там сухарь лежал. Сухарь-то вам что сделал?",
+                "Всё, я у себя. Дыр семнадцать, а в воротник ни разу не попали. Ниток ни у кого нет?",
+            },
+            eng = {
+                "Got it. Nineteen holes, I counted. In a whole month? I thought you were better shots.",
+                "Got it down, thanks. Twenty-three holes, one in the pocket, there was a biscuit in there. What did the biscuit do?",
+                "Right, I'm back in. Seventeen holes and not one in the collar. Nobody's got thread?",
+            } },
+        { who = "opposite", to = "post", after = {"4m", "18m"},
+          rus = {
+              "У вас кто во вторник перед рассветом стрелял? Повар наш в нужник пошёл. Уха теперь нет.",
+              "Во вторник, ещё до света, с вашей стороны один раз выстрелили. Повару нашему ухо отбило. Кто стоял?",
+              "Это ладно. Во вторник перед рассветом кто из ваших бил? Повар до ветру вышел, а вернулся без уха.",
+          },
+          eng = {
+              "Which of you fired on Tuesday, before dawn? Our cook was on his way to the privy. He's an ear short now.",
+              "Tuesday, before it got light, there was one shot from your side. Took our cook's ear off. Who was on watch?",
+              "Never mind that. Tuesday before dawn, which of yours fired? The cook went out for a leak and came back short of an ear.",
+          } },
+        {
+            {
+                to = "opposite", after = {"5m", "30m"}, when = { post = { courage = 10 } },
+                rus = {
+                    "Я стрелял. Там присел кто-то в кустах, я думал, собака. Как он, повар-то?",
+                    "Это я был. Темно, а оно сидит и шевелится. На собаку подумал. Он хоть на ногах?",
+                    "Вторник мой был. Смотрю, присело что-то, ну я и дал разок. Думал, псина. Сильно ему ухо?",
+                },
+                eng = {
+                    "It was me. Something was crouching in the bushes, I thought it was a dog. How is he, the cook?",
+                    "That was me. It's dark, and there's this thing sitting there moving. I took it for a dog. Is he on his feet, at least?",
+                    "Tuesday was mine. I look, something's squatting there, so I let off one. Thought it was a mutt. Is the ear bad?",
+                },
+                does = { {"tie", "opposite", "post", 6} },
+                lines = {
+                    { who = "opposite", to = "post", after = {"3m", "15m"},
+                      rus = {
+                          "Ничего, ходит. Слышит хуже, варит так же. Ты к кухне только не подходи, он про тебя спрашивал.",
+                          "Работает. На одно ухо глухой, орёт теперь на всех. Готовит как раньше, пересолено. На кухню к нам не суйся.",
+                          "Заживает. Зовёшь его, не слышит, или притворяется. Каша такая же. А мимо кухни не ходи, у него там топор.",
+                      },
+                      eng = {
+                          "He's all right. Hears worse, cooks the same. Just don't come near the kitchen, he's been asking about you.",
+                          "He's working. Deaf on one side, so he shouts at everyone. Cooks like before, too much salt. Stay out of our kitchen.",
+                          "It's healing. You call him and he doesn't hear, or pretends. Same porridge. But don't walk past the kitchen, he's got an axe.",
+                      } },
+                },
+            },
+            {
+                to = "opposite", after = {"2m", "6m"},
+                rus = {
+                    "Не моя смена была. Я во вторник с двух до шести спал, у печки, на второй койке слева. Может, ветер?",
+                    "Это не я. Я котелок чистил, потом лёг, без двадцати четыре примерно. Там ветер был, мало ли что хлопнуло.",
+                    "Не стоял я в ту ночь. Зуб болел, я с одним поменялся, он уехал уже. Ветер же был, ветка могла.",
+                },
+                eng = {
+                    "Wasn't my shift. Tuesday I slept from two till six, by the stove, second bunk on the left. Maybe it was the wind?",
+                    "Not me. I was scrubbing a pot, then I turned in, about twenty to four. It was windy, could've been anything.",
+                    "I wasn't on that night. Had a toothache, swapped with a guy, he's gone now. It was windy, could've been a branch.",
+                },
+                does = { {"tie", "opposite", "post", -18} },
+                lines = {
+                    { who = "opposite", to = "post", after = {"2m", "8m"},
+                      rus = {
+                          "Я твой кашель месяц слушаю, и во вторник ты кашлял. Запомню, $post.last.",
+                          "Ты на посту два раза кашляешь, потом сплёвываешь. И во вторник так было. Я запомню, $post.last.",
+                          "Кто у вас когда стоит, я по кашлю знаю, за месяц выучил. Во вторник твоя смена была. $post.last, да? Запомню.",
+                      },
+                      eng = {
+                          "I've been hearing your cough for a month, and you were coughing on Tuesday. I'll remember you, $post.last.",
+                          "On watch you cough twice and then you spit. It was the same on Tuesday. I'll remember you, $post.last.",
+                          "I know who's on over there by the cough, a month's enough. Tuesday was your shift. $post.last, is it? I'll remember.",
+                      } },
+                },
+            },
+        },
+    },
+}

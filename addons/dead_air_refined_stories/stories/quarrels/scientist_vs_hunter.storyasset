@@ -1,0 +1,62 @@
+-- A scientist looks for whoever shot the animal that wore his sensor; he mourns the sensor first and the animal second.
+return {
+    story = 1,
+    loud = 45,
+    cast = {
+        doctor = { faction = {"ecolog"} },
+        hunter = { faction = {"stalker"}, counts = { beasts = 8 } },
+    },
+    lines = {
+        {
+            rus = "Кто застрелил плоть с жёлтой биркой в ухе и ошейником? На ней прибор, он казённый.",
+            eng = "Who shot a flesh with a yellow tag in its ear and a collar? The instrument on it is state property." },
+        { who = "hunter", to = "doctor", after = {"5m", "20m"},
+          rus = "А как он выглядит, прибор-то? Тут знакомый спрашивает. Если его малость притоптали, он ведь не сразу и сломается?",
+          eng = "What does this instrument look like? A friend is asking. If someone stepped on it a bit, it wouldn't break right away, would it?" },
+        { to = "hunter", after = {"1m", "2m"},
+            rus = "Только не греть, не бить и не вскрывать! Вы же его не открывали?",
+            eng = "Please do not heat it, hit it or open it. You have not opened it, I hope?" },
+        { who = "hunter", to = "doctor", after = {"2m", "8m"},
+          rus = "Малость открыл. Батарейка у меня в фонаре, хорошая, третий день светит.",
+          eng = "Opened it a little. The battery's in my torch now, good battery, third day shining." },
+        { to = "hunter", after = {"2m", "7m"},
+          rus = "Восемь месяцев наблюдений. Зорька... то есть номер двенадцать. Она уже привыкла ко мне.",
+          eng = "Eight months of observation. Zorka... sorry, number twelve. She was already used to me." },
+        {
+            {   -- one who counts
+                who = "hunter", to = "doctor", after = {"3m", "10m"}, when = { hunter = { greed = 15 } },
+                rus = "Так сколько за коробку с батарейкой? А без батарейки? Мясо уже съели, тут уж не вернёшь.",
+                eng = "How much for the box with the battery? And without it? The meat's eaten, I can't give that back.",
+                lines = {
+                    { who = "doctor", to = "hunter", after = {"5m", "20m"},
+                      rus = "Триста рублей, больше до конца месяца нет. И батарейку, пожалуйста, вставьте правильной стороной.",
+                      eng = "Three hundred roubles, that's all I have till the end of the month. And please put the battery back the right way round.",
+                      does = { {"pay", "doctor", "hunter", 300}, {"tie", "doctor", "hunter", -10} } },
+                    { who = "hunter", to = "doctor", after = {"2m", "8m"},
+                      rus = "Идёт. А ухо с биркой не надо? Оно у меня с собой, за отдельную плату.",
+                      eng = "Deal. You need the ear with the tag? I've got it here. That'd be extra." },
+                    { who = "doctor", to = "hunter", after = {"10m", "40m"},
+                        rus = "Ухо не нужно. Хотя постойте, бирку оставьте. Она мне нужна.",
+                        eng = "The ear is not needed. Wait, actually, leave the tag. I need it." },
+                },
+            },
+            {   -- one who does not
+                who = "hunter", to = "doctor", after = {"6m", "25m"},
+                rus = "Она сама подошла и стоит. Я и подумал, что больная. Они же так не подходят.",
+                eng = "She came up to me herself and just stood there. I thought she was sick. They don't come up like that.",
+                lines = {
+                    { who = "doctor", to = "hunter", after = {"5m", "20m"},
+                      rus = "Она привыкла. Печенье с руки брала. В журнал это не пойдёт, и вы никому не рассказывайте, ладно?",
+                      eng = "She was used to it. She took biscuits from my hand. That won't go in the journal, and please don't spread it around." },
+                    { who = "hunter", to = "doctor", after = {"3m", "12m"},
+                      rus = "Коробку принесу, мне за неё ничего не надо. Батарейку тоже, что от неё осталось.",
+                      eng = "I'll bring the box round, I don't want anything for it. The battery too, what's left of it.",
+                      does = { {"visit", "hunter", "doctor"}, {"tie", "doctor", "hunter", 6} } },
+                    { who = "doctor", to = "hunter", after = {"2m", "8m"},
+                      rus = "Одним выстрелом? И скажите, номер на крышке ещё читается?",
+                      eng = "Was it one shot? And, tell me, is the number on the lid still readable?" },
+                },
+            },
+        },
+    },
+}

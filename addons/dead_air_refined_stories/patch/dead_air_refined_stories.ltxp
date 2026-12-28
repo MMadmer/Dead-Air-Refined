@@ -6,3 +6,5 @@
 air_story   = 3h     ; between two stories nothing has caused
 air_stories = 6      ; long stories that go on at once
 air_talks   = 40     ; talks of every kind that go on at once
+air_enemies = yes    ; what an enemy writes to everybody is read as well
+manners     = yes    ; and everybody talks to the player in the words of his kind: configs\text\*\*_voices.xml

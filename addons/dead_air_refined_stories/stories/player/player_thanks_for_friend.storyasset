@@ -1,0 +1,152 @@
+-- A man thanks the player for having helped his friend, who will never say it himself, and then the friend writes too.
+return {
+    story = 1,
+    to_player = true,
+    on = "helped",
+    loud = 45,
+    rest = "20d",
+    cast = {
+        friend = { tie = { victim = 18 }, fellow = "victim" },
+        doer = { player = true },
+        victim = {},
+    },
+    lines = {
+        {
+            rus = {
+                "Слушай, спасибо тебе за него. $victim.last сам ни в жизнь не скажет, гордый. А я скажу, пока он не слышит.",
+                "Ты его вытащил, да? $victim.last теперь ходит как ни в чём не бывало. Мне рассказывать не надо. Спасибо.",
+                "Не знаю, как у вас там вышло, но $victim.last на ногах. Для меня это главное. Он не поблагодарит, ты не жди. Вот я за него.",
+            },
+            eng = {
+                "Listen, thanks for $victim.last. He'll never say it himself, too proud. So I'm saying it while he's out of earshot.",
+                "You got him out, didn't you? $victim.last is walking around like nothing happened. You don't have to tell me. Thanks.",
+                "I don't know how it went between you two, but $victim.last is on his feet. That's what matters to me. He won't thank you, don't wait for it. So I'm thanking you for him.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "Слушай, $victim.last из наших. Ты его вытащил, это тут запомнят. Он сам спасибо не скажет. А я скажу.",
+                      "Спасибо тебе от пацанов. $victim.last теперь в норме. Только не говори ему, что я писал, а то он мне мозги выест.",
+                  },
+                  eng = {
+                      "Listen, $victim.last is one of ours. You pulled him out, that'll be remembered here. He won't say thanks himself. So I will.",
+                      "Thanks from the boys. $victim.last is all right now. Just don't tell him I wrote, or he'll chew my head off.",
+                  } },
+                { as = { faction = {"army"} },
+                  rus = {
+                      "Спасибо тебе от взвода. Офицерам не докладывали, сам понимаешь. $victim.last упрямый, как осёл, сам не скажет.",
+                      "Спасибо, что вытащил его. Ребята видели, оценили. $victim.last у нас такой, что скорее сдохнет, чем спасибо скажет. Так что это я за него.",
+                  },
+                  eng = {
+                      "Thanks from the platoon. The officers weren't told, you know how it is. $victim.last is stubborn as a mule, he won't say it himself.",
+                      "Thanks for getting him out. The boys saw it, they appreciated it. $victim.last is the type who'd rather croak than say thanks. So I'm saying it for him.",
+                  } },
+                { as = { faction = {"dolg"} },
+                    rus = "$victim.last о случившемся не доложил. А по-человечески сказать надо. От рядовых тебе спасибо. Он сам не скажет.",
+                    eng = "$victim.last didn't report the incident. But somebody ought to say it like a human being. Thanks from the ranks. He won't say it himself." },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Слушай, $victim.last мне тут втирает, что ничего и не было. Ага, конечно. Короче, спасибо, чувак, что вытащил. Он сам не скажет.",
+                        "Ну ты и дал, чувак. $victim.last ходит как будто так и надо. Только ты его не слушай, он спасибо не скажет, хоть тресни. Я за него.",
+                    },
+                    eng = {
+                        "Listen, $victim.last is telling me nothing even happened. Yeah, sure. Anyway, thanks for pulling him out, dude. He won't say it himself.",
+                        "Man, you really did it. $victim.last walks around like it's all normal. Just don't listen to him, he won't say thanks if you crack him open. I'm saying it for him.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                    rus = "Позвольте поблагодарить вас за него. $victim.last мой коллега, и он несколько сконфужен. Сам он не напишет, а я считаю нужным.",
+                    eng = "Allow me to thank you for him. $victim.last is my colleague and is somewhat embarrassed. He won't write himself, but I consider it necessary." },
+                { as = { faction = {"killer"} },
+                  rus = "$victim.last снова в рабочем состоянии. Больше ничего не скажу. По обычаю я такого не пишу, но пусть будет.",
+                  eng = "$victim.last is back in working order. That's all I can say. By custom I don't write this, but let it stand." },
+                { as = { rank = "novice" },
+                    rus = "Слушай, $victim.last за мной присматривает, больше, чем я думал. Ты ему помог, значит и мне. Он сам не скажет, а я скажу. Только не говори ему.",
+                    eng = "Listen, $victim.last looks after me more than I thought. You helped him, so you helped me. He won't say it, so I will. Just don't tell him." },
+            },
+            does = { {"tie", "friend", "doer", 10} },
+        },
+        { after = {"2m", "9m"},
+          rus = {
+              "Он уже кружку свою вымыл. Впервые за неделю. Спрашивает у всех, куда ты ушёл, вроде между делом. Огрызается.",
+              "Слышал бы ты, как он у костра спрашивал, куда ты подевался. Мол, так, просто. Ага. Кружку вымыл, с чего бы. И на кого-то наорал ни за что.",
+              "Ты бы видел: кружку помыл, ложку свою нашёл. У всех спрашивает, куда ты ушёл, и злится, что не знают.",
+          },
+          eng = {
+              "He's washed his mug already. First time in a week. He's asking everyone where you went, all casual-like. Snapping at people.",
+              "You should've heard him by the fire asking where you got to. Just casually, he says. Yeah, right. Washed his mug, out of the blue. And snapped at someone for nothing.",
+              "You should see him: mug washed, spoon found. He's asking everyone where you went and getting sore that nobody knows.",
+          },
+          voices = {
+              { as = { faction = {"ecolog"} },
+                  rus = {
+                      "По нему, знаете ли, заметно. Вымыл кружку, впервые за неделю, и у всех как бы невзначай спрашивает, куда вы ушли. Лаборанту нагрубил.",
+                      "Он третий раз справляется, в какую сторону вы ушли, и всякий раз делает вид, что к слову пришлось. И кружку вымыл. Я его таким не помню.",
+                  },
+                  eng = {
+                      "You can tell by looking at him, you know. He's washed his mug, first time in a week, and keeps asking everyone, as if by chance, where you went. He was rude to the lab assistant.",
+                      "That's the third time he's inquired which way you went, and every time he pretends it just came up. And he's washed his mug. I don't remember him like this.",
+                  } },
+          } },
+        {
+            who = "victim", after = {"15m", "1h"},
+            rus = {
+                "Это кто там про меня расписался? Я ничего не просил. И благодарить за меня не надо. Я бы и сам. Ну, может, не сразу. Но сам. А кружку я мыл, да.",
+                "Если это всё из-за того болтуна... Не надо. Я сам разберусь. Он теперь от меня получит. Я не нуждаюсь. Хотя... ладно, неважно.",
+                "Чего он там тебе расписал? Я бы и без тебя. Просто... ладно. Кружка у меня была грязная, вот и помыл. Не из-за тебя.",
+            },
+            eng = {
+                "Who's been writing about me? I didn't ask for anything. And nobody has to thank you for me. I'd have managed. Well, maybe not right away. But I would. And yes, I washed the mug.",
+                "Listen, if this is all because of that loudmouth... Don't. I'll handle it myself. He'll get an earful from me. I don't need this. Although... never mind.",
+                "What's he been writing to you? I'd have done it without you. Just... fine. My mug was dirty, so I washed it. Not because of you.",
+            },
+            voices = {
+                { as = { faction = {"ecolog"} },
+                  rus = {
+                      "Прошу прощения за коллегу, я его ни о чём не просил. Я бы справился и сам. Не сразу, допускаю. А кружку я вымыл совсем по другой причине.",
+                      "Коллега, кажется, написал вам лишнее. Не придавайте значения. Я, впрочем, собирался и сам, но не нашёл формулировки.",
+                  },
+                  eng = {
+                      "I apologise for my colleague, I didn't ask him for anything. I would have managed by myself. Not at once, I grant you. And I washed the mug for quite another reason.",
+                      "My colleague seems to have written you more than he should. Don't attach any importance to it. I was going to write myself, as it happens, but couldn't find the wording.",
+                  } },
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "Чего он там за меня приписывает? Я никого не просил писать. Я сам кому хочешь скажу. И это, я не забыл. Ну, то, что вышло.",
+                      "Кто там за меня распинался? Я не просил. У меня свои счёты. И долг я помню, не думай. Просто лишнего не говорю.",
+                  },
+                  eng = {
+                      "What's he putting in my mouth? I didn't ask anyone to write. I can speak for myself. And yeah, I haven't forgotten. Well, what happened.",
+                      "Who was speaking for me? I didn't ask. I settle my own accounts. And I remember the debt, don't think otherwise. I just don't say extra.",
+                  } },
+                { as = { faction = {"army"} },
+                    rus = {
+                        "Отставить предыдущее сообщение. Отправитель с сегодняшнего дня в наряде. А тебе... ладно, проехали.",
+                        "Предыдущее сообщение не читай. Это я так. Тот болтун с сегодняшнего дня в наряде. А тебе... спасибо, что ли.",
+                    },
+                    eng = {
+                        "Disregard the previous message. The sender is on kitchen duty as of today. And to you... fine, forget it.",
+                        "Don't read the previous message. It's nothing. That loudmouth is on duty as of today. And to you... thanks, I guess.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Да я сам хотел написать, всё слова подбирал. А этот взял и растрезвонил. Теперь неловко. Ну... спасибо.",
+                        "Я же собирался сам, думал, как лучше. А он всё испортил. Ну, спасибо, что ли. Только ему не говори, что я писал.",
+                    },
+                    eng = {
+                        "I wanted to write myself, was picking the words. And he went and spread it around. Now it's awkward. Well... thanks.",
+                        "I was going to do it myself, was thinking how best. And he ruined everything. Well... thanks, I guess. Just don't tell him I wrote.",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "Я этому болтуну скажу пару ласковых, пусть не лезет. А тебе кружка есть, чистая. Приходи, налью. И это... ну, ты понял.",
+                      "Болтуну тому объясню, чтоб не лез. А для тебя кружка найдётся, чистая. Заходи. Ну... спасибо.",
+                  },
+                  eng = {
+                      "I'll have a few choice words for that loudmouth, tell him to butt out. And there's a mug for you, clean. Come by, I'll pour. And, well... you know.",
+                      "I'll explain to that loudmouth not to butt in. And there's a clean mug for you. Drop by. Well... thanks.",
+                  } },
+            },
+            does = { {"tie", "victim", "friend", 6} },
+        },
+    },
+}

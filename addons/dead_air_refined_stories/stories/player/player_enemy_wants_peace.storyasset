@@ -1,0 +1,135 @@
+-- A man who has been at war with the player for weeks is tired of looking over his shoulder and offers to leave it.
+return {
+    story = 1,
+    to_player = true,
+    loud = 50,
+    cast = { foe = { knows_player = "foe", days = 20 } },
+    lines = {
+        {
+            rus = {
+                "Хватит. Я из-за тебя двадцать дней спиной к двери не сажусь. Надоело.",
+                "Давай завязывать. Я неделями спать не могу по-человечески, всё жду, когда ты за спиной объявишься. Устал.",
+                "Слушай. Я уже не помню, кто из нас начал. Я из-за тебя у двери не сажусь, устал.",
+            },
+            eng = {
+                "Enough. Because of you I haven't sat with my back to a door for twenty days. Sick of it.",
+                "Let's cut this out. I haven't slept properly in weeks, always waiting for you to show up behind me. I'm tired.",
+                "Listen. I don't even remember who started it. Because of you I don't sit by a door. I've had enough.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Есть разговор. Только без крика. Я и так в сапогах ложусь, а из-за тебя скоро в бронежилете начну.",
+                        "Надо перетереть. Без шума и без стволов. Я из-за тебя в сапогах сплю, это, по-твоему, жизнь?",
+                    },
+                    eng = {
+                        "There's something to talk about. Only no shouting. I already sleep in my boots, and because of you I'll soon be sleeping in armour.",
+                        "We need to talk. No noise, no guns. I sleep in my boots because of you, you call that a life?",
+                    } },
+                { as = { faction = {"army"} },
+                    rus = "Я из-за тебя посты меняю, чтобы на открытом месте не стоять. Уже сигаретами с сержантом расплачиваюсь. Надоело.",
+                    eng = "I swap my posts because of you, so I don't stand in the open. I'm paying the sergeant in cigarettes already. Fed up." },
+                { as = { faction = {"dolg"} },
+                    rus = "Пишу не по уставу, так что не тяни. Я по ночам дважды проверяю коридор, уже заметили. Давай закрывать.",
+                    eng = "I'm not supposed to be writing this, so don't drag it out. I check the corridor twice a night, they've noticed. Let's close this." },
+                { as = { faction = {"freedom"} },
+                    rus = "Я из-за тебя похудел, чувак. Серьёзно, штаны спадают. Давай заканчивать, а?",
+                    eng = "I've lost weight over you, man. Seriously, my trousers are falling down. Let's finish it, eh?" },
+                { as = { faction = {"killer"} },
+                    rus = "За эту склоку мне никто не платит. Я не воюю в убыток. Предлагаю считать вопрос закрытым.",
+                    eng = "Nobody pays me for this quarrel. I don't fight at a loss. I suggest we consider it closed." },
+                { as = { faction = {"ecolog"} },
+                    rus = "Не хочу никого обвинять, но это противостояние недостойно взрослых людей. Я уже загородил дверь шкафом. Давайте прекратим.",
+                    eng = "I don't want to accuse anyone, but this feud is unworthy of grown people. I've already blocked the door with a cupboard. Let's stop." },
+            },
+        },
+        {
+            {   -- he is no coward
+                after = {"4m", "15m"}, when = { foe = { courage = 15 } },
+                rus = {
+                    "Мои условия простые. Встретимся у костра, друг друга не видели. Слов своих обратно не забираю.",
+                    "Давай так: если сойдёмся у огня, никто никого не знает. Своих слов я назад не беру.",
+                },
+                eng = {
+                    "My terms are simple. We meet at a fire, we've never seen each other. I don't take my words back.",
+                    "How about this: if we meet by a fire, neither knows the other. I don't take my words back.",
+                },
+                voices = {
+                    { as = { faction = {"ecolog"} },
+                      rus = "Условия мои таковы. Встретившись у костра, мы друг друга не замечаем. Сказанного я назад не беру, там всё было по существу.",
+                      eng = "My terms are as follows. Should we meet at a fire, we don't notice each other. I take back nothing I said, it was all to the point." },
+                },
+                lines = {
+                    { after = {"30m", "2h"},
+                        rus = {
+                            "И если один из нас там спит, пусть спит спокойно. Обоих касается.",
+                            "Если кто из нас у костра заснёт, пусть спит спокойно. Условие для обоих.",
+                        },
+                        eng = {
+                            "And if one of us is asleep there, let him sleep in peace. That goes for both.",
+                            "If either of us sleeps at the fire, he's to sleep in peace. The condition is for both.",
+                        } },
+                },
+            },
+            {   -- he is one
+                after = {"2m", "8m"}, when = { foe = { courage = {-100, -15} } },
+                rus = {
+                    "Насчёт того мужика в кустах вчера. Скажи, пусть идёт домой, я всё понял. Банку там оставлю в залог.",
+                    "Тот, что в кустах вчера сидел. Передай, пусть идёт домой, я понял. Я там банку оставлю, как залог.",
+                },
+                eng = {
+                    "About that man in the bushes yesterday. Tell him to go home, I got the message. I'll leave a tin there as a pledge.",
+                    "That one who sat in the bushes yesterday. Tell him he can go home, I understood. I'll leave a tin there as a pledge.",
+                },
+                voices = {
+                    { as = { faction = {"ecolog"} },
+                        rus = "Теперь о вашем человеке в кустах. Передайте ему, пожалуйста, пусть идёт домой, я всё понял. Банку сгущёнки оставлю там же, как залог.",
+                        eng = "Now, about your man in the bushes. Please tell him to go home, I've understood everything. I'll leave a tin of condensed milk there as a pledge." },
+                },
+                lines = {
+                    { after = {"5h", "12h"},
+                      rus = {
+                          "Сходил днём, посмотрел. На ветке куртка висит, моя, сушил я её. Предложение всё равно в силе.",
+                          "Днём вернулся на то место. Никакого мужика нет, висит моя куртка на ветке. Сушилась. Предложение всё равно в силе.",
+                      },
+                      eng = {
+                          "Went and looked in daylight. There's a jacket on a branch, mine, I'd hung it to dry. The offer stands all the same.",
+                          "Went back by day. No man there, just my jacket on a branch. It was drying. The offer stands all the same.",
+                      } },
+                },
+            },
+            {   -- he bargains
+                after = {"6m", "20m"},
+                rus = {
+                    "Давай так: неделю друг друга не трогаем. Потом видно будет. Я тебе ничего не простил.",
+                    "Предлагаю попробовать: семь дней без пакостей с обеих сторон. Там посмотрим. Зла я на тебя не забыл.",
+                },
+                eng = {
+                    "Let's do this. A week without touching each other. Then we'll see. I haven't forgiven you anything.",
+                    "I suggest a trial. Seven days with no dirty tricks from either side. Then we'll see. I haven't forgotten my grudge.",
+                },
+                voices = {
+                    { as = { faction = {"ecolog"} },
+                        rus = "Предлагаю испытательный срок: неделя без взаимных неприятностей. Затем обсудим результаты. Я вас, замечу, не простил.",
+                        eng = "I suggest a trial period: one week without unpleasantness on either side. Then we discuss the results. I have not forgiven you, mind." },
+                },
+                lines = {
+                    { after = {"8h", "14h"},
+                        rus = {
+                            "Поспал шесть часов, впервые за всё это время. Пусть будет две недели, раз уж пошло.",
+                            "Ночью проспал шесть часов подряд. Давай тогда две недели. Только без глупостей.",
+                        },
+                        eng = {
+                            "Slept six hours, first time in all that while. Let it be two weeks, since it's going well.",
+                            "Slept six hours straight last night. All right, two weeks then. Just don't do anything stupid.",
+                        },
+                      voices = {
+                          { as = { faction = {"ecolog"} },
+                              rus = "Сегодня я проспал шесть часов подряд, впервые за месяц. Предлагаю продлить срок до двух недель. Шкаф пока оставлю на месте.",
+                              eng = "I slept six hours in a row last night, the first time in a month. I suggest we extend it to two weeks. The cupboard stays where it is for now." },
+                      } },
+                },
+            },
+        },
+    },
+}

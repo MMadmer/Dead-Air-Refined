@@ -1,0 +1,61 @@
+-- A man who has lost his way says that he is having a look round; what he sees turns out to be the back yard of the camp.
+return {
+    story = 1,
+    loud = 45,
+    when = { hour = {13, 18} },
+    cast = {
+        lost = { faction = {"stalker"}, rank = {"novice", "experienced"}, travels = true },
+        camper = { faction = {"stalker"}, within = { lost = "3h" } },
+        other = { faction = {"stalker"}, with = "camper", later = true },
+    },
+    lines = {
+        {
+            rus = "Народ, у вас в лагере сухо? Я тут просто хожу, осматриваюсь. А то целый день на одном месте.",
+            eng = "Anyone know if it's dry over at the camp? I'm just out having a look round, stretching my legs. Can't sit in one spot all day." },
+        { who = "camper", to = "lost", after = {"2m", "8m"},
+            rus = "Сухо. А смотреть-то там чего? Мусор да забор.",
+            eng = "It's dry. What's there to look at, anyway? Nothing but trash and a fence." },
+        { to = "camper", after = {"1m", "4m"},
+          rus = "Местность осматриваю. Рельеф, подходы, где что стоит. А солнце сейчас с какой стороны лагеря? Что-то не пойму, пасмурно.",
+          eng = "Surveying the area. The relief, the approaches, what stands where. Which side of the camp is the sun on now? Hard to tell, it's overcast." },
+        { who = "camper", to = "lost", after = {"2m", "5m"},
+            rus = "Солнце оставь. Ты мне лучше скажи, что прямо перед тобой сейчас стоит.",
+            eng = "Never mind the sun. Tell me what's standing right in front of you this minute." },
+        { to = "camper", after = {"1m", "4m"},
+            rus = "Так. Забор с отбитой доской, бочка и верёвка с бельём.",
+            eng = "Well. A fence with a board off, a barrel, and a washing line." },
+        { who = "camper", to = "lost", after = {"2m", "6m"},
+            rus = "А на верёвке что висит? В самом конце.",
+            eng = "What's hanging on the line? Right at the end." },
+        { to = "camper", after = {"1m", "3m"},
+            rus = "Трусы серые, дыра сзади прожжена. А тебе это зачем?",
+            eng = "Grey drawers, burnt through behind. Why do you need to know?" },
+        {
+            {   -- he spares him
+                who = "camper", to = "lost", after = {"2m", "7m"}, when = { camper = { company = 0, tie = { lost = -5 } } },
+                rus = "Раз уж ты там, потрогай, сухие ли, и занеси через дыру в заборе.",
+                eng = "Since you're standing there, feel if they're dry and bring them in through the hole.",
+                does = { {"tie", "lost", "camper", 14}, {"visit", "lost", "camper"} },
+                lines = {
+                    { to = "camper", after = {"3m", "9m"},
+                      rus = "Я, между прочим, знал, где нахожусь. Ещё малость осмотрюсь и подойду. Одна штанина ещё сырая.",
+                      eng = "I knew where I was, for your information. I'll have a look round a bit more and come over. One leg's still damp." },
+                },
+            },
+            {   -- he does not
+                who = "camper", after = {"2m", "7m"},
+                rus = "Народ, кому охота на путешественника посмотреть, идите к забору за сортиром и помашите. Трусы не трогать.",
+                eng = "Anyone who wants to see a traveller, go to the fence behind the latrine and wave. Don't touch the drawers.",
+                does = { {"tie", "lost", "camper", -12} },
+                lines = {
+                    { who = "other", to = "lost", after = {"2m", "6m"},
+                      rus = "О, вон ты где. Экспедиция с нами жрать будет или дальше топаешь?",
+                      eng = "Oh, there you are. Will the expedition be eating with us or moving on?" },
+                    { to = "camper", after = {"3m", "12m"},
+                      rus = "Я тут забор осматривал. Доска отбита, надо прибить, а то кто угодно залезет. Молоток дашь?",
+                      eng = "I was inspecting the fence. A board's off, needs nailing, or anyone can get in. Got a hammer?" },
+                },
+            },
+        },
+    },
+}

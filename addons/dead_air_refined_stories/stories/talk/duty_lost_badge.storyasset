@@ -1,0 +1,74 @@
+-- A recruit of Duty has lost his badge before an inspection and is offered a spare one that he seems to know.
+return {
+    story = 1,
+    loud = 40,
+    cast = {
+        recruit = { faction = {"dolg"}, rank = "novice" },
+        seller = { faction = {"dolg"}, rank = {"experienced", "veteran"}, with = "recruit" },
+        sergeant = { faction = {"dolg"}, rank = {"veteran", "master"}, later = true },
+    },
+    lines = {
+        {
+            rus = "Ни у кого лишнего нагрудного знака нет, до завтрашнего обеда? Это не мне, товарищ просил узнать. Неделю на кухне отстою. То есть он отстоит.",
+            eng = "Has anyone got a spare badge, just till noon tomorrow? It's not for me, a comrade asked me to find out. I'll do a week in the kitchen. I mean, he will." },
+        { after = {"4m", "10m"},
+          rus = "Десять дней на кухне. И сахар мой. Смотр в девять... Ладно, это мне надо. Ну есть у кого-нибудь?",
+          eng = "Ten days in the kitchen. And my sugar. The inspection's at nine... All right, it's for me. Has anybody got one?" },
+        { who = "seller", to = "recruit", after = {"2m", "7m"},
+            rus = "Есть у меня один, почти новый. Две недели кухни. Сахар тоже беру.",
+            eng = "I've got one, almost new. Two weeks in the kitchen. And I'll take the sugar." },
+        { to = "seller", after = {"1m", "1m"},
+          rus = "Согласен! А какой он? Не видно будет, что не мой?",
+          eng = "Deal! What does it look like? Will they notice it's not mine?" },
+        { who = "seller", to = "recruit", after = {"1m", "4m"},
+          rus = "Знак как знак. Булавка влево погнута, по краю царапина. С двух шагов никто не разглядит.",
+          eng = "A badge is a badge. The pin's bent to the left, there's a scratch across the edge. Nobody'll see it from two steps off." },
+        { to = "seller", after = {"4m", "12m"},
+          rus = "У моего тоже булавка влево была. Я её сам об дверь погнул. А у вас он откуда, если не секрет?",
+          eng = "Mine had the pin bent to the left too. I bent it myself, on a door. Where did you get yours, if it's not a secret?" },
+        {
+            {   -- there is some conscience in him
+                who = "seller", to = "recruit", after = {"2m", "7m"}, when = { seller = { loyalty = 15 } },
+                rus = "Да твой это, твой. В умывальнике с утра лежал. Я ждал, сколько ты молчать будешь. Заходи, и иголку захвати, пришьёшь намертво.",
+                eng = "It's yours, all right. It was in the washroom this morning. I was waiting to see how long you'd keep your mouth shut. Come and get it, and bring a needle, you'll sew it on for good.",
+                does = { {"visit", "recruit", "seller"}, {"tie", "recruit", "seller", 12} },
+                lines = {
+                    { to = "seller", after = {"1m", "3m"},
+                        rus = "Уже бегу. А две недели тогда как, отменяются?",
+                        eng = "I'm running. And the two weeks, are they off then?" },
+                    { who = "seller", to = "recruit", after = {"2m", "6m"},
+                        rus = "Одна неделя. За товарища, который просил узнать.",
+                        eng = "One week. For the comrade who asked you to find out." },
+                },
+            },
+            {   -- he keeps up the trade
+                who = "seller", to = "recruit", after = {"2m", "7m"},
+                rus = "Их всех с одного листа штампуют, и гнутся все одинаково. Берёшь или нет? Тут ещё желающие есть.",
+                eng = "They're all stamped out of one sheet and they all bend the same way. Do you want it or not? There are others asking.",
+                does = { {"tie", "recruit", "seller", -12} },
+                lines = {
+                    {
+                        {
+                            who = "sergeant", to = "seller", after = {"2m", "8m"},
+                            rus = "$seller.last, а свой знак у тебя на месте? Оба ко мне, и тот знак захватите. На кухне и на двоих работы хватит.",
+                            eng = "$seller.last, is your own badge where it should be? Both of you to me, and bring that other one. There's enough work in the kitchen for two.",
+                            does = { {"tie", "seller", "sergeant", -6}, {"visit", "seller", "sergeant"}, {"visit", "recruit", "sergeant"} },
+                            lines = {
+                                { who = "seller", to = "sergeant", after = {"1m", "3m"},
+                                    rus = "Так я как раз отдать собирался. Вот только что нашёл, в умывальнике.",
+                                    eng = "I was just about to give it back. I only found it this minute, in the washroom." },
+                                { who = "recruit", to = "sergeant", after = {"2m", "6m"},
+                                  rus = "Так точно, только что нашёл, я видел. А смотр завтра всё равно в девять?",
+                                  eng = "Yes sir, he just found it, I saw him. Is the inspection still at nine tomorrow?" },
+                            },
+                        },
+                        { to = "seller", after = {"3m", "9m"},
+                          rus = "Беру. Две недели, как сказали. Только булавку не разгибайте, я к ней привык.",
+                          eng = "I'll take it. Two weeks, like you said. Just don't straighten the pin, please, I'm used to it.",
+                          does = { {"remember", "dealt", "recruit", "seller"} } },
+                    },
+                },
+            },
+        },
+    },
+}

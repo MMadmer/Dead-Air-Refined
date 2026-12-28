@@ -1,0 +1,139 @@
+-- Somebody who knows about dressings scolds the player for his: a cobbler must have put it on.
+return {
+    story = 1,
+    to_player = true,
+    loud = 35,
+    cast = { medic = { rank = {"experienced", "master"}, knows_player = 8, has = { dressings = 1 } } },
+    lines = {
+        {
+            rus = {
+                "Видел тебя давеча. Кто тебе повязку накладывал, сапожник? Узел прямо на ране.",
+                "Ты шёл мимо, я аж остановился. Это кто тебе так замотал? Узел на самой ране, так нельзя.",
+                "Слушай, кто тебе эту повязку делал? Сапожник, не иначе. Узел ведь прямо на ране.",
+            },
+            eng = {
+                "Saw you go by. Who dressed that, a cobbler? Knot right on the wound.",
+                "You walked past and I stopped dead. Who tied that? The knot's right on the wound, you can't do that.",
+                "Listen, who put that bandage on you? A cobbler, no less. The knot's right on the wound.",
+            },
+            voices = {
+                { as = { faction = {"ecolog"} },
+                    rus = "Простите, но кто вам это наложил? Узел на ране, край бинта сполз. Это же... Зайдите, я переделаю.",
+                    eng = "Forgive me, but who put this on you? The knot is on the wound, the edge has slipped. This is... Come by, I'll redo it." },
+                { as = { calling = {"medic"} },
+                    rus = {
+                        "Я двадцать лет с ранами вожусь. Такие узлы я видел только на посылках. Снимай, переделаю.",
+                        "Устал я на вас. Узел на ране, это же не посылка. Приходи, перевяжу как надо.",
+                        "Я тебе как медик говорю: так раны не бинтуют. Узел на ране, всё равно что на посылке. Давай переделаем.",
+                    },
+                    eng = {
+                        "Twenty years I've worked with wounds. Knots like that I've only seen on parcels. Off with it, I'll redo it.",
+                        "I'm tired of all of you. A wound is not a parcel. Come by, I'll dress it properly.",
+                        "I'm telling you as a medic: that's not how wounds are bandaged. Knot on the wound, same as on a parcel. Let's redo it.",
+                    } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "У нас за такую перевязку пальцы ломают. Узел на ране, бинт сполз. Приходи, перемотаю.",
+                        "Слышь, в лагере тебе бы за это пальцы пересчитали. Кто так бинтует? Давай сюда, переделаю.",
+                    },
+                    eng = {
+                        "In our camp they break fingers for a dressing like that. Knot on the wound, bandage slipped. Come by, I'll rewrap it.",
+                        "Hey, back at camp they'd break your fingers for this. Who bandages like that? Give it here, I'll redo it.",
+                    } },
+                { as = { faction = {"army"} },
+                    rus = "Нас перевязывать с секундомером учили. На твой узел смотреть не могу, он же прямо на ране. Приходи, перевяжу.",
+                    eng = "They taught us dressings with a stopwatch. I can't look at that knot of yours, it's right on the wound. Come by, I'll redo it." },
+                { as = { faction = {"dolg"} },
+                    rus = "У нас за такую перевязку наряд вне очереди. Приходи, перевяжу по-человечески.",
+                    eng = "That dressing earns you an extra duty with us. Come by, I'll do it properly." },
+                { as = { faction = {"freedom"} },
+                    rus = "Я не лекарь, чувак, но меня и то передёрнуло. Узел прямо на ране. Приходи, перевяжу.",
+                    eng = "I'm no medic, man, but even I winced. The knot's right on the wound. Come by, I'll redo it." },
+            },
+        },
+        { after = {"2m", "8m"},
+            rus = {
+                "Не чеши. Не мочи. Водку внутрь, а не на рану. Зайди, перевяжу заново.",
+                "Главное: не скреби, воды не лей. Водка пусть в тебя идёт, не на бинт. И зайди, я переделаю.",
+                "Не трогай, не мочи. Водку пей, а не лей. Приходи, наложу нормально.",
+            },
+            eng = {
+                "Don't scratch. Don't get it wet. Vodka goes inside, not on the wound. Come by, I'll dress it again.",
+                "Main thing: don't scratch, don't pour water. Let the vodka go into you, not on the bandage. And come by, I'll redo it.",
+                "Leave it alone, keep it dry. Drink the vodka, don't pour it. Come by, I'll put it on right.",
+            },
+          voices = {
+              { as = { faction = {"ecolog"} },
+                  rus = "Не расчёсывайте и не мочите. Водку, если уж она есть, принимайте внутрь, рану ею поливать не нужно. И приходите сегодня же.",
+                  eng = "Don't scratch it and don't get it wet. Vodka, if you must have it, is taken internally, there's no need to pour it on the wound. And come today." },
+          } },
+        {
+            {   -- a real medic has seen a lot of it
+                after = {"15m", "1h"}, when = { medic = { calling = {"medic"} } },
+                rus = {
+                    "Был тут один, тоже говорил, само заживёт. Теперь левой рукой ставит подпись. Так что жду завтра до обеда.",
+                    "У нас один такой лечился сам. Сейчас левша. Приходи завтра, до обеда, понял?",
+                },
+                eng = {
+                    "There was one here who said it would heal by itself. He signs with his left hand now. So I expect you tomorrow before dinner.",
+                    "We had a fellow like that, treated himself. He's a lefty now. Tomorrow before dinner, understood?",
+                },
+                voices = {
+                    { as = { faction = {"ecolog"} },
+                      rus = "Был здесь один сотрудник, тоже уверял, что само заживёт. Теперь подписывает отчёты левой рукой. Жду вас завтра до обеда.",
+                      eng = "There was a member of staff here who also assured me it would heal by itself. He signs his reports with his left hand now. I expect you tomorrow before lunch." },
+                },
+            },
+            {   -- a stingy one counts
+                after = {"4m", "15m"}, when = { medic = { greed = 20 } },
+                rus = {
+                    "И бинт свой принеси, у меня они считаны. Чистый, не замусоленный из кармана.",
+                    "Свой бинт захвати. У меня на счету, а рваньё из кармана не подойдёт.",
+                },
+                eng = {
+                    "And bring a bandage of your own, mine are counted. A clean one, not a grubby one from your pocket.",
+                    "Bring your own bandage. Mine are on account, and rags from your pocket won't do.",
+                },
+                voices = {
+                    { as = { faction = {"ecolog"} },
+                        rus = "И захватите, пожалуйста, свой бинт, мои все под описью. Только чистый, в упаковке, а не из кармана.",
+                        eng = "And please bring a bandage of your own, all of mine are on the inventory. A clean one, though, in its wrapper, not out of your pocket." },
+                },
+            },
+            {   -- it was his own work
+                after = {"30m", "3h"},
+                rus = {
+                    "А, дошло... Это ж я сам, ночью, при спичке. Ну, темно было. Всё равно приходи.",
+                    "Погоди, это моя работа была? Ночью, при спичке... Оно и видно, что впотьмах. Приходи, всё равно переделаем.",
+                },
+                eng = {
+                    "Oh, it's dawned on me... That was me, that night, by matchlight. Well, it was dark. Come by anyway.",
+                    "Wait, that was my own work? At night, by a match... You can tell it was done in the dark. Come by, we'll redo it anyway.",
+                },
+                voices = {
+                    { as = { faction = {"ecolog"} },
+                        rus = "Боже мой. Это ведь я сам вам накладывал, ночью, при спичке. Ещё и доволен остался. Всё равно приходите.",
+                        eng = "Good Lord. I put that on you myself, at night, by matchlight. I was rather pleased with it, too. Do come by anyway." },
+                },
+            },
+        },
+    },
+    parts = {
+        greeting = {
+        rus = {
+            "Давай, снимай куртку. Показывай, что там у тебя. Ну и накрутил.",
+            "Заходи. Куртку долой и показывай. Вот это что? Кто так мотает?",
+            "Ну, покажи. Снимай. Ох, мать твою, кто так делает.",
+        },
+        eng = {
+            "All right, jacket off. Let's see what you've got there. Well, that's a mess.",
+            "Come in. Jacket off and show me. What is that? Who ties it like that?",
+            "Well, show me. Take it off. Oh, mother of god, who ties it like that.",
+        },
+            ecolog = {
+            rus = "Проходите. Куртку снимите, пожалуйста, и покажите. Так... Нет, это никуда не годится.",
+            eng = "Come in. Take the jacket off, please, and show me. Right... No, this won't do at all." },
+        },
+    },
+    face = { rus = "$greeting", eng = "$greeting" },
+}

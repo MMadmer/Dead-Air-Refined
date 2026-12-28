@@ -1,0 +1,93 @@
+-- A man wants his pawned medal back for one day, before he has the money, and learns that it has been passed on.
+return {
+    story = 1,
+    loud = 50,
+    cast = {
+        owner = { faction = {"dolg", "stalker"}, rank = {"veteran", "master"} },
+        holder = { faction = {"stalker"}, days = 10, no = { with = "owner" } },
+    },
+    lines = {
+        {
+            to = "holder",
+            rus = "Сегодня зайду за своей вещью. Семьсот будет послезавтра. Ты её достань пока, чтобы мне не ждать.",
+            eng = "I'll come by today for that thing of mine. You'll have your seven hundred the day after tomorrow. Dig it out now.",
+            voices = {
+                { as = { faction = {"dolg"} },
+                    rus = "Сегодня прибуду за имуществом, сданным под залог. Расчёт послезавтра. Что сдано, прошу в сети не писать.",
+                    eng = "I'll report today for the item I left as security. Settlement the day after tomorrow. Don't name it on the net." },
+            },
+        },
+        { who = "holder", to = "owner", after = {"3m", "10m"},
+          rus = "Здорово. Так срок завтра к ночи, куда спешишь? Приходи с деньгами, как договаривались. Посидим, выпьем.",
+          eng = "Hello there. It's not due till tomorrow night, what's the hurry? Come with the money, like we said. We'll have a drink." },
+        {
+            to = "holder", after = {"2m", "6m"},
+            rus = "Мне она на один день нужна, на завтра. К вечеру сам обратно принесу, потом семьсот. Так пойдёт?",
+            eng = "I need it for one day, for tomorrow. I'll bring it back by evening, and then the seven hundred. Will that do?",
+            voices = {
+                { as = { faction = {"dolg"} },
+                    rus = "Прошу выдать на сутки, под моё слово. Завтра к отбою верну. Раньше моего слова людям хватало.",
+                    eng = "I'm asking for it for a day, on my word. It'll be back tomorrow by lights out. People have taken my word before." },
+            },
+        },
+        { who = "holder", to = "owner", after = {"3m", "9m"},
+          rus = "Да слово у тебя хорошее, кто спорит. Просто её сейчас при мне нет. Сыро тут, всё плесневеет, мелочь куда-то закатывается. Поищу.",
+          eng = "Your word's good, who's arguing. It's just not on me right now. It's damp here, everything goes mouldy, small stuff rolls off. I'll look." },
+        { to = "holder", after = {"1m", "3m"},
+            rus = "Где она?",
+            eng = "Where is it?" },
+        { who = "holder", to = "owner", after = {"4m", "12m"},
+          rus = "Ну продал я её. Человек один их собирает, неделю назад тысячу дал. За такими никто ни разу не возвращался, я и подумал...",
+          eng = "All right, I sold it. A man collects them, gave me a thousand a week ago. Nobody's ever come back for one, so I figured..." },
+        {
+            to = "holder", after = {"10m", "30m"},
+            rus = "Завтра утром человека хороним, служили вместе. Нам их в один день вручали. Кто покупатель, как зовут?",
+            eng = "We're burying a man tomorrow, we served together. They gave us ours on the same day. Who's the buyer, what's his name?",
+            voices = {
+                { as = { faction = {"dolg"} },
+                    rus = "Завтра в восемь хороним бойца из моего отделения. Форма с наградами. Мы с ним... Ладно. Фамилию покупателя дай.",
+                    eng = "At eight tomorrow we bury a man from my squad. Decorations on. Him and me, we... Never mind. The buyer's name." },
+            },
+        },
+        {
+            {   -- ashamed, he goes and gets it at his own cost
+                who = "holder", to = "owner", after = {"5m", "20m"}, when = { holder = { loyalty = 0 } },
+                rus = "Мля, а я тебе про сырость. Чего ж ты сразу не сказал? Никуда не ходи, я сам до него дойду, сейчас.",
+                eng = "Damn it, and I'm telling you about the damp. Why didn't you say? Don't go anywhere, I'll walk over there myself.",
+                does = { {"tie", "holder", "owner", 6} },
+                lines = {
+                    { who = "holder", to = "owner", after = {"3h", "7h"},
+                      rus = "У меня она. Тысячу триста содрал, собака, и при мне пересчитывал. Уже несу. Ленту я протёр, пятно почти сошло.",
+                      eng = "I've got it. He took thirteen hundred off me, the dog, and counted it twice. I'm on my way. I wiped the ribbon, the stain's mostly gone.",
+                      does = { {"visit", "holder", "owner"}, {"tie", "owner", "holder", 16} } },
+                    { to = "holder", after = {"3m", "15m"},
+                      rus = "Тысяча триста, понял. Семьсот будет послезавтра, шестьсот до конца месяца. Дверь открыта, не стучи.",
+                      eng = "Thirteen hundred, understood. Seven the day after tomorrow, six by the end of the month. Door's open, don't knock.",
+                      does = { {"bond", "owner", "holder", "debtor"} } },
+                },
+            },
+            {   -- he thinks that he has found a way out
+                who = "holder", to = "owner", after = {"5m", "20m"},
+                rus = "Погоди, у меня другая есть, точно такая. Лента та же, с десяти шагов никто не отличит. Забирай так, денег не надо.",
+                eng = "Hang on, I've got another one just like it. Same ribbon, nobody could tell from ten paces. Take it, no money needed.",
+                lines = {
+                    { to = "holder", after = {"15m", "40m"},
+                        rus = "А эта чья? Там на обороте номер должен быть.",
+                        eng = "And whose is that one? There should be a number on the back." },
+                    { who = "holder", to = "owner", after = {"2m", "8m"},
+                      rus = "Есть, шесть цифр. А чья, откуда я знаю, в чужой куртке попалась. Тебе не всё равно?",
+                      eng = "There is, six figures. How would I know whose? It turned up in someone's old jacket. Does it matter to you?" },
+                    { to = "holder", after = {"5m", "20m"},
+                      rus = "Спасибо, не надо. Семьсот занесу послезавтра, как договаривались. Всего доброго.",
+                      eng = "No, thank you. I'll bring the seven hundred the day after tomorrow, as agreed. All the best to you.",
+                      voices = {
+                          { as = { faction = {"dolg"} },
+                            rus = "Не требуется. Семьсот рублей получишь послезавтра, под роспись. Сам я не приду, пришлю бойца.",
+                            eng = "Not required. You'll get your seven hundred the day after tomorrow, against a signature. I'll send one of my men with it." },
+                      },
+                      does = { {"tie", "owner", "holder", -20}, {"bond", "owner", "holder", "foe"} } },
+                },
+            },
+        },
+    },
+}

@@ -1,0 +1,451 @@
+-- He has not eaten since yesterday, jokes about it over the net, and the man who sits beside him with a tin reads every word.
+return {
+    story = 1,
+    call = "goods",
+    good = "meals",
+    pay = 25,
+    loud = 35,
+    rest = "3d",
+    cast = {
+        asker = { purse = 800 },
+        fed = { later = true, with = "asker", has = { meals = 3 } },
+    },
+    lines = {
+        {
+            rus = {
+                "Мужики, жрачки нет вообще. Вчера утром последний раз ел, сейчас куплю хоть что-нибудь съедобное за $money. Я $place.",
+                "Кто продаст поесть? Кроме воды во рту ничего не было со вчерашнего утра. Даю $money. Нахожусь $place.",
+                "Народ, нужна еда, любая. Последний раз жевал вчера утром. Заплачу $money. Сижу $place.",
+                "Есть у кого лишний сухпай или консерва? Со вчерашнего утра не ел. Отдам $money. Я $place.",
+            },
+            eng = {
+                "Guys, I've got no grub at all. Last ate yesterday morning, now I'll buy anything edible for $money. I'm $place.",
+                "Anyone selling food? Nothing but water since yesterday morning. Paying $money. I'm $place.",
+                "People, I need food, any. Last ate yesterday morning. I'll pay $money. Sitting $place.",
+                "Anyone got spare rations or a tin? Haven't eaten since yesterday morning. Paying $money. I'm $place.",
+            },
+            voices = {
+                { as = { needs = { food = 85 } },
+                    rus = {
+                        "Мужики, не до шуток. Вчера утром ел, больше ничего. Куплю еду за $money, хоть хлеб. Я $place.",
+                        "Сутки не жрамши, если считать со вчерашнего утра. Даю $money за что угодно съедобное. Сижу $place.",
+                        "Еда нужна, а не разговоры. Последний раз вчера утром. Даю $money. Нахожусь $place.",
+                    },
+                    eng = {
+                        "Guys, no jokes now. Ate yesterday morning, nothing since. I'll buy food for $money, bread even. I'm $place.",
+                        "A whole day without food, counting from yesterday morning. Paying $money for anything edible. Sitting $place.",
+                        "I need food, not talk. Last ate yesterday morning. Paying $money. I'm $place.",
+                    } },
+                { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                    rus = {
+                        "Пацаны, тема есть: жрачка нужна, бабки наготове. Со вчерашнего утра не ел. Даю $money. Я $place.",
+                        "Есть жрачка? Куплю без кипиша, $money. Вчера утром последний раз, сейчас бы хоть кашу. Нахожусь $place.",
+                    },
+                    eng = {
+                        "Lads, got a deal: I need grub, cash is ready. Haven't eaten since yesterday morning. Paying $money. I'm $place.",
+                        "Got any food? I'll buy quiet, $money. Last ate yesterday morning, could do with porridge even. I'm $place.",
+                    } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Уважаемые, не найдётся ли чего на зуб? Со вчерашнего утра пусто. Заплачу $money, как положено. Я $place.",
+                        "Люди добрые, вчера утром ел, и всё на этом. Не в обиду, куплю чего-нибудь за $money. Нахожусь $place.",
+                    },
+                    eng = {
+                        "Good people, any chance of a bite? Nothing since yesterday morning. I'll pay $money, proper. I'm $place.",
+                        "Good people, I ate yesterday morning and that was it. No offence meant, I'll buy anything for $money. I'm $place.",
+                    } },
+                { as = { faction = {"army"} },
+                    rus = {
+                        "Мужики, машину с харчем так и не дождались. Со вчерашнего утра не ем. Куплю еды за свои $money. Я $place.",
+                        "Прапор обещал подвоз, а подвоза нет. Вчера утром последний раз. Отдам $money из своего кармана. Нахожусь $place.",
+                        "Кто продаст консерву? Со вчерашнего утра крошки во рту не было, обещанный грузовик не пришёл. Плачу $money. Сижу $place.",
+                    },
+                    eng = {
+                        "Guys, the grub truck never came. Haven't eaten since yesterday morning. I'll buy food with my own $money. I'm $place.",
+                        "Sarge promised a delivery, no delivery. Last ate yesterday morning. I'll give $money out of my own pocket. I'm $place.",
+                        "Who's selling a tin? Nothing since yesterday morning, the promised truck didn't show. Paying $money. Sitting $place.",
+                    } },
+                { as = { faction = {"dolg"} },
+                    rus = {
+                        "Товарищи, требуется пополнение продовольственного запаса. Последний приём пищи был вчера утром... А, хрен с ним, куплю еды за $money. Я $place.",
+                        "Прошу выдать сухпай за наличный расчёт. Со вчерашнего утра не ел, если по форме... да какая форма, $money за еду. Нахожусь $place.",
+                    },
+                    eng = {
+                        "Comrades, I request a resupply of food stores. Last meal was yesterday morning... Ah, to hell with it, I'll buy food for $money. I'm $place.",
+                        "Requesting dry rations for cash. Haven't eaten since yesterday morning, in proper form... what form, $money for food. I'm $place.",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Чуваки, я с диеты слезаю. Со вчерашнего утра не ел. Давайте еду за $money, я $place.",
+                        "Мэн, хватит с меня диеты. Вчера утром последний раз, аж в глазах темно. Куплю пожрать за $money. Нахожусь $place.",
+                        "Пипл, есть что пожрать? Я всё, слезаю с диеты. Со вчерашнего утра пусто. Даю $money. Я $place.",
+                    },
+                    eng = {
+                        "Dudes, I'm off my diet. Haven't eaten since yesterday morning. Give me food for $money, I'm $place.",
+                        "Man, enough dieting. Last ate yesterday morning, vision's going dark. I'll buy grub for $money. I'm $place.",
+                        "People, any grub? That's it, diet's over. Nothing since yesterday morning. Paying $money. I'm $place.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                    rus = {
+                        "Коллеги, образцы, которые я изучал, есть нельзя. Со вчерашнего утра не ел. Приобрету еду за $money. Нахожусь $place.",
+                        "Господа, вынужден признать: имеющиеся образцы непригодны в пищу. Последний раз ел вчера утром. Заплачу $money. Я $place.",
+                    },
+                    eng = {
+                        "Colleagues, the samples I've been studying are not edible. Haven't eaten since yesterday morning. I'll purchase food for $money. I'm $place.",
+                        "Gentlemen, I must admit the available samples are unfit for consumption. Last ate yesterday morning. I'll pay $money. I'm $place.",
+                    } },
+                { as = { faction = {"killer"} },
+                    rus = {
+                        "Нужна еда, любая. Вчера утром последний раз. Плачу сразу, $money. Я $place.",
+                        "Куплю жратву, без вопросов. Со вчерашнего утра не ем. Расчёт на месте, $money. Нахожусь $place.",
+                    },
+                    eng = {
+                        "Need food, any kind. Last ate yesterday morning. Paying on the spot, $money. I'm $place.",
+                        "Buying grub, no questions. Haven't eaten since yesterday morning. Cash on delivery, $money. I'm $place.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Мужики, я думал, без еды дольше протяну, а мне уже мамины котлеты снятся. Со вчерашнего утра пусто. Куплю еды за $money. Я $place.",
+                        "Народ, как тут люди на таком пайке живут? Я со вчерашнего утра не ел, аж вспомнил мамины котлеты. Отдам $money. Нахожусь $place.",
+                        "Я не думал, что здесь так с едой. Вчера утром последний раз ел, а сейчас бы пельменей. Заплачу $money. Сижу $place.",
+                    },
+                    eng = {
+                        "Guys, I thought I'd last longer without food, and I'm already dreaming of my mother's cutlets. Nothing since yesterday morning. I'll buy food for $money. I'm $place.",
+                        "People, how do you live on this ration? Haven't eaten since yesterday morning, started remembering my mother's cutlets. Paying $money. I'm $place.",
+                        "Didn't think food was this hard to find here. Last ate yesterday morning, now I'd give anything for dumplings. Paying $money. Sitting $place.",
+                    } },
+            },
+        },
+        {
+            who = "fed", to = "asker", after = {"5m", "20m"},
+            rus = {
+                "Я слышу, как ты стучишь по клавишам. Тушёнка сегодня хорошая, скажу тебе.",
+                "Ты там громко печатаешь. А тушёнка сегодня удалась, да.",
+                "Слышно, как ты по кнопкам дубасишь. Я вот тушёнку ем, сегодня она что надо.",
+            },
+            eng = {
+                "I can hear you banging those keys. The stew's good today, I'll say that.",
+                "You're typing loud over there. And the stew came out well today, yeah.",
+                "I hear you hammering the buttons. I'm on my stew here, it's really something today.",
+            },
+            voices = {
+                { as = { tie = { asker = {-100, -8} } },
+                    rus = {
+                        "А я как раз хлеб в тушёнку окунул. Смотри, как сок впитывает, сейчас развалится.",
+                        "Хлеб, между прочим, лучше всего в тушёнке размокает. Прямо тает, пока жуёшь.",
+                    },
+                    eng = {
+                        "And I've just dipped my bread in the stew. Look how it soaks up the juice, it's about to fall apart.",
+                        "Bread, by the way, soaks best in stew. It just melts while you chew.",
+                    } },
+                { as = { faction = {"army", "dolg"} },
+                    rus = {
+                        "Ты мне скажи, почему тот, кто рядом сидит, о голоде в общую сеть пишет? Я же в трёх шагах.",
+                        "Странно слышать, когда человек рядом, а он через сеть о еде спрашивает. Языка нет?",
+                    },
+                    eng = {
+                        "Tell me, why does the man sitting right there ask about hunger on the common net? I'm three steps away.",
+                        "Strange to hear a man nearby ask for food over the net. No tongue?",
+                    } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Слышь, у кого язык есть, тот им и спрашивает. Я слушаю, выкладывай.",
+                        "Я уже все уши навострил, а ты только клавиши давишь. Говори ртом.",
+                    },
+                    eng = {
+                        "Listen, a man with a tongue asks with it. I'm listening, go on.",
+                        "I've been all ears for a while, and you just bang keys. Use your mouth.",
+                    } },
+            },
+        },
+        {
+            {
+                to = "fed", after = {"5m", "20m"}, when = { fed = { dead = false } },
+                rus = {
+                    "Да я не тебе писал, вообще-то. А у тебя в банке ещё что-то осталось, нет?",
+                    "Я это не тебе. Хотя слушай, в банке ещё есть или ты один всё?",
+                    "Ты не подумай, я не к тебе обращался. А если что, в тушёнке ещё что-нибудь осталось?",
+                    "Не тебе, если что. Но в банке у тебя ещё есть, я просто интересуюсь.",
+                },
+                eng = {
+                    "I wasn't writing to you, actually. Got anything left in that tin, by the way?",
+                    "That wasn't for you. Though listen, is there anything left in the tin or did you finish it?",
+                    "Don't think that was for you. But if anything, is there more in the stew?",
+                    "Not for you, just so you know. But you've still got something in that tin, I'm just asking.",
+                },
+            },
+            {
+                after = {"30m", "1h"},
+                rus = {
+                    "Второй раз за вечер шучу про еду. Кажется, уже тушёнкой пахнет, а вроде пусто вокруг.",
+                    "Ну что, ещё один анекдот про жратву? А то мне уже мерещится, что борщ варят.",
+                    "Кто-нибудь ещё верит в ужин, кроме меня? Уже чудится, что где-то консервы открывают.",
+                },
+                eng = {
+                    "Second food joke of the evening. I swear I can smell stew, and there's nothing around.",
+                    "What, another joke about grub? I'm starting to imagine somebody's cooking borscht.",
+                    "Anyone else still believes in supper besides me? I could swear I hear tins opening.",
+                },
+            },
+        },
+        {
+            {   -- he had only been waiting for it
+                who = "fed", to = "asker", after = {"5m", "20m"}, when = { fed = { greed = {-100, 20} } },
+                rus = {
+                    "Ну наконец-то, а то я чуть не доел всё. Вторая банка твоя, только ложку свою бери.",
+                    "Долго же ты собирался. Вот, забирай банку, но ложку свою давай.",
+                    "Я уж думал, ты до утра молчать будешь. Вторая банка твоя, ложку не забудь.",
+                },
+                eng = {
+                    "Finally, I nearly finished it all. The second tin's yours, just bring your own spoon.",
+                    "Took you long enough to ask. Here, take the tin, but bring your own spoon.",
+                    "I thought you'd keep quiet till morning. Second tin's yours, don't forget a spoon.",
+                },
+                does = { {"give", "fed", "asker", "meals", 1}, {"tie", "asker", "fed", 12}, {"tie", "fed", "asker", 5} },
+            },
+            {   -- he likes to be asked and likes even more to be paid
+                who = "fed", to = "asker", after = {"5m", "20m"},
+                rus = {
+                    "Последняя треть банки, если хочешь. Вдвое дороже целой. И давай скорее, стынет.",
+                    "Могу уступить остаток, но за него плата как за две банки. Остынет же, шевелись.",
+                    "Тут треть осталась. Отдам вдвое дороже целой, и поторапливайся, пока не остыло.",
+                },
+                eng = {
+                    "Last third of the tin, if you want it. Double the price of a whole one. And hurry, it's getting cold.",
+                    "I can give you the rest, but it'll cost as much as two tins. It's cooling, move.",
+                    "A third's left. I'll let it go for twice a whole tin, and hurry before it's cold.",
+                },
+                does = { {"tie", "asker", "fed", -10} },
+            },
+        },
+    },
+    coming = {
+        {
+            to = "asker", when = { why = {"pay"} },
+            rus = {
+                "Иду с товаром, у меня $thing. Готовь $money, я не в долг несу.",
+                "Несу, у меня $thing. $money наготове держи, я за так не хожу.",
+                "Встречай, у меня $thing. Купюры приготовь, рассчитаемся на месте.",
+            },
+            eng = {
+                "On my way with goods, I've got $thing. Have $money ready, I don't carry on credit.",
+                "Bringing it, I've got $thing. Have $money ready, I don't walk for free.",
+                "Look out for me, I've got $thing. Have your notes ready, we'll settle on the spot.",
+            },
+        },
+        {
+            to = "asker",
+            rus = {
+                "Несу кое-что поесть, но это не пир. Вскипяти пока воды.",
+                "Иду с едой, только не жди разносолов. Воду поставь греться.",
+                "Есть у меня чем поделиться, да не пиршество. Вскипяти воду пока.",
+                "Скоро буду, несу что-то съедобное, но скромно. Поставь воду.",
+            },
+            eng = {
+                "Bringing something to eat, but it's no feast. Boil some water meanwhile.",
+                "Coming with food, just don't expect a spread. Put water on to heat.",
+                "I've got something to share, not a banquet though. Boil water for now.",
+                "Be there soon, bringing something edible, but plain. Put the water on.",
+            },
+            voices = {
+                { as = { tie = { asker = 25 } },
+                    rus = {
+                        "Опять без жрачки ушёл, да? Я тебе ещё вчера отложил, несу. Воду грей.",
+                        "Сколько можно тебе говорить, чтобы брал поесть? Я на тебя отложил, сейчас принесу.",
+                        "Ты вечно пустой уходишь. Я тебе сухпай приберёг, иду уже.",
+                    },
+                    eng = {
+                        "Went off without grub again, did you? I put some aside for you yesterday, bringing it. Heat the water.",
+                        "How many times must I tell you to take food? I set some aside for you, bringing it now.",
+                        "You always leave empty-handed. I saved you some rations, already on my way.",
+                    } },
+                { as = { faction = {"army"} },
+                    rus = {
+                        "Несу, что есть, но лучше не спрашивай, откуда. Банку потом верни.",
+                        "Несу пожрать, только не расспрашивай. Тара моя, вернёшь.",
+                    },
+                    eng = {
+                        "Bringing what I've got, but don't ask where from. Give the tin back later.",
+                        "Bringing some grub, just don't ask questions. The tin's mine, return it.",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Я сам сварил, вроде съедобно. Что положил, не спрашивай. Иду.",
+                        "Сготовил кое-что по-своему, рецепт не выдам. Скоро буду.",
+                    },
+                    eng = {
+                        "I cooked it myself, seems edible. Don't ask what went in. On my way.",
+                        "Made something my own way, won't give the recipe. Be there soon.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                    rus = {
+                        "У меня есть сухой паёк. После долгого голода ешьте малыми порциями, иначе плохо будет.",
+                        "Принесу сухпай. И не набрасывайтесь сразу, после голода это вредно.",
+                    },
+                    eng = {
+                        "I have dry rations. After a long fast, eat in small portions, or you'll regret it.",
+                        "I'll bring dry rations. And don't wolf it down, after hunger that's bad for you.",
+                    } },
+            },
+        },
+    },
+    met = {
+        {   -- the one beside him shared, and is not forgotten
+            to = "fed", when = { fed = { dead = false }, asker = { tie = { fed = 5 } } },
+            rus = {
+                "Всё, я поел. Теперь твоя очередь: мужик с банкой, подходи, я тебе тоже оставил.",
+                "Теперь я тебя накормлю. Эй, тот, с тушёнкой, давай сюда, не стесняйся.",
+                "С меня теперь ответка. Мужик, который рядом с банкой сидит, иди сюда, я не кусаюсь.",
+            },
+            eng = {
+                "Done, I've eaten. Your turn now: man with the tin, come over, I saved you some too.",
+                "Now I'll feed you. Hey, you with the stew, come here, don't be shy.",
+                "I owe you one now. Mister sitting by the tin, come here, I don't bite.",
+            },
+            does = { {"tie", "fed", "asker", 8} },
+        },
+        {   -- he did not share, and is not forgotten either
+            when = { fed = { dead = false } },
+            rus = {
+                "Сижу, ем тушёнку с хлебом. Хлеб мягкий, прямо тает, тушёнка горячая. Всем приятного.",
+                "У меня тут банка тушёнки, половину уже съел. С хлебом хорошо идёт, особенно когда горячая.",
+                "Ем тушёнку из банки, ложкой. Уже половины нет, а запах такой, что сосед обзавидуется.",
+            },
+            eng = {
+                "Sitting here eating stew with bread. Bread's soft, fair melts, stew's hot. Enjoy your evening.",
+                "Got a tin of stew here, half eaten already. Goes well with bread, especially hot.",
+                "Eating stew from the tin with a spoon. Half of it's gone already, and the smell's enough to make the neighbors jealous.",
+            },
+            does = { {"tie", "fed", "asker", -4} },
+        },
+        {
+            to = "helper",
+            rus = {
+                "Спасибо, наелся, только живот болит, слишком быстро съел. Я тебе ещё столько же заплачу, если будет добавка.",
+                "Умять всё разом было ошибкой, теперь живот крутит. Но если есть ещё, я куплю по той же цене.",
+                "Вкусно, но поспешил, в боку колет. Принеси ещё столько же, заплачу как за это.",
+            },
+            eng = {
+                "Thanks, I'm full, just my belly aches from eating too fast. I'll pay you the same again if there's more.",
+                "Wolfing it all down was a mistake, my stomach's killing me. But if there's more, I'll buy it same price.",
+                "Tasty, but I hurried, got a stitch in my side. Bring another portion, I'll pay like for this one.",
+            },
+            does = { {"tie", "asker", "helper", 5} },
+        },
+    },
+    cheated = { to = "asker",
+    rus = {
+        "Я это нёс через пол-Зоны, а ты съел и теперь говоришь, что не стоит денег? Так не договаривались.",
+        "Дотащил, можно сказать, на себе. Ты поел, а теперь нос воротишь и платить по уговору не хочешь.",
+        "Я из-за тебя чуть не влетел, принёс, а ты съел и цену задним числом меняешь. Так дела не делают.",
+    },
+    eng = {
+        "I carried it halfway across the Zone, you ate it and now say it's not worth the money? That wasn't the deal.",
+        "Dragged it here practically on my back. You ate, now you turn your nose up and won't pay what we agreed.",
+        "I nearly got caught because of you, brought it, you ate it and now you're changing the price. That's not how it's done.",
+    } },
+    late = {
+    rus = {
+        "Еду мне обещали, да, видно, по дороге съели. Может, кто ещё продаст поесть? $money на руках, я $place.",
+        "Тот, кто нёс, наверное, сам всё и съел. Есть у кого ещё еда за $money? Я $place.",
+        "Ждать уже нечего, видать, харч в чужой желудок ушёл. Кто ещё может продать поесть за $money? Нахожусь $place.",
+    },
+    eng = {
+        "They promised me food, but looks like somebody ate it on the way. Anyone else selling? I've got $money, I'm $place.",
+        "Whoever carried it probably ate it all himself. Anyone got food for $money? I'm $place.",
+        "Nothing left to wait for, the grub's gone into somebody's belly. Who else can sell food for $money? I'm $place.",
+    } },
+    nobody = {
+    rus = {
+        "Никто не пришёл. На ужин чай, второй раз одна и та же заварка. Ладно, пойду спать, чтобы не думать о еде.",
+        "Так никто и не откликнулся. В кружке вода, которую уже заваривали. Ложусь, может, во сне поем.",
+        "Ждать больше некого. Пил чай из старой заварки, да и тот остыл. Пойду спать.",
+    },
+    eng = {
+        "Nobody came. Supper was tea, same leaves brewed twice. Fine, I'll sleep so I don't think about food.",
+        "Nobody answered. There's water in my mug that's already been brewed. Lying down, maybe I'll eat in a dream.",
+        "No point waiting. Drank tea from old leaves, and that went cold. Going to sleep.",
+    } },
+    stranger = {
+    rus = {
+        "$player меня накормил, и не объедками. Я два раза добавки просил, до сих пор неудобно. Вот это по-человечески.",
+        "Не зря написал: $player принёс поесть. Я уж думал, посмеются только. Дай ему здоровья.",
+        "Меня выручил $player. Принёс еды, посидел, пока я ел. Я уж и не помню, когда так ел.",
+    },
+    eng = {
+        "$player fed me, and not scraps. I asked for seconds twice, I'm still embarrassed. Now that's decent.",
+        "Glad I asked: $player brought food. I thought people would only laugh. Bless him.",
+        "$player helped me out. Brought food, sat with me while I ate. I don't remember when I ate like that.",
+    } },
+    parts = {
+        hail = {
+        rus = {
+            "Здорово. Это вот в сумке, да? Ты, главное, говори, что там.",
+            "Привет. Я не на тебя смотрю, на сумку. Чего принёс?",
+            "О, пришёл. Спасибо, что зашёл. А в мешке у тебя что?",
+        },
+        eng = {
+            "Hey. It's in the bag, right? Just tell me what's in there.",
+            "Hi. I'm not looking at you, I'm looking at the bag. What'd you bring?",
+            "Oh, you came. Thanks for stopping. What's in the sack?",
+        },
+            bandit = {
+            rus = {
+                "Заходи, гостем будешь. Ну, что у тебя там, показывай.",
+                "О, компания. Садись, у нас тут пусто, но ты же не с пустыми руками. Давай глянем.",
+            },
+            eng = {
+                "Come in, be my guest. Well, what've you got there, show me.",
+                "Oh, company. Sit down, it's empty here, but you didn't come empty-handed. Let's have a look.",
+            } },
+            army = {
+            rus = {
+                "Наконец-то. Ты с подвозом? В мешке что, консервы?",
+                "Слава богу. Я уж думал, команда про харч забыла. Что привёз?",
+            },
+            eng = {
+                "Finally. You with supplies? What's in the bag, tins?",
+                "Thank God. I thought command forgot about grub. What did you bring?",
+            } },
+            dolg = {
+            rus = {
+                "Товарищ, я готов принять. Желудок вот только громче меня говорит.",
+                "Поставка? Хорошо. Прошу, показывайте, что в мешке, а то у меня уже в животе урчит.",
+            },
+            eng = {
+                "Comrade, I am ready to receive. My stomach just talks louder than I do.",
+                "A delivery? Good. Please show what's in the bag, my belly's already growling.",
+            } },
+            freedom = {
+            rus = {
+                "Ну наконец-то, доставка подоспела. А мы тут уж с голоду пухнем.",
+                "О, курьер! Заждались. Давай сюда, что там у тебя.",
+            },
+            eng = {
+                "Finally, the delivery's here. We were just about starving here.",
+                "Oh, courier! We've been waiting. Hand it over, what have you got?",
+            } },
+            ecolog = {
+            rus = {
+                "Простите, а в мешке, надеюсь, именно то, о чём я думаю? Что-нибудь съестное?",
+                "Не сочтите за нетерпение, но вы принесли еду? Я очень на это надеюсь.",
+            },
+            eng = {
+                "Excuse me, is that in the bag what I hope it is? Something edible?",
+                "Don't think me impatient, but have you brought food? I do hope so.",
+            } },
+        },
+    },
+    face = { rus = "$hail", eng = "$hail" },
+    thanks = {
+    rus = {
+        "М-м, спасибо, вот твои деньги. А что это было? Только не говори, лучше не надо.",
+        "М-м, вот, держи. Вкусно, конечно. А из чего оно? Хотя нет, не рассказывай.",
+        "М-м, спасибо. Держи за еду. Что там было, лучше мне не говори, а то стошнит.",
+    },
+    eng = {
+        "Mmm, thanks, here's your money. What was that? Don't tell me, better not.",
+        "Mmm, here, take it. Tasty, of course. What was in it? Actually no, don't tell.",
+        "Mmm, thanks. Here's for the food. Better not tell me what it was, or I'll throw up.",
+    } },
+}

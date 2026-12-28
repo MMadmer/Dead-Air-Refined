@@ -3,6 +3,7 @@ return {
   id = "4b626ba7-7468-4cd4-b17c-a628eef0462c",
   scene = "dead_air_refined_menu.scene",
   library = {
+    "external\\cs_cop\\fireplace\\fireplace_2",
     "trees\\new_trees\\bush_1_01",
     "trees\\new_trees\\bush_1_sux_01",
     "trees\\new_trees\\trees_1_02",

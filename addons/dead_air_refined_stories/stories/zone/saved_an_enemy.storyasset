@@ -1,0 +1,296 @@
+-- A man has bandaged a wounded one from the wrong side, his own people ask him why, and he has no answer.
+return {
+    story = 1,
+    on = "saved",
+    loud = 45,
+    rest = "2d",
+    cast = {
+        onlooker = { fellow = "doer", no = { with = "doer" } },
+        doer = { no = { fellow = "victim", faction = {"army", "killer"} }, tie = { victim = {-100, 0} } },
+        victim = { faction = {"bandit", "dolg", "freedom"} },
+    },
+    lines = {
+        {
+            {   -- there is an old score between those two
+                to = "doer", when = { doer = { tie = { victim = {-100, -10} } } }, tells = true,
+                rus = {
+                    "Это же $victim! Ты сам говорил, что при встрече удавишь его. А теперь он $place, и ты ему бинты мотаешь",
+                    "Слушай, ну $victim. Ты же сам про него говорил, что шею свернёшь. И что теперь, ты его $place бинтуешь?",
+                    "Я одного не пойму, $doer.last. Ты всех уверял, что $victim тебе попадётся. Попался. А ты $place сидишь и перевязываешь его.",
+                },
+                eng = {
+                    "It's $victim! You said you'd strangle him if you met him. And now he's $place and you're bandaging him.",
+                    "Hold on. $victim. You told everyone what you'd do to him. And now you're patching him up $place?",
+                    "I don't get it, $doer.last. You told everyone you'd get $victim. You got him. And you're sitting there bandaging him $place.",
+                },
+                voices = {
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "Ты чего, $victim же за тот базар ответить должен был. А ты его бинтуешь. Мне пацанам что сказать?",
+                          "$victim нам за то дело должен. Ты ему воды дал, бинт, теперь мне перед своими отчитываться?",
+                      },
+                      eng = {
+                          "What are you doing? $victim was supposed to answer for that business. And you're bandaging him. What do I tell the lads?",
+                          "$victim still owes us for that business. You gave him water and a bandage. Am I supposed to explain that to my people?",
+                      } },
+                    { as = { faction = {"dolg"} },
+                      rus = {
+                          "$victim у нас в списке. Ты это знаешь не хуже меня. Я пока не пишу, но объяснить придётся",
+                          "Список помнишь? $victim в нём есть. Пока спрашиваю по-человечески, но ответ мне нужен",
+                      },
+                      eng = {
+                          "$victim is on the list. You know it as well as I do. I'm not writing anything yet, but you'll have to explain.",
+                          "Remember the list? $victim is on it. I'm asking nicely for now, but I need an answer.",
+                      } },
+                    { as = { rank = "novice" },
+                        rus = {
+                            "Я не пойму. $victim же враг. Ты сам говорил. Зачем ты его перевязал?",
+                            "А разве $victim не враг? Ты же говорил. Я просто понять хочу, почему ты ему воды дал",
+                        },
+                        eng = {
+                            "I don't understand. $victim is the enemy. You said so yourself. Why did you bandage him?",
+                            "Isn't $victim an enemy? You were the one saying it. I just want to know why you gave him water.",
+                        } },
+                },
+            },
+            {   -- only a stranger from the wrong side
+                to = "doer", tells = true,
+                rus = {
+                    "Правда, что $victim $place, а ты, $doer.last, его перевязал? Он же с той стороны. Бинтов лишних не жалко?",
+                    "Говорят, $victim $place лежит, а ты, $doer.last, рядом сидишь и бинтуешь. Ты что, теперь всем чужим помощь оказываешь?",
+                    "У нас говорят, $victim $place ходит перевязанный, а перевязывал ты, $doer.last. Это как понимать?",
+                },
+                eng = {
+                    "Is it true that $victim is $place and you bandaged him, $doer.last? He's from the other side. Got bandages to spare, have you?",
+                    "They say $victim is lying $place and you're sitting next to him with a bandage, $doer.last. Do you help every stranger now?",
+                    "Word is $victim is $place with a bandage on, and you put it there, $doer.last. How am I supposed to take that?",
+                },
+                voices = {
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "Над тобой уже смеются, $doer.last. Ходишь по Зоне как медсестра. $victim тебе хоть заплатил?",
+                          "$doer.last, говорят, ты теперь у нас за санитара. И сколько тебе заплатили, чтобы ты его бинтовал?",
+                      },
+                      eng = {
+                          "They're laughing at you already, $doer.last. Going round the Zone like a nurse. Did $victim at least pay you?",
+                          "$doer.last, they say you're our medic now. And how much did you get paid for bandaging him?",
+                      } },
+                    { as = { faction = {"dolg"} },
+                        rus = {
+                            "$victim не наш, по правилам его надо было задержать. А ты перевязал и отпустил. Так нельзя.",
+                            "Ты его нашёл, это правильно. А потом бинт, вода, и $victim ушёл. Где это написано?",
+                        },
+                        eng = {
+                            "$victim isn't one of ours, by the rules he should have been held. And you bandaged him and let him go. That won't do.",
+                            "You found him, that's fine. But then a bandage, water, and $victim walks off. Where is that written?",
+                        } },
+                    { as = { faction = {"freedom"} },
+                      rus = {
+                          "Тебе никто не запрещает. Только как думаешь, $victim на твоём месте так же бы сделал?",
+                          "Да делай что хочешь. Вот только $victim тебя бы пожалел? Как сам думаешь?",
+                      },
+                      eng = {
+                          "Nobody's stopping you. But would $victim have done the same in your place, what do you think?",
+                          "Do what you like. But would $victim have felt sorry for you? What do you reckon?",
+                      } },
+                    { as = { faction = {"csky"} },
+                        rus = {
+                            "$doer.last, тебе $victim кто вообще? На болотах бинты и так на исходе. Ты же знаешь, сколько осталось.",
+                            "Ну перевязал и перевязал. Но у нас на болотах каждый бинт на счету. Не разбрасывайся.",
+                        },
+                        eng = {
+                            "$doer.last, what's $victim to you, anyway? We're running out of bandages on the swamps as it is. You know how many are left.",
+                            "All right, so you bandaged him. But on the swamps we count every bandage. Don't throw them around.",
+                        } },
+                    { as = { faction = {"ecolog"} },
+                      rus = {
+                          "Поступок благородный, спорить не буду. Только бинт у нас по описи числится. Что мне туда писать?",
+                          "Это, конечно, хорошо. Но бинты нам до конца месяца выданы, под расписку. Вы что, не понимаете?",
+                      },
+                      eng = {
+                          "A noble act, I won't argue. Only that bandage is on our inventory. What am I supposed to write there?",
+                          "It's a good thing to do, of course. But our bandages have to last till the end of the month, I signed for them. Don't you understand?",
+                      } },
+                    { as = { rank = "novice" },
+                      rus = {
+                          "А так можно? Просто если мне чужой попадётся раненый, мне его тоже бинтовать или как?",
+                          "Скажи, $doer.last, а так можно? Я не подкалываю, правда. Мне если так случится, что делать?",
+                      },
+                      eng = {
+                          "Are we allowed to do that? I mean, if I come across a wounded stranger, do I bandage him too or what?",
+                          "Tell me, $doer.last, is that allowed? I'm not taking the piss, really. What should I do if it happens to me?",
+                      } },
+                },
+            },
+        },
+        {
+            who = "doer", to = "onlooker", after = {"5m", "30m"},
+            rus = {
+                "Да не знаю я. Бинт старый был, всё равно бы выбросил. Ну и воды дал.",
+                "Он пить попросил. Я дал. И бинт один. Что я, по-твоему, должен был делать?",
+                "Мимо шёл. Вижу, лежит, кровью заливается. Перевязал и пошёл.",
+                "Не помню. Ты же знаешь, как бывает. Увидел, рука сама. Бинт был, вода была. Всё.",
+            },
+            eng = {
+                "I don't know. The bandage was old anyway, I'd have thrown it out. And I gave him water.",
+                "He asked for a drink. I gave him some. And one bandage. What was I supposed to do?",
+                "I was passing. Saw him lying there, bleeding. Bandaged him and went on.",
+                "I don't remember. You know how it goes. Saw him, and my hands did it. I had a bandage, I had water. That's all.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Да карманы проверить подошёл, ясно. А там кровь, нога. Ну и перевязал. Само вышло.",
+                        "Хотел посмотреть, что у него в рюкзаке. Смотрю, он ещё дышит, а из ноги течёт. Бинт достал. Не знаю.",
+                    },
+                    eng = {
+                        "I went to check his pockets, obviously. And there's blood, the leg. So I bandaged him. It just happened.",
+                        "Wanted to see what he had in his pack. I look, he's still breathing, and it's pouring out of his leg. Got a bandage out. I don't know.",
+                    } },
+                { as = { faction = {"dolg"} },
+                    rus = {
+                        "Увидел раненого. Перевязал. Нашивку потом разглядел. Не нравится мне это.",
+                        "Сначала кровь увидел, потом уже нашивку. Всё. Другого ответа у меня нет.",
+                    },
+                    eng = {
+                        "Saw a wounded man. Bandaged him. Saw the patch afterwards. I don't like this answer myself.",
+                        "Saw the blood first, the patch later. That's it. I haven't got another answer.",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Думал, посмотрю только. А у него глаза такие. Ну вот, теперь сижу, отвечаю.",
+                        "Хотел посмеяться, что он там валяется. А он смотрит. Всё, хватит про это.",
+                    },
+                    eng = {
+                        "Thought I'd just have a look. And he looked at me. Now here I am, answering questions.",
+                        "Was going to laugh at him lying there. Then he looked. Enough about it.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Я испугался больше, чем он. Бинт прямо поверх штанины намотал. Я даже не думал.",
+                        "Он лежит, кровь идёт. Я бинт два раза уронил. Потом намотал как-то, воды дал.",
+                    },
+                    eng = {
+                        "I was more scared than he was. I wound the bandage right over his trouser leg. I wasn't thinking.",
+                        "He's lying there, bleeding. I dropped the bandage twice. Then I got it on somehow and gave him water.",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                    rus = {
+                        "Увидел, перевязал. Всё. Что на ужин?",
+                        "Ну перевязал. Не в милицию же его сдавать. Ужин-то будет?",
+                    },
+                    eng = {
+                        "Saw him, bandaged him. That's all. What's for supper?",
+                        "Well, I bandaged him. I wasn't going to hand him over to the police. Will there be supper?",
+                    } },
+            },
+        },
+        {
+            {   -- he has to pass it on
+                to = "doer", after = {"3m", "15m"}, when = { onlooker = { loyalty = 20 } },
+                does = { {"tie", "onlooker", "doer", -12} },
+                rus = {
+                    "У костра всё равно спросят, врать я не буду. Придумай что-то, пока время есть.",
+                    "Меня про это вечером спросят, и я скажу. Ты уж придумай объяснение поскладнее.",
+                    "Я не хочу, но мне придётся сказать. Уже спрашивают, что за бинт и кому.",
+                },
+                eng = {
+                    "They'll ask by the fire anyway, and I'm not going to lie. Think of something while there's time.",
+                    "They'll ask me about it tonight, and I'll tell them. Come up with a better explanation.",
+                    "I don't want to, but I'll have to say it. They're already asking what bandage it was and who got it.",
+                },
+                voices = {
+                    { as = { faction = {"dolg"} },
+                      rus = {
+                          "В рапорт я обязан внести. Как написать, чтобы тебе меньше влетело?",
+                          "Не хочу, но в бумаге это будет. Подскажи формулировку, чтобы не совсем тебя утопить.",
+                      },
+                      eng = {
+                          "I'm obliged to put it in the report. How do I word it so it does you less harm?",
+                          "I don't want to, but it'll be in writing. Give me a wording that doesn't sink you completely.",
+                      } },
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "Старшие всё равно спросят. Врать им из-за твоего бинта я не стану.",
+                          "Меня спросят, и я скажу как было. Из-за чужого бинта пацанам врать не буду.",
+                      },
+                      eng = {
+                          "The bosses will ask anyway. I'm not lying to them over your bandage.",
+                          "They'll ask me, and I'll tell it as it was. I won't lie to the lads over somebody else's bandage.",
+                      } },
+                },
+                lines = {
+                    { who = "doer", to = "onlooker", after = {"4m", "20m"}, does = { {"tie", "doer", "onlooker", -6} },
+                      rus = {
+                          "Рассказывай. Только так и скажи: один бинт и воды дал. Всё. Больше ничего.",
+                          "Говори. Один бинт, вода. Не надо добавлять того, чего не было. И так тошно.",
+                          "Пусть. Только без красивостей. Перевязал один раз и дал попить. Вот и всё.",
+                      },
+                      eng = {
+                          "Tell them. Only say it as it was: one bandage and some water. That's all. Nothing more.",
+                          "Go on. One bandage, water. Don't add what wasn't there. I feel bad enough.",
+                          "Fine. Just no frills. Dressed him once and gave him a drink. That's it.",
+                      } },
+                },
+            },
+            {   -- he lets it go
+                to = "doer", after = {"3m", "15m"},
+                does = { {"tie", "onlooker", "doer", 3} },
+                rus = {
+                    "Ладно, спросил и забыл. Зря я это в общей сети начал. И где твоя фляга?",
+                    "Всё, проехали. Дурак я, что в сети спросил. Флягу-то где оставил?",
+                    "Не буду я тебя сдавать. Надо было не в общей сети спрашивать. И флягу верни, она наша.",
+                },
+                eng = {
+                    "All right, I asked and I've forgotten it. Shouldn't have started this on the open net. And where's your flask?",
+                    "Fine, forget it. I was a fool to ask on the net. Where did you leave your flask, by the way?",
+                    "I won't turn you in. I shouldn't have asked where everyone reads. And bring the flask back, it's ours.",
+                },
+                lines = {
+                    { who = "victim", to = "doer", after = {"4m", "25m"}, does = { {"tie", "victim", "doer", 8} },
+                      rus = {
+                          "Прочитал всё. У меня свои уже спрашивали то же самое. Фляга у меня, течёт немного. Зачем, спрашивать не буду.",
+                          "Всё видел, всю вашу переписку. Свои тоже спросили. Фляга со мной. Ничего не прошу. Слышишь, ничего.",
+                          "Читал. Мои тоже удивлялись. Фляга у меня. Больше вопросов нет. И не будет.",
+                      },
+                      eng = {
+                          "Read it all. My own people have been asking me the same. I've got the flask, it leaks a bit. I won't ask what for.",
+                          "Saw the whole conversation. My lot asked too. I've got the flask. I don't want anything. You hear, nothing.",
+                          "Read it. My people wondered as well. I've got the flask. No more questions. And there won't be.",
+                      },
+                      voices = {
+                          { as = { faction = {"bandit"} },
+                            rus = {
+                                "Теперь я тебе должен, и это хуже денег. Флягу твою не пропью, не бойся.",
+                                "Долг за мной. Флягу сохраню, не пропью.",
+                            },
+                            eng = {
+                                "Now I owe you, and that's worse than money. I won't swap your flask for vodka, don't worry.",
+                                "I'm in your debt. I'll look after the flask, I won't drink it away.",
+                            } },
+                          { as = { faction = {"dolg"} },
+                            rus = {
+                                "Официально ничего не было. Фляга у меня, в список изъятого не попала. Так и оставим.",
+                                "В бумагах этого нет. Фляга у меня. В список не писал. Пусть так и будет.",
+                            },
+                            eng = {
+                                "Officially there was nothing. The flask is with me, it's not on the list of things taken. Let's leave it at that.",
+                                "It's not in the papers. I've got the flask. Didn't put it on the list. Let it stay that way.",
+                            } },
+                      } },
+                    { who = "doer", to = "victim", after = {"3m", "20m"},
+                      rus = {
+                          "Флягу оставь себе, она всё равно текла. И неделю той дорогой не ходи, плохая она сейчас.",
+                          "Оставь флягу, мне её всё равно менять. И не суйся туда с неделю, там сейчас неспокойно.",
+                          "Фляга твоя, она прохудилась. Только неделю обходи это место стороной, дорога там поганая.",
+                      },
+                      eng = {
+                          "Keep the flask, it leaked anyway. And don't go that way for a week, the road's bad now.",
+                          "Keep the flask, I was going to change it anyway. And stay away from there for a week, it's rough there now.",
+                          "The flask is yours, it's cracked anyway. Only go round that place for a week, the road's rotten there.",
+                      } },
+                },
+            },
+        },
+    },
+}

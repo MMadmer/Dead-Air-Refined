@@ -1,0 +1,167 @@
+-- Somebody sits alone at a fire and asks for company. It may come again, so it has many voices.
+return {
+    story = 1,
+    call = "visit",
+    loud = 25,
+    weight = 60,
+    rest = "3d",
+    when = { hour = {18, 1} },
+    cast = { host = { place = {"camp", "base"}, needs = { rest = 30 } } },
+    lines = {
+        {
+            rus = {
+                "Мужики, у костра место есть. Чай заварил, а один всё равно не выпью",
+                "Народ, кто мимо идёт? Сядь на пять минут, а то я уже сам с собой разговариваю",
+                "Слышь, есть кто свободный? Дров подкинул, а сидеть одному как-то не того",
+                "Кто не спит, заходи к костру. Банку тушёнки открыл, последнюю, половину отдам",
+            },
+            eng = {
+                "Guys, there's room by the fire. I made tea, and I can't drink it all alone",
+                "Hey, anyone passing by? Sit down for five minutes, I'm already talking to myself",
+                "Anyone free? I threw some wood on, but sitting here alone feels off",
+                "If you're awake, come over to the fire. I opened a can of stew, my last one, you can have half",
+            },
+            voices = {
+                { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                    rus = {
+                        "Пацаны, у костра место есть, карты захватил. Только не с пустыми руками, у меня на кон нечего ставить",
+                        "Кто в картишки? Колоду разложил, а тут один сижу как дурак. И бутылка есть, если чё",
+                        "Слушайте, у меня костерок и бутылка. Идите, пока не остыло, а то один всё допью, потом не ныть",
+                    },
+                    eng = {
+                        "Guys, there's room by the fire, I brought cards. Just don't come empty-handed, I've got nothing to bet",
+                        "Who's up for cards? I laid out the deck and I'm sitting here like an idiot. Got a bottle too, if that helps",
+                        "Listen, I've got a fire and a bottle. Come over while there's some left, or I'll finish it myself, and no whining after",
+                    } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Мил человек, чай у меня крепкий, как положено. Присядь, если некуда спешить",
+                        "Я не кричу и не зову. Чай готов, разговор найдётся, если сам захочешь",
+                    },
+                    eng = {
+                        "Friend, my tea is strong, the way it should be. Sit down if you're in no hurry",
+                        "I'm not shouting and I'm not calling anyone. Tea's ready, and there's talk to be had if you want it",
+                    } },
+                { as = { faction = {"army"} },
+                    rus = {
+                        "Мужики, кто на огонёк? Я с наряда, жрать охота, а одному и тушёнка в горло не лезет",
+                        "Слышь, свободные есть? У костра посидеть, а то после смены башка гудит, спать рано",
+                        "Кто не при делах, подтягивайся к костру. У меня сухари и чай, на всех хватит, а то тут тоскливо",
+                    },
+                    eng = {
+                        "Guys, anyone up for a fire? Just off duty, starving, and stew won't go down when I'm eating alone",
+                        "Anyone free? Sit by the fire with me, my head's buzzing after shift and it's too early to sleep",
+                        "If you've got nothing on, come to the fire. I've got crackers and tea enough for everyone, it's too gloomy here",
+                    } },
+                { as = { faction = {"dolg"} },
+                    rus = {
+                        "Боец, если свободен... тут у костра место есть. Не то чтобы я звал, просто сидеть одному как-то не по уставу",
+                        "Хм. Есть кто? Чай горячий, а пить одному скучно. Это не приказ",
+                    },
+                    eng = {
+                        "Soldier, if you're free... there's room by the fire. Not that I'm calling anyone, just sitting alone feels against regulations",
+                        "Hm. Anyone there? Tea's hot, and drinking alone is dull. That's not an order",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Чуваки, у костра движуха, а народу ноль. Подваливайте, пока я весь чай не выдул",
+                        "Мэн, я тут костерок развёл, сижу как дурак. Водки нет, зато есть байки, подходи",
+                        "Пипл, кто живой? У огня место тёплое, а то я уже с деревьями разговаривать начал",
+                    },
+                    eng = {
+                        "Dudes, fire's going here and nobody's around. Drop by before I drink all the tea",
+                        "Man, I got a fire going and I'm sitting here like an idiot. No vodka, but I've got stories, come over",
+                        "People, anyone alive? There's a warm spot by the fire, I've already started talking to the trees",
+                    } },
+                { as = { faction = {"ecolog"} },
+                    rus = {
+                        "Коллега, если вы не заняты... У меня есть шахматы, но, видите ли, партия требует второго игрока. Одному как-то не имеет смысла",
+                        "Простите, я не навязываюсь. Просто сижу у костра, а вокруг столько вопросов, что хочется с кем-то вслух подумать",
+                    },
+                    eng = {
+                        "Colleague, if you're not busy... I have a chess set, but you see, a game requires a second player. Alone it hardly makes sense",
+                        "Sorry, I'm not imposing. I'm just sitting by the fire, and there are so many questions around that I'd like to think aloud with someone",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Мужики, может, зайдёт кто? Я у костра один, у меня и чай свой есть",
+                        "Слушайте, тут ночью всякое шуршит. Посидите со мной кто-нибудь, а? Места много",
+                        "Народ, не спит кто-нибудь рядом? Мне одному у костра как-то не по себе. Чай вскипел уже",
+                    },
+                    eng = {
+                        "Guys, maybe someone will drop by? I'm alone at the fire, I've got my own tea too",
+                        "Listen, all sorts of things rustle out here at night. Will someone come and sit with me? There's plenty of room",
+                        "Hey, anyone awake nearby? I don't feel right alone at this fire. The tea's boiled already",
+                    } },
+                { as = { rank = {"veteran", "master"}, company = {-100, -20} },
+                    rus = {
+                        "Есть у костра кто? Не для разговоров. Просто дров подкинуть некому, а ночь длинная",
+                        "Сядь, если хочешь. Только не болтай. Чай есть",
+                    },
+                    eng = {
+                        "Anyone by the fire? Not for talking. Just nobody to throw wood on, and the night's long",
+                        "Sit if you want. Just don't chatter. There's tea",
+                    } },
+            },
+        },
+    },
+    coming = {
+        who = "helper", to = "host", after = {"2m", "20m"},
+        rus = {
+            "Иду. Только скажи, чай у тебя есть или мне кружку захватить?",
+            "Уже рядом. Иду, ты там костёр не туши",
+            "Ща подойду, только ботинки зашнурую. У тебя место у огня свободно?",
+            "Сейчас буду. Ничего не обещаю, но если хлеб у тебя есть, я с тушёнкой",
+        },
+        eng = {
+            "On my way. Just tell me, do you have tea or should I bring a mug?",
+            "Almost there. Coming, don't let the fire go out",
+            "Be right there, just tying my boots. Is there room by the fire?",
+            "Coming now. Can't promise anything, but if you've got bread, I'll bring stew",
+        },
+        voices = {
+            { as = { tie = { host = 25 } },
+                rus = {
+                    "Ты чё там один сидишь, как сыч? Я иду, чай ставь, я с сахаром",
+                    "Ну ты и зануда, без компании уже киснешь. Ща припрусь, только не начинай ныть",
+                    "Слышь, я к тебе. У тебя же котелок есть? Я сухарей взял, считай, что ужин состоялся",
+                },
+                eng = {
+                    "What are you sitting there alone for, like an owl? I'm coming, put the tea on, I've got sugar",
+                    "You're such a bore, going sour without company. I'll be right over, just don't start whining",
+                    "Hey, I'm coming to you. You've got a pot, right? I brought crackers, call it dinner",
+                } },
+            { as = { faction = {"bandit"} },
+                rus = {
+                    "Пацан, я мимо шёл, вижу огонёк. Не против, если я у костра погреюсь? С меня байка",
+                    "Чё сидишь сам? Ща подгребу, только волыну уберу, а то у тебя рожа нервная",
+                },
+                eng = {
+                    "Pal, I was passing by and saw a fire. Mind if I warm up by it? I'll tell you a story",
+                    "Why are you sitting alone? I'll come over, just putting my gun away, you look nervous",
+                } },
+        },
+    },
+    met = {
+    rus = {
+        "Ну всё, сидим. Он сахар весь к себе в кружку ссыпал. Ладно, горячее хоть",
+        "Сели, вроде. Он на сухое место сел, на моё. Молчит и дрова мои подкладывает",
+        "Пришёл один, сидит. Хлеб принёс, спасибо. Второй час про свою машину рассказывает",
+    },
+    eng = {
+        "All right, we're sitting. He's tipped all the sugar into his own mug. Well, at least it's hot",
+        "We're sitting, looks like. He took the dry spot, mine. Says nothing and keeps feeding my wood in",
+        "One man came, he's sitting here. Brought bread, fair enough. Second hour he's been telling me about his car",
+    }, does = { {"tie", "host", "helper", 8} } },
+    nobody = {
+    rus = {
+        "Ну и ладно. Чай остыл, зато никто не храпит",
+        "Никто не пришёл? Да я и не звал особо. Просто спросил, есть ли кто",
+        "Все заняты, понятно. Сижу, греюсь. Мне-то что",
+    },
+    eng = {
+        "Fine then. Tea's cold, but at least nobody's snoring",
+        "Nobody came? I wasn't really calling anyone. Just asked if anyone was around",
+        "Everyone's busy, sure. I'm sitting here warming up. What do I care",
+    } },
+}

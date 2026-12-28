@@ -1170,7 +1170,16 @@ void take_effect(Life& life, const u32 key, const Effect& effect)
 
 u32 variant(Life& life, const Talk& talk, const u32 remark)
 {
-    const Words& words = life.r.remarks[remark].words;
+    const Remark& line = life.r.remarks[remark];
+    for (u32 i = 0; i < line.voices; ++i)
+    {
+        const Voice& voice = life.r.voices[line.first_voice + i];
+        if (!all_hold(life, talk, terms_of(life, voice.first_term, voice.terms)))
+            continue;
+        Dice dice{life.s.seed ^ 0x766f696365ull, talk.key, remark};
+        return voice.words.first + dice.below(voice.words.count);
+    }
+    const Words& words = line.words;
     if (words.count < 2)
         return words.first;
     u32& used = life.s.words_used[remark];

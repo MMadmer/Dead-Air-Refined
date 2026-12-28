@@ -210,6 +210,27 @@ void put_purpose(luabind::object& row, const LifeView::World& world, const Index
     }
 }
 
+// In what way he talks to the player: what he thinks of him first, then his rank and what is strong in his character.
+void put_manners(luabind::object& row, const pcstr key, lua_State* const L, const LifeView::World& world, const Index i)
+{
+    if (!world.rules->limit.manners)
+        return;
+    constexpr s32 strong = 40;
+    const life::Person& person = world.state->people[i];
+    const s32 tie = life::read::tie(*world.state, i, life::the_player);
+    const auto trait = [&](const life::Trait of) { return s32(person.traits[u32(of)]); };
+    const std::pair<pcstr, bool> all[]{{"friend", tie >= 30}, {"cold", tie <= -15}, {"novice", !person.step},
+        {"veteran", person.step >= 2}, {"timid", trait(life::Trait::Courage) <= -strong},
+        {"greedy", trait(life::Trait::Greed) >= strong}, {"sullen", trait(life::Trait::Company) <= -strong},
+        {"talker", trait(life::Trait::Company) >= strong}};
+    luabind::object list = luabind::newtable(L);
+    int count = 0;
+    for (const auto& [name, is] : all)
+        if (is)
+            list[++count] = name;
+    row[key] = list;
+}
+
 luabind::object word_person(lua_State* const L, const u32 object)
 {
     const LifeView::World& world = LifeView::Now();
@@ -232,6 +253,7 @@ luabind::object word_person(lua_State* const L, const u32 object)
     row["days"] = seconds_since(past.entered) / life::day;
     row["last"] = s.next_entry - 1;
     row["tie"] = life::read::tie(s, i, life::the_player);
+    put_manners(row, "manners", L, world, i);
     if (past.origin < rules.origins.size())
         put_text(row, "origin", rules, rules.origins[past.origin].say);
     put_place(row, "came_by", *world.map, past.came_by);
@@ -338,6 +360,7 @@ luabind::object offer_table(lua_State* const L, const LifeView::World& world, co
     {
         const life::Person& person = s.people[giver];
         put_community(row, "giver_community", *world.rules, person.community);
+        put_manners(row, "giver_manners", L, world, giver);
         put_place(row, "giver_home", *world.map, person.home);
     }
     put_place(row, "place", *world.map, offer.place);

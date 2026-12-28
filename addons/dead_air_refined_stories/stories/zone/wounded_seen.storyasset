@@ -1,0 +1,252 @@
+-- A man is written off too early, answers himself, and cannot explain what he was doing where he was hurt.
+return {
+    story = 1,
+    on = "wounded",
+    loud = 35,
+    rest = "2d",
+    when = { by = {"beast", "field", "hazard"} },
+    cast = {
+        witness = { part = {"saw", "heard", "told"}, fellow = "victim", no = { with = "victim" } },
+        victim = { no = { player = true } },
+    },
+    lines = {
+        {
+            tells = true,
+            rus = {
+                "Говорят, $victim лежит $place, совсем плох. Кто знает, как он? Если не встанет, я койку у печки займу.",
+                "$victim, говорят, приложило серьёзно $place. Живой хоть? Если помер, койка у печки освободится, я в очереди.",
+                "Кто в курсе, $victim как? Говорят, плох $place. Если не встанет, я на койку у печки.",
+            },
+            eng = {
+                "They say $victim is laid up $place, bad. Anybody know how he is? If he doesn't get up, I'll take the bunk by the stove.",
+                "$victim got it bad, they say, $place. Is he even alive? If he's dead, the bunk by the stove comes free, and I'm in line.",
+                "Anyone know about $victim? They say he's bad $place. If he doesn't get up, I'll take the bunk by the stove.",
+            },
+            voices = {
+                { as = { tie = { victim = 25 } },
+                  rus = {
+                      "Да скажите кто-нибудь, что с ним! Говорят, $victim плох $place. Мне не койка нужна, я просто... ладно, койку у печки если что.",
+                      "$victim, говорят, совсем плох $place. Койка у печки хоть освободится? Нет, я не то... Скажите, как он.",
+                  },
+                  eng = {
+                      "Will somebody tell me what's wrong with him! They say $victim is in a bad way $place. I don't need the bunk, I just... fine, the one by the stove, if anything.",
+                      "$victim is really bad, they say, $place. Is the bunk by the stove free at least? No, that's not what I... tell me how he is.",
+                  } },
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "$victim, слышно, прилёг $place, не встаёт. Я так, мимо шёл. Койка у печки у него была? А то освободится.",
+                      "Слыхал, $victim лежит $place, совсем никакой. Мне койка у печки не нужна. Но если что, я первый.",
+                  },
+                  eng = {
+                      "$victim is laid up $place, I hear, can't get up. I was just passing. Was that his bunk by the stove? Might be coming free.",
+                      "Heard $victim is lying $place, done for. I don't need the bunk by the stove. But if it's free, I'm first.",
+                  } },
+                { as = { faction = {"army"} },
+                  rus = {
+                      "Это правда, что $victim выбыл $place? Сержант спрашивает, койка у печки свободна или ещё нет.",
+                      "Доложите, $victim в строю хоть? Говорят, лежит $place. И уточните заодно, койка у печки чья.",
+                  },
+                  eng = {
+                      "Is it true $victim is out of action $place? Sergeant asks whether the bunk by the stove is free or not.",
+                      "Report, is $victim on his feet at all? They say he's lying $place. And while you're at it, whose bunk is that by the stove?",
+                  } },
+                { as = { faction = {"dolg"} },
+                  rus = {
+                      "Уточняю по списку: $victim ранен $place, верно? И койка у печки не должна пустовать.",
+                      "$victim как, в каком состоянии? Говорят, слёг $place. Если выбыл, койку у печки нельзя держать пустой.",
+                  },
+                  eng = {
+                      "Checking the list: $victim was wounded $place, correct? And the bunk by the stove shouldn't stand empty.",
+                      "What is $victim's condition? They say he's down $place. If he's out, the bunk by the stove can't stay empty.",
+                  } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Я койку у печки берегу. Говорят, $victim крепко получил $place. Пусть поправляется, а то я уже привык.",
+                        "$victim, говорят, прилёг $place. Я пока его место у печки грею, но долго не выдержу.",
+                    },
+                    eng = {
+                        "I'm keeping the bunk by the stove warm. They say $victim got it bad $place. He'd better get well, I'm getting used to it.",
+                        "$victim is down $place, they say. I'm warming his spot by the stove for now, but not for long.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                  rus = {
+                      "Прошу прощения, что так рано. Говорят, $victim пострадал $place? Я бы занял койку у печки, строго временно, у меня спина.",
+                      "Извините за беспокойство. $victim, кажется, ранен $place? Мне бы койку у печки, только на время, пока он не вернётся.",
+                  },
+                  eng = {
+                      "Sorry to ask so early. They say $victim was hurt $place? I'd take the bunk by the stove, strictly for the time being, it's my back.",
+                      "Sorry to bother you. $victim has been hurt $place, it seems? I'd like the bunk by the stove, only until he's back.",
+                  } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Мне сказали, $victim уже всё, $place. И что койку у печки можно занять. Я можно? Я аккуратно.",
+                        "Скажите, а $victim правда не выживет $place? Мне сказали, его койка у печки освободится. Я не наглею, просто...",
+                    },
+                    eng = {
+                        "They told me $victim is done for, $place. And that I can take the bunk by the stove. May I? I'll be careful.",
+                        "Tell me, is $victim really not going to make it $place? They said his bunk by the stove will be free. I'm not pushing, just...",
+                    } },
+            },
+        },
+        {
+            who = "victim", to = "witness", after = {"3m", "20m"},
+            rus = {
+                "Живой я. Сижу вот, читаю. Руки от койки у печки убрали. Больно, но терпимо.",
+                "Я здесь, читаю это всё. Койку не трогать. Не так уж и плохо, царапина.",
+                "Жив, вопреки вашим справкам. Койка у печки моя. Больно, да, но ходить буду.",
+            },
+            eng = {
+                "I'm alive. Sitting here reading this. Hands off my bunk by the stove. Hurts, but bearable.",
+                "I'm here, reading all this. Don't touch the bunk. It's not that bad, a scratch.",
+                "Alive, whatever your reports say. The bunk by the stove is mine. It hurts, yes, but I'll walk.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "Кто меня уже похоронил? Быстро вы. Кто на мою койку у печки ляжет, тот на ней долго лежать будет.",
+                      "Я ещё не всё. Койку у печки не занимать. Тот, кто ляжет, считай, место себе на кладбище выбрал.",
+                  },
+                  eng = {
+                      "Who buried me so fast? Quick, aren't you. Whoever takes my bunk by the stove will lie there a long time.",
+                      "I'm not done yet. Nobody takes the bunk by the stove. Whoever lies down on it is picking himself a grave.",
+                  } },
+                { as = { faction = {"army", "dolg"} },
+                    rus = {
+                        "Докладываю: жив, ранен, нахожусь в сознании. Койку у печки не трогать. Это приказ.",
+                        "Я жив. Слышите? Больно, но жив. Койка у печки остаётся за мной.",
+                    },
+                    eng = {
+                        "Reporting: alive, wounded, conscious. Do not touch the bunk by the stove. That's an order.",
+                        "I'm alive. Hear me? It hurts, but I'm alive. The bunk by the stove stays mine.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Я живой! Честно. Только штаны, кажется, всё. Пожалуйста, не занимайте койку у печки.",
+                        "Не хороните меня! Я тут. Штаны порвал, а так ничего. Койку не отдавайте, ладно?",
+                    },
+                    eng = {
+                        "I'm alive! Honestly. Only my trousers are done for, I think. Please don't take the bunk by the stove.",
+                        "Don't bury me! I'm here. Ripped my trousers, otherwise fine. Don't give away the bunk, please?",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                    rus = {
+                        "Жив. Койку не трогать.",
+                        "Живой, хватит хоронить. От печки отойдите.",
+                    },
+                    eng = {
+                        "Alive. Hands off the bunk.",
+                        "Alive, stop burying me. Step away from the stove.",
+                    } },
+            },
+        },
+        {
+            to = "victim", after = {"1m", "6m"},
+            rus = {
+                "А, живой! Ну и славно, а то я распорядился уже. Слушай, а ты чего там вообще делал? Там же пусто.",
+                "Жив? Отлично. А чего тебя туда понесло? Там отродясь ничего нет. Или есть?",
+                "Ну, раз жив, значит, всё хорошо. Только зачем ты туда шёл? Там ни воды, ни схрона. Интересно просто.",
+            },
+            eng = {
+                "Oh, you're alive! Good, I'd already made arrangements. Listen, what were you doing there anyway? There's nothing there.",
+                "Alive? Great. What did you go out there for? There's never been anything there. Or is there?",
+                "Well, if you're alive, that's fine. But what were you after there? There's no water, no stash. I'm just curious.",
+            },
+        },
+        {
+            who = "victim", to = "witness", after = {"4m", "15m"},
+            rus = {
+                "Да угол срезал, короче. Думал, ближе будет. Ошибся.",
+                "Связь искал. Ничего там нет, только место повыше выбрать хотел.",
+                "Да нужда заставила. До дому полдня, а приспичило так, что... ну, понимаешь. Я отойти хотел.",
+                "Шёл напрямик, там же близко совсем. Думал, сейчас срежу, потом через овраг, за полчаса дойду. Не получилось.",
+            },
+            eng = {
+                "I was cutting a corner, that's all. Thought it'd be quicker. I was wrong.",
+                "Looking for a signal. Nothing there, just wanted higher ground.",
+                "Call of nature. Half a day from home, and it got so bad that... well, you know. I only stepped aside.",
+                "I went straight across, it's really close. Thought I'd cut through, then over the ravine, half an hour and I'm there. Didn't work out.",
+            },
+            voices = {
+                { as = { faction = {"ecolog"} },
+                    rus = {
+                        "Проводил внеплановый замер. В журнал ещё не вносил, не успел.",
+                        "Это был внеплановый замер, понимаете? Данные ещё не занесены. Потому записи и нет.",
+                    },
+                    eng = {
+                        "An unscheduled measurement. Haven't entered it in the journal yet.",
+                        "It was an unscheduled measurement, you see? Not logged. That's why there's no record.",
+                    } },
+                { as = { faction = {"army", "dolg"} },
+                    rus = {
+                        "Осматривал местность по своей инициативе. Приказа не было, я один.",
+                        "Пошёл проверить участок сам. Никто не приказывал, инициатива.",
+                    },
+                    eng = {
+                        "I was checking the ground on my own initiative. Nobody ordered it, I was alone.",
+                        "Went to look the area over myself. Nobody ordered it, my own initiative.",
+                    } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Гулял. А что, уже нельзя? Я, вроде, никого не трогал.",
+                        "Да просто шёл мимо. Воздухом дышал. Запрещено?",
+                    },
+                    eng = {
+                        "Taking a walk. Is that forbidden now? I didn't touch anybody.",
+                        "Just passing by. Getting some air. Is it banned?",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Я по карте шёл. А она, оказалось, вверх ногами была. Ну я и... далеко зашёл.",
+                        "Карту перевернул, когда разглядывал, ну и пошёл не туда. Сам потом понял.",
+                    },
+                    eng = {
+                        "I was going by the map. Turns out I had it upside down. So I... ended up a long way off.",
+                        "I'd turned the map round while I was looking at it, and went the wrong way. I only noticed later.",
+                    } },
+            },
+        },
+        {
+            to = "victim", after = {"2m", "9m"},
+            rus = {
+                "Так. Там плита есть. Под плитой у меня тушёнка лежала. Сколько сейчас банок, не скажешь?",
+                "Погоди. Под плитой в том месте мой запас тушёнки. Ты не в курсе, сколько там осталось?",
+                "Слушай. Там плита. Под ней тушёнка моя. Пять было. Сколько сейчас?",
+            },
+            eng = {
+                "Right. There's a slab there. Under the slab I kept my tins of stew. How many are there now, can you tell?",
+                "Wait. Under the slab at that place is my stew. Do you happen to know how many are left?",
+                "Listen. There's a slab there. My stew was under it. Five tins. How many now?",
+            },
+        },
+        {
+            {   -- greedy: to the last
+                who = "victim", to = "witness", after = {"3m", "12m"}, when = { victim = { greed = 10 } },
+                does = { {"tie", "witness", "victim", -12} },
+                rus = {
+                    "Никакой плиты не знаю. И вообще там четыре хороших было, не о чем говорить. Пятая раздутая, её выкинуть.",
+                    "Какая плита? Не видел. Там и брать-то нечего, четыре банки всего, и то одна вздутая.",
+                    "Не знаю я никакой плиты. Ну, было там четыре банки, пятая раздулась, я и не трогал.",
+                },
+                eng = {
+                    "I don't know about any slab. And there were only four good ones there anyway, nothing to talk about. The fifth's swollen, chuck it out.",
+                    "What slab? Never saw it. There's nothing there worth taking, four tins in all, and one of them's swollen.",
+                    "I don't know any slab. Well, there were four tins there, the fifth had swollen up, I didn't touch it.",
+                },
+            },
+            {
+                who = "victim", to = "witness", after = {"3m", "12m"},
+                does = { {"pay", "victim", "witness", 120}, {"tie", "witness", "victim", 5} },
+                rus = {
+                    "Ладно, взял две. Жрать хотелось, не подумал. Вот деньги. Пятую выкинь, она раздутая, отравишься.",
+                    "Признаюсь, две банки взял. Голодный был, потом сказать хотел. Держи сто двадцать. И выкинь ту, что вздулась.",
+                    "Да я это... взял две. Есть хотел. Вот, за них. И не ешь раздутую, я серьёзно.",
+                },
+                eng = {
+                    "All right, I took two. I was hungry, didn't think. Here's the money. Throw out the fifth, it's swollen, you'll poison yourself.",
+                    "I admit it, I took two tins. I was hungry, meant to tell you after. Here's a hundred and twenty. And throw out the swollen one.",
+                    "Well, I... took two. I was hungry. Here, that's for them. And don't eat the swollen one, I mean it.",
+                },
+            },
+        },
+    },
+}

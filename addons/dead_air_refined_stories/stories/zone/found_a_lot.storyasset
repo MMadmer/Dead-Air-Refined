@@ -1,0 +1,230 @@
+-- A lucky man is suddenly missed by everybody, although he has told nobody that he was lucky.
+return {
+    story = 1,
+    on = "found",
+    loud = 45,
+    rest = "3d",
+    when = { amount = 2 },
+    cast = {
+        pal = { part = {"saw", "heard", "told"}, no = { with = "doer", faction = {"army", "killer"} } },
+        claimant = { fellow = "doer", no = { with = "doer" } },
+        doer = { no = { player = true, faction = {"army", "killer"} } },
+    },
+    lines = {
+        {
+            to = "doer",
+            rus = {
+                "$doer.last, привет. Как ты там? Полгода о тебе ни слуху ни духу, а я сегодня ночью проснулся и вспомнил. Как здоровье?",
+                "$doer.last, ну как ты? Совсем пропал, полгода от тебя ни строчки. Вот сижу, думаю: жив ли вообще?",
+                "О, $doer.last! А я уж думал, забыл ты всех. Как сам, как здоровье? Что не пишешь ничего?",
+            },
+            eng = {
+                "$doer.last, hello. How are you? Half a year, not a word from you, and last night I woke up and thought of you. How's your health?",
+                "$doer.last, how are you doing? Gone completely, six months without a line from you. I sit here wondering if you're alive at all.",
+                "Oh, $doer.last! I thought you'd forgotten all of us. How are you, how's your health? Why don't you write?",
+            },
+            voices = {
+                { as = { tie = { doer = 25 } },
+                  rus = {
+                      "Сам не знаю, чего пишу. Давно надо было, знаю. Ну ты как?",
+                      "Неловко даже: столько не писал. Ты уж прости. Как жизнь, рассказывай.",
+                  },
+                  eng = {
+                      "Don't know why I'm writing. Should have long ago, I know. So how are you?",
+                      "I even feel awkward, haven't written in so long. Forgive me. How's life, tell me.",
+                  } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "$doer.last, мил человек, а мы тебя тут с добрым словом поминаем. Спится как?",
+                        "Уважаемый $doer.last, народ тебя добрым словом вспоминает. Ну как, спокойно спишь?",
+                    },
+                    eng = {
+                        "$doer.last, my dear man, we've been saying kind things about you here. How are you sleeping?",
+                        "Respected $doer.last, people here speak well of you. So, do you sleep soundly?",
+                    } },
+                { as = { faction = {"freedom"} },
+                  rus = {
+                      "Чувак, я чего-то весь день о тебе думаю, без причины совсем. Надо бы посидеть, перетереть.",
+                      "Сто лет тебя не видел, и вот сегодня с утра вспомнил ни с того ни с сего. Давай сядем где, покалякаем.",
+                  },
+                  eng = {
+                      "Man, I've been thinking about you all day for no reason at all. We ought to sit down and talk.",
+                      "Haven't seen you in ages, and this morning I remembered you out of nowhere. Let's sit somewhere and chat.",
+                  } },
+                { as = { faction = {"dolg"} },
+                  rus = {
+                      "Позвольте узнать, как ваше состояние здоровья. У меня поручение... в общем, спросить.",
+                      "$doer.last, доложить о самочувствии. То есть... как вы, в порядке?",
+                  },
+                  eng = {
+                      "May I enquire about the state of your health. I've been instructed... well, to ask.",
+                      "$doer.last, report on your well-being. That is... how are you, all right?",
+                  } },
+                { as = { faction = {"ecolog"} },
+                    rus = {
+                        "Коллега, вы меня вряд ли помните. Мы как-то разговаривали, очень содержательно. Любопытно, как вы теперь.",
+                        "$doer.last? Простите, если имя перепутал. Мы имели удовольствие беседовать, мне запомнилось. Как вы?",
+                    },
+                    eng = {
+                        "Colleague, you'll hardly remember me. We spoke once, very agreeably. I was wondering how you are now.",
+                        "$doer.last? Forgive me if I mixed up the name. We had the pleasure of talking, I remember it well. How are you?",
+                    } },
+                { as = { rank = "novice" },
+                  rus = {
+                      "$doer.last, я вас не знаю, но слышал много. Вам случайно не нужен человек вещи таскать?",
+                      "Здравствуйте, $doer.last. Вы меня не знаете, а я про вас слышал. Может, вам помощник нужен, я бы пошёл.",
+                  },
+                  eng = {
+                      "$doer.last, I don't know you, but I've heard a lot. You don't happen to need someone to carry things?",
+                      "Hello, $doer.last. You don't know me, but I've heard about you. Maybe you need a helper, I'd go.",
+                  } },
+            },
+        },
+        {
+            who = "claimant", to = "doer", after = {"3m", "15m"},
+            rus = {
+                "Вот кстати. Осенью ты у меня две пары носков взял, шерстяных, сухих. Я уж забыл, а тут вспомнил.",
+                "Раз уж все тут: осенью две пары носков, шерстяные, сухие. Не подумай, я не давлю, просто помню.",
+                "Не хотел при всех, но ладно. Прошлой осенью две пары сухих шерстяных носков. Когда вернуть-то?",
+            },
+            eng = {
+                "Oh, by the way. Last autumn you took two pairs of woollen socks from me, dry ones. I'd forgotten, then remembered.",
+                "Since we're all here: last autumn, two pairs of socks, woollen, dry. Don't think I'm pushing, I just remember.",
+                "Didn't want to say it in front of everyone, but fine. Last autumn, two pairs of dry woollen socks. When can I have them back?",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "При людях не хотел базар поднимать. Две пары носков, осенью. Срок уже набежал.",
+                      "Не хотел при чужих говорить. Носки, две пары, ещё с осени. Должок-то капает.",
+                  },
+                  eng = {
+                      "Didn't want to raise it in front of people. Two pairs of socks, last autumn. The debt's been adding up since.",
+                      "Didn't want to say it in front of strangers. Socks, two pairs, since last autumn. It's a little debt, but it grows.",
+                  } },
+                { as = { faction = {"dolg"} },
+                  rus = {
+                      "У меня по записям: выдано осенью две пары шерстяных носков, обратно не возвращено.",
+                      "В журнале отметка есть. Осень, две пары носков, шерстяные. В графе возврата пусто.",
+                  },
+                  eng = {
+                      "According to my notes: issued in autumn, two pairs of woollen socks, not returned.",
+                      "There's a mark in the log. Autumn, two pairs of socks, woollen. The return column is empty.",
+                  } },
+            },
+        },
+        {
+            who = "doer", to = "pal", after = {"3m", "15m"},
+            rus = {
+                "Вы чего все вспомнили-то? Пустая ходка была, ничего не принёс. Зато народу сколько. Слушай, а почём нынче арты идут?",
+                "Да пусто всё, зря ноги бил. Ничего нету. Чего всполошились-то? Кстати, за медузу сколько дают теперь?",
+                "Ходка пустая, вот те крест. Ничего. Ты лучше скажи, почём хабар берут, а то давно не интересовался.",
+            },
+            eng = {
+                "What's made you all remember me? The run was empty, I brought nothing back. And look at the crowd. Listen, what are artefacts going for these days?",
+                "It was all empty, wore my legs out for nothing. Haven't got a thing. What's the fuss? By the way, what do they give for a Jellyfish now?",
+                "Empty run, cross my heart. Nothing. Better tell me what they're paying for loot, I haven't asked in ages.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Пусто, мамой клянусь. Ветра в карманах. А спрашивает-то кто, для кого?",
+                        "Пустая ходка, зуб даю. Ничего нет. Кто это интересуется, сам-то кто?",
+                    },
+                    eng = {
+                        "Empty, swear on my mother. Wind in my pockets. And who's asking, for whom?",
+                        "Empty run, give you my word. Nothing. Who's so interested, who are you?",
+                    } },
+                { as = { rank = "novice" },
+                  rus = {
+                      "Пустая, совсем пустая. Три раза проверил, всё пусто. А если бы что было, куда бы с ним идти, например?",
+                      "Да нет ничего, пустая ходка. Я уж три раза перетряс. Скажи лучше, если бы что нашлось, кому сдавать?",
+                  },
+                  eng = {
+                      "Empty, completely empty. Checked three times, all empty. And if there had been something, where would one go with it, for example?",
+                      "Nothing at all, empty run. Shook it out three times. Tell me, if I'd found anything, who would I sell it to?",
+                  } },
+                { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "Пустая ходка, спина и та от пустого рюкзака болит. Сам слышу, как это звучит.",
+                      "Пусто, только лямки одни. Спина от пустого мешка ноет. Смешно, да?",
+                  },
+                  eng = {
+                      "Empty run, my back even hurts from the empty pack. I can hear how that sounds.",
+                      "Empty, just the straps. My back aches from an empty sack. Funny, eh?",
+                  } },
+            },
+        },
+        {
+            to = "doer", after = {"2m", "9m"}, tells = true,
+            stirs = { {"search", chance = 25, most = 2, reach = "8h", when = { reader = { calling = "seeker" } }},
+                      {"waylay", chance = 8, most = 1, reach = "6h", when = { reader = { faction = {"bandit"} } }} },
+            rus = {
+                "Да ладно тебе, пусто. Народ говорит, что их было $count, $place. Молодец, я за тебя рад.",
+                "Пустая, верю. Только рассказывают, что у тебя их было $count, $place. Я и сам рад, как будто мне.",
+                "Ну конечно, пусто. А люди говорят, их было $count, $place. Хорошо, что дожил, рад за тебя, как за себя.",
+            },
+            eng = {
+                "Oh, come on, empty. People say there were $count of them, $place. Good for you, I'm glad.",
+                "Empty, I believe you. Only they say you had $count of them, $place. I'm as glad as if it were mine.",
+                "Well, of course it's empty. But people say there were $count of them, $place. Good thing you lived to see it, I'm as glad for you as for myself.",
+            },
+        },
+        {
+            {
+                who = "doer", to = "pal", after = {"3m", "12m"}, when = { doer = { greed = 10 } },
+                does = { {"tie", "claimant", "doer", -8}, {"tie", "pal", "doer", -6} },
+                rus = {
+                    "Да мало ли что говорят. Всё это враки, я уже всё отдал. Всё, батарея кончилась, не вижу больше ничего.",
+                    "Люди много чего скажут. Нет у меня ничего, раздал. Заряд на КПК на нуле, так что отбой.",
+                    "Трепло и есть трепло. Я уже всё продал ещё утром. Не могу больше, экран гаснет.",
+                },
+                eng = {
+                    "People say plenty. It's all nonsense, I've already given it all away. Battery's dying, can't read any more.",
+                    "People will say anything. I've got nothing, gave it away. PDA charge is at zero, so that's it.",
+                    "A gossip's a gossip. I sold it all this morning anyway. Can't go on, my screen's dying.",
+                },
+                lines = {
+                    { to = "claimant", after = {"4m", "20m"},
+                      rus = {
+                          "Ну что, вытянул из него хоть что-то? Может, вдвоём подойдём, по-дружески?",
+                          "Он тебе что-нибудь отдал? Давай-ка вместе к нему зайдём, поговорим.",
+                          "Ты с него что-нибудь получил? Если нет, пойдём вдвоём, я его знаю.",
+                      },
+                      eng = {
+                          "So, did you get anything out of him? Maybe we go together, friendly-like?",
+                          "Did he give you anything? Come on, let's go to him together and talk.",
+                          "Did you get anything from him? If not, let's go together, I know him.",
+                      } },
+                },
+            },
+            {
+                who = "doer", to = "claimant", after = {"3m", "12m"},
+                does = { {"pay", "doer", "claimant", 300}, {"visit", "pal", "doer"}, {"tie", "claimant", "doer", 6} },
+                rus = {
+                    "Всё, хватит. Вот за носки, и с запасом. А тот пусть приходит, только кружку свою берёт.",
+                    "На, держи, больше чем они стоили. Скажи тому, пусть заходит, кружку только свою захватит.",
+                    "Ладно, вот тебе за носки. С лихвой хватит. И пусть второй заходит, у меня как раз чай есть.",
+                },
+                eng = {
+                    "All right, enough. Here's for the socks, and then some. And he can come round, he just has to bring his own mug.",
+                    "Here, take it, more than they were worth. Tell him to come round, just bring his own mug.",
+                    "Fine, here's for the socks. That's more than enough. And let the other one come by, I've got tea on.",
+                },
+                lines = {
+                    { who = "claimant", to = "doer", after = {"3m", "20m"},
+                      rus = {
+                          "Получил. Порядка ради: одна пара совсем новая была.",
+                          "Всё получил. И для порядка скажу: одна пара была новая, почти не ношеная.",
+                          "Деньги на месте. И к слову: одна из пар совсем свежая была.",
+                      },
+                      eng = {
+                          "Got it. For the sake of order: one pair was quite new.",
+                          "Got everything. And for the record: one pair was new, hardly worn.",
+                          "The money's here. And by the way, one of those pairs was practically new.",
+                      } },
+                },
+            },
+        },
+    },
+}

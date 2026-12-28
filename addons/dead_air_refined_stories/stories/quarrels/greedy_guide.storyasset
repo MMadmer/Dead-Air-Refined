@@ -1,0 +1,68 @@
+-- A man paid to be led through and was led in a circle; the guide insists that it was a safe one.
+return {
+    story = 1,
+    loud = 45,
+    cast = {
+        walker = { faction = {"stalker"}, rank = {"novice", "experienced"} },
+        guide = { faction = {"stalker"}, rank = {"experienced", "master"}, greed = 15, no = { with = "walker" } },
+        former = { faction = {"stalker"}, rank = {"novice", "experienced"}, later = true },
+    },
+    lines = {
+        {
+            rus = "Сколько платят проводнику, если он выводит тебя туда же, откуда ты вышел? Я восемьсот отдал. Это вообще нормально?",
+            eng = "What do you pay a guide who brings you out where you went in? I paid eight hundred. Is that even normal?",
+            voices = {
+                { as = { rank = "novice" },
+                  rus = "Я тут недавно. Проводник восемьсот взял, водил вокруг одного автобуса, потом вывел к тому же забору. Так и надо, да?",
+                  eng = "I'm new here. The guide took eight hundred, walked me round the same bus, then brought me out by the same fence. That's how it's supposed to be, right?" },
+            },
+        },
+        { who = "guide", to = "walker", after = {"2m", "8m"},
+          rus = "На сорок шагов левее тебя вывел. Это безопасный круг, за такое спасибо говорят.",
+          eng = "I brought you out forty paces to the left. It's a safe circle, people say thank you for that." },
+        { to = "guide", after = {"1m", "4m"},
+            rus = "Мы один автобус три раза прошли, я уже здороваться с ним начал, а ты говоришь, на сорок шагов левее.",
+            eng = "We went past the same bus three times, I'd started greeting it, and you say that's forty paces to the left." },
+        { who = "guide", to = "walker", after = {"1m", "4m"},
+          rus = "Первый круг осмотреться, второй проверить. А за третий другие вообще сверху берут.",
+          eng = "First lap is to look around, second to make sure. Others charge extra for the third." },
+        { who = "former", to = "guide", after = {"2m", "7m"},
+            rus = "Автобус? У меня тоже автобус был, осенью. Сказали, там таких автобусов полно.",
+            eng = "A bus? I had a bus too, back in autumn. They told me there's plenty of buses out there.",
+          does = { {"tie", "former", "guide", -10} } },
+        { who = "walker", to = "guide", after = {"3m", "10m"},
+          rus = "Деньги ладно. Ты у трубы стоял двадцать минут и в ботинки смотрел. Чего там было?",
+          eng = "Never mind the money. You stood at the culvert for twenty minutes looking at your boots. What was there?" },
+        {
+            {   -- he says it
+                who = "guide", to = "walker", after = {"15m", "45m"}, when = { guide = { courage = 5 } },
+                rus = "Нету там больше прохода, выбросом закрыло. Я на нём четыре года кормился. Половину верну.",
+                eng = "There's no passage there any more, the emission closed it. I lived off it for four years. I'll give you half back.",
+                does = { {"pay", "guide", "walker", 400}, {"tie", "walker", "guide", 10} },
+                lines = {
+                    { who = "walker", to = "guide", after = {"1m", "5m"},
+                        rus = "А сказать нельзя было? Люди же сами туда полезут.",
+                        eng = "Why couldn't you just say so? People will go in there on their own." },
+                    { who = "guide", after = {"10m", "40m"},
+                      rus = "Короче, за автобусом прохода нет, не вожу больше. И компас продаю, хороший.",
+                      eng = "Right, there's no passage past the bus, I don't take anyone there any more. And I'm selling my compass, a good one.",
+                      does = { {"dream", "guide", "home"} } },
+                },
+            },
+            {   -- he does not
+                who = "guide", to = "walker", after = {"2m", "8m"},
+                rus = "Отдыхал я, проводник тоже человек. И вообще, чей хлеб ты на привале ел? Я за него и денег не взял.",
+                eng = "I was resting, a guide's a man too. And whose bread did you eat at the halt? I didn't even charge you for it.",
+                does = { {"tie", "walker", "guide", -16} },
+                lines = {
+                    { who = "walker", after = {"5m", "25m"},
+                        rus = "Если $guide.last поведёт, считайте автобусы, мужики.",
+                        eng = "If $guide.last leads you, count the buses, lads." },
+                    { who = "guide", to = "walker", after = {"3m", "15m"},
+                        rus = "Ладно, второй раз поведу. Со скидкой.",
+                        eng = "Fine, I'll lead you a second time. At a discount." },
+                },
+            },
+        },
+    },
+}

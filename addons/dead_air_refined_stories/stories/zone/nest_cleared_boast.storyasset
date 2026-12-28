@@ -1,0 +1,223 @@
+-- A lair has been cleared; the boast is nine tails, the partner counts five, and the tails are paid for by the piece.
+return {
+    story = 1,
+    on = "nest_cleared",
+    loud = 40,
+    rest = "3d",
+    cast = {
+        payer = { fellow = "doer", purse = 600, no = { with = "doer" } },
+        partner = { with = "doer", fellow = "doer" },
+        doer = { no = { player = true } },
+    },
+    lines = {
+        {
+            to = "doer",
+            rus = {
+                "Как там с логовом? Напоминаю, плачу за хвост, а не за красивые слова. Я тебе не банк.",
+                "Ну что, разобрался с логовом? Деньги по хвостам, ты знаешь, я не богадельня.",
+                "Как логово? Я плачу за каждый хвост отдельно, и банк я тебе не открывал.",
+            },
+            eng = {
+                "How did it go with the lair? Let me remind you, I pay by the tail and not for fine words. I'm not a bank.",
+                "Well, did you deal with the lair? The money's per tail, you know, I'm not a charity.",
+                "What about the lair? I pay for each tail separately, and I didn't open a bank for you.",
+            },
+            voices = {
+                { as = { tie = { doer = 25 } },
+                  rus = {
+                      "Сначала скажи, пальцы все целы? А потом уже сколько хвостов, $doer.last.",
+                      "Эй, $doer.last, руки-ноги в порядке? Ну тогда сколько хвостов-то?",
+                  },
+                  eng = {
+                      "First tell me, are all your fingers still there? Then how many tails, $doer.last.",
+                      "Hey, $doer.last, arms and legs all there? Right, so how many tails?",
+                  } },
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "Тут народ скидывался на это логово, $doer.last. Сколько хвостов, хотелось бы цифру услышать.",
+                      "За логово деньги собирали, $doer.last. Говори, сколько хвостов, люди ждут.",
+                  },
+                  eng = {
+                      "People chipped in for that lair, $doer.last. How many tails, I'd like a number.",
+                      "We collected money for the lair, $doer.last. Say how many tails, people are waiting.",
+                  } },
+                { as = { faction = {"army"} },
+                  rus = {
+                      "Премия по хвостам, по ведомости. $doer.last, назови цифру для ведомости.",
+                      "За каждый хвост отдельно, всё в список. $doer.last, сколько писать?",
+                  },
+                  eng = {
+                      "The bonus goes by the tail, by the sheet. $doer.last, give me a figure for the sheet.",
+                      "Each tail separately, all in the list. $doer.last, what do I write down?",
+                  } },
+                { as = { faction = {"dolg"} },
+                    rus = {
+                        "$doer.last, доложи по логову. Награда по числу хвостов.",
+                        "Докладывай, что по логову. Сколько хвостов, по стольку и расчёт.",
+                    },
+                    eng = {
+                        "$doer.last, report on the lair. The reward is by the number of tails.",
+                        "Report on the lair. However many tails there are, that's what you get.",
+                    } },
+                { as = { faction = {"freedom"} },
+                  rus = {
+                      "$doer.last, мы тут на хвосты скинулись. Сколько отсчитывать?",
+                      "Тут шапку по кругу пустили на хвосты, $doer.last. Сколько тебе отсчитывать?",
+                  },
+                  eng = {
+                      "$doer.last, we've chipped in for the tails. How many do I count out for you?",
+                      "$doer.last, we're passing the hat for tails. How much do you get?",
+                  } },
+            },
+        },
+        {
+            who = "doer", to = "payer", after = {"3m", "15m"}, tells = true,
+            rus = {
+                "Логово $place чистое. $beasts.whom там было, хвостов девять. Лезут все разом, до сих пор отдышаться не могу.",
+                "Почистили $place. $beasts.whom было много, девять хвостов. Они на меня все сразу, я с тех пор не присел.",
+                "Всё, $place чисто. $beasts.whom побили, девять хвостов. Как они попёрли разом, у меня до сих пор руки трясутся.",
+            },
+            eng = {
+                "The lair $place is clear. There were plenty of $beasts.whom, nine tails. They all go for you at once, I still can't get my breath back.",
+                "We cleaned up $place. A lot of $beasts.whom, nine tails. They came at me all together, I haven't been off my feet since.",
+                "That's it, it's clean $place. We did for the $beasts.whom, nine tails. The way they all rushed in, my hands are still shaking.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "$place теперь можно с девкой гулять. $beasts.whom девять штук, самого здорового я сам завалил.",
+                      "Теперь $place спокойно, $beasts.whom девять. Самого крупного я, между прочим, взял.",
+                  },
+                  eng = {
+                      "You can take a girl for a walk $place now. $beasts.whom, nine of them, and the biggest one I dropped myself.",
+                      "It's quiet $place now, $beasts.whom, nine. I got the biggest one, by the way.",
+                  } },
+                { as = { faction = {"army", "dolg"} },
+                    rus = {
+                        "Логово $place уничтожено. $beasts.whom: девять единиц. Еле жив, но всё чистенько.",
+                        "Докладываю: логово $place ликвидировано, $beasts.whom девять. Сам ещё на ногах.",
+                    },
+                    eng = {
+                        "Lair $place destroyed. $beasts.whom: nine units. Barely standing, but all clean.",
+                        "Reporting: lair $place eliminated, $beasts.whom nine. Still on my feet.",
+                    } },
+                { as = { faction = {"freedom"} },
+                  rus = {
+                      "Всё, $place свободно от $beasts.whom. Девять хвостов, про это песню сложат.",
+                      "$place чисто, $beasts.whom больше нет. Девять хвостов, есть о чём спеть.",
+                  },
+                  eng = {
+                      "That's it, no more $beasts.whom $place. Nine tails, they'll make a song about it.",
+                      "It's clean $place, not one of the $beasts.whom left. Nine tails, that's something to sing about.",
+                  } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Девять, $place, честно! Я сам не верю, но девять. Девять!",
+                        "Девять хвостов, $place. Я до сих пор не верю, но девять, правда девять.",
+                    },
+                    eng = {
+                        "Nine, $place, honestly! I can't believe it myself, but nine. Nine!",
+                        "Nine tails, $place. I still don't believe it, but nine, really nine.",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "$place тихо. Девять хвостов. Нормально.",
+                      "Ну всё, $place спокойно. Девять. Рассказывать там нечего.",
+                  },
+                  eng = {
+                      "It's quiet $place. Nine tails. All right.",
+                      "Well, it's calm $place. Nine. There's nothing much to tell.",
+                  } },
+            },
+        },
+        {
+            who = "partner", to = "doer", after = {"1m", "6m"},
+            rus = {
+                "Пять. Я их сам нёс. Ты, наверное, от усталости обсчитался.",
+                "Пять хвостов. Я сам тащил. Ты устал, вот и насчитал больше.",
+                "Да пять их было. Я в руках нёс. Ты отдохни, пересчитай потом.",
+            },
+            eng = {
+                "Five. I carried them myself. You must have miscounted, you're tired.",
+                "Five tails. I carried them myself. You're tired, that's why you counted more.",
+                "It was five. I carried them in my hands. Have a rest, count them again later.",
+            },
+        },
+        {
+            who = "doer", to = "partner", after = {"1m", "4m"},
+            rus = {
+                "Подумай ещё раз, не спеша. Оплата по хвосту, пополам. Я уверен, там ещё были.",
+                "Ты давай медленно вспоминай. Хвосты поштучно, деньги пополам. И там точно были ещё.",
+                "Вспомни хорошенько. Идёт по хвостам, половина тебе. Там же ещё лежали, я видел.",
+            },
+            eng = {
+                "Think again, slowly. It's by the tail, money split half and half. I'm sure there were more.",
+                "Don't rush. It's paid by the tail, we split down the middle. I remember there were more, think.",
+                "Think back. It's per tail, half of it is yours. There were more lying there, I saw.",
+            },
+        },
+        {
+            {
+                who = "partner", to = "doer", after = {"3m", "15m"}, when = { partner = { greed = 5 } },
+                does = { {"pay", "payer", "doer", 450}, {"pay", "doer", "partner", 220}, {"tie", "payer", "partner", -6} },
+                rus = {
+                    "А, точно! Ещё четыре, они за углом лежали. Я просто забыл. Забыл посчитать, ага. Они там были.",
+                    "Да, вспомнил! Четыре ещё за углом валялись. Я их не считал, думал, так. Забыл просто.",
+                    "Ага, четыре. За углом лежали, я их не тащил. Забыл про них, бывает же.",
+                },
+                eng = {
+                    "Oh, right! Four more, they were lying round the corner. I just forgot. Forgot to count, yeah. They were there.",
+                    "Yes, I remember! Four more were lying round the corner. I didn't count them, thought they were just there. Simply forgot.",
+                    "Uh, four. They were behind the corner, I didn't carry those. Forgot about them, it happens.",
+                },
+                lines = {
+                    { to = "doer", after = {"3m", "20m"},
+                      rus = {
+                          "Ну девять так девять. Держи. Проверять я туда не полезу. В следующий раз сам за угол загляну.",
+                          "Ладно, девять, раз вы оба говорите. Вот деньги. В следующий раз сам проверю тот угол.",
+                          "Девять, значит. Получай. Не ехать же мне туда считать. В следующий раз я лично загляну за угол.",
+                      },
+                      eng = {
+                          "Well, nine it is, then. Here. I'm not crawling in there to check. Next time I'll look round that corner myself.",
+                          "Fine, nine, if you both say so. Here's the money. Next time I'll check that corner personally.",
+                          "Nine, then. Take it. I'm hardly going out there to count. I'll be looking behind the corner myself next time.",
+                      } },
+                },
+            },
+            {
+                who = "partner", to = "doer", after = {"3m", "15m"},
+                does = { {"pay", "payer", "doer", 250}, {"tie", "payer", "partner", 8}, {"tie", "doer", "partner", -12} },
+                rus = {
+                    "Я подумал. Пять. Могу в ряд разложить. Не понимаю, чего тут ещё вспоминать.",
+                    "Подумал. Всё равно пять. Сейчас выложу в ряд, сам увидишь. Чего ты опять спрашиваешь?",
+                    "Нет, пять. Я их помню, могу по порядку разложить. А откуда больше-то?",
+                },
+                eng = {
+                    "I've thought about it. Five. I can lay them out in a row. I don't get what else there is to remember.",
+                    "Thought about it. Still five. I'll line them up, you'll see. Why do you keep asking?",
+                    "No, five. I remember them, I can lay them out in order. Where would the others come from?",
+                },
+                lines = {
+                    { to = "partner", after = {"3m", "15m"},
+                        rus = {
+                            "Значит, пять. За пять и плачу. А в следующий раз ты сразу мне пиши.",
+                            "Пять так пять. Получай за пять. В следующий раз сам мне пиши, как всё выйдет, не тяни.",
+                        },
+                        eng = {
+                            "Five, then. I'm paying for five. And next time you write to me straight away.",
+                            "Five it is. Here's for five. Next time write to me yourself how it went, don't drag it out.",
+                        } },
+                    { who = "doer", to = "partner", after = {"4m", "30m"},
+                      rus = {
+                          "В следующий раз сам всё тащи и сам считай, раз такой грамотный. И не пиши мне пока.",
+                          "Хорошо, в следующий раз сам носи и считай. Молодец. Только меня не зови.",
+                      },
+                      eng = {
+                          "Next time carry it all yourself and count it yourself, since you're so clever. And don't write to me for a while.",
+                          "Fine, next time you carry and you count. Well done. Just don't ask me along.",
+                      } },
+                },
+            },
+        },
+    },
+}

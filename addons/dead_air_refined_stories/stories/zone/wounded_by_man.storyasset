@@ -1,0 +1,324 @@
+-- A man who was shot says who it was, or says that he saw nobody, and the one who shot him cannot keep silent.
+return {
+    story = 1,
+    on = "wounded",
+    loud = 50,
+    rest = "2d",
+    when = { by = {"person"} },
+    cast = {
+        mate = { fellow = "victim", no = { with = "victim" } },
+        victim = { no = { faction = {"army", "killer"} } },
+        doer = { no = { player = true, faction = {"army", "killer"} } },
+    },
+    lines = {
+        {
+            to = "victim",
+            rus = {
+                "$victim.last, ты живой? Говорят, пулю поймал. Ответь хоть что-нибудь. С тобой кто-нибудь есть?",
+                "$victim.last, отвечай. Слышал, тебя зацепило. Ты там один или кто рядом?",
+                "$victim.last, ты где? Говорят, тебя ранили. Хоть слово напиши.",
+            },
+            eng = {
+                "$victim.last, you alive? They say you caught a bullet. Say something. Is anyone with you?",
+                "$victim.last, answer. Heard you got hit. Are you alone or is someone there?",
+                "$victim.last, where are you? They say you were shot. Write a word.",
+            },
+            voices = {
+                { as = { tie = { victim = 30 } },
+                  rus = {
+                      "$victim.last, ну отвечай уже! Если через минуту не напишешь, я сам приду и добью.",
+                      "$victim.last, ты что молчишь? Я сдохну от страха тут. Отвечай, а то приду и прибью.",
+                  },
+                  eng = {
+                      "$victim.last, answer already! If you don't write in a minute, I'll come and finish you off myself.",
+                      "$victim.last, why so quiet? I'm scared to death here. Answer me or I'll come over and kill you.",
+                  } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Говорят, в тебя стреляли, $victim.last. Живой? И из-за чего хоть сыр-бор?",
+                        "Слышно, подстрелили тебя, $victim.last. Цел хоть? И что не поделили?",
+                    },
+                    eng = {
+                        "They say somebody shot at you, $victim.last. You alive? And what was it all about?",
+                        "Heard you got shot, $victim.last. Are you in one piece? What did you fall out over?",
+                    } },
+                { as = { faction = {"dolg"} },
+                    rus = {
+                        "$victim.last, доложить состояние. Как ты? Напиши коротко.",
+                        "$victim.last, по уставу положено доложить, как себя чувствуешь. Только ты это, держись.",
+                    },
+                    eng = {
+                        "$victim.last, report your condition. How are you? Write briefly.",
+                        "$victim.last, regulations say you report how you feel. Just... hang in there, all right?",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Тут про тебя, $victim.last, такое рассказывают, хоть святых выноси. Покажись, а?",
+                        "$victim.last, мы тут слышали, что тебя совсем... Ты живой вообще? Отзовись.",
+                    },
+                    eng = {
+                        "You should hear what they're saying about you here, $victim.last. Show yourself, will you?",
+                        "$victim.last, we heard you were... Are you alive at all? Say something.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "$victim.last... ты это... читать можешь? Если читаешь, напиши хоть что-нибудь.",
+                        "Не знаю, как спросить. $victim.last, ты живой? Просто напиши, что читаешь.",
+                    },
+                    eng = {
+                        "$victim.last... you... can you read this? If you're reading, write something. Anything.",
+                        "I don't know how to ask. $victim.last, are you alive? Just write that you're reading.",
+                    } },
+            },
+        },
+        {
+            {   -- he names him
+                who = "victim", to = "doer", after = {"3m", "20m"}, when = { victim = { courage = 0 } }, tells = true,
+                stirs = { {"pursue", chance = 12, most = 1, reach = "6h", when = { reader = { tie = { writer = 35 } } }} },
+                rus = {
+                    "Живой я. И это был $doer.last. Я его видел, $place. Пусть знает.",
+                    "Я жив. $doer.last, это ты стрелял. Я тебя видел, $place. Пусть все знают.",
+                    "Живой, писать могу. $doer.last, видел я тебя, $place. Не отмажешься.",
+                },
+                eng = {
+                    "I'm alive. And it was $doer.last. I saw him, $place. Let him know.",
+                    "I'm alive. $doer.last, it was you shooting. I saw you, $place. Let everyone know.",
+                    "Alive, I can write. $doer.last, I saw you, $place. Don't try to squirm out.",
+                },
+                voices = {
+                    { as = { tie = { doer = {-100, -40} } },
+                        rus = {
+                            "$doer.last, у тебя был шанс, и того толком не смог. Живой я. Руки кривые?",
+                            "Не вышло, $doer.last? Лежу вот, пишу. Может, тебе в тир сходить?",
+                        },
+                        eng = {
+                            "$doer.last, you had your chance and couldn't even do that properly. I'm alive. Can't you shoot straight?",
+                            "Didn't work out, $doer.last? I'm lying here, writing. Maybe you should practise on a range?",
+                        } },
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "Э, $doer.last. Так у нас не делают. Оклемаюсь, зайду, поговорим.",
+                          "$doer.last, ты не прав, я тебе так скажу. Придётся объясниться.",
+                      },
+                      eng = {
+                          "Hey, $doer.last. That's not how we do things. I'll get better, I'll come over and we'll talk.",
+                          "$doer.last, you're in the wrong, I'm telling you. You'll have some explaining to do.",
+                      } },
+                    { as = { faction = {"dolg"} },
+                      rus = {
+                          "Жив. Стрелял $doer.last, $place, видел лично. ...И это, ты сам понимаешь, что ты сделал.",
+                          "$doer.last, я жив. Стрелял ты, $place, я тебя видел. Жду объяснительную, как положено. ...Только вряд ли тебе это поможет.",
+                      },
+                      eng = {
+                          "Alive. It was $doer.last who fired, $place, I saw him myself. ...And you understand what you've done, I hope.",
+                          "$doer.last, I'm alive. You fired, $place, I saw you. I expect a written explanation, as required. ...Though it won't do you much good.",
+                      } },
+                    { as = { faction = {"freedom"} },
+                        rus = {
+                            "$doer.last, ты чего? За что? Я серьёзно, это была шутка какая-то?",
+                            "$doer.last, это что сейчас было? Не смешно, если честно.",
+                        },
+                        eng = {
+                            "$doer.last, what was that? Why? I'm serious, was that some kind of joke?",
+                            "$doer.last, what just happened? Not funny, honestly.",
+                        } },
+                    { as = { rank = "novice" },
+                        rus = {
+                            "$doer.last, я что тебе сделал? Я же здоровался даже.",
+                            "$doer.last, почему? Я тебя не трогал, я просто мимо шёл.",
+                        },
+                        eng = {
+                            "$doer.last, what did I do to you? I even said hello to you.",
+                            "$doer.last, why? I never touched you, I was just walking past.",
+                        } },
+                },
+            },
+            {   -- he does not
+                who = "victim", after = {"3m", "20m"}, tells = true,
+                rus = {
+                    "Живой. Кто-то стрелял, $place. Лица не видел, куртки не разглядел. Не видел я его.",
+                    "Меня зацепили, $place. Я стрелка не разглядел, далеко было. Ни лица, ни одежды. Никого.",
+                    "$place кто-то стрелял. Я лежал, не понял. Лица не видел, одежды не видел. Всё, больше нечего сказать.",
+                },
+                eng = {
+                    "Alive. Someone shot at me, $place. Didn't see a face, didn't see a jacket. I didn't see him.",
+                    "I got hit, $place. Couldn't make out the shooter, it was too far. No face, no clothes. Nobody.",
+                    "Somebody was shooting, $place. I was down, I didn't get what was going on. Saw no face, saw no clothes. That's it, nothing more to tell.",
+                },
+                voices = {
+                    { as = { faction = {"bandit"} },
+                        rus = {
+                            "Такие вещи в сеть не пишут. Кто понял, тот понял. Всё.",
+                            "Я не видел, ты не видел. Кому надо, тот понял. Не будем об этом.",
+                        },
+                        eng = {
+                            "You don't put things like that on the net. Whoever had to get it, got it. That's all.",
+                            "I saw nothing, you saw nothing. Whoever needed to, got it. Let's leave it.",
+                        } },
+                    { as = { faction = {"dolg"} },
+                      rus = {
+                          "Кто это был, известно. Имя здесь не назову. Пусть сам выйдет и доложит.",
+                          "Мы знаем, кто. Называть не буду. Если у него есть что сказать, пусть скажет лично.",
+                      },
+                      eng = {
+                          "It's known who it was. I won't name him here. Let him come forward and report.",
+                          "We know who. Won't name him. If he has something to say, let him say it in person.",
+                      } },
+                    { as = { rank = "novice" },
+                      rus = {
+                          "Я ничего не видел. Пожалуйста, пусть тот больше не приходит. Я никому не скажу.",
+                          "Не видел я никого. Только пусть он больше не стреляет. Я молчать буду.",
+                      },
+                      eng = {
+                          "I didn't see anything. Please, he shouldn't come back any more. I won't tell anyone.",
+                          "I didn't see anybody. Just tell him not to shoot again. I'll keep quiet.",
+                      } },
+                },
+            },
+        },
+        {
+            {   -- a conscience, of a kind
+                who = "doer", to = "victim", after = {"15m", "2h"}, when = { doer = { loyalty = 10 } },
+                does = { {"pay", "doer", "victim", 250}, {"tie", "victim", "doer", 8} },
+                rus = {
+                    "Это был я. Принял тебя за другого, со спины куртка такая же. Денег на бинты перевёл. Извиняться не буду.",
+                    "Я стрелял. Обознался, куртка похожая, да ещё кусты. Вот на повязки. Прощения просить не буду.",
+                    "Моя работа. Думал, это другой, куртка как у него. Держи на лекарства. И без соплей.",
+                },
+                eng = {
+                    "It was me. Took you for someone else, same jacket from behind. Sent money for bandages. Won't apologise.",
+                    "I fired. Took you for somebody else, same sort of jacket, and bushes in the way. Here's for dressings. I'm not going to beg your pardon.",
+                    "My shot. Thought it was someone else, same jacket. Take this for medicine. And no fuss.",
+                },
+                voices = {
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "Ошибка вышла. Другого ждали, ты под руку попал. Держи на лечение.",
+                          "Не тебя ждали, бывает. Деньги на бинты, и разошлись.",
+                      },
+                      eng = {
+                          "There's been a mistake. We were waiting for somebody else, you got in the way. Here's something for the treatment.",
+                          "It wasn't you we were waiting for, it happens. Money for bandages, and we leave it there.",
+                      } },
+                    { as = { faction = {"dolg"} },
+                        rus = {
+                            "Моя вина. Обознался, стрелял, не окликнув. Это из своих. На лекарства.",
+                            "Виноват. Обознался, не окликнул. Возьми из личных.",
+                        },
+                        eng = {
+                            "My fault. Took you for someone else, fired without calling out. This is my own money. For medicine.",
+                            "I'm to blame. Took you for another man, didn't call out. Take this, it's my own money.",
+                        } },
+                    { as = { rank = "novice" },
+                      rus = {
+                          "Я испугался, думал, это другой. Палец сам нажал. Не сплю теперь. Вот всё, что есть.",
+                          "Не хотел! Правда. Куртка... я подумал... Вот деньги, больше нет.",
+                      },
+                      eng = {
+                          "I got scared, I thought it was somebody else. My finger pulled it by itself. I can't sleep now. Here's all I've got.",
+                          "Didn't mean it! Honestly. The jacket... I thought... Here's money, that's all I've got.",
+                      } },
+                },
+                lines = {
+                    {
+                        { who = "victim", to = "doer", after = {"5m", "30m"}, when = { victim = { greed = 5 } },
+                          rus = {
+                              "Смотри: штаны порваны, бинты, неделю бегать не смогу. Этого мало. Ты цены на бинты видел?",
+                              "Штаны, бинты, неделя без ходки. Мало. Штаны, между прочим, почти новые были.",
+                              "Тут на одни штаны больше уйдёт. Добавь. Я теперь неделю на чужих харчах сидеть буду.",
+                          },
+                          eng = {
+                              "Look: torn trousers, bandages, a week with no running. That's not enough. Have you seen what bandages cost?",
+                              "Trousers, bandages, a week without a run. Not enough. The trousers were nearly new, by the way.",
+                              "The trousers alone will cost more. Add some. I'll be living off other people's food for a week now.",
+                          } },
+                        { who = "victim", to = "doer", after = {"5m", "30m"},
+                          rus = {
+                              "Деньги беру. А за кого меня принял-то? Ладно, недели две не попадайся.",
+                              "Ладно, возьму. Кого ты там ждал-то? Неважно. Только не показывайся мне с неделю.",
+                              "Беру. На кого я хоть похож-то? И давай недели две не пересекаться.",
+                          },
+                          eng = {
+                              "I'll take the money. Who did you take me for, anyway? Fine, stay out of my way for a couple of weeks.",
+                              "Fine, I'll take it. Who were you waiting for there? Never mind. Just don't show me your face for a week.",
+                              "I'll take it. Who do I look like, then? And let's not run into each other for a couple of weeks.",
+                          } },
+                    },
+                },
+            },
+            {   -- an enemy, and not ashamed of it
+                who = "doer", to = "victim", after = {"5m", "40m"}, when = { doer = { tie = { victim = {-100, -15} } } },
+                does = { {"bond", "victim", "doer", "foe"} },
+                rus = {
+                    "Да, я стрелял. Прицел сбит, надо поправить. А ты сам знаешь, за что.",
+                    "Не буду отпираться. Прицел кривой, поправлю. Ты и сам понимаешь, за что.",
+                    "Моя пуля. Прицел у меня ушёл. Бывает. Ты не удивляйся только.",
+                },
+                eng = {
+                    "Yes, it was me shooting. My sights are off, I'll have to see to them. And you know why I did it.",
+                    "I won't deny it. My sights are crooked, I'll fix them. You know very well why.",
+                    "My bullet. My sights had drifted. It happens. Just don't act surprised.",
+                },
+                lines = {
+                    { who = "victim", to = "doer", after = {"3m", "15m"},
+                      rus = {
+                          "Через неделю встану, прицел к тому времени поправь.",
+                          "Неделя, и я на ногах. К этому времени разберись со своим прицелом.",
+                      },
+                      eng = {
+                          "I'll be on my feet in a week, have your sights fixed by then.",
+                          "A week and I'm walking. Sort out your sights by then.",
+                      } },
+                },
+            },
+            {   -- denies it before he is asked
+                who = "doer", to = "victim", after = {"4m", "25m"},
+                does = { {"tie", "victim", "doer", -8} },
+                rus = {
+                    "Меня там не было, я спал. Есть свидетели. И вообще, с ногой лежать надо, кость-то целая.",
+                    "Не я это. Я вообще в другом месте был, мужики подтвердят. А с ногой лежи, не дёргайся, кость целая.",
+                    "Я спал. Не был я там. Спроси кого хочешь. И это, с ногой тебе лежать надо, кость ведь целая.",
+                },
+                eng = {
+                    "I wasn't there, I was asleep. I've got witnesses. And anyway, you should keep off that leg, the bone's not broken.",
+                    "It wasn't me. I was somewhere else altogether, the lads will tell you. And lie still with that leg, don't thrash about, the bone's whole.",
+                    "I was asleep. I wasn't there. Ask anyone. And, well, you need to stay in bed with that leg, the bone's in one piece after all.",
+                },
+                voices = {
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "Матерью клянусь, я в карты резался. А нога заживёт, у меня так два раза было.",
+                          "Я не при делах, в карты играл. Нога-то? Заживёт. У меня было.",
+                      },
+                      eng = {
+                          "I swear on my mother, I was at cards. And a leg heals, it's happened to me twice.",
+                          "Nothing to do with me, I was playing cards. The leg? It'll heal. Mine did.",
+                      } },
+                    { as = { rank = "novice" },
+                        rus = {
+                            "Это не я! У меня и патронов таких нет. А нога сильно болит?",
+                            "Не я стрелял, честно. У меня таких патронов отродясь не было. Нога-то как?",
+                        },
+                        eng = {
+                            "It wasn't me! I haven't even got rounds like that. Does the leg hurt much?",
+                            "I didn't shoot, honest. Never had rounds like that in my life. How's the leg?",
+                        } },
+                },
+                lines = {
+                    { who = "victim", to = "doer", after = {"2m", "10m"},
+                      does = { {"bond", "victim", "doer", "foe"} },
+                      rus = {
+                          "Я никому не писал, что в ногу. Всё, больше не о чем.",
+                          "Про ногу я никому не говорил, вот и всё.",
+                          "Я не писал, куда попали. Хватит.",
+                      },
+                      eng = {
+                          "I never told anybody it was the leg. That's it, nothing more to say.",
+                          "I never said a word to anyone about the leg, and that's that.",
+                          "I didn't write where I was hit. Enough.",
+                      } },
+                },
+            },
+        },
+    },
+}

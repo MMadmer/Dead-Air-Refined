@@ -1,0 +1,220 @@
+-- A whole run has brought in one trifle, and somebody knows that trifle: he had left it lying there himself.
+return {
+    story = 1,
+    on = "found",
+    loud = 30,
+    rest = "2d",
+    when = { amount = {1, 1} },
+    cast = {
+        rival = { counts = { artefacts = 2 }, no = { with = "doer", faction = {"army", "killer"} } },
+        doer = { no = { player = true, faction = {"army", "killer"} } },
+    },
+    lines = {
+        {
+            to = "doer",
+            rus = {
+                "$doer.last, вернулся? Ну как там, сходил не зря?",
+                "О, $doer.last объявился. Ну что, прогулка того стоила?",
+                "$doer.last, давно тебя не видно. Как вылазка, окупилась хоть?",
+            },
+            eng = {
+                "$doer.last, you're back? Well, how was it, worth the trip?",
+                "Oh, $doer.last is back. So, was the walk worth it?",
+                "$doer.last, haven't seen you in a while. How was the run, did it pay off?",
+            },
+            voices = {
+                { as = { tie = { doer = 25 } },
+                    rus = {
+                        "Ну что, $doer.last, теперь богач? Чайник ставлю или тебе на патроны занять?",
+                        "О, $doer.last, с полным мешком или как? Я чайник поставлю, а хочешь, пару косарей у меня до среды перехватишь.",
+                    },
+                    eng = {
+                        "So, $doer.last, a rich man now? Shall I put the kettle on or lend you money for ammo?",
+                        "Oh, $doer.last, is the sack full or what? I'll put the kettle on, or you can borrow a couple thousand till Wednesday.",
+                    } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Говорят, $doer.last на прогулку выходил? Надеюсь, руки уже не пустые.",
+                        "$doer.last, люди говорят, ты гулял. С полными карманами, а?",
+                    },
+                    eng = {
+                        "They say $doer.last has been out for a walk? Hope your hands are full now.",
+                        "$doer.last, folks say you went for a stroll. With full pockets, eh?",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "$doer.last, ну как улов? Расскажи что-нибудь хорошее, а то день скучный.",
+                        "О, $doer.last! Поделись, что поднял? Хоть посмотреть дай, чего там весёлого.",
+                    },
+                    eng = {
+                        "$doer.last, how was the catch? Tell us something nice, the day's dull.",
+                        "Hey, $doer.last! Share what you picked up. At least let us have a look.",
+                    } },
+                { as = { faction = {"dolg"} },
+                    rus = {
+                        "$doer.last, вопрос по делу: там ещё есть смысл искать? Или уже пусто совсем?",
+                        "$doer.last, один вопрос. Людей туда ещё посылать? Стоит оно времени?",
+                    },
+                    eng = {
+                        "$doer.last, a question on business: is it still worth looking there? Or is it empty now?",
+                        "$doer.last, one question. Do we still send men there? Is it worth the time?",
+                    } },
+                { as = { faction = {"ecolog"} },
+                    rus = {
+                        "$doer.last, если не секрет, что нашлось? Это для статистики, не для отчёта.",
+                        "$doer.last, позвольте спросить, что удалось поднять? Нам бы такие данные пригодились.",
+                    },
+                    eng = {
+                        "$doer.last, if it's no secret, what did you find? It's for statistics, not a report.",
+                        "$doer.last, may I ask what you managed to bring up? We could use such data.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "$doer.last, а сколько за раз выносишь? Хочу тоже попробовать, да боязно одному.",
+                        "$doer.last, а с ходки много несёшь? Я бы тоже сходил, только не знаю, с чего начать.",
+                    },
+                    eng = {
+                        "$doer.last, how much do you carry back at a time? I want to try too, but I'm scared alone.",
+                        "$doer.last, do you bring much from a run? I'd go too, just don't know where to start.",
+                    } },
+            },
+        },
+        {
+            who = "doer", to = "rival", after = {"3m", "20m"}, tells = true,
+            rus = {
+                "Считай: два антирада, подошвы стёр, день на ногах. И $thing, $place, под листом жести. Вот и вся добыча.",
+                "Два антирада ушли, подошвы кончились, день коту под хвост. Зато есть $thing, $place, под листом жести. Больше ничего.",
+                "Расход два антирада и подошвы, целый день. В итоге $thing, $place, под листом жести. И всё.",
+            },
+            eng = {
+                "Count it up: two shots of antirad, soles worn through, a day on my feet. And $thing, $place, under a sheet of tin. That's the whole haul.",
+                "Two shots of antirad gone, soles finished, a day wasted. But there's $thing, $place, under a sheet of tin. Nothing else.",
+                "It cost me two shots of antirad and the soles, and a whole day. What I've got is $thing, $place, under a sheet of tin. That's all.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "$thing, $place, под листом жести. И подошвы стёр. В общак такое нести стыдно, засмеют.",
+                      "Под листом жести, $place, $thing. В общак не понесёшь, мелко. А подошв уже нет.",
+                  },
+                  eng = {
+                      "$thing, $place, under a sheet of tin. And I wore my soles out. I'd be ashamed to bring that to the common pot, they'd laugh.",
+                      "Under a sheet of tin, $place, $thing. You can't bring that to the common pot, it's too small. And my soles are gone.",
+                  } },
+                { as = { faction = {"freedom"} },
+                  rus = {
+                      "$thing, $place, под листом жести. Два антирада и подошвы за это. Так я на пенсию не заработаю.",
+                      "И $thing под листом жести, $place. Просадил два антирада и подошвы. Зато будет что вспомнить.",
+                  },
+                  eng = {
+                      "$thing, $place, under a sheet of tin. Two shots of antirad and my soles for that. I won't earn a pension this way.",
+                      "And $thing under a sheet of tin, $place. Burned two shots of antirad and my soles. At least it's a story.",
+                  } },
+                { as = { faction = {"ecolog"} },
+                  rus = {
+                      "Единственный образец: $thing, $place, под листом жести. Грант мои подошвы точно не покроет.",
+                      "В итоге $thing, $place, под листом жести. На подошвы гранта не выписали.",
+                  },
+                  eng = {
+                      "A single specimen: $thing, $place, under a sheet of tin. The grant certainly won't cover my soles.",
+                      "In the end, $thing, $place, under a sheet of tin. They didn't give me a grant for soles.",
+                  } },
+                { as = { rank = "novice" },
+                  rus = {
+                      "Вот, $thing, $place, под листом жести! Рад, конечно. Только потом посчитал: два антирада и подошвы.",
+                      "Смотри, $thing, $place, под листом жести. Я сначала обрадовался, а потом считаю: два антирада, подошвы.",
+                  },
+                  eng = {
+                      "Look, $thing, $place, under a sheet of tin! I'm glad, of course. Only then I counted: two shots of antirad and the soles.",
+                      "See, $thing, $place, under a sheet of tin. I was happy at first, then I started counting: two shots of antirad, the soles.",
+                  } },
+                { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "Нынче $thing, $place, под листом жести. И подошвы стёр. Бывало, там же ведро за утро набирали.",
+                      "$thing, $place, под листом жести. Раньше там к утру ведро было, а теперь только подошвы сотрёшь.",
+                  },
+                  eng = {
+                      "These days it's $thing, $place, under a sheet of tin. And my soles are gone. Time was, you'd fill a bucket there in a morning.",
+                      "$thing, $place, under a sheet of tin. There used to be a bucketful by morning, now you only wear out your soles.",
+                  } },
+            },
+        },
+        {
+            to = "doer", after = {"2m", "10m"},
+            rus = {
+                "Под листом жести, говоришь? Я там неделю назад носком перевернул и пошёл дальше. Не стоит нагибаться.",
+                "А, $place, под листом? Видел я его неделю назад. Ботинком шевельнул и оставил. Спина дороже.",
+                "Так это под листом жести лежало? Я мимо него неделю назад прошёл, носком поддел, смотреть не стал. Невелика находка.",
+            },
+            eng = {
+                "Under a sheet of tin, you say? I turned it over with my boot a week ago and walked on. Not worth bending for.",
+                "Ah, $place, under the tin? I saw it a week ago. Poked it with my boot and left it. My back's worth more.",
+                "So that's what lay under the sheet of tin? I passed it a week ago, nudged it with my toe, didn't bother looking. Not much of a find.",
+            },
+        },
+        {
+            {
+                who = "doer", to = "rival", after = {"4m", "20m"}, when = { doer = { greed = 15 } },
+                does = { {"tie", "doer", "rival", -8} },
+                rus = {
+                    "Не верю, что ты его бросил. У меня уже есть человек, который даст за него деньги. Кто, не спрашивай.",
+                    "Рассказывай. Покупатель уже нашёлся, обещал хорошую цену. Больше тебе знать не надо.",
+                    "Ты бы его тогда поднял. А у меня уже есть кому продать. Кто да как, не скажу.",
+                },
+                eng = {
+                    "I don't believe you just left it. I've already got a man who'll pay money for it. Don't ask who.",
+                    "Pull the other one. There's a buyer already, promised a good price. You don't need to know more.",
+                    "You'd have picked it up then. I've already got somebody to sell it to. Who and how, I'm not saying.",
+                },
+                lines = {
+                    { to = "doer", after = {"2m", "12m"},
+                      rus = {
+                          "Тогда и покупателя ко мне присылай. Покажу, где ещё такие лежат.",
+                          "Забирай своего покупателя и веди ко мне, я место покажу, где их ещё полно.",
+                      },
+                      eng = {
+                          "Then send that buyer my way too. I'll show him where more of the kind lie.",
+                          "Take your buyer and bring him to me, I'll show him a place where there's plenty more.",
+                      } },
+                },
+            },
+            {
+                who = "doer", to = "rival", after = {"4m", "20m"},
+                does = { {"tie", "doer", "rival", 6} },
+                rus = {
+                    "Тьфу ты. Мог бы табличку привязать: не брать, я проверял. Что ещё у тебя там лежит?",
+                    "Да чтоб тебя! Табличку не догадался повесить? Что ещё бросил?",
+                    "Мать твою. Хоть записку оставил бы. Ещё что-нибудь там лежит из твоего?",
+                },
+                eng = {
+                    "Damn. You could have tied a note on it: don't take, I checked. What else have you got lying there?",
+                    "Bloody hell! Didn't think to hang a sign? What else did you leave?",
+                    "Son of a bitch. You could have left a note at least. Anything else of yours lying there?",
+                },
+                lines = {
+                    {
+                        { to = "doer", after = {"3m", "15m"}, when = { rival = { purse = 800 } },
+                          does = { {"pay", "rival", "doer", 150} },
+                          rus = {
+                              "Давай сюда, сто пятьдесят дам. Не из жалости, у меня стол шатается, подложу.",
+                              "Продай. Ровно на подошвы дам, сто пятьдесят. И не думай, что жалею, у меня стол без этого шатается.",
+                          },
+                          eng = {
+                              "Give it here, I'll pay a hundred and fifty. Not out of pity, my table wobbles, it'll go under the leg.",
+                              "Sell it to me. A hundred and fifty, just enough for soles. And don't think I'm sorry for you, my table wobbles without it.",
+                          } },
+                        { to = "doer", after = {"3m", "15m"},
+                          rus = {
+                              "Сам я там всё прошёл, больше ничего нет. Зато клей есть для подошв, полтюбика.",
+                              "Я там каждый камень обошёл, пусто. Могу клеем поделиться, полтюбика осталось.",
+                          },
+                          eng = {
+                              "I've been through everything there myself, nothing more. But I've got glue for the soles, half a tube.",
+                              "Went over every stone there, empty. Can share some glue, half a tube left.",
+                          } },
+                    },
+                },
+            },
+        },
+    },
+}

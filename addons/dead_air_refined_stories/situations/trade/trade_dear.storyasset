@@ -1,4 +1,4 @@
--- Somebody bought from a trader who has almost none of it left: `amount` is his stock in percent of the usual one.
+-- Somebody bought from a trader who has almost none of it left: `amount` is his stock in percent of the usual one. Then a man offers the same out of his own bag.
 return {
     story = 1,
     edit = "trade_dear",
@@ -6,12 +6,14 @@ return {
     when = { amount = {0, 60} },
     loud = 25,
     rest = "1d",
-
-    cast = { buyer = {}, other = {} },
-
+    cast = {
+        buyer = {},
+        other = {},
+        dealer = { later = true, greed = 10, no = { with = "buyer" } },
+    },
     lines = {
         {
-            {
+            {   -- next to nothing is left
                 when = { amount = {0, 40} },
                 rus = { "$other - жмот и козёл. $thing вдвое дороже, чем раньше. Ну не свинство ли?",
                         "Когда $other получит новую партию товара, в курсе кто? $thing вроде не такая уж и редкость, а хрен теперь где достанешь.",
@@ -21,22 +23,424 @@ return {
                         "Anybody know when $other gets new stock? $thing is no rarity, and now you cannot get it anywhere.",
                         "$thing at such a beastly price, it is unbelievable!",
                         "The traders are short of $thing again, buy it up at the first chance." },
+                voices = {
+                    -- he likes the trader and is all the more hurt
+                    { as = { tie = { other = 18 } },
+                      rus = {
+                          "Сколько к нему хожу, а такого не ждал. $thing вдвое дороже, и глаза отводит. Может, случилось у него чего?",
+                          "$other мужик нормальный, я его давно знаю. Но $thing за такие деньги... Ему, наверное, самому так привезли.",
+                      },
+                      eng = {
+                          "All the years I've been going to him, never expected this. $thing at double, and he won't look at me. Something happen to him?",
+                          "$other is all right, I've known him for ages. But $thing for that kind of money... He probably paid that himself.",
+                      } },
+                    { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                      rus = {
+                          "Пацаны, я не понял, кто тут кого грабит? $thing вдвое дороже, и я ещё сам деньги на стол положил.",
+                          "$other людей без ствола раздевает. $thing, последняя штука, цена двойная. Учиться у него надо.",
+                      },
+                      eng = {
+                          "Boys, I don't get it, who's robbing who here? $thing at double, and I put the money on the counter myself.",
+                          "$other strips people without even a gun. $thing, the last one, twice the price. We should take lessons.",
+                      } },
+                    { as = { faction = {"bandit"} },
+                        rus = {
+                            "Заплатил, сколько сказали. $thing, вдвое против прежнего. Слова поперёк не сказал, просто чтоб люди знали.",
+                            "$other назвал цену, я отдал. Спорить не стал, не мальчик. А $thing в том месяце вдвое дешевле, это я для памяти говорю.",
+                        },
+                        eng = {
+                            "Paid what I was told. $thing, double what it was. Never said a word against it, just so people know.",
+                            "$other named the price and I paid. Didn't argue, I'm not a boy. But it was $thing at half that last month, for the record.",
+                        } },
+                    { as = { faction = {"army"} },
+                      rus = {
+                          "Половину получки за одну штуку отдал. $thing, больше ничего. А на складе говорят, нету и не будет. Куда всё девается?",
+                          "$other цену назвал, я переспросил. $thing, пол-оклада за штуку. На складе говорят, такого не бывает.",
+                      },
+                      eng = {
+                          "Half my pay for one. $thing, that's all I got. And the stores say there isn't any and won't be. Where does it all go?",
+                          "$other named the price and I asked again. $thing, half a month's pay each. Our own stores say there's no such item.",
+                      } },
+                    { as = { faction = {"dolg"} },
+                        rus = {
+                            "$thing вдвое дороже, чем месяц назад. На людях, которые пост держат, наживаются. Рапорт сегодня же напишу.",
+                            "$other дерёт с нас двойную цену, и ничего, не краснеет. $thing, одна штука на всех. Доложу командиру.",
+                        },
+                        eng = {
+                            "$thing at twice what it was a month ago. Making money off men who hold a post. I'm writing a report today.",
+                            "$other charges us double and doesn't even blush. $thing, one for the lot of us. I'm reporting this to the commander.",
+                        } },
+                    { as = { faction = {"freedom"} },
+                      rus = {
+                          "$thing по цене гитары, чуваки. Я ему анекдот рассказал, не помогло. Спел, он попросил перестать. Пришлось платить.",
+                          "$other сегодня каменный. Я и пошутил, и спел, даже второй куплет. $thing всё равно вдвое дороже. Ну, заплатил.",
+                      },
+                      eng = {
+                          "$thing for the price of a guitar, dudes. Told him a joke, no good. Sang him a song, he asked me to stop. Had to pay.",
+                          "$other is made of stone today. I joked, I sang, I did the second verse. It's still $thing at double. So I paid, man.",
+                      } },
+                    { as = { faction = {"killer"} },
+                        rus = {
+                            "$thing, цена двойная. Заплатил, внесу в расходы по следующему заказу. Заказчику придётся понять.",
+                            "$other поднял цены вдвое. $thing, последняя штука. Разницу включу в счёт.",
+                        },
+                        eng = {
+                            "$thing, double the price. I paid, it goes into the expenses of the next order. The client will have to understand.",
+                            "$other has doubled his prices. $thing, the last one. The difference goes on the bill.",
+                        } },
+                    { as = { faction = {"ecolog"} },
+                        rus = {
+                            "Коллеги, $thing вдвое дороже, чем мы закладывали в смету. По какой статье мне это теперь проводить?",
+                            "$other запросил вдвое против прошлого месяца. $thing, одна штука. Бюджет такого не предусматривал, я тоже.",
+                        },
+                        eng = {
+                            "Colleagues, $thing at twice what we allowed for in the budget. Which item am I supposed to book this under?",
+                            "$other asked double last month's price. $thing, one piece. The budget did not provide for this, and neither did I.",
+                        } },
+                    { as = { faction = {"csky"} },
+                        rus = {
+                            "$thing, одна штука на всех наших. На вторую не хватило, я карманы два раза вывернул. Когда теперь подвезут?",
+                            "$other продал одну штуку, и то вдвое дороже. $thing, будем на всех делить. Больше денег не было.",
+                        },
+                        eng = {
+                            "$thing, one for all of us. Not enough for a second, I turned my pockets out twice. When's the next delivery?",
+                            "$other sold me one, and at double. $thing, we'll have to share it round. There was no more money.",
+                        } },
+                    { as = { rank = "novice" },
+                        rus = {
+                            "А $thing правда столько стоит? Я уже заплатил. Меня не обманули?",
+                            "Кто давно здесь, подскажите. $thing за такие деньги, это нормально? $other сказал, что ещё дёшево отдаёт.",
+                        },
+                        eng = {
+                            "Does $thing really cost that much? I've already paid. Was I had?",
+                            "If you've been here a while, tell me. $thing for that money, is that normal? $other says he's letting me have it cheap.",
+                        } },
+                    { as = { rank = {"veteran", "master"} },
+                        rus = {
+                            "Раньше такое бросали где стоишь, лень таскать было. А теперь $thing за двойную цену. И взял ведь, куда деваться.",
+                            "$other в тряпочку завернул, как золото. А это $thing, я такое мимо проходил и не нагибался. Где те места теперь?",
+                        },
+                        eng = {
+                            "We used to leave these lying where we stood, too lazy to carry them. Now it's $thing at double. And I took it, what else could I do.",
+                            "$other wrapped it in a cloth like gold. It's $thing, I used to walk past those and not bend down. Where are those places now?",
+                        } },
+                },
                 does = { {"tie", "buyer", "other", -5} },
             },
-            {
+            {   -- it is only getting short
                 rus = { "$other совсем уже зажрался - с такими ценами удавиться проще, чем что-либо купить.",
                         "$thing у кого из торговцев сейчас есть, кто знает? $other сильно цены перегибает, уже спрашивал." },
                 eng = { "$other has got really greedy - at such prices it is easier to hang yourself than to buy anything.",
                         "Which of the traders has $thing now, anybody know? $other asks far too much, I have been there." },
+                voices = {
+                    { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                      rus = {
+                          "Час с ним торговался, пацаны. А $other меня просто выставил, ещё и кепку следом кинул. Где тут нормальные цены?",
+                          "$other упёрся, и ни рубля. $thing, делов-то, а он охрану позвал. Кто ещё торгует?",
+                      },
+                      eng = {
+                          "Haggled with him for an hour, boys. And $other just threw me out, and my cap after me. Where are the normal prices around here?",
+                          "$other dug his heels in, not a ruble off. It's only $thing, and he called his guard. Who else is selling?",
+                      } },
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "$other что-то зарываться стал. Цены не людские. Надо бы кому-нибудь с ним посидеть, поговорить спокойно.",
+                          "Зашёл, спросил, почём $thing. Положил обратно. $other человек неглупый, ему бы объяснил кто тихонько.",
+                      },
+                      eng = {
+                          "$other is getting above himself. Those aren't prices for people. Someone ought to sit down with him and have a quiet talk.",
+                          "Went in, asked what $thing costs. Put it back. $other isn't a stupid man, someone should explain it to him softly.",
+                      } },
+                    { as = { faction = {"army"} },
+                        rus = {
+                            "$other такое ломит, что получки не хватит. А соляркой он берёт, кто знает? Солярка у меня есть.",
+                            "Нужно вот что: $thing. За деньги не укупишь, $other цену загнул. Канистра солярки никому не интересна?",
+                        },
+                        eng = {
+                            "$other asks so much my pay won't cover it. Does he take diesel, anyone know? Diesel I've got.",
+                            "Here's what I need: $thing. Can't afford it with money, $other has jacked it up. Anyone interested in a can of diesel?",
+                        } },
+                    { as = { faction = {"dolg"} },
+                      rus = {
+                          "$other цены задрал, отряд столько не потянет. Кто ещё продаёт, и чтобы сразу на восемь человек?",
+                          "Ищем другого поставщика, на весь отряд. $other перегибает. Первым делом $thing, дальше по списку.",
+                      },
+                      eng = {
+                          "$other has put his prices up, the squad can't carry that. Who else is selling, enough for eight men at once?",
+                          "Looking for another supplier, for the whole squad. $other goes too far. First of all $thing, then down the list.",
+                      } },
+                    { as = { faction = {"freedom"} },
+                      rus = {
+                          "Раньше $other под покупку анекдот бесплатно травил. А тут молча цену пишет. Я даже обиделся.",
+                          "$other загнал цены, чувак, это уже не смешно. $thing как за целый ящик. Раньше хоть шутил, когда обдирал.",
+                      },
+                      eng = {
+                          "$other used to throw in a joke for free. Now he just writes the price down and says nothing. My feelings are hurt, man.",
+                          "$other jacked up the prices, dude, it's not funny any more. $thing for what a crate used to cost. At least he used to joke.",
+                      } },
+                    { as = { faction = {"killer"} },
+                        rus = {
+                            "$other просит слишком много. Где ещё можно взять? Нужно сегодня, плачу сразу.",
+                            "$thing, одна штука. $other отпадает, дорого. Кто ещё продаёт?",
+                        },
+                        eng = {
+                            "$other asks too much. Where else can I get it? I need it today, I pay on the spot.",
+                            "$thing, one piece. $other is out, too expensive. Who else is selling?",
+                        } },
+                    { as = { faction = {"ecolog"} },
+                      rus = {
+                          "Я сопоставил три прейскуранта. $other выше среднего почти наполовину. Показал ему таблицу, он не стал смотреть.",
+                          "$other, при всём уважении, назначает цену неразумно. $thing в двух других местах дешевле. Правда, туда день пути.",
+                      },
+                      eng = {
+                          "I have compared three price lists. $other is almost half above the average. I showed him the table, he would not look.",
+                          "$other, with all due respect, is not being reasonable. $thing is cheaper in two other places. Admittedly, a day's walk away.",
+                      } },
+                    { as = { rank = "novice" },
+                      rus = {
+                          "Спросил цену и сделал вид, что просто смотрю. Минут десять стоял, уйти неудобно. $other, кажется, всё понял.",
+                          "$other сказал сколько, а я говорю, ладно, потом зайду. $thing правда столько стоит? Или это мне только?",
+                      },
+                      eng = {
+                          "Asked the price and pretended I was only looking. Stood there ten minutes, it felt awkward to leave. I think $other knew.",
+                          "$other told me how much and I said, okay, I'll come back later. Does $thing really cost that? Or is it just me?",
+                      } },
+                    { as = { rank = {"veteran", "master"} },
+                      rus = {
+                          "$other цену сказал, я развернулся и пошёл. Без этого пока обойдусь. Торопиться мне некуда.",
+                          "Постоял, спросил, почём $thing. Ушёл. $other вслед кричал, что скинет, а я уже старое достал.",
+                      },
+                      eng = {
+                          "$other told me the price and I turned round and left. I'll manage without for now. I'm in no hurry.",
+                          "Stood there, asked what $thing costs. Left. $other was shouting he'd knock some off, but I'd already dug out my old one.",
+                      } },
+                },
                 does = { {"tie", "buyer", "other", -3} },
             },
         },
         {
-            who = "other", to = "buyer", after = {"5m", "1h"},
-            when = { other = { dead = false, player = false }, chance = 50 },
-            rus = { "Сходи сам за Периметр и привези. Потом поговорим о ценах.", "Жмот, говоришь? Запомнил.", "Дорого - не бери. Завтра будет дороже." },
-            eng = { "Go past the Perimeter and haul it here yourself. Then we will talk prices.", "A miser, you say? Noted.", "Too dear, do not buy. Tomorrow it will be dearer." },
-            does = { {"tie", "other", "buyer", -6} },
+            who = "dealer", to = "buyer", after = {"5m", "30m"}, when = { chance = 45 },
+            rus = {
+                "У меня такое есть, лежит без дела. На треть дешевле отдам. Только давай не при всех, напиши отдельно.",
+                "Не горюй, найдётся у меня то же самое. Возьмёшь на треть дешевле? Торговаться при народе не хочу.",
+                "У меня точно такое же завалялось. Треть скину от его цены. Ты шум не поднимай, решим тихо.",
+            },
+            eng = {
+                "I've got one of those, just lying about. It's yours for a third less. Not in front of everybody, though, write to me separately.",
+                "Cheer up, I've got the same thing here. Want it a third cheaper? I'd rather not haggle in public.",
+                "Got exactly the same one knocking about. A third off his price. Don't make a fuss, we'll sort it out quietly.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Зачем торгаша кормить, когда люди есть? У меня такое же, на треть дешевле. Напиши, договоримся.",
+                        "Да не корми ты его. У меня то же самое, на треть дешевле. Тебе одну штуку или сразу две?",
+                    },
+                    eng = {
+                        "Why feed a shopkeeper when there's people around? I've got the same, a third cheaper. Write to me, we'll fix it.",
+                        "Don't you feed him, pal. I've got the same thing, a third cheaper. You want one or two?",
+                    } },
+                { as = { faction = {"army"} },
+                    rus = {
+                        "Излишек у меня образовался, такое же. На треть дешевле, чем у него. Без чека, сам понимаешь.",
+                        "У нас тут лишнее нашлось. Отдам на треть дешевле. Расписку не дам, и ты меня не видел, идёт?",
+                    },
+                    eng = {
+                        "I've ended up with a surplus, same thing. A third less than his. No receipt, you understand.",
+                        "We've got some extra here. It's yours for a third less. No receipt, and you never saw me, deal?",
+                    } },
+                { as = { faction = {"dolg", "ecolog"} },
+                    rus = {
+                        "Могу уступить из личного запаса. На треть дешевле. Прошу понимать правильно, торговлей я не занимаюсь.",
+                        "У меня есть резерв, пока он мне не нужен. Готов расстаться на треть дешевле. Обсуждать здесь, думаю, не стоит.",
+                    },
+                    eng = {
+                        "I could part with one from my own supply. A third cheaper. Please don't get me wrong, I do not deal in goods.",
+                        "I have a reserve I don't need at present. I am prepared to part with it for a third less. Better not discuss it here.",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Чувак, не плачь, у меня такое есть. На треть дешевле, чисто из любви к людям. Ну и на курево не хватает.",
+                        "Смотреть больно, как человека обдирают. Бери у меня, на треть меньше. Я бы и даром, но сам понимаешь.",
+                    },
+                    eng = {
+                        "Don't cry, dude, I've got one. A third cheaper, purely out of love for mankind. And I'm short on smokes.",
+                        "It hurts to watch a man get fleeced. Take mine, a third less. I'd give it away, but you know how it is, man.",
+                    } },
+            },
+        },
+        {
+            {   -- he recognises his own goods
+                who = "other", to = "dealer", after = {"4m", "20m"},
+                when = { dealer = { dead = false }, other = { dead = false, player = false } },
+                rus = {
+                    "А как там твой больной друг? Ты для него на той неделе всё забрал, что у меня было. Поправился, я смотрю.",
+                    "Погоди-ка. На прошлой неделе ты мне полку подчистую вынес, для больного друга. Это у него, что ли, лишнее осталось?",
+                    "Вот оно где всплыло. Ты у меня на той неделе всё взял, другу, говорил, совсем плохо. Друг-то хоть живой?",
+                    "Так это же моё. На прошлой неделе всё забрал, для больного друга, я ещё скидку сделал. Как его здоровье?",
+                },
+                eng = {
+                    "And how's your sick friend? Last week you took all I had, for him. I see he's better.",
+                    "Hang on. Last week you cleared my whole shelf, for a sick friend. So he's got some left over, has he?",
+                    "So that's where it's turned up. You took everything last week, your friend was in a bad way, you said. Is he alive at least?",
+                    "But that's mine. You took all of it last week, for a sick friend, I even gave you a discount. How's his health?",
+                },
+                voices = {
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "А друг твой больной как, кушает? Я ведь на той неделе всё ему отдал, что было. Люди волнуются.",
+                          "Рад тебя слышать. А друг как? На прошлой неделе ты для него всё забрал, больной, говорил, лежит. Встал, значит?",
+                      },
+                      eng = {
+                          "And your sick friend, is he eating? I gave him everything I had last week, didn't I. People are worried.",
+                          "Good to hear from you. And your friend? Last week you took it all for him, he was sick in bed, you said. Up and about, is he?",
+                      } },
+                    { as = { faction = {"army", "dolg"} },
+                      rus = {
+                          "Смотрю в журнал. Прошлая неделя, больному другу, всё, что имелось. Подпись твоя. Друг выписался?",
+                          "У меня записано. На той неделе ты забрал весь остаток, для больного друга, и расписался. Теперь торгуешь?",
+                      },
+                      eng = {
+                          "I'm looking at my book. Last week, issued, all there was, for a sick friend. Your signature. Has he been discharged?",
+                          "I have it written down. Last week you took all that was left, for a sick friend, and signed for it. And now you're selling?",
+                      } },
+                    { as = { faction = {"freedom"} },
+                        rus = {
+                            "Чувак, ты же на той неделе всё у меня выгреб для больного друга. Я ему ещё привет передавал. Дошёл привет?",
+                            "Погоди, это для того больного друга? Я тебе на той неделе всё отдал и яблоко ему положил. Яблоко тоже продаёшь?",
+                        },
+                        eng = {
+                            "Dude, you cleaned me out last week for a sick friend. I sent him my best wishes. Did he get them?",
+                            "Wait, the stuff for that sick friend? I gave you all I had last week and put in an apple for him. Is the apple for sale too?",
+                        } },
+                },
+                does = { {"tie", "other", "dealer", -12}, {"tie", "buyer", "dealer", -4} },
+                lines = {
+                    {
+                        {   -- he takes it all the same, a third is a third
+                            who = "buyer", to = "dealer", after = {"3m", "15m"}, when = { buyer = { greed = 5, purse = 150 } },
+                            rus = {
+                                "Оба вы хороши, тьфу. Но треть есть треть. Куда подойти?",
+                                "Мне за вас обоих неловко. Ладно, беру, всё-таки на треть дешевле. Где тебя искать?",
+                                "Друг больной, надо же. Разбирайтесь потом сами, а я возьму. Только на треть дешевле, как сказал. Куда идти?",
+                            },
+                            eng = {
+                                "You're a fine pair, the two of you. But a third is a third. Where do I go?",
+                                "I'm embarrassed for both of you. Fine, I'll take it, it's a third off after all. Where do I find you?",
+                                "A sick friend, well, well. Sort it out between yourselves, I'm taking it. A third off, like you said. Where to?",
+                            },
+                            voices = {
+                                { as = { faction = {"ecolog"} },
+                                    rus = {
+                                        "Мне одинаково неприятны вы оба. Но треть есть треть. Куда прикажете подойти?",
+                                        "Историю с больным другом я предпочёл бы не читать. Но цена меня устраивает. Скажите, где вас найти?",
+                                    },
+                                    eng = {
+                                        "I find you both equally unpleasant. Still, a third is a third. Where would you like me to come?",
+                                        "I would rather not have read about the sick friend. But the price suits me. Where may I find you, please?",
+                                    } },
+                            },
+                            does = { {"pay", "buyer", "dealer", 120}, {"visit", "buyer", "dealer"}, {"tie", "other", "buyer", -4} },
+                        },
+                        {   -- he would rather go without
+                            who = "buyer", to = "dealer", after = {"3m", "15m"},
+                            rus = {
+                                "Засунь себе эту треть знаешь куда. И товар туда же. Торговец, а ты... ладно, ничего.",
+                                "Не надо мне от тебя ничего. Больным прикрываться, это ж надо додуматься. Лавочнику я тоже кое-что должен сказать, но не буду.",
+                                "Вот из-за кого полка пустая. А я на человека накинулся. Оставь себе, другу привет.",
+                                "Обойдусь без твоего. Тебе не стыдно вообще? А торговца я зря, может. Извиняться пока не буду.",
+                            },
+                            eng = {
+                                "You know where you can stick that third. And the goods after it. And you, trader... never mind.",
+                                "I don't want anything from you. Hiding behind a sick man, who'd think of that. I owe the shopkeeper a word too, but I'll keep it.",
+                                "So that's who emptied the shelf. And I went for the wrong man. Keep it, say hi to your friend.",
+                                "I'll do without yours. Aren't you ashamed at all? Maybe I was too hard on the trader. I'm not apologizing yet, though.",
+                            },
+                            voices = {
+                                { as = { faction = {"ecolog"} },
+                                    rus = {
+                                        "Благодарю, я обойдусь. С людьми, которые торгуют чужой болезнью, дел не имею. Продавцу... нет, ничего.",
+                                        "Оставьте себе. Мне было бы неловко этим пользоваться. С торговцем я тоже погорячился, но об этом в другой раз.",
+                                    },
+                                    eng = {
+                                        "Thank you, I shall do without. I have no dealings with people who trade on an illness. As for the trader... no, nothing.",
+                                        "Keep it. I would feel awkward using it. I was too hasty with the trader as well, but that is for another time.",
+                                    } },
+                            },
+                            does = { {"tie", "buyer", "dealer", -8}, {"tie", "buyer", "other", 4} },
+                        },
+                    },
+                },
+            },
+            {   -- between the two of them there is more than a price
+                who = "other", to = "buyer", after = {"5m", "1h"},
+                when = { other = { dead = false, player = false, tie = { buyer = 10 } }, chance = 75 },
+                rus = {
+                    "Чего ты на всю Зону кричишь? Зайди, часть верну. Не хотел я при людях.",
+                    "Тише ты. Зайди вечером, скину. Сразу сказать нельзя было, что денег в обрез?",
+                    "Позорить-то зачем? Лишнее верну, зайди. Я ждал, что ты спросишь, а ты в сеть.",
+                },
+                eng = {
+                    "What are you yelling to the whole Zone for? Come by, I'll give you some of it back. I didn't want to do it in front of people.",
+                    "Quiet down. Come by this evening, I'll knock some off. Couldn't you just say you were short?",
+                    "Why shame me like that? Come by, I'll return what's over. I was waiting for you to ask, and you go on the net.",
+                },
+                does = { {"tie", "buyer", "other", 8} },
+            },
+            {   -- he has heard it ten times today
+                who = "other", to = "buyer", after = {"5m", "1h"}, when = { other = { dead = false, player = false }, chance = 75 },
+                rus = {
+                    "Сходи сам да привези. На каждом посту отдай, потом мне расскажешь, почём вышло. Последний груз до меня на четверть доехал.",
+                    "Думаешь, я эту цену придумал? Три поста, и на каждом плати. Из трёх ящиков доехал один, и тот мокрый.",
+                    "Ты сегодня десятый мне это пишешь. Дорогу знаешь? Вот иди и вези. От прошлой партии мне две коробки досталось.",
+                    "За проход плачу, за проводника плачу, полмашины в прошлый раз не доехало. Хочешь по старой цене? Тогда вози сам.",
+                },
+                eng = {
+                    "Go and fetch it yourself. Pay at every post, then tell me what it came to. A quarter of the last load got here.",
+                    "You think I made that price up? Three posts, and you pay at each. Out of three crates one got here, and that was wet.",
+                    "You're the tenth one to write me that today. Know the road? Then go and haul it. I got two boxes out of the last lot.",
+                    "I pay for passage, I pay the guide, half the last truck never arrived. You want the old price? Then haul it yourself.",
+                },
+                voices = {
+                    { as = { faction = {"bandit"} },
+                        rus = {
+                            "Я тебя услышал. И кто сказал, запомнил, память у меня хорошая. Заходи ещё, дорогой, цена та же.",
+                            "Не горячись. Дорога нынче платная, сам знаешь, кому платим. А про слова мы с тобой потом поговорим, не спеша.",
+                        },
+                        eng = {
+                            "I heard you. And I've noted who said it, I have a good memory. Come again, my friend, the price is the same.",
+                            "Don't get worked up. The road costs money now, you know who we pay. And your words we'll discuss later, no rush.",
+                        } },
+                    { as = { faction = {"army", "dolg"} },
+                      rus = {
+                          "Две заявки отправил, ни на одну не ответили. Хочешь, пиши третью сам, бланк дам. Может, у тебя почерк лучше.",
+                          "Я что, из воздуха возьму? Заявок было две, обе без ответа. Садись и пиши третью, я подпишу.",
+                      },
+                      eng = {
+                          "I sent two requests, no answer to either. Write the third one yourself if you like, I'll give you a form. Maybe your hand is better.",
+                          "Am I supposed to make it out of thin air? Two requests, no answer to either. Sit down and write the third, I'll sign it.",
+                      } },
+                    { as = { faction = {"freedom"} },
+                      rus = {
+                          "Мэн, мне самому не до смеха. Полка пустая, зайди и посмотри. Когда привезут, не знаю, и привезут ли.",
+                          "Я бы пошутил, да нечем. Приходи, глянь на полку, там пыль и ценник. Думаешь, мне это нравится?",
+                      },
+                      eng = {
+                          "Man, I'm not laughing either. The shelf's empty, come and look. No idea when there'll be more, or if.",
+                          "I'd make a joke, but I'm all out. Come and see the shelf, it's dust and a price tag. You think I like it?",
+                      } },
+                    { as = { faction = {"ecolog"} },
+                        rus = {
+                            "Позвольте объяснить. Доставка, расстояние, потери в пути, именно в таком порядке. И попрошу впредь без оскорблений.",
+                            "Цена складывается из доставки, расстояния и потерь. Потеряли в этот раз половину. Вам прислать расчёт или вы ещё покричите?",
+                        },
+                        eng = {
+                            "Allow me to explain. Delivery, distance, losses in transit, in that order. And no more insults in future, if you please.",
+                            "The price consists of delivery, distance and losses. This time we lost half. Shall I send you the figures or will you go on shouting?",
+                        } },
+                },
+                does = { {"tie", "other", "buyer", -6} },
+            },
         },
     },
 }

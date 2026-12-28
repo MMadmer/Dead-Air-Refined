@@ -1,0 +1,106 @@
+-- A man has been killed; a friend of his learns of it over the net.
+return {
+    story = 1,
+    on = "killed",
+    loud = 55,
+    rest = "2d",
+    cast = {
+        witness = { part = {"saw", "heard"} },
+        victim = {},
+        friend = { tie = { victim = 30 }, no = { with = "victim" } },
+    },
+    lines = {
+        {
+            rus = {
+                "Мужики, тут такое. $victim.last мёртвый лежит $place. Я его не трогал, только подошёл. Кому сказать-то?",
+                "$victim.last $place лежит, уже холодный. Я мимо шёл, чуть не наступил. Кому говорить-то, не знаю.",
+                "Народ, $victim.last $place лежит, не дышит. Я его почти не знал, но вдруг кто ищет. Скажите хоть.",
+            },
+            eng = {
+                "Guys, bad news. $victim.last is lying dead $place. I didn't touch him, just came up. Who do I even tell?",
+                "$victim.last is lying $place, already cold. I was walking past, nearly stepped on him. No idea who to tell.",
+                "People, $victim.last is lying $place, not breathing. I barely knew him, but maybe someone's looking. Tell someone, will you.",
+            }, tells = true,
+          voices = {
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "Слышьте, пацаны, $victim.last $place валяется. Уже остыл. Я мимо проходил, не я его.",
+                      "Короче, $place жмур лежит. Похоже, $victim.last. Я его не трогал, пацаны.",
+                  },
+                  eng = {
+                      "Listen up, boys. $victim.last is lying $place. Already cold. I was just passing by, wasn't me.",
+                      "So, there's a stiff lying $place. Looks like $victim.last. I didn't touch him, boys.",
+                  } },
+              { as = { faction = {"army"} },
+                  rus = {
+                      "Докладываю: $victim.last мёртв, лежит $place. Я к телу не подходил. Что с ним делать-то?",
+                      "Наблюдаю тело $place. Похоже, $victim.last. Признаков жизни нет. Кто-нибудь по своим сообщит?",
+                  },
+                  eng = {
+                      "Reporting: $victim.last is dead, lying $place. I didn't approach the body. What are we supposed to do with him?",
+                      "Observing a body $place. Looks like $victim.last. No signs of life. Can someone notify his people?",
+                  } },
+              { as = { faction = {"freedom"} },
+                  rus = {
+                      "Чувак, $victim.last $place лежит, холодный уже. Я мимо шёл, не я это. Кому там его искать?",
+                      "Слушайте, $place $victim.last лежит. Я подошёл, а он уже всё. Может, кто знает его?",
+                  },
+                  eng = {
+                      "Dude, $victim.last is lying $place, already cold. I was just passing by, wasn't me. Who's supposed to be looking for him?",
+                      "Listen, $victim.last is lying $place. I came up and he's already done for. Maybe someone knows him?",
+                  } },
+              { as = { faction = {"dolg"} },
+                  rus = {
+                      "Докладываю: $victim.last обнаружен мёртвым $place. Я на месте, тело не трогал. Следов борьбы не видно.",
+                      "Внимание: $place найден труп, предположительно $victim.last. Жду указаний. Сам ничего не трогаю.",
+                  },
+                  eng = {
+                      "Reporting: $victim.last found dead $place. I'm on site, haven't touched the body. No signs of a struggle.",
+                      "Attention: a body has been found $place, presumably $victim.last. Awaiting orders. I'm not touching anything myself.",
+                  } },
+              { as = { rank = "novice" },
+                  rus = {
+                      "Тут такое, $victim.last $place лежит. Не шевелится, вроде не дышит. Я к нему не подходил. Это точно мёртвый?",
+                      "Я $place только что увидел труп. Кажется, $victim.last. Я не знаю, что делать. Тут же нельзя одного оставлять?",
+                  },
+                  eng = {
+                      "This is bad, $victim.last is lying $place. Not moving, doesn't seem to breathe. I didn't go near him. Is he really dead?",
+                      "I just saw a body $place. Think it's $victim.last. I don't know what to do. You can't just leave someone alone, right?",
+                  } },
+          } },
+        { who = "friend", to = "witness", after = {"3m", "15m"},
+            rus = {
+                "Стой. Куртку его видел? Серая была, рукав прожжён. Не обознался?",
+                "Куртка на нём какая? У него серая была, с прожжённым рукавом. Точно?",
+                "Ты не гони. У него куртка серая, рукав прожжённый. Она на нём?",
+            },
+            eng = {
+                "Wait. You see his jacket? It was grey, sleeve burnt. You sure it's him?",
+                "What jacket is he wearing? He had a grey one with a burnt sleeve. You sure?",
+                "Don't mess with me. He had a grey jacket, burnt sleeve. Is it on him?",
+            } },
+        { who = "witness", to = "friend", after = {"2m", "8m"},
+            rus = {
+                "Серая. Рукав прожжён. Больше не разглядывал, не по себе стало.",
+                "Куртка серая, рукав прожжённый, я приметил. Точно он, я не путаю.",
+                "Серая на нём, рукав прожжён. Не знаю я больше ничего, не трогал.",
+            },
+            eng = {
+                "Grey. Sleeve burnt. I didn't look any closer, it gave me the creeps.",
+                "Grey jacket, burnt sleeve, I noticed that much. It's him, I'm not mistaken.",
+                "Grey on him, sleeve burnt. I don't know anything else, I didn't touch him.",
+            } },
+        { who = "friend", to = "witness", after = {"5m", "40m"},
+            rus = {
+                "Его вещи где? Рюкзак, ствол. Не дай бог кто полезет. Я приду, сам разберусь.",
+                "У него пёс был, старый, хромой. Не видел там? Он теперь один. Я заберу, ты его пока не гони, ладно?",
+                "Он мне три косаря должен был. Ладно, потом. Ты его пока не трогай, я приду.",
+            },
+            eng = {
+                "Where are his things? Backpack, gun. God forbid anyone starts digging through them. I'll come and sort it out myself.",
+                "He had a dog, an old lame one. Haven't you seen it there? It's alone now. I'll take it, don't chase it off for now, okay?",
+                "He owed me three grand. Never mind, later. Don't touch him for now, I'm coming.",
+            },
+          does = { {"tie", "friend", "witness", 6} } },
+    },
+}

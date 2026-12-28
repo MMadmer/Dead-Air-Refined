@@ -1,0 +1,191 @@
+-- A base is lost; a man asks after a bag he has left there, and then after the one who kept it.
+return {
+    story = 1,
+    on = "place_lost",
+    loud = 60,
+    rest = "2d",
+    cast = {
+        witness = { part = {"saw", "heard", "told"} },
+        owner = { no = { with = "witness" } },
+    },
+    lines = {
+        { tells = true, stirs = { {"avoid", chance = 45, most = 5, reach = "12h"} },
+          rus = {
+              "Мужики, не ходите туда. Никого $place не осталось. Семеро прошли мимо меня до рассвета.",
+              "Не суйтесь туда, $place никого уже нет. До рассвета семь человек вышли на дорогу и прошли мимо.",
+              "Предупреждаю всех: $place никого. Семеро вышли ещё до свету и шли мимо меня, я видел.",
+          },
+          eng = {
+              "Don't go there, mates. There's nobody left $place. Seven came past me before dawn.",
+              "Stay away, there's nobody $place now. Seven men came out before daylight and walked right past me.",
+              "Warning to all: nobody left $place. Seven came past before dawn, I saw them.",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "Туда не суйтесь, $place никого. Семеро шли мимо, и никто с них даже ствол не снял. Вот что странно.",
+                      "Туда не ходим, $place пусто. Семеро прошли, и никто у них ничего не отжал. Даже патронов не спросили.",
+                  },
+                  eng = {
+                      "Stay away, there's nobody $place. Seven walked past and nobody even took a gun off them. That's what bothers me.",
+                      "Nobody goes there, it's empty $place. Seven got past, and nobody shook them down. Didn't even ask for ammo.",
+                  } },
+              { as = { faction = {"army"} },
+                  rus = {
+                      "Не знаю, можно ли это писать в сеть. Пишу: $place людей нет. Семеро прошли до рассвета мимо. Командиру доложу.",
+                      "Мне бы промолчать, но напишу. Туда не ходить, $place пусто. Семеро прошли затемно, я видел. Доложу по команде.",
+                  },
+                  eng = {
+                      "Don't know if I'm allowed to write this. I will: nobody left $place. Seven passed before dawn. I'll report to the commander.",
+                      "I shouldn't write it, but I will. Don't go there, it's empty $place. Seven passed before light, I saw. Reporting in.",
+                  } },
+              { as = { faction = {"dolg"} },
+                  rus = {
+                      "Не приближаться, $place никого. Семеро прошли мимо поста до рассвета. Я доложил, велели ждать.",
+                      "Без приказа туда не ходить, $place никого. Семеро прошли затемно, в журнал внёс без фамилий.",
+                  },
+                  eng = {
+                      "Do not approach, nobody left $place. Seven passed the post before dawn. I've reported it, they told me to wait.",
+                      "No movement there without orders, nobody left $place. Seven passed before light, I put them in the log without names.",
+                  } },
+              { as = { faction = {"freedom"} },
+                  rus = {
+                      "Народ, $place больше никого. Семеро прошли мимо меня ещё затемно. Кто у них по дороге сидит, пустите погреться, а?",
+                      "Туда не ходите, $place никого. Семеро вышли и мимо меня пошли, до рассвета ещё. Если к кому постучатся, откройте.",
+                  },
+                  eng = {
+                      "People, there's nobody left $place. Seven went past me while it was still dark. If you're on their road, let them in to warm up, eh?",
+                      "Don't go there, nobody's left $place. Seven got out and went past me, before dawn it was. If they knock at your door, open it.",
+                  } },
+              { as = { faction = {"ecolog"} },
+                  rus = {
+                      "Простите, что пишу в такой час. Не ходите туда, $place никого не осталось. Семеро прошли мимо в темноте. Прошу воздержаться от походов.",
+                      "Извините за беспокойство. Прошу никого не отправлять туда, $place людей нет. Семеро прошли до рассвета. Это опасно.",
+                  },
+                  eng = {
+                      "Sorry to write at this hour. Don't go there, no one is left $place. Seven passed in the dark. Please don't send anyone.",
+                      "Apologies for the disturbance. Please keep everyone away, no one is left $place. Seven passed before dawn. It is dangerous.",
+                  } },
+              { as = { rank = "novice" },
+                  rus = {
+                      "Семеро мимо меня шли и даже не посмотрели. Говорят, $place никого. Я сидел тихо. Это далеко от меня, то место, или нет?",
+                      "Семеро прошли, я окликнул, они даже головы не повернули. Говорят, $place никого. Далеко это отсюда? Мне надо знать.",
+                      "Я их видел, семерых, они не глянули. Говорят, $place пусто. Это далеко? Может, я зря сижу тут.",
+                  },
+                  eng = {
+                      "Seven walked past and didn't even look at me. They say nobody's left $place. I kept quiet. Is that place far from here or not?",
+                      "Seven passed, I called out, they didn't even turn. They say nobody's left $place. Is that far? I need to know.",
+                      "I saw them, seven, they never glanced. They say it's empty $place. Is that far? Maybe I'm sitting here for nothing.",
+                  } },
+          } },
+        { who = "owner", to = "witness", after = {"5m", "25m"},
+          rus = {
+              "Они что-нибудь несли? Там моя серая сумка была, с паяльником. Осталась или нет?",
+              "Когда они выходили, сумки ни у кого не было? У меня там серая сумка осталась, паяльник внутри.",
+              "Скажи, вещи оттуда выносили? У меня там серая сумка с паяльником. Мне хотя бы знать.",
+          },
+          eng = {
+              "Were they carrying anything out? My grey bag was there, with a soldering iron. Did it stay or not?",
+              "When they came out, did anyone have bags? I had a grey bag there, soldering iron inside.",
+              "Did they carry things out? I had a grey bag there with a soldering iron. I just want to know.",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "Сумка там моя осталась. Серая, с паяльником. Кто-то же должен ответить, куда она делась.",
+                      "Они что, с пустыми руками выходили? А серая сумка с паяльником? Я спрашиваю, куда она делась.",
+                  },
+                  eng = {
+                      "I left a bag there. Grey, with a soldering iron. Somebody has to answer where it went.",
+                      "What, they came out empty-handed? And my grey bag with the soldering iron? I'm asking where it went.",
+                  } },
+              { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "Там серая сумка моя, паяльник в ней. Выносили или нет?",
+                      "Мне про сумку. Серая, паяльник внутри. Остальное неважно.",
+                  },
+                  eng = {
+                      "My grey bag was there, soldering iron in it. Did they carry it out or not?",
+                      "I'm asking about the bag. Grey, soldering iron inside. The rest doesn't matter.",
+                  } },
+          } },
+        { to = "owner", after = {"1m", "6m"},
+            rus = {
+                "Какая сумка? Один из них в одном ботинке шёл, остальные еле двигались. Никто ничего не нёс, только друг друга.",
+                "Не было сумок. Они сами еле шли, один в одном ботинке. Несли только тех, кто уже не мог.",
+                "Серая? Нет. Там один босиком почти, в одном ботинке, и все друг друга держали. Ничего они не выносили.",
+            },
+            eng = {
+                "What bag? One of them was in one shoe, the rest barely moving. Nobody carried anything but each other.",
+                "No bags. They were barely walking, one in one shoe. They carried only those who couldn't walk.",
+                "Grey? No. One was nearly barefoot, in one shoe, and they held each other up. They carried nothing out.",
+            } },
+        { who = "owner", to = "witness", after = {"3m", "15m"},
+          rus = {
+              "Да ну её, сумку. Скажи лучше, кладовщик среди них был? Хромает, карандаш за ухом.",
+              "К чёрту сумку. Тот, кто за складом смотрел, среди семерых? Хромой, с карандашом за ухом.",
+              "Забудь про сумку. Кладовщик был? Он хромает, карандаш за ухом носит. Мне важно.",
+          },
+          eng = {
+              "Sod the bag. Was the storekeeper among them? Limps, pencil behind his ear.",
+              "Forget the bag. Was the man who kept the stores among the seven? Limps, pencil behind his ear.",
+              "Never mind the bag. Was the storekeeper with them? He limps, keeps a pencil behind his ear.",
+          } },
+        {
+            {
+                to = "owner", after = {"2m", "8m"}, when = { chance = 45 },
+                rus = {
+                    "Был. И карандаш за ухом. Он одного за рукав тащил и ругал всю дорогу.",
+                    "Да, был такой. Хромал, карандаш на месте. Вёл кого-то за рукав и материл почём зря.",
+                    "Он и был. Карандаш за ухом, хромал. Одного вёл за рукав, ругался всю дорогу, пока не скрылись.",
+                },
+                eng = {
+                    "He was. Pencil too. He was dragging another by the sleeve and swearing all the way.",
+                    "Yes, he was. Limping, pencil in place. Had someone by the sleeve and cursed him the whole way.",
+                    "He was. Pencil behind his ear, limping. Led another by the sleeve, swearing until they were out of sight.",
+                },
+                does = { {"tie", "owner", "witness", 8} },
+                lines = {
+                    { who = "owner", to = "witness", after = {"1m", "5m"},
+                      rus = {
+                          "Значит, жив, а сумку бросил. Я ему за неё платил, между прочим. Неделю назад ругались. Ладно, жив хоть.",
+                          "Жив, значит. Сумку оставил. А я ему за хранение платил. Ну ладно, хоть сам вылез.",
+                          "Так он живой. А сумка там. Я ему за неё деньги отдал, а он её бросил. Ладно, потом поговорим.",
+                      },
+                      eng = {
+                          "So he's alive and left the bag. I paid him to keep it, you know. We argued a week ago. At least he's alive.",
+                          "Alive, then. Left the bag. I paid him for storage. Fine, at least he got out.",
+                          "So he's alive. And the bag's there. I paid him for it, and he left it. We'll talk later.",
+                      } },
+                },
+            },
+            {
+                to = "owner", after = {"2m", "8m"},
+                rus = {
+                    "Такого не припомню. Темно было, мог и пропустить. Я их два раза пересчитывал, все семеро.",
+                    "Не видел я хромого. Может, в темноте не разглядел. Я дважды считал, семеро.",
+                    "Не запомнил такого. Ещё не рассвело, я мог ошибиться. Но пересчитывал дважды, семь было.",
+                },
+                eng = {
+                    "Don't remember him. It was dark, I might have missed him. I counted them twice, all seven.",
+                    "Didn't see a limping man. Maybe in the dark. I counted twice, seven.",
+                    "Can't place him. It wasn't light yet, I could be wrong. But I counted twice, seven.",
+                },
+                lines = {
+                    { who = "owner", to = "witness", after = {"4m", "20m"},
+                      rus = {
+                          "Где ты сидишь сейчас? Я сам к этим семерым подойду и спрошу.",
+                          "Скажи, где тебя найти. Я до этих семерых сам дойду, спрошу про сумку.",
+                          "Куда они ушли, знаешь? Я к тебе зайду, а потом сам этих семерых найду и поговорю.",
+                      },
+                      eng = {
+                          "Where are you sitting now? I'll go to those seven myself and ask.",
+                          "Tell me where to find you. I'll go to those seven and ask about the bag.",
+                          "Where did they go? I'll drop by yours, then find those seven and talk to them myself.",
+                      },
+                      does = { {"visit", "owner", "witness"}, {"tie", "owner", "witness", 4} } },
+                },
+            },
+        },
+    },
+}

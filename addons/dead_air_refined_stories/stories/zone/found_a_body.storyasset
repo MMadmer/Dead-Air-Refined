@@ -1,0 +1,223 @@
+-- A man is found after several days, with a notebook of debts on him; one of those who stand in it writes at once.
+return {
+    story = 1,
+    on = "found_dead",
+    loud = 55,
+    rest = "2d",
+    cast = {
+        finder = { part = {"did"} },
+        debtor = { tie = { victim = 5 }, no = { with = "finder" } },
+        victim = {},
+    },
+    lines = {
+        { tells = true,
+          rus = {
+              "Мужики, $victim нашёлся. $place лежит, мёртвый, несколько дней уже. Кто его ждал, больше не ждите.",
+              "Тут $victim лежит, $place, мёртвый. Дня четыре, не меньше. Если его кто-то ждал, то зря.",
+              "$victim лежит $place, мёртвый. Дней пять прошло. Скажите тем, кто его ждёт, чтобы не ждали.",
+          },
+          eng = {
+              "Guys, $victim has been found. He's lying $place, dead, several days already. If you were waiting for him, don't wait any more.",
+              "$victim is lying here, $place, dead. About four days, no less. If someone was waiting for him, there's no point.",
+              "$victim is lying $place, dead. Five days have gone by. Tell those who are waiting for him not to.",
+          },
+          voices = {
+              { as = { tie = { victim = 25 } },
+                rus = {
+                    "Нашёл я его, $victim.last. $place, дня четыре лежал. Земля тут тяжёлая, глина, второй час копаю.",
+                    "$victim.last лежал $place, несколько дней. Копаю сам. Сверху мягко, а дальше глина с корнями. У кого-нибудь лом есть?",
+                    "Не ищите больше, $victim.last здесь, $place. Несколько дней уже. Земля каменистая, лопата не берёт.",
+                },
+                eng = {
+                    "I found him, $victim.last. $place, he'd been lying there about four days. The ground's heavy here, clay, I've been digging for over an hour.",
+                    "$victim.last was lying $place, for several days. I'm digging by myself. It's soft on top, and then it's clay with roots. Has anyone got a crowbar?",
+                    "Stop looking, $victim.last is here, $place. Several days already. The ground's stony, the shovel won't take it.",
+                } },
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "Сразу говорю, это не мы, мы только нашли. $victim лежит $place, несколько дней уже. Наши тут ни при чём.",
+                      "$victim лежит $place, дня четыре, по запаху. Наших там не было, кого хочешь спроси. Кто за ним придёт, того не тронем.",
+                  },
+                  eng = {
+                      "I'm saying it right away, it wasn't us, we only found him. $victim is lying $place, several days already. Our boys have nothing to do with it.",
+                      "$victim is lying $place, about four days, by the smell. Our boys weren't there, ask anyone. Whoever comes for him, we won't touch him.",
+                  } },
+              { as = { faction = {"army"} },
+                  rus = {
+                      "Обнаружен неизвестный, $place, лежит несколько суток. Хотя какой он неизвестный, это $victim. Он у нас половине взвода до получки давал.",
+                      "Докладываю: $place тело, лежит несколько суток. В форме я пишу «неизвестный», хотя это $victim. Его вся казарма знала.",
+                  },
+                  eng = {
+                      "Unknown man found $place, been lying there several days. Only he's not unknown, it's $victim. He used to lend half our platoon money till payday.",
+                      "Reporting: a body $place, been lying there several days. On the form I'm writing \"unknown\", though it's $victim. The whole barracks knew him.",
+                  } },
+              { as = { faction = {"dolg"} },
+                  rus = {
+                      "$place найден $victim, мёртв несколько суток. Опознан. Прошу снять его с розыска и людей больше не посылать.",
+                      "Докладываю: $victim найден $place, мёртв несколько суток. Из списка пропавших прошу вычеркнуть. Записывал его туда я.",
+                  },
+                  eng = {
+                      "$victim found $place, dead for several days. Identified. Please take him off the search and send no more men.",
+                      "Reporting: $victim found $place, dead for several days. Please cross him off the list of the missing. It was me who wrote him down there.",
+                  } },
+              { as = { faction = {"freedom"} },
+                  rus = {
+                      "Народ, я его нашёл. $victim, $place, несколько дней уже лежит. Придите кто-нибудь, я тут один.",
+                      "$victim нашёлся, $place. Давно лежит, дня четыре. Я один, мне его даже не перевернуть. Кто рядом?",
+                  },
+                  eng = {
+                      "People, I found him. $victim, $place, he's been lying here several days. Somebody come, I'm alone here.",
+                      "$victim has been found, $place. He's been here a while, about four days. I'm alone, I can't even turn him over. Who's near?",
+                  } },
+              { as = { rank = "novice" },
+                  rus = {
+                      "Я думал, там тряпки лежат, а это $victim. $place, дня четыре уже, наверное. Что теперь надо делать?",
+                      "Я человека нашёл, $place. Это $victim, он тут несколько дней лежит. Его накрыть надо или лучше не трогать?",
+                  },
+                  eng = {
+                      "I thought it was some rags, and it's $victim. $place, about four days, I think. What do I have to do now?",
+                      "I've found a man, $place. It's $victim, he's been lying here several days. Should I cover him, or is it better not to touch him?",
+                  } },
+          } },
+        {
+            { after = {"4m", "15m"}, when = { by = {"person", "player"} },
+              rus = {
+                  "Карманы вывернуты, одну расчёску оставили. В подкладке тетрадка нашлась, в клеёнке. Там записано, кто ему сколько должен. Кому отдать?",
+                  "Обобрали его, только расчёску не взяли. А тетрадку за подкладкой не заметили, она в клеёнке. В ней одни долги. Куда её теперь?",
+                  "Кто-то его уже обыскал, одна расчёска осталась. За подкладкой тетрадка в клеёнке, там его должники записаны. Кому её отдать?",
+              },
+              eng = {
+                  "The pockets are turned out, they only left a comb. There was a notebook in the lining, in oilcloth. It says who owes him how much. Who do I give it to?",
+                  "He's been robbed, they only left the comb. And they missed the notebook behind the lining, it's in oilcloth. Nothing in it but debts. What do I do with it now?",
+                  "Someone's searched him already, only a comb is left. Behind the lining there's a notebook in oilcloth, with the people who owe him. Who should I give it to?",
+              } },
+            { after = {"4m", "15m"},
+              rus = {
+                  "Вещи все на месте, спички, расчёска, расписка за соль. И тетрадка в клеёнке, кто ему сколько должен. Кому отдать?",
+                  "Проверил карманы, там спички, расчёска и бумажка за соль. Ещё тетрадка в клеёнке, в ней одни долги. Куда её теперь?",
+                  "Ничего у него не пропало. Спички, расчёска, расписка за соль и тетрадка в клеёнке. Там его должники записаны, а мне она зачем?",
+              },
+              eng = {
+                  "All his things are here, matches, a comb, a receipt for salt. And a notebook in oilcloth, who owes him how much. Who do I give it to?",
+                  "I checked his pockets, there are matches, a comb and a slip for salt. There's a notebook in oilcloth too, nothing in it but debts. What do I do with it now?",
+                  "Nothing of his is missing. Matches, a comb, a receipt for salt and a notebook in oilcloth. It's got the people who owe him, and what do I need it for?",
+              } },
+        },
+        { who = "debtor", to = "finder", after = {"4m", "20m"},
+          rus = {
+              "Жалко, хороший мужик был. А тетрадка не промокла? Там прочесть что-нибудь можно?",
+              "Эх, я с ним недавно у одного костра сидел. А в тетрадке буквы видно? Сыро ведь было.",
+              "Хороший был человек, никого не торопил. А записи целы? Чернила от воды расплываются.",
+          },
+          eng = {
+              "Pity, he was a good man. Did the notebook get wet? Can you read anything in it?",
+              "Ah, I sat at the same fire with him not long ago. Can you make out the letters in the notebook? It's been damp.",
+              "He was a good man, he never hurried anyone. Is the writing all right? Ink runs when it gets wet.",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "Правильный был мужик, с ним можно было дело иметь. А много там понаписано? С кличками?",
+                      "Земля ему пухом. А в тетрадке все записаны или так, пара человек?",
+                  },
+                  eng = {
+                      "He was a decent man, you could do business with him. Is there a lot written in there? With nicknames?",
+                      "May he rest in peace. Is everyone written down in that notebook, or just a couple of people?",
+                  } },
+              { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "Жаль его. А я там есть?",
+                      "Посмотри, я там записан? Должен быть.",
+                  },
+                  eng = {
+                      "I'm sorry for him. Am I in there?",
+                      "Have a look, am I written down there? I should be.",
+                  } },
+          } },
+        { to = "debtor", after = {"2m", "8m"},
+          rus = {
+              "Ты тут тоже есть, всё видно. Восемьсот рублей, подчёркнуто.",
+              "Есть ты тут, на третьей странице. Восемьсот рублей, и черта снизу. Он печатными буквами писал.",
+              "Нашёл я тебя. Восемьсот, подчёркнуто. Остальные там по сотне, по две.",
+          },
+          eng = {
+              "You're in here too, it's all clear to read. Eight hundred roubles, underlined.",
+              "You're in here, on page three. Eight hundred roubles, with a line under it. He wrote in block letters.",
+              "I've found you. Eight hundred, underlined. The others are in there for a hundred or two.",
+          },
+          voices = {
+              { as = { greed = 30 },
+                  rus = {
+                      "Есть ты тут, на восемьсот. Интересно, кому такие долги теперь отдают? Тому, кто нашёл?",
+                      "Ты тут есть. Восемьсот, подчёркнуто. Тетрадка-то теперь у меня, вот думаю, как с этим быть.",
+                  },
+                  eng = {
+                      "You're in here, for eight hundred. I wonder who people pay debts like that to now. The one who found it?",
+                      "You're in here. Eight hundred, underlined. And I've got the notebook now, so I'm thinking what to do about it.",
+                  } },
+          } },
+        {
+            { who = "debtor", to = "finder", after = {"5m", "30m"}, when = { debtor = { loyalty = 0, purse = 800 } },
+              rus = {
+                  "Восемьсот тебе перевёл. Это на доски и тому, кто копать будет. Что останется, выпейте.",
+                  "Всё верно, восемьсот. Отправил тебе. Доски возьми нормальные, не с ящиков, и тому, кто копает, заплати.",
+                  "Держи все восемьсот. Сколотите ему что-нибудь, и кто копает, тому тоже дай. Остаток пропейте.",
+              },
+              eng = {
+                  "I've sent you the eight hundred. It's for boards and for whoever does the digging. Drink what's left.",
+                  "That's right, eight hundred. I've sent it to you. Get proper boards, not off crates, and pay whoever digs.",
+                  "Here's the whole eight hundred. Knock something together for him, and give something to whoever digs. Drink the rest.",
+              },
+              does = { {"pay", "debtor", "finder", 800}, {"tie", "finder", "debtor", 12} },
+              voices = {
+                  { when = { finder = { tie = { victim = 25 } } },
+                    rus = {
+                        "Восемьсот тебе перевёл. Это на доски, и тебе за то, что копаешь. Что останется, выпей.",
+                        "Всё верно, восемьсот. Отправил тебе. Доски возьми нормальные, а остальное тебе за труды.",
+                    },
+                    eng = {
+                        "I've sent you the eight hundred. It's for boards, and for you, for the digging. Drink what's left.",
+                        "That's right, eight hundred. I've sent it to you. Get proper boards, and the rest is for your trouble.",
+                    } },
+              } },
+            {
+                who = "debtor", to = "finder", after = {"3m", "12m"},
+                rus = {
+                    "Так я же ему отдал. На той неделе ещё, он просто вычеркнуть не успел. Может, вырвешь эту страницу?",
+                    "Я же ему вернул, из рук в руки. Он ещё ручку искал, чтобы вычеркнуть. Может, уберёшь этот лист? Люди подумают.",
+                    "Восемьсот? Это старое, мы с ним рассчитались. Он просто не зачеркнул. А вырвать этот лист нельзя?",
+                },
+                eng = {
+                    "But I gave it back to him. Last week, he just didn't have time to cross it out. Maybe you could tear that page out?",
+                    "I did give it back to him, from hand to hand. He was even looking for a pen to cross it out. Maybe you could take that page away? People will get ideas.",
+                    "Eight hundred? That's an old one, we settled it. He just didn't cross it out. Can't you tear that page out?",
+                },
+                does = { {"tie", "finder", "debtor", -13} },
+                lines = {
+                    { who = "finder", to = "debtor", after = {"2m", "15m"},
+                      rus = {
+                          "Ничего я рвать не буду. С ним положу, в клеёнке. Спи спокойно.",
+                          "Рвать не стану. Тетрадка с ним в землю пойдёт, никто её не прочтёт. Можешь спать спокойно.",
+                          "Не буду я ничего вырывать. Закопаем её вместе с ним, и всё.",
+                      },
+                      eng = {
+                          "I'm not going to tear anything. I'll put it in with him, in the oilcloth. Sleep well.",
+                          "I won't tear it. The notebook goes into the ground with him, nobody will read it. You can sleep in peace.",
+                          "I'm not going to tear anything out. We'll bury it together with him, and that's all.",
+                      },
+                      voices = {
+                          { as = { greed = 30 },
+                            rus = {
+                                "Рвать ничего не буду. Тетрадка пусть пока у меня полежит. Там и другие записаны, спрошу, что они скажут.",
+                                "Страница на месте останется, и тетрадка тоже. Я ещё подумаю, кому её показать. Отдал, говоришь?",
+                            },
+                            eng = {
+                                "I won't tear anything out. Let the notebook stay with me for now. There are others in it too, I'll ask what they say.",
+                                "The page stays where it is, and so does the notebook. I'll think a bit more about who to show it to. You gave it back, you say?",
+                            } },
+                      } },
+                },
+            },
+        },
+    },
+}

@@ -1,0 +1,71 @@
+-- A stash is sold by word of mouth, and it turns out that only the place has been sold.
+return {
+    story = 1,
+    loud = 45,
+    cast = {
+        seller = { faction = {"stalker"}, greed = 15 },
+        buyer = { faction = {"stalker"}, purse = 400, no = { with = "seller" } },
+    },
+    lines = {
+        {
+            rus = "Мужики, есть схрон, полный, никто не трогал. Самому идти времени нет. Четыреста, и место ваше, кто первый напишет.",
+            eng = "Lads, I know a stash, full, nobody's touched it. No time to go myself. Four hundred, first to write gets the place." },
+        { who = "buyer", to = "seller", after = {"3m", "12m"},
+            rus = "А что там лежит? И чего сам не забрал, раз полный?",
+            eng = "What's in it? And why haven't you picked it up yourself, if it's full?" },
+        { to = "buyer", after = {"1m", "4m"},
+          rus = "Колено у меня, я туда неделю идти буду. Сам видел, мешок битком, тушёнка, патроны. Деньги пришли, тогда скажу где.",
+          eng = "It's my knee, I'd be a week getting there. Saw it myself, bag stuffed full, stew, cartridges. Send the money, then I'll say where." },
+        { who = "buyer", to = "seller", after = {"4m", "12m"},
+          rus = "Отправил четыреста, больше у меня нет. Теперь пиши точно, где и с какого боку копать. Чтоб без этих «там увидишь».",
+          eng = "Four hundred sent, that's all I've got. Write exactly where, and which side to dig from. No 'you'll see when you're there'.",
+          does = { {"pay", "buyer", "seller", 400} } },
+        { who = "buyer", to = "seller", after = {"2h", "5h"},
+            rus = "Откопал я твой мешок. В нём тряпка и банка из-под тушёнки, пустая. Это вот что такое?",
+            eng = "I've dug up your bag. There's a rag in it and a stew tin, empty. What's that supposed to be?" },
+        { to = "buyer", after = {"3m", "10m"},
+          rus = "Я место продавал, место и отдал. Труба там есть? Яма есть? А что внутри, с меня не спрашивай, я там сто лет не был.",
+          eng = "I sold you the place, and you got the place. Is the pipe there? Is the hole there? Don't ask me what's inside, I haven't been there in ages." },
+        { who = "buyer", to = "seller", after = {"2m", "7m"},
+          rus = "Жир в банке свежий, не засох даже. И бык на крышке. Ты вчера эту самую тушёнку всем нахваливал.",
+          eng = "The fat in the tin hasn't even dried. And there's a bull on the lid. You were praising that stew yesterday." },
+        { to = "buyer", after = {"5m", "15m"},
+            rus = "Эту, с быком, пол-Зоны ест, и что теперь? Я ему с больным коленом место искал, а он обвиняет. Всё, я занят.",
+            eng = "Half the Zone eats the one with the bull, so what? I find him a place, with my bad knee, and he accuses me. That's it, I'm busy." },
+        {
+            {   -- he makes the best of it
+                who = "buyer", after = {"30m", "2h"}, when = { buyer = { loyalty = {-100, -5} } },
+                rus = "Народ, есть схрон, место верное. Самому идти времени нет. Триста, кто первый напишет, того и место.",
+                eng = "Folks, I know a stash, the place is solid. No time to go myself. Three hundred, first to write gets it.",
+                does = { {"tie", "buyer", "seller", -8} },
+                lines = {
+                    { to = "buyer", after = {"3m", "12m"},
+                      rus = "Ты сдурел? Это моё место, я его нашёл. И почему триста? Оно четыреста стоит, не сбивай цену.",
+                      eng = "Are you mad? That's my place, I found it. And why three hundred? It goes for four, don't knock the price down." },
+                },
+            },
+            {   -- he goes to him
+                who = "buyer", to = "seller", after = {"5m", "20m"}, when = { buyer = { courage = 5 } },
+                rus = "Я сейчас приду. И банку с собой возьму. Ты где обычно сидишь, там и будешь?",
+                eng = "I'm coming over now. And I'm bringing the tin. You'll be sitting where you usually sit?",
+                does = { {"visit", "buyer", "seller"}, {"tie", "buyer", "seller", -25}, {"remember", "cheated", "seller", "buyer"} },
+                lines = {
+                    { to = "buyer", after = {"2m", "9m"},
+                      rus = "Да зачем тебе в такую даль ноги бить? Я там почти не сижу, всё бегаю, хоть и колено. Давай так решим. Сколько?",
+                      eng = "Why wear your feet out, it's a long way. I'm hardly there, always running about, knee or no knee. Let's just settle it. How much?" },
+                },
+            },
+            {   -- he only asks
+                who = "buyer", to = "seller", after = {"5m", "20m"},
+                rus = "Верни хоть половину. Я туда и обратно полдня шёл, подмётка отошла.",
+                eng = "Give me half back at least. It took me half a day there and back, and my sole's come loose.",
+                lines = {
+                    { to = "buyer", after = {"10m", "40m"},
+                      rus = "Сотню дам, на подмётку. Чисто по доброте. Только ты здесь про это больше не пиши, люди читают.",
+                      eng = "I'll give you a hundred, for the sole. Purely out of kindness. Only don't write about it here, people read this.",
+                      does = { {"pay", "seller", "buyer", 100}, {"tie", "buyer", "seller", -14} } },
+                },
+            },
+        },
+    },
+}

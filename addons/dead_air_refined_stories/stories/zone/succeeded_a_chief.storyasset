@@ -1,0 +1,181 @@
+-- A new head gives his first order, about the debts his forerunner wrote on slips of paper, and a debtor tries to learn whether he is among them.
+return {
+    story = 1,
+    on = "succeeded",
+    loud = 45,
+    rest = "4d",
+    cast = {
+        heir = { part = {"did"} },
+        debtor = { fellow = "heir" },
+        victim = {},
+    },
+    lines = {
+        {
+            rus = {
+                "$place теперь за старшего я. Нашёл банку с бумажками, на них $victim.last долги записывал. Кто должен, подходите сами.",
+                "Мужики, $place теперь я отвечаю. $victim.last все долги на бумажках писал, они у меня. Несите, пока не позвал.",
+                "Меня $place старшим поставили. Тут целая банка бумажек, $victim.last на них писал, кто что брал. Сорок две штуки.",
+            },
+            eng = {
+                "I'm the senior man $place now. I found a tin of paper slips, $victim.last wrote the debts on them. If you owe something, come yourselves.",
+                "Guys, I answer for things $place now. $victim.last wrote all the debts on slips of paper, I've got them. Bring the things back before I call you.",
+                "They've made me the senior man $place. There's a whole tin of paper slips here, $victim.last wrote on them who took what. Forty-two of them.",
+            }, tells = true,
+          voices = {
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "За порядком $place теперь смотрю я. Бумажки, на которых $victim.last долги писал, целы. Вспоминайте пока, кто что брал.",
+                    "$place теперь с меня спрос, люди. $victim.last бумажки с долгами в банке держал, я их по одной читаю. Сами подойдёте?",
+                },
+                eng = {
+                    "I look after order $place now. The slips $victim.last wrote the debts on are all safe. Try to remember meanwhile who took what.",
+                    "I'm the one who answers $place now, people. $victim.last kept slips with debts in a tin, I'm reading them one by one. Will you come yourselves?",
+                } },
+              { as = { faction = {"army"} },
+                rus = {
+                    "Принял хозяйство $place. Должникам явиться до отбоя. $victim.last записи на каких-то клочках вёл, и почерк как у врача.",
+                    "Всем, кто $place что-то получал, сдать. $victim.last всё на бумажках писал, буду по ним сверять. Почерк, правда, жуткий.",
+                },
+                eng = {
+                    "I've taken over the stores $place. Debtors are to report before lights out. $victim.last kept his records on some scraps, and he wrote like a doctor.",
+                    "Whoever drew anything $place, hand it in. $victim.last wrote it all on slips, I'll check against them. The handwriting's awful, though.",
+                } },
+              { as = { faction = {"dolg"} },
+                rus = {
+                    "Первое распоряжение. У кого $place на руках общее имущество, доложить самому. $victim.last всё записывал, я сверю.",
+                    "$place теперь командую я. $victim.last выдачу записывал, за людьми сорок две вещи. Прошу сдать без напоминаний.",
+                },
+                eng = {
+                    "First order. Whoever holds common property $place reports it himself. $victim.last wrote it all down, I'll check.",
+                    "I'm in command $place now. $victim.last wrote down what was issued, the men have forty-two items. Please return them without reminders.",
+                } },
+              { as = { faction = {"freedom"} },
+                rus = {
+                    "Народ, я сам не рад, но $place теперь главный я. $victim.last все долги на бумажках писал. Давайте по-хорошему, несите.",
+                    "Командовать терпеть не могу, но $place больше некому. $victim.last, оказывается, целую банку бумажек с долгами оставил. Несите, не позорьтесь.",
+                },
+                eng = {
+                    "People, I'm not glad of it myself, but I'm in charge $place now. $victim.last wrote all the debts on slips of paper. Let's do it nicely, bring the stuff.",
+                    "I can't stand giving orders, but there's nobody else $place. It turns out $victim.last left a whole tin of slips with debts. Bring the stuff, don't embarrass yourselves.",
+                } },
+              { as = { faction = {"ecolog"} },
+                rus = {
+                    "Коллеги, склад $place теперь за мной. По записям, которые вёл $victim.last, половины не хватает. Жду объяснений, можно устных.",
+                    "Коллеги, за имущество $place теперь отвечаю я. $victim.last записывал всё на карточках, и половины вещей я не нахожу. Кто-нибудь может объяснить?",
+                },
+                eng = {
+                    "Colleagues, the stores $place are my responsibility now. According to the records $victim.last kept, half is missing. I await explanations, oral ones will do.",
+                    "Colleagues, I am responsible for the property $place now. $victim.last wrote everything on cards, and I can't find half of the things. Could someone explain?",
+                } },
+          } },
+        { who = "debtor", to = "heir", after = {"6m", "40m"},
+          rus = {
+              "А как он людей записывал, по именам или по кличкам? Тут один мужик интересуется.",
+              "А там фамилии или прозвища? Это не я, это сосед спрашивает.",
+              "Поздравляю с должностью. А люди там по именам записаны? Один знакомый волнуется.",
+          },
+          eng = {
+              "How did he write people down, by name or by nickname? There's a man here who wants to know.",
+              "Are there surnames in there or nicknames? It's not me, it's my neighbour asking.",
+              "Congratulations on the post. Are people written down by name there? A friend of mine is worried.",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "Дело правильное, порядок нужен. А он людей по имени писал или по погонялу?",
+                    "Записи это хорошо. Там погоняла или как в паспорте? А то напутают, я за людей переживаю.",
+                },
+                eng = {
+                    "That's the right thing, there has to be order. Did he write people down by name or by nickname?",
+                    "Records are a good thing. Is it nicknames in there, or like in a passport? They'll get mixed up, I'm worried for people.",
+                } },
+              { as = { faction = {"army", "dolg"} },
+                rus = {
+                    "Разрешите уточнить порядок записи. Там фамилии или как-то иначе? Личный состав интересуется.",
+                    "Прошу разъяснить, как записаны люди, по фамилии или по приметам? Вопрос общий, ни к кому лично не относится.",
+                },
+                eng = {
+                    "Permission to clarify how it's written. Are there surnames, or is it some other way? The men are interested.",
+                    "Please explain how people are written down, by surname or by description? It's a general question, about nobody in particular.",
+                } },
+          } },
+        { to = "debtor", after = {"3m", "15m"},
+          rus = {
+              "По кличкам. Вот, написано «Длинный, канистра», и крестик стоит. Не знаешь, кто это?",
+              "Одни клички, фамилий нет. Тут «Длинный, канистра», и рядом крестик. Это про кого?",
+              "По прозвищам, я уже голову сломал. Например, «Длинный, канистра», с крестиком. Кто у нас длинный?",
+          },
+          eng = {
+              "By nickname. Here, it says \"Lanky, petrol can\", and there's a cross. Do you know who that is?",
+              "Nothing but nicknames, no surnames. This one says \"Lanky, petrol can\", with a cross beside it. Who's that about?",
+              "By nickname, I've racked my brains already. For example, \"Lanky, petrol can\", with a cross. Which of us is lanky?",
+          } },
+        {
+            {   -- he has a conscience and some money
+                who = "debtor", to = "heir", after = {"10m", "1h"}, when = { debtor = { loyalty = 0, purse = 300 } },
+                rus = {
+                    "Ну, это я. Канистра под койкой стоит, только пустая. Бензин сам знаешь почём, возьми лучше деньгами.",
+                    "Я это, Длинный. Канистру верну, а налить в неё нечего, бензин дорогой. Вот двести, и вычёркивай.",
+                    "Это про меня. Я её осенью брал полную, а сейчас она пустая. Бензин подорожал, может, деньгами возьмёшь?",
+                },
+                eng = {
+                    "Well, that's me. The can's under my bunk, only it's empty. You know yourself what petrol costs, better take money.",
+                    "It's me, I'm Lanky. I'll return the can, but I've got nothing to fill it with, petrol's dear. Here's two hundred, cross it out.",
+                    "That's about me. I took it full in autumn, and now it's empty. Petrol's gone up, maybe you'll take money?",
+                },
+                does = { {"pay", "debtor", "heir", 200}, {"tie", "heir", "debtor", 8} },
+                lines = {
+                    { to = "debtor", after = {"3m", "20m"},
+                      rus = {
+                          "Вычеркнул. Раз ты честный, помоги дальше. Тут написано то ли «насос», то ли «носок». Кто насос брал?",
+                          "Деньги пришли. На следующей бумажке «Сивый, две пилы». Сивый у нас кто, не знаешь?",
+                          "Всё, зачеркнул. А ты его почерк знаешь? Тут пять бумажек подряд, а я одно слово разобрал, «мешок».",
+                      },
+                      eng = {
+                          "Crossed out. Since you're honest, help me with the rest. It says either \"pump\" or \"lamp\" here. Who took a pump?",
+                          "The money's come. The next slip says \"Sivy, two saws\". Who's Sivy here, do you know?",
+                          "Done, crossed out. Do you know his handwriting? Five slips in a row, and I've only made out one word, \"sack\".",
+                      } },
+                },
+            },
+            {   -- he has none
+                who = "debtor", to = "heir", after = {"10m", "1h"},
+                rus = {
+                    "Этого знаю. Ему канистру насовсем отдали, $victim.last при мне сказал. Жалко, больше никто не слышал.",
+                    "Есть такой. Только он ничего не должен, $victim.last ему сам сказал, забирай. Мы там, правда, втроём были.",
+                    "Знаю, приличный мужик. $victim.last ему эту канистру подарил. Свидетелей, правда, не было.",
+                },
+                eng = {
+                    "I know that one. He was given the can for good, $victim.last said so in front of me. Pity nobody else heard it.",
+                    "There's a man like that. Only he doesn't owe anything, $victim.last told him himself, take it. There were only the three of us there, though.",
+                    "I know him, a decent man. $victim.last gave him that can as a present. There weren't any witnesses, though.",
+                },
+                lines = {
+                    { to = "debtor", after = {"5m", "30m"},
+                      rus = {
+                          "Я бумажку перевернул, а там ещё написано. «Скажет, что я ему насовсем отдал». Почерк тот же.",
+                          "Тут на обороте приписано. «Будет врать, что я подарил». Вы с ним точно не сговаривались?",
+                          "А на обороте ещё строчка. «Этот скажет, что навсегда». Он нас тут всех так хорошо знал?",
+                      },
+                      eng = {
+                          "I turned the slip over, and there's more. \"He'll say I gave it to him for good.\" The same handwriting.",
+                          "There's something added on the back. \"He'll lie that it was a present.\" You and he haven't agreed on this, have you?",
+                          "And there's another line on the back. \"This one will say it's for ever.\" Did he know all of us that well?",
+                      },
+                      does = { {"tie", "heir", "debtor", -10} } },
+                    { who = "debtor", to = "heir", after = {"10m", "1h"},
+                      rus = {
+                          "А к какому числу её полную надо? К концу недели не успею. Давай через две.",
+                          "Ладно. До какого числа её залить? Мне бы до конца месяца, раньше не получится.",
+                          "А полную обязательно? Давай пока половину, а остальное через месяц.",
+                      },
+                      eng = {
+                          "And by what date do you need it full? I won't manage by the end of the week. Let's say in two.",
+                          "All right. By what date should I fill it? I'd like till the end of the month, it won't work out sooner.",
+                          "Does it have to be full? Let's make it half for now, and the rest in a month.",
+                      } },
+                },
+            },
+        },
+    },
+}

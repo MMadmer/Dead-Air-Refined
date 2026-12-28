@@ -1,4 +1,4 @@
--- Somebody was killed by a man. The wounds tell by what; friends of the dead may go after the killer.
+-- Somebody was killed by a man. A friend of the dead asks who it was: the killer answers himself, the witness names him, or nobody has seen anything.
 return {
     story = 1,
     edit = "news_killed_person",
@@ -13,9 +13,7 @@ return {
     },
 
     parts = {
-        wounds = {
-            rus = "Кровопотеря, множественные ранения.",
-            eng = "Blood loss, multiple wounds.",
+        wounds = { rus = "Кровопотеря, множественные ранения.", eng = "Blood loss, multiple wounds.",
             rifle = { rus = "Пулевые ранения, средний калибр.", eng = "Gunshot wounds, medium calibre." },
             pistol = { rus = "Пулевые ранения, мелкий калибр.", eng = "Gunshot wounds, small calibre." },
             sniper = { rus = "Пулевые ранения, крупный калибр.", eng = "Gunshot wounds, large calibre." },
@@ -24,12 +22,179 @@ return {
             launcher = { rus = "Взрывная волна.", eng = "A blast wave." },
             grenade = { rus = "Осколочное ранение.", eng = "A shrapnel wound." },
         },
+        in_person = {
+            rus = {
+                "Я всё сказал, что хотел. Потише, вон тот давно стоит, слушает. Давай не здесь.",
+                "Больше ничего не скажу. И ты бы тут не спрашивал. Кто это там за тобой, с тобой пришёл?",
+                "Было и прошло. Не место тут про это. Ты один?",
+            },
+            eng = {
+                "I've said all I wanted to say. Keep it down, that one's been standing there listening. Not here, okay?",
+                "I'm not saying any more. And you shouldn't be asking here. Who's that behind you, did he come with you?",
+                "It's over and done. This is no place to talk about it. Are you alone?",
+            },
+            bandit = {
+            rus = {
+                "Кому надо, те знают. А ты от кого спрашиваешь, мил человек?",
+                "Тебя кто прислал? Вот пусть сам и придёт. А ты читай поменьше.",
+            },
+            eng = {
+                "Them that need to know, know. And who are you asking for, my good man?",
+                "Who sent you? Let him come himself. And you should read less.",
+            } },
+            army = {
+            rus = {
+                "Это к офицерам. Мне сказали молчать, я и молчу. Ты им только не говори, что я тут с тобой стоял.",
+                "Не могу говорить, приказ. Спроси у начальства, там тебя тоже пошлют, но хоть по званию.",
+            },
+            eng = {
+                "That's one for the officers. They told me to keep quiet, so I'm quiet. Just don't tell them I was standing here with you.",
+                "I can't talk about it, orders. Ask upstairs, they'll tell you to get lost too, but they've got the rank for it.",
+            } },
+            dolg = {
+            rus = {
+                "Такое решает командир, посторонних это не касается. Подойди вечером, без людей.",
+                "Вопрос у командования. Идите. Да иди ты, говорю, не при всех же.",
+            },
+            eng = {
+                "That's for the commander, it's no business for strangers. Come by in the evening, when there's nobody around.",
+                "It's with the command. Move along. Go on, I said, not in front of everyone.",
+            } },
+            freedom = {
+            rus = {
+                "Народ совсем с катушек слетел. Я койку от окна передвинул, теперь на сквозняке сплю. Ты от окна подальше спишь?",
+                "Раньше хоть понятно было, кто в кого и за что. Я теперь спиной к стене сижу. Привыкаю.",
+            },
+            eng = {
+                "People have gone right off the rails. I moved my bunk from the window, now I sleep in a draught. You sleep away from windows?",
+                "It used to be clear who was after who and what for. Now I sit with my back to the wall. Getting used to it.",
+            } },
+            killer = {
+            rus = {
+                "Чужую работу не обсуждаю. Свою тоже. Что-нибудь ещё?",
+                "Это не ко мне. Я о работе не разговариваю, ни о чьей. Всего доброго.",
+            },
+            eng = {
+                "I don't discuss other people's work. Or my own. Anything else?",
+                "Wrong man. I don't talk about work, anyone's. Good day to you.",
+            } },
+        },
     },
 
     lines = {
         {
             rus = "Погиб $victim, $place. $wounds",
             eng = "$victim is dead, $place. $wounds",
+            voices = {
+                { as = { tie = { victim = 30 } },
+                  rus = {
+                      "$victim убит, $place. Подойдите кто-нибудь. Просто подойдите, я тут один.",
+                      "Мужики, $victim... Убили его, $place. Приходите, кто может. Не знаю зачем, приходите.",
+                  },
+                  eng = {
+                      "$victim's been killed, $place. Someone come here. Just come, I'm alone.",
+                      "Guys, $victim... They killed him, $place. Come if you can. I don't know what for, just come.",
+                  } },
+                { as = { tie = { victim = {-100, -30} } },
+                  rus = {
+                      "$victim мёртв, $place. Ну, напрашивался он, давно. Но так-то зачем?",
+                      "Допрыгался. $victim лежит $place, убитый. Я его терпеть не мог, все знают. Всё равно погано.",
+                  },
+                  eng = {
+                      "$victim is dead, $place. Well, he'd been asking for it for years. But why like that?",
+                      "So he got it in the end. $victim's lying $place, killed. I couldn't stand him, everyone knows. Still feels rotten.",
+                  } },
+                { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                  rus = {
+                      "Пацаны, $victim готов, $place. Я рядом стоял, всё видел. Не, я ничего не говорю. Просто видел.",
+                      "Короче, завалили человека, $place. $victim. Вот как до двери, так близко было. Только меня не впутывайте.",
+                  },
+                  eng = {
+                      "Boys, $victim's done for, $place. I was right there, saw everything. No, I'm not saying anything. I just saw it.",
+                      "So, they did a man in, $place. $victim. It was as close as that door. Just don't drag me into it.",
+                  } },
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "$victim убит, $place. Люди будут спрашивать. Я сказал, что знаю, дальше не ко мне.",
+                      "Положили человека, $victim, $place. За такое спросят обязательно. Кто у него из своих остался?",
+                  },
+                  eng = {
+                      "$victim's been killed, $place. People will be asking. I've said what I know, the rest isn't for me.",
+                      "They laid a man down, $victim, $place. There'll be questions for that, no doubt. Has he got any people left?",
+                  } },
+                { as = { faction = {"army"} },
+                  rus = {
+                      "$victim убит, $place. $wounds Мне через час сменяться, больше я ничего не видел.",
+                      "Труп $place. $victim. $wounds Смена у меня кончается, дальше пусть другие смотрят.",
+                  },
+                  eng = {
+                      "$victim's been killed, $place. $wounds I'm off duty in an hour, that's all I saw.",
+                      "There's a body $place. $victim. $wounds My watch is nearly over, let the others look after it.",
+                  } },
+                { as = { faction = {"dolg"} },
+                  rus = {
+                      "$victim убит, $place. $wounds Кто располагает сведениями, доложить. С фамилией, анонимок не принимаю.",
+                      "Убийство: $victim, $place. $wounds Кто что видел, явиться лично. Есть такие?",
+                  },
+                  eng = {
+                      "$victim's been killed, $place. $wounds Whoever has information is to report it. By name, I don't take anonymous notes.",
+                      "A killing: $victim, $place. $wounds Whoever saw anything, come in person. Is there anyone?",
+                  } },
+                { as = { faction = {"freedom"} },
+                  rus = {
+                      "Чуваки, $victim убит, $place. Вот так вот взяли и убили. А народ мимо идёт, один даже поздоровался.",
+                      "$victim лежит $place, убили его. Люди через него переступают и дальше идут. Это что вообще такое?",
+                  },
+                  eng = {
+                      "Dudes, $victim's been killed, $place. Just like that, they went and killed him. And people walk past, one even said hello.",
+                      "$victim's lying $place, they killed him. People step over him and walk on. What the hell is this?",
+                  } },
+                { as = { faction = {"killer"} },
+                    rus = {
+                        "$victim, $place. $wounds Чистая работа. Не моя, если кто подумал.",
+                        "Устранён $victim, $place. $wounds Сделано аккуратно. Мы тут ни при чём, вопросы не ко мне.",
+                    },
+                    eng = {
+                        "$victim, $place. $wounds Clean work. Not mine, in case you were wondering.",
+                        "$victim has been removed, $place. $wounds Neatly done. It's nothing to do with us, don't ask me.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                  rus = {
+                      "Убит человек, $victim, $place. $wounds Я, признаться, полагал, что опасаться тут следует аномалий.",
+                      "$victim убит, $place. $wounds Нас инструктировали только насчёт аномалий. Про людей был один абзац.",
+                  },
+                  eng = {
+                      "A man has been killed, $victim, $place. $wounds I confess I thought it was the anomalies one had to fear here.",
+                      "$victim has been killed, $place. $wounds Our briefing was all about anomalies. There was one paragraph about people.",
+                  } },
+                { as = { faction = {"csky"} },
+                    rus = {
+                        "$victim убит, $place. Человек это сделал. Нас тут и так на пальцах пересчитать можно.",
+                        "Кто-то убил человека, $place. $victim его звали. И без того народу мало осталось, вам что, тесно?",
+                    },
+                    eng = {
+                        "$victim's been killed, $place. A man did it. You can count us all on your fingers as it is.",
+                        "Somebody killed a man $place. His name was $victim. There are few enough people left, is it too crowded for you?",
+                    } },
+                { as = { rank = "novice" },
+                  rus = {
+                      "$victim убит, $place. Человеком! Я лёг и лежал, пока всё не кончилось. Я и сейчас лежу.",
+                      "Там человека убили, $place. $victim. Другой человек убил! Я в траве лежал. А если он меня видел?",
+                  },
+                  eng = {
+                      "$victim's been killed, $place. By a man! I lay down and stayed down till it was over. I'm still lying here.",
+                      "They killed a man $place. $victim. Another man did it! I was lying in the grass. What if he saw me?",
+                  } },
+                { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "$victim убит, $place. Закопайте, пока собаки не пришли. Лопата там у кого-нибудь есть?",
+                      "Лежит $victim, $place. Убили. Кто ближе, прикопайте поскорее, там псы ходят.",
+                  },
+                  eng = {
+                      "$victim's been killed, $place. Bury him before the dogs come. Has anyone got a spade over there?",
+                      "$victim's lying $place. Killed. Whoever's closest, dig him in soon, there are dogs about.",
+                  } },
+            },
             tells = true,
             stirs = {
                 { "pursue", chance = 20, most = 1, reach = "8h" },
@@ -37,19 +202,357 @@ return {
             },
         },
         {
-            {
-                who = "friend", to = "witness", after = {"5m", "1h"},
-                when = { doer = { dead = false }, friend = { courage = 0 } },
-                rus = { "$doer.last... Запомню.", "$doer. Теперь я знаю имя." },
-                eng = { "$doer.last... I will remember that.", "$doer. Now I have a name." },
-                does = { {"tie", "friend", "doer", -40}, {"bond", "friend", "doer", "foe"} },
+            who = "friend", to = "witness", after = {"5m", "1h"},
+            rus = {
+                "Кто?",
+                "Кто это сделал?",
+                "Имя скажи. Кто?",
             },
-            {
-                who = "friend", to = "witness", after = {"5m", "1h"},
-                rus = { "Знал его. Помянем.", "Люди хуже зверья. Всегда это говорил." },
-                eng = { "I knew him. Let us drink to him.", "People are worse than beasts. I always said so." },
-                does = { {"tie", "friend", "witness", 5} },
+            eng = {
+                "Who?",
+                "Who did it?",
+                "Give me a name. Who?",
+            },
+            voices = {
+                { as = { tie = { victim = 55 } },
+                  rus = {
+                      "Да ну, не может быть. Мы вчера только разговаривали, он зайти хотел. Кто?",
+                      "Ты что-то путаешь. Он вчера со мной говорил, нормальный был, смеялся. Кто это был?",
+                  },
+                  eng = {
+                      "No way, that can't be. We talked only yesterday, he wanted to drop in. Who?",
+                      "You're mixing something up. He talked to me yesterday, he was fine, he was laughing. Who was it?",
+                  } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Скажи по-хорошему, чья рука. Люди всё равно спросят, лучше мне первому.",
+                        "Ты человек порядочный, вот и скажи, кто. Дальше мы сами, про тебя не вспомнит никто.",
+                    },
+                    eng = {
+                        "Tell me nicely whose hand it was. People will ask anyway, better tell me first.",
+                        "You're a decent man, so say who. The rest is on us, nobody will remember you.",
+                    } },
+                { as = { faction = {"army", "dolg"} },
+                    rus = {
+                        "Назовите, кто это сделал. И в каком направлении ушёл.",
+                        "Фамилия? В какую сторону ушёл, давно? Отвечайте, я жду.",
+                    },
+                    eng = {
+                        "Name the man who did it. And the direction he went in.",
+                        "His surname? Which way did he go, how long ago? Answer, I'm waiting.",
+                    } },
+                { as = { faction = {"freedom"} },
+                  rus = {
+                      "Без шуток сейчас. Кто это был? Дальше меня не пойдёт, обещаю.",
+                      "Чувак, кто? Просто скажи, кто. Между нами останется.",
+                  },
+                  eng = {
+                      "No jokes now. Who was it? It won't go any further, I promise.",
+                      "Man, who? Just tell me who. It stays between us.",
+                  } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Как убили, за что? Кто так делает вообще? Кто-нибудь знает, кто это был?",
+                        "За что его? Он же никому ничего... Вы видели, кто это?",
+                    },
+                    eng = {
+                        "What do you mean, killed, what for? Who does that? Does anybody know who it was?",
+                        "What for? He never did anything to anybody... Did you see who it was?",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                    rus = {
+                        "Видел, значит. И кто, видел. Говори.",
+                        "Раз видел, то и лицо видел. Кто?",
+                    },
+                    eng = {
+                        "So you saw it. And you saw who it was. Tell me.",
+                        "If you saw it, you saw his face. Who?",
+                    } },
+            },
+            lines = {
+                {
+                    {   -- he speaks for himself
+                        who = "doer", to = "friend", after = {"4m", "40m"},
+                        when = { doer = { part = {"did"}, courage = 10 }, chance = 50 },
+                        rus = {
+                            "Не ищите никого, это я. $victim.last первый ствол поднял. Жаль, что так вышло.",
+                            "Я это сделал. Он первый за оружие взялся, ждать я не стал. А тут пишут, будто я его сонного.",
+                            "Чего гадать, меня спроси. $victim.last на меня первый навёл. Я такого не хотел, но было так.",
+                        },
+                        eng = {
+                            "Don't look for anybody, it was me. $victim.last raised his gun first. Pity it came to that.",
+                            "I did it. He reached for his gun first and I didn't wait. The way it's written here, I did it in his sleep.",
+                            "Why guess, ask me. $victim.last pointed his at me first. I never wanted that, but that's how it was.",
+                        },
+                        voices = {
+                            { as = { faction = {"bandit"} },
+                              rus = {
+                                  "Я это, от людей не прячусь. $victim.last первый за ствол схватился, кто был, те видели.",
+                                  "Моя рука. Скрывать нечего. $victim.last первым полез, при свидетелях. Всё по-честному было.",
+                              },
+                              eng = {
+                                  "It was me, I don't hide from people. $victim.last grabbed for his gun first, those who were there saw it.",
+                                  "My hand. I've got nothing to hide. $victim.last started it, with people watching. It was all fair.",
+                              } },
+                            { as = { faction = {"army"} },
+                              rus = {
+                                  "Я это. $victim.last на окрик не остановился, поднял оружие. Рапорт есть. Семья у него была?",
+                                  "Это я был. Остановиться не захотел, ствол поднял первым. По бумагам всё чисто. Он женатый был?",
+                              },
+                              eng = {
+                                  "It was me. $victim.last didn't stop when I called, he raised his weapon. There's a report. Did he have a family?",
+                                  "That was me. He wouldn't stop, raised his gun first. On paper it's all clean. Was he married?",
+                              } },
+                            { as = { faction = {"dolg"} },
+                              rus = {
+                                  "Это сделал я. $victim.last первым поднял оружие. Готов отвечать перед своим командованием.",
+                                  "Не ищите, это был я. Он первым навёл. Рапорт подал сам, командир в курсе. Решат, отвечу.",
+                              },
+                              eng = {
+                                  "I did it. $victim.last raised his weapon first. I'm ready to answer for it before my own command.",
+                                  "Don't search, it was me. He aimed first. I handed in the report myself, the commander knows. If they say so, I'll answer.",
+                              } },
+                            { as = { faction = {"freedom"} },
+                              rus = {
+                                  "Это я, чувак. Он первый поднял. Я не знаю, что тебе ещё сказать.",
+                                  "Я был. $victim.last первый ствол наставил, я ему кричал, убери. Не убрал.",
+                              },
+                              eng = {
+                                  "It was me, man. He raised his first. I don't know what else to tell you.",
+                                  "Me. $victim.last pointed his gun first, I was yelling at him, put it away. He didn't.",
+                              } },
+                            { as = { faction = {"killer"} },
+                              rus = {
+                                  "Это был я. $victim.last первым поднял оружие, хотя необходимости не было. Ничего личного.",
+                                  "Моё. $victim.last сам поднял ствол, я бы прошёл мимо. Сожалею, насколько это возможно.",
+                              },
+                              eng = {
+                                  "That was me. $victim.last raised his weapon first, though there was no need for it. Nothing personal.",
+                                  "Mine. $victim.last raised his gun, I'd have walked past. I regret it, as far as that's possible.",
+                              } },
+                            { as = { rank = "novice" },
+                              rus = {
+                                  "Это я. Он первый поднял, правда! Я не хотел. Что мне теперь будет?",
+                                  "Я это был... Он на меня навёл, я испугался. Я его не знал даже. Мне теперь уходить, да?",
+                              },
+                              eng = {
+                                  "It was me. He raised his first, really! I didn't want to. What happens to me now?",
+                                  "That was me... He pointed it at me, I got scared. I didn't even know him. Do I have to leave now?",
+                              } },
+                        },
+                        does = { {"tie", "friend", "doer", -40}, {"bond", "friend", "doer", "foe"} },
+                        lines = {
+                            {
+                                {
+                                    who = "friend", to = "doer", after = {"2m", "15m"}, when = { friend = { courage = -10 } },
+                                    rus = {
+                                        "Первый, второй, мне всё равно. Ты завтра где будешь?",
+                                        "Понятно. А завтра ты где?",
+                                        "Спасибо, что сам сказал. Где тебя завтра найти можно?",
+                                    },
+                                    eng = {
+                                        "First, second, I don't care. Where will you be tomorrow?",
+                                        "I see. And where are you tomorrow?",
+                                        "Thanks for saying it yourself. Where can I find you tomorrow?",
+                                    },
+                                    voices = {
+                                        { as = { faction = {"bandit"} },
+                                          rus = {
+                                              "За прямоту спасибо. Это тебе зачтётся. И то, другое, тоже.",
+                                              "Сам сказал, это уважаю. Запомнил. Всё запомнил.",
+                                          },
+                                          eng = {
+                                              "Thanks for being straight with me. That'll be remembered. And the other thing too.",
+                                              "You said it yourself, I respect that. I'll remember it. All of it.",
+                                          } },
+                                        { as = { faction = {"army", "dolg"} },
+                                          rus = {
+                                              "Принято. Имя записал, время записал.",
+                                              "Записано: имя, час, место. Больше писать мне не надо.",
+                                          },
+                                          eng = {
+                                              "Received. I've noted the name, and the hour.",
+                                              "Noted down: name, hour, place. You needn't write to me again.",
+                                          } },
+                                    },
+                                    does = { {"pursue", "friend", "doer"} },
+                                },
+                                {   -- a timid one stays at home
+                                    who = "friend", to = "doer", after = {"5m", "40m"},
+                                    rus = {
+                                        "Мне просто узнать надо было. Похороню его сам. Вы туда пока не ходите, ладно?",
+                                        "Ясно. Я ничего, я только спросить. Заберу его сегодня. Пусть там никого не будет, пожалуйста.",
+                                        "Ну всё, узнал. Я его закопаю, сам. Дайте мне там час без людей.",
+                                    },
+                                    eng = {
+                                        "I just needed to know. I'll bury him myself. Don't go there for now, okay?",
+                                        "I see. It's all right, I only wanted to ask. I'll fetch him today. Please let there be nobody there.",
+                                        "Well, now I know. I'll bury him, by myself. Give me an hour there without people.",
+                                    },
+                                },
+                            },
+                        },
+                    },
+                    {   -- the witness is a brave man, for a minute
+                        to = "friend", after = {"3m", "25m"}, when = { witness = { courage = 5 }, doer = { dead = false } },
+                        rus = {
+                            "$doer. Я лицо видел. Все уже прочитали, да? Меня больше в это не впутывайте.",
+                            "$doer это был, лицом ко мне стоял. Зря я, наверное, написал. Меня не называй нигде.",
+                            "Это $doer. Я с ним за руку здоровался, не спутаю. Стереть уже нельзя? Тогда меня тут не было.",
+                        },
+                        eng = {
+                            "$doer. I saw his face. Everyone's read that by now, right? Keep me out of it from here on.",
+                            "It was $doer, he was facing me. I probably shouldn't have written that. Don't name me anywhere.",
+                            "That was $doer. I've shaken hands with him, I can't be wrong. Can't I delete this? Then I was never here.",
+                        },
+                        voices = {
+                            { as = { tie = { doer = {-100, -20} } },
+                              rus = {
+                                  "$doer, кто ж ещё. Я давно говорил, что он такой. Меня никто не слушал.",
+                                  "А ты угадай. $doer, собственной персоной. С удовольствием повторю, если кому плохо видно.",
+                              },
+                              eng = {
+                                  "$doer, who else. I've been saying for years what he's like. Nobody listened to me.",
+                                  "Have a guess. $doer, the man himself. I'll gladly repeat it if anybody can't see well.",
+                              } },
+                            { as = { faction = {"bandit"} },
+                              rus = {
+                                  "Не люблю я этого. $doer. Кто хочет спросить, пусть у него в лицо и спрашивает.",
+                                  "$doer. Я это при всех говорю, пусть и он прочтёт. Дальше без меня.",
+                              },
+                              eng = {
+                                  "I don't like doing this. $doer. Whoever wants to ask him about it, let him ask to his face.",
+                                  "$doer. I'm saying it in front of everybody, let him read it too. The rest is without me.",
+                              } },
+                            { as = { faction = {"army", "dolg"} },
+                                rus = {
+                                    "$doer. Видел лично. Если потребуется, подпишу.",
+                                    "Это сделал $doer, наблюдал сам, метров с тридцати. Под протокол готов.",
+                                },
+                                eng = {
+                                    "$doer. Saw him in person. If needed, I'll sign it.",
+                                    "It was $doer, I watched it myself from thirty metres. I'm ready to state it on the record.",
+                                } },
+                            { as = { rank = "novice" },
+                                rus = {
+                                    "По-моему, $doer. Нет, точно он. А тут сообщение удалить можно?",
+                                    "$doer, кажется. Ну да, он, я его узнал. Ой, а это всем видно?",
+                                },
+                                eng = {
+                                    "I think it was $doer. No, I'm sure. Can you delete a message here?",
+                                    "$doer, I think. Well yes, him, I recognised him. Oh, can everyone see this?",
+                                } },
+                        },
+                        does = { {"tie", "friend", "witness", 6}, {"tie", "doer", "witness", -15} },
+                        lines = {
+                            {
+                                who = "friend", to = "witness", after = {"3m", "30m"},
+                                rus = {
+                                    "$doer.last, значит. $doer.last. В чём он был одет?",
+                                    "Значит, $doer.last. Ладно. Куртка на нём какая была?",
+                                    "$doer.last... Хорошо. То есть чего хорошего. Во что одет был, помнишь?",
+                                },
+                                eng = {
+                                    "$doer.last, then. $doer.last. What was he wearing?",
+                                    "So it's $doer.last. All right. What jacket did he have on?",
+                                    "$doer.last... Good. I mean, what's good about it. What was he wearing, do you remember?",
+                                },
+                                voices = {
+                                    { as = { tie = { doer = 15 } },
+                                      rus = {
+                                          "$doer.last? Не может такого быть. Он с нами за одним столом ел, хлеб мне резал.",
+                                          "Нет. $doer.last мне в том месяце раненого помог донести. Ты хорошо разглядел?",
+                                      },
+                                      eng = {
+                                          "$doer.last? That can't be. He ate at one table with us, he cut my bread.",
+                                          "No. $doer.last helped me carry a wounded man last month. Did you get a good look?",
+                                      } },
+                                    { as = { faction = {"bandit"} },
+                                      rus = {
+                                          "$doer.last. Хорошо. А ты от своих пока не отходи, особенно ночью.",
+                                          "Услышал, $doer.last. Тебе спасибо. Ночью один не ходи теперь, мало ли.",
+                                      },
+                                      eng = {
+                                          "$doer.last. Good. And you stay close to your people for now, at night especially.",
+                                          "I hear you, $doer.last. Thanks. Don't walk alone at night now, you never know.",
+                                      } },
+                                    { as = { faction = {"army", "dolg"} },
+                                      rus = {
+                                          "$doer.last. Принял. Оставайтесь на связи и дверь заприте.",
+                                          "Принято, $doer.last. Из сети не выходи. Дверь есть чем подпереть?",
+                                      },
+                                      eng = {
+                                          "$doer.last. Received. Stay in contact and lock your door.",
+                                          "Received, $doer.last. Don't leave the net. Have you got something to block the door with?",
+                                      } },
+                                },
+                                does = { {"tie", "friend", "doer", -40}, {"bond", "friend", "doer", "foe"} },
+                            },
+                        },
+                    },
+                    {   -- he has seen nothing
+                        to = "friend", after = {"6m", "45m"},
+                        rus = {
+                            "Лица не видел. Свет в глаза бил, да и спиной он стоял, и кусты там. Я вообще в другую сторону смотрел.",
+                            "Не разглядел я. Сначала свет мешал, потом отвернулся, потом куст этот. И зрение у меня с детства так себе.",
+                            "Вот честно, не видел, кто. Он спиной был. Или боком. И в глаз что-то попало как раз.",
+                        },
+                        eng = {
+                            "I didn't see his face. The light was in my eyes, and he had his back to me, and there's bushes. I was looking the other way, really.",
+                            "I couldn't make him out. First the light, then I turned away, then that bush. And my eyes have been poor since I was a kid.",
+                            "Honestly, I didn't see who. He had his back to me. Or his side. And I'd just got something in my eye.",
+                        },
+                        voices = {
+                            { as = { faction = {"bandit"} },
+                              rus = {
+                                  "Имени у меня для тебя нет. Кому надо было видеть, тот видел. Меня в это не тяни.",
+                                  "Я там мимо шёл, и всё. Кто да что, не ко мне. Договорились?",
+                              },
+                              eng = {
+                                  "I've got no name for you. Whoever had to see it saw it. Leave me out of this.",
+                                  "I was just walking by. The who and the what, don't ask me. Are we clear?",
+                              } },
+                            { as = { faction = {"army", "dolg"} },
+                              rus = {
+                                  "Личность не установлена. Так и запишут. У меня семья, пойми.",
+                                  "Опознать не удалось, в рапорте будет так. И не дави на меня, у меня двое детей дома.",
+                              },
+                              eng = {
+                                  "The man was not identified. That's how it'll be written down. I've got a family, understand?",
+                                  "Identification wasn't possible, that's what the report will say. And don't lean on me, I've got two kids at home.",
+                              } },
+                            { as = { rank = "novice" },
+                              rus = {
+                                  "Я лицом в грязи лежал, ничего не видел. Только сапоги. Не спрашивайте меня больше, пожалуйста.",
+                                  "Я глаза закрыл. Сапоги видел, они мимо прошли. Обычные сапоги. Можно меня не спрашивать?",
+                              },
+                              eng = {
+                                  "I had my face in the mud, I didn't see anything. Only boots. Please don't ask me any more.",
+                                  "I had my eyes shut. I saw boots, they walked past. Ordinary boots. Could you not ask me?",
+                              } },
+                        },
+                        does = { {"tie", "friend", "witness", -6} },
+                        lines = {
+                            {
+                                who = "friend", to = "witness", after = {"4m", "30m"},
+                                rus = {
+                                    "Ладно, не здесь. Сам к тебе зайду, покурим. Ты пока подумай.",
+                                    "Понял. Приду я, посидим, перекурим. А ты вспоминай потихоньку.",
+                                    "Хорошо, не видел так не видел. Я загляну всё-таки. Сигареты мои.",
+                                },
+                                eng = {
+                                    "All right, not here. I'll come over, we'll have a smoke. You think about it till then.",
+                                    "Got it. I'll come, we'll sit down and have a smoke. And you try and remember, no rush.",
+                                    "Fine, you didn't see, you didn't see. I'll drop by all the same. The cigarettes are on me.",
+                                },
+                                does = { {"visit", "friend", "witness"} },
+                            },
+                        },
+                    },
+                },
             },
         },
     },
+
+    face = { rus = "$in_person", eng = "$in_person" },
 }

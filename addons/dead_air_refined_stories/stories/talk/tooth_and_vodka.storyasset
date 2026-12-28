@@ -1,0 +1,68 @@
+-- A man who has not slept for three nights because of a tooth finds somebody with pliers, and they argue about the vodka.
+return {
+    story = 1,
+    loud = 42,
+    cast = {
+        sufferer = { faction = {"stalker"}, rank = {"novice", "experienced"} },
+        puller = { faction = {"stalker"}, rank = {"veteran", "master"} },
+    },
+    lines = {
+        {
+            rus = "Мужики, третью ночь не сплю, зуб. Кто может вырвать? Только к медику не отправляйте, я не пойду.",
+            eng = "Guys, third night awake because of a tooth. Anyone here know how to pull one? And don't send me to the medic, I'm not going.",
+            voices = {
+                { as = { rank = "novice" },
+                  rus = "Третью ночь зуб болит. Я уж его и чесноком, и солью, и к двери на нитке привязывал, как говорили. Не помогает. От зуба ведь не умирают?",
+                  eng = "Third night with this tooth. I tried garlic, salt, and tying it to the door with thread, like they said. Nothing helps. You don't actually die from a tooth, do you?" },
+            },
+        },
+        { who = "puller", to = "sufferer", after = {"3m", "10m"},
+            rus = "Какой? Верхний или нижний? Шатается?",
+            eng = "Which one? Upper or lower? Is it loose?" },
+        { to = "puller", after = {"1m", "3m"},
+            rus = "Нижний, в самом конце. Не шатается вообще. А ты уже... делал такое?",
+            eng = "Lower, right at the back. Not loose at all. Have you... done this before?" },
+        { who = "puller", to = "sufferer", after = {"2m", "6m"},
+          rus = "Четыре раза делал. Пассатижи есть, из автомобильного набора, протёр. Только водку принеси.",
+          eng = "Done it four times. Got pliers from a car kit, wiped them off. Just bring the vodka." },
+        { to = "puller", after = {"1m", "2m"},
+            rus = "Вот хорошо, у меня полбутылки есть! А пить за сколько до этого? Чтобы подействовало.",
+            eng = "Oh, good, I've got half a bottle! How long before should I drink it? So it works." },
+        { who = "puller", to = "sufferer", after = {"1m", "4m"},
+          rus = "Не тебе. Мне. Рука чтобы не дрожала, а то выдерну не тот.",
+          eng = "Not for you. For me. So my hand doesn't shake, or I'll pull the wrong one." },
+        { to = "puller", after = {"1m", "3m"},
+            rus = "В смысле, тебе?! Зуб-то мой! Ладно, один колпачок. Больше не дам.",
+            eng = "What do you mean, you?! It's my tooth! Fine, one capful. That's all." },
+        { who = "puller", to = "sufferer", after = {"2m", "7m"},
+          rus = "Это тебе не гайку открутить. Я в прошлый раз трезвый был, так соседний и выдернул.",
+          eng = "It's not a nut off a bolt. Last time I was sober and pulled the one next to it." },
+        {
+            {   -- he has the courage
+                to = "puller", after = {"10m", "30m"}, when = { sufferer = { courage = 0 } },
+                rus = "Ладно. Пополам. Иду. Только не надо, чтобы кто-то стоял и смотрел.",
+                eng = "Fine. Half each. I'm coming. Just don't have anyone standing there watching.",
+                does = { {"visit", "sufferer", "puller"}, {"tie", "sufferer", "puller", 8} },
+                lines = {
+                    { who = "puller", to = "sufferer", after = {"1m", "5m"},
+                      rus = "Полотенце и ремень возьми, ремень кусать будешь. И по дороге не пей, а то пустой придёшь.",
+                      eng = "Bring a towel and a belt to bite on. And don't drink on the way, or you'll show up empty." },
+                },
+            },
+            {   -- he has not
+                to = "puller", after = {"10m", "30m"},
+                rus = "Слушай, а зуб-то прошёл. Само. Спасибо, что откликнулся, извини за беспокойство.",
+                eng = "Listen, the tooth's stopped hurting. Just like that. Thanks for answering, sorry for the bother.",
+                does = { {"tie", "puller", "sufferer", -4} },
+                lines = {
+                    { who = "puller", to = "sufferer", after = {"1m", "4m"},
+                      rus = "Ну-ну, прошло. Водка, значит, отменяется. А пассатижи у меня на столе лежат.",
+                      eng = "Yeah, right, it just stopped. So much for the vodka. The pliers are already laid out on my table." },
+                    { to = "puller", after = {"3h", "6h"},
+                        rus = "Спишь?",
+                        eng = "You asleep?" },
+                },
+            },
+        },
+    },
+}

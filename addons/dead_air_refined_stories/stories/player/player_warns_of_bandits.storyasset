@@ -1,0 +1,156 @@
+-- Somebody warns the player that a man with steel teeth has been asking about him.
+return {
+    story = 1,
+    to_player = true,
+    loud = 45,
+    cast = { warner = { knows_player = 10, days = 4 } },
+    lines = {
+        {
+            rus = {
+                "Слушай, приходил тут один, про тебя расспрашивал. Что носишь, где спишь, один ли. Я сказал, что не знаю. Ты это, поосторожнее.",
+                "Не нравится мне тут один тип. Всё про тебя выпытывал: как одет, где ночуешь, один ли. Я ему вроде ничего и не сказал. Вроде.",
+                "К тебе интерес у чужого человека. Сидел у костра, грелся, спрашивал, где ты спишь и один ли. Я сказал, что не знаю, но он не поверил, кажется.",
+            },
+            eng = {
+                "Listen, a man came by asking about you. What you wear, where you sleep, if you're alone. I said I didn't know. You be careful.",
+                "I don't like some guy around here. He kept asking about you: how you dress, where you sleep, if you're alone. I don't think I told him anything. I think.",
+                "Some stranger's got an interest in you. Sat by the fire, warming up, asking where you sleep and if you're alone. I said I didn't know, but I don't think he believed me.",
+            },
+            voices = {
+                { as = { faction = {"bandit"}, rank = {"veteran", "master"} },
+                  rus = "Тут про тебя один человек расспрашивал. Не из наших. Я сказал, что знать не знаю. Он спасибо сказал и ещё час рядом просидел. Ты бы поостерёгся.",
+                  eng = "There was a man asking about you. Not one of ours. I said I didn't know you. He said thanks and sat next to me another hour. You'd better watch yourself." },
+                { as = { faction = {"bandit"} },
+                    rus = "Слушай, про тебя тут шумиха. Какой-то чудик всех донимал вопросами. Это не пацаны, это точно. Я бы знал.",
+                    eng = "Listen, there's a fuss about you. Some weirdo was pestering everyone with questions. It wasn't the boys, that's for sure. I'd know." },
+                { as = { faction = {"army"} },
+                    rus = "К воротам мужик приходил, про тебя спрашивал. Сигарету предлагал за ответы. Я не взял. Но ребята могли и взять.",
+                    eng = "A guy came to the gate asking about you. Offered a cigarette for answers. I didn't take it. But the boys might have." },
+                { as = { faction = {"dolg"} },
+                    rus = "Поступил сигнал: подозрительный человек интересовался тобой. Докладываю тебе, хотя по уставу не должен. Будь осторожнее.",
+                    eng = "Got a report: a suspicious man was asking about you. I'm telling you, though I shouldn't by regulations. Be careful." },
+                { as = { faction = {"freedom"} },
+                    rus = "Чувак, тут один неприятный тип весь вечер настроение портил. Про тебя всё выспрашивал: что да как. Мы уже хотели его послать. Ты это, аккуратнее.",
+                    eng = "Dude, some unpleasant guy ruined the whole evening. Kept asking about you: this and that. We were about to tell him where to go. You watch yourself." },
+                { as = { faction = {"ecolog"} },
+                    rus = "Коллега, у нас тут объявился человек, представившийся вашим коллегой. Он не вытер ноги и задавал вопросы о вас. Я счёл нужным сообщить.",
+                    eng = "Colleague, a man has turned up claiming to be your colleague. He did not wipe his feet and asked questions about you. I thought it right to inform you." },
+                { as = { faction = {"killer"} },
+                    rus = "Предупреждение. Кто-то расспрашивал о тебе. Не профессионал, слишком много болтает. Если это чей-то заказ, я бы хотел знать, чей.",
+                    eng = "Warning. Someone's been asking about you. Not a professional, talks too much. If it's a contract, I'd like to know whose." },
+                { as = { rank = "novice" },
+                    rus = "Он ушёл, а до этого всё про тебя спрашивал. Где спишь, что носишь. Я сказал, что не знаю, а он так посмотрел... Ты осторожнее, ладно?",
+                    eng = "He left, and before that he kept asking about you. Where you sleep, what you wear. I said I didn't know, and he gave me this look... You be careful, all right?" },
+            },
+        },
+        { after = {"1m", "5m"},
+            rus = {
+                "Зубы у него приметные: два стальных спереди, а рядом щербина. Свистит, когда говорит. Больше ничего не разглядел, темно было.",
+                "Я его лица толком не разглядел. Помню только зубы: два стальных впереди, а рядом щербина. Свистел, когда говорил. Больше сказать нечего.",
+                "Примета одна: спереди два стальных зуба, рядом дырка. И свистит через них, когда говорит. Я больше ничего не запомнил.",
+            },
+            eng = {
+                "His teeth stand out: two steel ones in front, and a gap next to them. Whistles when he talks. Didn't make out anything else, it was dark.",
+                "I didn't get a good look at his face. I only remember the teeth: two steel ones in front and a gap beside them. He whistled when he spoke. Nothing more to say.",
+                "One thing stands out: two steel teeth in front, a gap next to them. And he whistles through them when he speaks. I didn't remember anything else.",
+            } },
+        {
+            {   -- a brave one has made fun of him
+                after = {"2m", "9m"}, when = { warner = { courage = 25 } },
+                rus = {
+                    "Я сперва сказал, что не знаю. А потом подумал и отправил его через болото, он, мол, в ту сторону ушёл. Пусть прогуляется.",
+                    "Он перед уходом ещё раз спросил. Ну, я и сказал, что ты на юг ушёл. Через топи. Мокрый будет, злой.",
+                },
+                eng = {
+                    "First I said I didn't know. Then I had a think and sent him through the bog, told him you went that way. Let him take a walk.",
+                    "He asked me again before he left. So I told him you went south. Through the swamps. He'll be wet and angry.",
+                },
+                voices = {
+                    { as = { faction = {"ecolog"} },
+                      rus = "Должен признаться, сперва я всё отрицал, а потом указал ему дорогу через болото. Вы, разумеется, туда не ходили.",
+                      eng = "I must confess, at first I denied everything, and then I showed him a road through the bog. You never went that way, of course." },
+                },
+                lines = {
+                    { after = {"6h", "14h"},
+                      rus = {
+                          "Он вернулся, мокрый по пояс. Про тебя больше не спрашивает. Спрашивает, кто ему дорогу показал. Я сказал, что не знаю. Но он как-то нехорошо смотрел.",
+                          "Тот тип приходил. Мокрый весь, злой. Про тебя молчит, всё спрашивал, кто его через болото отправил. Я не признался.",
+                      },
+                      eng = {
+                          "He came back, wet to the waist. He doesn't ask about you anymore. He's asking who showed him the road. I said I didn't know. But he gave me a nasty look.",
+                          "That guy came back. Soaked and angry. He doesn't mention you, just keeps asking who sent him through the bog. I didn't admit to it.",
+                      },
+                      voices = {
+                          { as = { faction = {"ecolog"} },
+                            rus = "Он вернулся, мокрый по пояс. О вас больше не спрашивает, выясняет, кто указал ему дорогу. Я сослался на старую карту.",
+                            eng = "He's back, wet to the waist. He no longer asks about you, he wants to know who showed him that road. I blamed an old map." },
+                      } },
+                },
+            },
+            {   -- a greedy one has sold something
+                after = {"8m", "30m"}, when = { warner = { greed = 25 } },
+                rus = {
+                    "Я ему сказал одну мелочь. Что ты по утрам ходишь. За пачку сигарет. Ты не злись, я не думал, что так выйдет.",
+                    "Ну да, я сказал. Про то, что ты утром выходишь. За пачку. Он мне дал, но сигареты сырые оказались.",
+                },
+                eng = {
+                    "I told him one little thing. That you go out in the mornings. For a pack of cigarettes. Don't be angry, I didn't think it would turn out like this.",
+                    "Yeah, I told him. That you go out in the morning. For a pack. He gave me some, but the cigarettes were damp.",
+                },
+                voices = {
+                    { as = { faction = {"ecolog"} },
+                      rus = "Боюсь, одну мелочь я ему всё-таки сообщил. Что вы обычно выходите по утрам. Он предложил сигареты, а нам их третью неделю не везут.",
+                      eng = "I'm afraid I did tell him one little thing. That you usually go out in the mornings. He offered cigarettes, and we've had none delivered for three weeks." },
+                },
+                lines = {
+                    { after = {"1h", "4h"},
+                        rus = {
+                            "Ты пока вечерами ходи, а не утром. И это, сигареты у него сырые, если что, не бери.",
+                            "Короче, ходи теперь вечером. И не бери у него сигареты, они сырые, я проверял.",
+                        },
+                        eng = {
+                            "You go out in the evenings for now, not in the morning. And by the way, his cigarettes are damp, don't take any.",
+                            "Anyway, go in the evening now. And don't take his cigarettes, they're damp, I checked.",
+                        },
+                      voices = {
+                          { as = { faction = {"ecolog"} },
+                              rus = "Выходите пока по вечерам, если вас не затруднит. А сигареты, кстати, оказались сырыми. Сушу их на приборе.",
+                              eng = "Do go out in the evenings for now, if it's no trouble. And the cigarettes turned out damp, by the way. I'm drying them on an instrument." },
+                      } },
+                },
+            },
+            {   -- anybody else has denied him
+                after = {"2m", "9m"},
+                rus = {
+                    "Я сказал, что не знаю тебя. Так что если встретимся при людях, делай вид, что мы не знакомы. Ладно?",
+                    "Я ему сказал, что такого не знаю. Ты это, если увидимся, не подавай виду. Мало ли.",
+                },
+                eng = {
+                    "I said I don't know you. So if we meet with people around, act like we don't know each other. All right?",
+                    "I told him I don't know you. If we run into each other, don't let on. Just in case.",
+                },
+                voices = {
+                    { as = { faction = {"ecolog"} },
+                        rus = "Я ответил, что слышу о вас впервые. Поэтому, если встретимся при посторонних, сделайте вид, что нас не представляли.",
+                        eng = "I told him I'd never heard of you. So if we meet in company, please act as if we haven't been introduced." },
+                },
+                lines = {
+                    { after = {"3h", "9h"},
+                      rus = {
+                          "Ложку мою тот тип прихватил, единственную приличную. Только сейчас хватился. В какую сторону он ушёл, не разглядел, темно было.",
+                          "Ложки моей нет. Это он унёс, сволочь, больше некому. Куда пошёл, уже не видно было. Ты это, всё равно осторожнее.",
+                      },
+                      eng = {
+                          "That guy walked off with my spoon, my only decent one. Only just noticed. Which way he went I couldn't see, it was dark.",
+                          "My spoon's gone. It was him, the bastard, nobody else would. Where he went, I couldn't see. You be careful anyway.",
+                      },
+                      voices = {
+                          { as = { faction = {"ecolog"} },
+                            rus = "Этот визитёр унёс мою ложку, единственную. Хватился я только сейчас. Куда он направился, не видел, было темно. А вы берегите себя.",
+                            eng = "That visitor took my spoon, the only one I had. I've only just noticed. I didn't see where he went, it was dark. Do take care of yourself." },
+                      } },
+                },
+            },
+        },
+    },
+}

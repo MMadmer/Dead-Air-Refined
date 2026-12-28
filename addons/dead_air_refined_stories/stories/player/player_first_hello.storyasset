@@ -1,0 +1,128 @@
+-- A novice introduces himself to the player, and his mate has bet a tin that nobody will answer.
+return {
+    story = 1,
+    to_player = true,
+    loud = 30,
+    cast = {
+        novice = { rank = "novice", knows_player = {1, 45} },
+        mate = { rank = {"experienced", "veteran"}, with = "novice", later = true },
+    },
+    lines = {
+        {
+            rus = {
+                "Привет. Это $novice.last. Мы вроде виделись у костра, я там кружку уронил.",
+                "Здравствуй. Меня зовут $novice.last. Ты меня можешь не помнить, я кружку в лагере разбил.",
+                "Слышь, это $novice.last. Помнишь, мужик кружку уронил? Это я был.",
+            },
+            eng = {
+                "Hi. It's $novice.last. We sort of met by the fire, I dropped my mug there.",
+                "Hello. My name's $novice.last. You may not remember me, I broke a mug at the camp.",
+                "Hey, it's $novice.last. Remember the bloke who dropped his mug? That was me.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "Это $novice.last. Запомни, $novice.last. Мы с тобой у костра пересекались, я там кружку уронил.",
+                      "Меня зовут $novice.last. Запомни это имя. Мы виделись у костра, я кружку разбил, бывает.",
+                  },
+                  eng = {
+                      "It's $novice.last. Remember the name, $novice.last. We crossed paths at the fire, I dropped my mug there.",
+                      "My name's $novice.last. Remember that name. We met at the fire, I broke a mug, it happens.",
+                  } },
+                { as = { faction = {"army"} },
+                  rus = {
+                      "Рядовой $novice.last, как положено... Ой, извините, вы же гражданский. Мы у костра виделись, я кружку разбил.",
+                      "Рядовой $novice.last. То есть просто $novice.last. Извините, забыл, что вы гражданский. Кружку я тогда у костра уронил.",
+                  },
+                  eng = {
+                      "Private $novice.last, reporting as required... Oh, sorry, you're a civilian. We met at the fire, I broke a mug.",
+                      "Private $novice.last. I mean, just $novice.last. Sorry, forgot you're a civilian. I dropped the mug by the fire.",
+                  } },
+                { as = { faction = {"dolg"} },
+                    rus = "Разрешите обратиться? $novice.last. Мы с вами у костра стояли, я кружку неосторожно уронил.",
+                    eng = "Permission to address you? $novice.last. We stood by the fire together, I carelessly dropped my mug." },
+                { as = { faction = {"freedom"} },
+                    rus = "Тут имена не главное, чувак. Но я $novice.last. Помнишь, у костра кружку уронил?",
+                    eng = "Names don't matter here, dude. But I'm $novice.last. Remember, dropped a mug by the fire?" },
+                { as = { faction = {"ecolog"} },
+                    rus = "Здравствуйте. Извините, что пишу не в рабочее время. Меня зовут $novice.last. Мы виделись у костра, я там кружку разбил.",
+                    eng = "Hello. Sorry for writing outside working hours. My name is $novice.last. We met by the fire, I broke a mug there." },
+            },
+        },
+        { after = {"1m", "2m"},
+          rus = {
+              "Слушай, а ты ночью ботинки снимаешь? Просто интересно, как тут принято.",
+              "А в противогазе нос чешется? Ну если сильно. Как вы это делаете?",
+              "Слушай, а собаки колбасу чуют? Ну если в кармане. Убирать или нет?",
+          },
+          eng = {
+              "Listen, do you take your boots off at night? Just wondering how it's done here.",
+              "Does your nose itch in a gas mask? Like, badly. How do you deal with it?",
+              "Listen, can dogs smell sausage? Like if it's in your pocket. Should I put it away?",
+          },
+          voices = {
+              { as = { faction = {"army", "dolg", "ecolog"} },
+                rus = {
+                    "Можно вопрос? Вы ночью ботинки снимаете? А то я снял, а все остальные спят обутые.",
+                    "А вы в противогазе нос как чешете? Я понимаю, что вопрос глупый. Но он же чешется.",
+                },
+                eng = {
+                    "Can I ask you something? Do you take your boots off at night? I took mine off, and everybody else sleeps with theirs on.",
+                    "How do you scratch your nose in a gas mask? I know it's a silly question. But it does itch.",
+                } },
+          } },
+        { who = "mate", after = {"3m", "9m"},
+          rus = {
+              "$novice.last на банку со мной поспорил, что ты ему ответишь. Не отвечай до вечера, ладно? Потом можно.",
+              "$novice.last спорит на банку, что ты ему напишешь. Не отвечай пока, пусть проспорит. Хотя ответь, он со вчера не жрал.",
+              "Тут $novice.last на банку спорит, что ты ему ответишь. Не знаю, отвечай или нет, но парень второй день на сухарях. Решай.",
+          },
+          eng = {
+              "$novice.last bet me a tin that you'd answer him. Don't answer till evening, eh? Then you can.",
+              "$novice.last has a tin on you writing back. Don't answer yet, let him lose. Though answer, he hasn't eaten since yesterday.",
+              "$novice.last has a tin on you answering him. I don't know, answer or don't, but the lad's been on dry bread two days. Your call.",
+          },
+          voices = {
+              { as = { faction = {"ecolog"} },
+                  rus = "Простите, что вмешиваюсь. $novice.last поспорил со мной на банку консервов, что вы ответите. Если можно, воздержитесь до ужина.",
+                  eng = "Forgive me for butting in. $novice.last has bet me a tin that you'll answer him. If you could hold off until supper, please." },
+          },
+          does = { {"tie", "mate", "novice", 4} } },
+        {
+            {   -- he can lose
+                after = {"2h", "5h"}, when = { novice = { courage = 0 } },
+                rus = {
+                    "Всё, проспорил я. Банку шпрот продул. Ладно, не отвечай, я потом ещё напишу, можно?",
+                    "Ладно, я проиграл. Банку шпрот отдаю. Ты не сердись, я потом как-нибудь ещё напишу.",
+                },
+                eng = {
+                    "Right, I lost. A tin of sprats gone. Never mind, don't answer, I'll write again some time, can I?",
+                    "All right, I lost. I'll hand over the tin of sprats. Don't be sore, I'll write again some time.",
+                },
+                voices = {
+                    { as = { faction = {"army", "dolg", "ecolog"} },
+                        rus = "Я тут поспорил, что вы ответите, и проспорил. Банка шпрот, ничего страшного. Можно я потом ещё напишу?",
+                        eng = "I had a bet on that you'd answer, and I lost it. A tin of sprats, nothing terrible. May I write again some time?" },
+                },
+                does = { {"give", "novice", "mate", "meals", 1} },
+            },
+            {   -- he cannot
+                after = {"2h", "5h"},
+                rus = {
+                    "Я всем сказал, что ты ответил. Если спросят, скажи, что написал что-то короткое, ладно? Ну, типа «ага».",
+                    "Слушай, я уже всем рассказал, что ты мне ответил. Если кто спросит, подтверди, что ответ был, только короткий. Хорошо?",
+                },
+                eng = {
+                    "I told everyone you answered. If anyone asks, say you wrote something short, eh? Like 'okay'.",
+                    "Listen, I've already told everyone you answered me. If anyone asks, back me up that there was a short answer. All right?",
+                },
+                voices = {
+                    { as = { faction = {"army", "dolg", "ecolog"} },
+                      rus = "Я всем сказал, что вы мне ответили. Если спросят, подтвердите, пожалуйста. Ответ был короткий, например, «принято».",
+                      eng = "I've told everyone you answered me. If they ask, please back me up. It was a short answer, something like 'noted'." },
+                },
+                does = { {"tie", "mate", "novice", -5} },
+            },
+        },
+    },
+}

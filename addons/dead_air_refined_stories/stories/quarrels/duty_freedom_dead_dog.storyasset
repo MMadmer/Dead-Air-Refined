@@ -1,0 +1,30 @@
+-- A Duty man and a Freedom man quarrel over an old fight, and it turns out that both lost somebody in it.
+return {
+    story = 1,
+    loud = 45,
+    cast = {
+        free = { faction = {"freedom"}, days = 10 },
+        duty = { faction = {"dolg"}, days = 10 },
+    },
+    lines = {
+        { to = "duty",
+            rus = "Видел ваших утром, когда мимо шли. Нога в ногу, левый сапог прямо в лужу. Залюбуешься.",
+            eng = "Saw your lot marching past this morning. In step, left boot straight into the puddle. Beautiful." },
+        { who = "duty", to = "free", after = {"2m", "7m"},
+            rus = "Общая сеть служебная, для докладов. Есть что доложить, пишите. Шутки оставьте при себе.",
+            eng = "This net is for official reports. Got something to report, send it. Keep the jokes for your own base." },
+        { to = "duty", after = {"1m", "3m"},
+            rus = "Да я ж по-доброму, чего сразу в бутылку. Просто видал вас на мосту, всемером уходили. Сколько дошло-то? Или ещё кого ждёте?",
+            eng = "Come on, I'm being friendly. What's with the attitude? I saw you on that bridge, seven of you heading out. How many made it back? Or are you still waiting on someone?" },
+        { who = "duty", to = "free", after = {"3m", "9m"},
+            rus = "На мосту наш человек двое суток лежал, к нему подойти не давали. Кто стрелял-то, а? Забыл уже?",
+            eng = "Our man lay on that bridge two days, nobody could get near him. Who was doing the shooting, eh? Forgot already?" },
+        { to = "duty", after = {"2m", "8m"},
+            rus = "Погоди, это Чижик, что ли? Он мне на Свалке патронов дал, когда я пустой был. Я не знал, что он ваш. Думал, одиночка.",
+            eng = "Wait, is that Chizhik? He gave me ammo on the Dump when I had nothing. I didn't know he was one of yours. Thought he was a loner." },
+        { who = "duty", to = "free", after = {"2m", "9m"},
+            rus = "Я его матери письмо написать обещал, а до сих пор не написал. А ты тут про шаг. Всё, отстань.",
+            eng = "I promised his mother I'd write. Still haven't. And you're here about marching. Enough. Leave it.",
+          does = { {"tie", "duty", "free", -14}, {"tie", "free", "duty", -6} } },
+    },
+}

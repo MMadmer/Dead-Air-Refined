@@ -22,19 +22,452 @@ return {
                 eng = { "Just saw a dude called $wanted $place. I heard somebody offers a decent reward for his head.",
                         "Anybody know what is up with this guy called $wanted? He is hanging around $place. Looks like he is hiding from somebody.",
                         "I heard $giver is looking for a stalker. $wanted, I think. Just saw him $place." },
+                voices = {
+                    { as = { tie = { wanted = {-100, -20} } },
+                      rus = {
+                          "О, $wanted нашёлся, $place. Сидит спиной к дороге, жуёт, по сторонам не смотрит. Денег мне не надо, я так, радуюсь.",
+                          "$wanted сейчас $place. Рюкзак снял, правый ботинок снял, сушит. Кто там его искал, поторопитесь.",
+                      },
+                      eng = {
+                          "Oh, $wanted has turned up, $place. Sitting with his back to the road, chewing, not looking round. I don't want money, I'm just pleased.",
+                          "$wanted is $place right now. Pack off, right boot off, drying it. Whoever was looking for him, get a move on.",
+                      } },
+                    { as = { faction = {"bandit"}, rank = "novice" },
+                      rus = {
+                          "Я его видел! $wanted, своими глазами, $place. А тому, кто показал, что-нибудь положено?",
+                          "Пацаны, $wanted $place, отвечаю, он. Я первый заметил, запомните. Там же и за это дают, да?",
+                      },
+                      eng = {
+                          "I saw him! $wanted, with my own eyes, $place. Does the one who pointed him out get anything?",
+                          "Boys, $wanted, $place, I swear it's him. I spotted him first, remember that. They pay for that too, right?",
+                      } },
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "Тут люди спрашивали, где $wanted. $place он. Я против него ничего не имею, просто спрашивали.",
+                          "$wanted $place, если кому надо. Мужик он нормальный, мне плохого не делал. Но люди интересуются.",
+                      },
+                      eng = {
+                          "People were asking where $wanted is. He's $place. I've got nothing against him, it's just that they were asking.",
+                          "$wanted is $place, if anyone needs to know. Decent man, never did me any harm. But people are interested.",
+                      } },
+                    { as = { faction = {"army"} },
+                        rus = {
+                            "С поста видно, $wanted $place гуляет. Не наше дело. А сумму слышали? Мне столько за полгода не платят.",
+                            "Тут $wanted прошёл, тот самый, сейчас $place. Нам его трогать не приказано. А деньги хорошие, зараза.",
+                        },
+                        eng = {
+                            "I can see $wanted from the post, strolling about $place. None of our business. Heard the sum? I don't make that in half a year.",
+                            "$wanted went by, that same one, he's $place now. We've no orders to touch him. Good money, though, damn it.",
+                        } },
+                    { as = { faction = {"dolg"} },
+                      rus = {
+                          "Разыскиваемый замечен, $wanted, находится $place. Награду такую не одобряю. Но сообщить обязан.",
+                          "Сообщаю: $wanted сейчас $place. За деньги людей искать, по-моему, скверно. Доложил, дальше сами.",
+                      },
+                      eng = {
+                          "Wanted man sighted, $wanted, located $place. I don't approve of that kind of reward. But I have to report it.",
+                          "Reporting: $wanted is $place at the moment. Hunting people for money is a rotten thing, if you ask me. I've reported it, the rest is up to you.",
+                      } },
+                    { as = { faction = {"freedom"} },
+                      rus = {
+                          "Чуваки, тот, кого ищут, $wanted который, $place сидит. И не знает, похоже. Нехорошо как-то, но вот.",
+                          "Видел $place этого, $wanted зовут. Сидит, в носу ковыряет, а за него бабки дают. Жалко его, если честно.",
+                      },
+                      eng = {
+                          "Dudes, that guy they're after, $wanted, he's sitting $place. Doesn't know it, looks like. It's not nice of me, but there you go.",
+                          "Saw that guy $place, $wanted he's called. Sits picking his nose, and there's money on him. I feel sorry for him, honestly.",
+                      } },
+                    { as = { faction = {"killer"} },
+                        rus = {
+                            "$wanted, $place, двадцать минут назад. Был один. Я на другой работе, мне он не нужен.",
+                            "По объявлению: $wanted сейчас $place, при оружии. Сам занят до конца недели. Берите.",
+                        },
+                        eng = {
+                            "$wanted, $place, twenty minutes ago. He was alone. I'm on another job, I have no use for him.",
+                            "Regarding the notice: $wanted is $place now, armed. I'm booked till the end of the week. He's all yours.",
+                        } },
+                    { as = { faction = {"ecolog"} },
+                      rus = {
+                          "Простите, $wanted, кажется, сейчас $place. Очень похожий человек. Надеюсь, речь просто о долге?",
+                          "$wanted, если я не обознался, сейчас $place. Он ведь кому-то денег должен, да? Ничего хуже?",
+                      },
+                      eng = {
+                          "Excuse me, I believe $wanted is $place now. A man very like him, at least. I do hope it's only about a debt?",
+                          "$wanted, if I'm not mistaken, is $place now. He owes someone money, doesn't he? Nothing worse than that?",
+                      } },
+                    { as = { faction = {"csky"} },
+                        rus = {
+                            "$wanted тут проходил, сейчас $place. Плохо выглядит. Не хотел писать, да всё равно найдут.",
+                            "Видел я его. $wanted, $place, еле ноги тащит. Раз уж все спрашивают, вот, сказал.",
+                        },
+                        eng = {
+                            "$wanted passed by here, he's $place now. He looks bad. I didn't want to write it, but they'll find him anyway.",
+                            "I've seen him. $wanted, $place, barely dragging his feet. Since everybody's asking, there, I've said it.",
+                        } },
+                    { as = { rank = "novice" },
+                        rus = {
+                            "Мужики, а $wanted это который в капюшоне? Он $place, я его вижу. Мне уйти или тут стоять?",
+                            "Это точно $wanted? Сидит $place, вроде похож. А что теперь делать-то, подойти или не надо?",
+                        },
+                        eng = {
+                            "Guys, is $wanted the one in the hood? He's $place, I can see him. Do I leave or stand here?",
+                            "Is that really $wanted? He's sitting $place, looks like him. What do I do now, go up to him or not?",
+                        } },
+                    { as = { rank = {"veteran", "master"} },
+                      rus = {
+                          "$wanted $place, видел его. Ствол под рукой и не спит. Кто за лёгкими деньгами собрался, учтите.",
+                          "Видел, $wanted сидит $place, спиной к стене. Заметил он меня раньше. Подумайте, надо ли вам это.",
+                      },
+                      eng = {
+                          "$wanted is $place, I saw him. Gun at hand and wide awake. If you're after easy money, bear that in mind.",
+                          "Saw $wanted sitting $place, back to the wall. He spotted me first. Think about whether you need this.",
+                      } },
+                },
             },
             {
                 who = "teller",
                 rus = "Знает кто мужика по имени $wanted? Слышал, за его голову назначили награду.",
                 eng = "Anybody know a man called $wanted? I heard there is a price on his head.",
+                voices = {
+                    { as = { tie = { wanted = 25 } },
+                      rus = {
+                          "Кто знает, где $wanted? Говорят, его ищут, и с деньгами. Я бы на его месте к людям не выходил.",
+                          "Слышал, $wanted кому-то понадобился, награда даже есть. Он же вроде уехал давно? Или ещё собирается?",
+                      },
+                      eng = {
+                          "Who knows where $wanted is? They say he's being looked for, with money. In his place I wouldn't go near people.",
+                          "I heard someone wants $wanted, there's even a reward. But he left long ago, didn't he? Or is he still packing?",
+                      } },
+                    { as = { faction = {"bandit"}, rank = "novice" },
+                        rus = {
+                            "А кто такой $wanted вообще? Все про бабки за него говорят. Много дают-то?",
+                            "Пацаны, $wanted это кто? За него награду назначили, а я его даже не знаю. Сколько там, тыщ пять?",
+                        },
+                        eng = {
+                            "Who's this $wanted, anyway? Everyone's on about the money for him. Is it a lot?",
+                            "Boys, who's $wanted? They've put a reward on him and I don't even know him. How much is it, five grand?",
+                        } },
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "Серьёзные люди интересуются, кто такой $wanted. Кто с ним на той неделе выпивал, подумайте хорошенько.",
+                          "Имя такое, $wanted, слышал кто? За него дают, и немало. Кто его друг, пусть сейчас вспомнит, а не потом.",
+                      },
+                      eng = {
+                          "Serious people take an interest in who $wanted is. If you were drinking with him last week, have a good think.",
+                          "The name $wanted, anyone heard it? They're paying for him, and well. If he's your friend, remember it now rather than later.",
+                      } },
+                    { as = { faction = {"army"} },
+                      rus = {
+                          "У нас с утра фамилию гоняют, $wanted. Говорят, награда. Кто его в лицо видел, какой он из себя?",
+                          "$wanted, кто такой, знаете? Весь пост про него болтает, и про деньги. Описание есть у кого?",
+                      },
+                      eng = {
+                          "They've been passing a name round here since morning, $wanted. There's a reward, they say. Who's seen his face, what's he like?",
+                          "$wanted, do you know who that is? The whole post's talking about him, and the money. Has anyone got a description?",
+                      } },
+                    { as = { faction = {"dolg"} },
+                      rus = {
+                          "Человека ищут, $wanted зовут. Награда есть, а за что, никто не сказал. Своих я туда не пущу. Кто его знает?",
+                          "$wanted. Кто он и что сделал? Пока не скажут, мои люди в это не полезут, хоть и платят.",
+                      },
+                      eng = {
+                          "They're after a man, $wanted. There's a reward and nobody's said what for. I won't let my people near it. Who knows him?",
+                          "$wanted. Who is he and what did he do? Till someone tells me, my people stay out of it, money or no money.",
+                      } },
+                    { as = { faction = {"freedom"} },
+                        rus = {
+                            "Чуваки, а $wanted что натворил? Правда что-то или опять кому-то денег должен? За голову же награда.",
+                            "Слышали, за мужика платят, $wanted зовут? Он реально гад или как обычно, не поделили что-то?",
+                        },
+                        eng = {
+                            "Dudes, what did $wanted do? Something real or does he just owe someone again? There's a price on his head.",
+                            "Heard they're paying for a guy, $wanted's the name? Is he really a bastard or is it the usual, someone didn't share?",
+                        } },
+                    { as = { faction = {"killer"} },
+                        rus = {
+                            "Заказ на имя $wanted ещё открыт? Больше ничего не интересует. Можно ответить одним словом.",
+                            "По поводу награды. $wanted, это актуально или уже занято? Подробности не нужны.",
+                        },
+                        eng = {
+                            "Is the contract on the name $wanted still open? Nothing else interests me. One word will do.",
+                            "Regarding the reward. $wanted, is that still current or has it been taken? I don't need details.",
+                        } },
+                    { as = { faction = {"ecolog"} },
+                      rus = {
+                          "Меня спрашивали про фамилию $wanted. Говорят, там награда. Я ответил, что никого не знаю. Я правильно ответил?",
+                          "Простите, а кто такой $wanted? Ко мне подходил человек, спросил и ушёл. Про деньги говорил. Это ведь не опасно?",
+                      },
+                      eng = {
+                          "I was asked about the surname $wanted. There's a reward, they say. I replied that I know nobody. Was that right?",
+                          "Excuse me, who is $wanted? A man came up, asked me and left. He mentioned money. It isn't dangerous, is it?",
+                      } },
+                    { as = { rank = "novice" },
+                      rus = {
+                          "А это правда, что деньги дают за человека? $wanted его зовут. Как это делается, приносить что-то надо?",
+                          "Мужики, $wanted, слышали? За него награда. А как потом доказывают, что это он был?",
+                      },
+                      eng = {
+                          "Is it true they give money for a man? $wanted's his name. How does it work, do you have to bring something?",
+                          "Guys, $wanted, heard about that? There's a reward. How do you prove afterwards that it was him?",
+                      } },
+                    { as = { rank = {"veteran", "master"} },
+                      rus = {
+                          "$wanted... Слышал я это имя, не помню где. Цена за него больно хорошая. Кто знает, что он сделал?",
+                          "Знакомое имя, $wanted. С чем-то нехорошим связано, не вспомню. Кто-нибудь знает, чего так дорого?",
+                      },
+                      eng = {
+                          "$wanted... I've heard that name, don't remember where. The price on him's a bit too good. Who knows what he did?",
+                          "Familiar name, $wanted. Something bad goes with it, I can't recall what. Does anyone know why it's so much?",
+                      } },
+                },
             },
         },
         {
-            who = "wanted", after = {"10m", "2h"},
-            when = { wanted = { dead = false, player = false, courage = 10 }, chance = 60 },
-            rus = { "Передайте ему: пусть сам приходит.", "И дорого меня оценили?", "Кто за этим придёт, тот тут и останется." },
-            eng = { "Tell him to come himself.", "And how much am I worth?", "Whoever comes for this stays here." },
-            does = { {"tie", "wanted", "giver", -15} },
+            {   -- he is no coward
+                who = "wanted", to = "teller", after = {"10m", "2h"},
+                when = { wanted = { dead = false, player = false, courage = 10 }, chance = 60 },
+                rus = {
+                    "Читаю и удивляюсь. Кто платит, пусть сам и приходит, я его давно жду. Сколько там уже, кстати?",
+                    "Вот он я, не прячусь. Заказчику передай, чтоб сам пришёл, без посыльных. Почём я сегодня?",
+                    "Я тут, если что. Кто деньги даёт, меня знает, пусть заходит. Цену хоть подняли или всё та же?",
+                },
+                eng = {
+                    "I'm reading this and wondering. Whoever's paying can come himself, I've been expecting him. How much is it by now, anyway?",
+                    "Here I am, not hiding. Tell the customer to come himself, no errand boys. What am I going for today?",
+                    "I'm here, if anything. The one with the money knows me, let him drop in. Have they put the price up or is it still the same?",
+                },
+                does = { {"tie", "wanted", "giver", -15} },
+                voices = {
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "Здравствуйте, люди. Кто тут сегодня про меня писал, я всех запомнил. Остальное у заказчика спрошу.",
+                          "Я почитал, спасибо. Вы не волнуйтесь, я ни на кого не сержусь. Сколько вас там было, трое?",
+                      },
+                      eng = {
+                          "Hello, people. I've made a note of everyone who wrote about me here today. The rest I'll ask the customer.",
+                          "I've had a read, thank you. Don't worry, I'm not cross with anyone. How many of you was it, three?",
+                      } },
+                    { as = { faction = {"army", "dolg"} },
+                      rus = {
+                          "Я на посту, где и положено. Ни от кого не прячусь. Кому что нужно, подойти и доложить.",
+                          "Нахожусь на службе, смена до утра. Есть вопросы, приходите к воротам и представьтесь.",
+                      },
+                      eng = {
+                          "I'm at my post, where I'm supposed to be. I'm not hiding from anyone. If you want something, come up and report.",
+                          "I'm on duty, my shift's till morning. If there are questions, come to the gate and state your name.",
+                      } },
+                    { as = { faction = {"freedom"} },
+                        rus = {
+                            "Чего? И это всё, что за меня дают? Чувак, у меня гитара дороже стоила. Кто так считал вообще?",
+                            "Погоди, всего столько? За меня? Обидно, мэн. Накиньте хотя бы до круглой.",
+                        },
+                        eng = {
+                            "What? That's all they give for me? Dude, my guitar cost more. Who worked that out, seriously?",
+                            "Hang on, only that much? For me? That hurts, man. At least round it up.",
+                        } },
+                    { as = { faction = {"killer"} },
+                        rus = {
+                            "Знаю, как это делается. Кто возьмётся, просите половину вперёд. Вторую вы вряд ли получите.",
+                            "Прочитал. Кто примет заказ, берите аванс. С заказчиком я тоже поговорю, он может передумать.",
+                        },
+                        eng = {
+                            "I know how this is done. Whoever takes it, ask for half up front. You're unlikely to see the other half.",
+                            "I've read it. Whoever accepts, take an advance. I'll be talking to the customer too, he may change his mind.",
+                        } },
+                    { as = { rank = "novice" },
+                        rus = {
+                            "А вы кто все такие вообще? У меня, между прочим, автомат есть. И я никуда не убегаю!",
+                            "Ну ищите, мне не страшно. У меня ствол, вот. А за что хоть, можете сказать?",
+                        },
+                        eng = {
+                            "Who are you all, anyway? I've got a rifle, by the way. And I'm not running anywhere!",
+                            "Fine, look for me, I'm not scared. I've got a gun, see. Can you at least tell me what for?",
+                        } },
+                    { as = { rank = {"veteran", "master"} },
+                        rus = {
+                            "Прятаться не буду, годы не те. Кому нужен, приходите днём. И постучите сначала.",
+                            "Я это читал. Ночью не ходите, я вижу плохо и стреляю на звук. Днём поговорим.",
+                        },
+                        eng = {
+                            "I'm not going to hide, I'm too old for it. If you need me, come by day. And knock first.",
+                            "I've read this. Don't come at night, my eyes are bad and I shoot at noises. We'll talk in the daytime.",
+                        } },
+                },
+                lines = {
+                    {
+                        {   -- the other one takes fright
+                            who = "teller", to = "wanted", after = {"2m", "15m"}, when = { teller = { courage = {-100, 0} } },
+                            rus = {
+                                "Да я чего, я ничего. Люди говорят, я повторил. Уже и забыл, как тебя зовут.",
+                                "Да я не со зла. Мне сказали, я и написал, дурак. Всё, меня тут не было.",
+                                "Это не я придумал, честно. Болтнул просто. Давай считать, что я ничего не писал?",
+                            },
+                            eng = {
+                                "Me? I didn't mean anything. People talk, I repeated it. I've already forgotten what you're called.",
+                                "I meant no harm. They told me and I went and wrote it, fool that I am. That's it, I was never here.",
+                                "I didn't make it up, honest. I just ran my mouth. Let's say I never wrote anything?",
+                            },
+                            does = { {"tie", "teller", "wanted", 4} },
+                        },
+                        {
+                            who = "teller", to = "wanted", after = {"2m", "15m"},
+                            rus = {
+                                "Ничего личного. Я бы на твоём месте переехал. А что написал, то написал.",
+                                "Злись сколько хочешь, не я тебя заказал. Вещи собери лучше. Тебя и без меня бы нашли.",
+                                "Ну написал, и что? Деньги-то не мои. Ты бы на месте не засиживался, мой тебе совет.",
+                            },
+                            eng = {
+                                "Nothing personal. In your place I'd move. But what I wrote, I wrote.",
+                                "Be as angry as you like, I'm not the one who put money on you. Better pack your things. They'd have found you without me.",
+                                "So I wrote it, so what? It's not my money. I wouldn't sit around in one place, that's my advice.",
+                            },
+                            does = { {"tie", "wanted", "teller", -8} },
+                        },
+                    },
+                },
+            },
+            {   -- he is afraid
+                who = "wanted", to = "teller", after = {"10m", "2h"},
+                when = { wanted = { dead = false, player = false, courage = {-100, 9} }, chance = 45 },
+                rus = {
+                    "Тут ошибка, нас двое с таким именем. Тот, второй, ушёл давно. Не пиши про это больше, а? Я отблагодарю.",
+                    "Это не я. То есть имя моё, но ищут другого, точно. Давай ты не будешь писать, а я тебе... ну, договоримся?",
+                    "Ты перепутал. Меня тогда вообще в Зоне не было, когда... ну, когда это было. Сотри, ладно? Я в долгу не останусь.",
+                },
+                eng = {
+                    "There's a mistake, there are two of us with that name. The other one left ages ago. Don't write about it any more, eh? I'll make it worth your while.",
+                    "It's not me. I mean, it's my name, but they want someone else, for sure. How about you stop writing and I'll... well, can we agree?",
+                    "You've got it wrong. I wasn't even in the Zone when... well, whenever it was. Delete it, all right? I won't forget it.",
+                },
+                does = { {"tie", "wanted", "teller", -8}, {"tie", "wanted", "giver", -8} },
+                lines = {
+                    {
+                        {   -- there is something to be had from him
+                            who = "teller", to = "wanted", after = {"2m", "15m"}, when = { teller = { greed = 20 } },
+                            rus = {
+                                "Триста пришло, вижу. Ну, ошибка так ошибка, с кем не бывает. Как, говоришь, тебя зовут?",
+                                "Получил триста. Точно, двое вас было, теперь припоминаю. Или трое?",
+                                "Триста дошло, спасибо. Память у меня плохая стала. Если опять вспомню, напишу тебе.",
+                            },
+                            eng = {
+                                "Three hundred came, I see it. Well, a mistake's a mistake, it happens. What did you say your name was?",
+                                "Got the three hundred. Right, there were two of you, it's coming back to me. Or was it three?",
+                                "Three hundred received, thanks. My memory's gone bad lately. If it comes back, I'll write to you.",
+                            },
+                            does = { {"pay", "wanted", "teller", 300}, {"tie", "wanted", "teller", -6} },
+                        },
+                        {
+                            who = "teller", to = "wanted", after = {"2m", "15m"},
+                            rus = {
+                                "Ладно, не трясись. Пиши поменьше, ты себя сейчас сам и выдал. И ночуй сегодня в другом месте.",
+                                "Да понял я. Зря я это в общую сеть. Ты сегодня у себя не спи, слышишь? И не отвечай никому.",
+                                "Всё, молчу. А ты уйди куда-нибудь на пару дней и костёр не жги. Еда есть у тебя?",
+                            },
+                            eng = {
+                                "All right, stop shaking. Write less, you've just given yourself away. And sleep somewhere else tonight.",
+                                "I get it. I shouldn't have put it on the common net. Don't sleep at your place tonight, you hear? And don't answer anyone.",
+                                "That's it, I'm quiet. And you go off somewhere for a couple of days and don't light a fire. Have you got food?",
+                            },
+                            does = { {"tie", "wanted", "teller", 8} },
+                        },
+                    },
+                },
+            },
+        },
+    },
+
+    nobody = {
+        who = "teller", when = { wanted = { dead = false, player = false } },
+        rus = {
+            "$wanted так и ходит, живой и здоровый. Никто не взялся. Денег, что ли, нет на самом деле? Или боятся?",
+            "Ну и чего? Столько разговоров, а $wanted на месте. Там платить нечем или его боятся?",
+            "Про награду уже и забыли все. $wanted вчера мимо прошёл, поздоровался. Мне аж неудобно стало.",
+        },
+        eng = {
+            "$wanted's still walking about, alive and well. Nobody took it. Is there no money after all? Or are they scared?",
+            "Well? All that talk, and $wanted's still around. Have they got nothing to pay with, or is everyone afraid of him?",
+            "Everyone's forgotten the reward by now. $wanted walked past yesterday and said hello. I didn't know where to look.",
+        },
+        voices = {
+            { as = { faction = {"bandit"} },
+              rus = {
+                  "Никто мараться не стал, $wanted гуляет. Это и про заказчика кое-что говорит, между нами.",
+                  "$wanted живёт себе, и ладно. Видать, не тот человек просил. Тему закрыли?",
+              },
+              eng = {
+                  "Nobody wanted to get his hands dirty, $wanted's strolling about. Between us, that says something about the customer too.",
+                  "$wanted goes on living, fine by me. Looks like the wrong man was asking. Is that the end of it?",
+              } },
+            { as = { faction = {"army", "dolg"} },
+              rus = {
+                  "$wanted не тронут, происшествий нет. И хорошо. Мне бы потом три бумаги писать.",
+                  "По награде: желающих не нашлось, $wanted жив. Оно и к лучшему, у меня чернила кончились.",
+              },
+              eng = {
+                  "$wanted hasn't been touched, no incidents. Just as well. I'd have had three forms to fill in.",
+                  "On the reward: no takers, $wanted is alive. All for the best, I'm out of ink.",
+              } },
+            { as = { rank = "novice" },
+                rus = {
+                    "Так что, $wanted уже может выходить? Или ещё рано? Кто это вообще решает?",
+                    "Никто не пошёл, да? Значит, $wanted больше не прячется? Ему кто-нибудь скажет, что можно?",
+                },
+                eng = {
+                    "So can $wanted come out now? Or is it too early? Who decides that, anyway?",
+                    "Nobody went, right? So $wanted doesn't have to hide now? Is someone going to tell him he can come out?",
+                } },
+        },
+    },
+
+    stranger = {
+        who = "giver",
+        rus = {
+            "Насчёт того человека вопрос закрыт, искать не надо. Деньги отданы. Кому, не спрашивайте.",
+            "$wanted меня больше не интересует. Заплатил, всё честно. Кто ещё собирался, отбой.",
+            "Всё, по награде отбой. Рассчитался до копейки. С кем рассчитался, не скажу, и не просите.",
+        },
+        eng = {
+            "The matter of that man is closed, no need to look for him. The money's been paid. Don't ask who to.",
+            "$wanted no longer interests me. I've paid, all fair. If anyone else was getting ready, stand down.",
+            "That's it, the reward's off. Paid to the last kopeck. Who I paid I won't say, so don't ask.",
+        },
+        voices = {
+            { as = { faction = {"bandit"} },
+                rus = {
+                    "Про того мужика можете забыть, пацаны. Долг списан. Сегодня помяну его, сам налью.",
+                    "Всё, успокойтесь, нет больше вопроса. С ним мы в расчёте. Вечером выпью, кто хочет, подсаживайтесь.",
+                },
+                eng = {
+                    "You can forget about that man, boys. The debt's written off. I'll drink to him tonight, I'll pour it myself.",
+                    "All right, calm down, that's settled. He and I are square. I'll have a drink tonight, sit down with me if you want.",
+                } },
+            { as = { faction = {"army", "dolg"} },
+                rus = {
+                    "Дело закрыто. В общей сети прошу это не обсуждать. Кому непонятно, подойдите лично.",
+                    "Вопрос по данному лицу снят, выплата произведена. Разговоры в сети прошу прекратить.",
+                },
+                eng = {
+                    "The matter is closed. I ask you not to discuss it on the common net. If something's unclear, see me in person.",
+                    "The question of that person is settled, payment has been made. Kindly stop talking about it on the net.",
+                } },
+            { as = { faction = {"killer"} },
+                rus = {
+                    "Исполнено, оплачено. Благодарю всех за интерес. Прошу больше не писать.",
+                    "Предложение снято, расчёт произведён. Тем, кто готовился, спасибо за внимание.",
+                },
+                eng = {
+                    "Done and paid. Thank you all for your interest. Please don't write any more.",
+                    "The offer is withdrawn, payment made. To those who were preparing, thank you for your attention.",
+                } },
+            { as = { calling = {"trader", "barman"} },
+                rus = {
+                    "Тот счёт закрыт, дорогие мои. Кто сейчас за деньгами придёт, зря прогуляется. По другим делам заходите.",
+                    "Касательно награды, выдано, всё. Больше по этому вопросу не ходите. А так я до десяти открыт.",
+                },
+                eng = {
+                    "That account's closed, my dears. If you come for the money now, you'll have walked for nothing. Do drop in on other business.",
+                    "As to the reward, it's been paid out, that's all. Don't come about it again. Otherwise I'm open till ten.",
+                } },
         },
     },
 }

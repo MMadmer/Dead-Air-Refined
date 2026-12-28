@@ -1,0 +1,34 @@
+-- A novice hears noises on his first night and asks everybody.
+return {
+    story = 1,
+    loud = 35,
+    when = { hour = {22, 4} },
+    cast = {
+        novice = { faction = {"stalker"}, rank = "novice", days = {0, 6} },
+        old = { faction = {"stalker"}, rank = {"veteran", "master"}, later = true },
+    },
+    lines = {
+        {
+            rus = "Мужики, а тут по ночам всегда так воет? Я не жалуюсь, просто спрашиваю",
+            eng = "Guys, does it always howl like that at night here? Not complaining, just asking" },
+        { after = {"3m", "9m"},
+            rus = "Ладно, молчите. Уже не воет, теперь царапает. Как будто вилкой по кастрюле, тихо так, и вроде из-под пола. Собаки так не могут, да?",
+            eng = "Fine, stay quiet. It's not howling now, it's scratching. Like a fork on a pot, quiet, and sounds like it's from under the floor. Dogs can't do that, right?" },
+        { who = "old", to = "novice", after = {"1m", "4m"},
+            rus = "Дверь на задвижку закрыл? И глянь, ты банку пустую нигде не оставил?",
+            eng = "Did you bolt the door? And have a look, you didn't leave an empty tin anywhere?" },
+        { to = "old", after = {"1m", "2m"},
+            rus = "Есть. Пустая. А зачем она там?",
+            eng = "Yeah, it's there. Empty. Why is it there?" },
+        { who = "old", to = "novice", after = {"1m", "3m"},
+            rus = "Крысы это. Лижут остатки. Возьми банку и выставь за дверь, только без фонаря.",
+            eng = "Rats. They lick the leftovers. Take the tin and put it outside, just no torch." },
+        { to = "old", after = {"4m", "12m"},
+            rus = "Вынес. И это была крыса. Вы видели, какие тут крысы? Она мне по сапогу прошла, я чуть не заорал. Слушайте, а если ещё что услышу, писать можно?",
+            eng = "Done. And it was a rat. Have you seen the rats here? It walked right over my boot, I almost yelled. Listen, if I hear something else, can I write again?" },
+        { who = "old", to = "novice", after = {"2m", "9m"},
+            rus = "Пиши. Только не по каждому шороху. И дверь всё равно держи на задвижке.",
+            eng = "Write. Just not every little rustle. And keep that door bolted anyway.",
+          does = { {"tie", "novice", "old", 14}, {"tie", "old", "novice", 4} } },
+    },
+}

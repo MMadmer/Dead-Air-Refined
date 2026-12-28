@@ -1,0 +1,193 @@
+-- A man has lost his mind to the Zone and walks about; his friend asks whether he looked hungry, and nobody wants to do what has to be done.
+return {
+    story = 1,
+    on = "turned",
+    loud = 65,
+    rest = "2d",
+    cast = {
+        witness = { part = {"saw", "heard", "told"} },
+        friend = { tie = { victim = 15 } },
+        victim = {},
+    },
+    lines = {
+        { tells = true, stirs = { {"avoid", chance = 25, most = 3, reach = "8h"} },
+          rus = {
+              "Мужики, $victim.last $place ходит. Зову, не отзывается. Ствол за ремень по земле тащит.",
+              "$victim.last $place бродит, на имя головы не повернул. Винтовку за ремень волочит. Не подходите к нему.",
+              "$victim.last $place шатается, на имя не отвечает. Ствол за ремень тащит. Кто с ним ходил?",
+          },
+          eng = {
+              "Lads, $victim.last is walking about $place. I call him, nothing. He's dragging his rifle by the strap.",
+              "$victim.last is wandering $place, never turned at his name. Drags his rifle by the strap. Don't go near him.",
+              "$victim.last is $place, won't answer to his name. Drags his rifle by the strap. Who used to go with him?",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "$victim.last $place ходит. Я ему, плати за проход, а он глаза поднял. Ствол за ремень тащит, на имя молчит. Ну его.",
+                      "Хотел с одного за дорогу взять, $place, а это $victim.last. Не слышит, винтовку за ремень волочит. Глаза видел.",
+                  },
+                  eng = {
+                      "$victim.last is walking $place. I said pay the toll and he looked up. Drags his rifle by the strap, dumb as a post. No thanks.",
+                      "Went to take the toll off a guy $place, and it's $victim.last. Doesn't hear, drags his rifle by the strap. I saw his eyes.",
+                  } },
+              { as = { faction = {"army"} },
+                rus = {
+                    "$victim.last $place ходит, на имя молчит, ствол за ремень тащит. Мне по инструкции стрелять надо. Чей он?",
+                    "Мужики, чей $victim.last? Он $place, не отзывается, винтовку за ремень волочит. Второй раз встречу, придётся стрелять.",
+                },
+                eng = {
+                    "$victim.last is $place, won't answer to his name, drags his rifle by the strap. By the book I have to shoot. Whose is he?",
+                    "Lads, whose is $victim.last? He's $place, won't answer, dragging his rifle by the strap. Next time I'll have to shoot.",
+                } },
+              { as = { faction = {"dolg"} },
+                rus = {
+                    "Сообщаю: $place $victim.last, на имя не реагирует, оружие волочит за ремень. Огонь не открыл. Кто ему близкий?",
+                    "$victim.last ходит $place, на имя молчит, ствол тащит за ремень. Стрелять был обязан, не стал. Друзья у него есть?",
+                },
+                eng = {
+                    "Reporting: $victim.last $place, no reaction to his name, drags his rifle by the strap. I did not fire. Who is close to him?",
+                    "$victim.last is $place, silent at his name, rifle dragging by the strap. I should have fired and didn't. Has he got friends?",
+                } },
+              { as = { faction = {"freedom"} },
+                  rus = {
+                      "$victim.last $place ходит. Я крикнул, чего ты ствол как козу ведёшь, а он и на имя не обернулся. Тошно мне теперь.",
+                      "Вижу, $victim.last $place, ствол за ремень по земле. Я и заорал, что он пьяный. А он даже по имени не слышит.",
+                  },
+                  eng = {
+                      "$victim.last is $place. I yelled, why are you walking your rifle like a goat, and he never turned. I feel sick now.",
+                      "I see $victim.last $place, rifle dragging by the strap. So I yelled he was drunk, man. And he can't even hear his name.",
+                  } },
+              { as = { faction = {"ecolog"} },
+                  rus = {
+                      "$place ходит человек, контакт с ним, скажем так, утрачен. Оружие тянет за ремень. Это $victim.last, я куртку узнал.",
+                      "Наблюдал $place человека, состояние, видимо, необратимое. На имя не реагирует, винтовку волочит. Куртка знакомая. $victim.last это.",
+                  },
+                  eng = {
+                      "There is a man $place, contact with him is, let us say, lost. Drags his rifle by the strap. It's $victim.last, I knew the jacket.",
+                      "Observed a man $place, condition probably irreversible. No response to his name, drags his rifle. I know that jacket. It's $victim.last.",
+                  } },
+              { as = { rank = "novice" },
+                  rus = {
+                      "Я поздоровался, а $victim.last мимо прошёл, $place. Ружьё за ремень тащит. Это вот это самое, да? Оно проходит?",
+                      "$victim.last $place ходит и не узнаёт. Я его по имени, а он винтовку за ремень волочит. Он же отойдёт, да?",
+                      "Как понять, что человек уже всё? $victim.last $place, на имя не ответил, ствол за ремень тащит. Может, контуженный?",
+                  },
+                  eng = {
+                      "I said hello and $victim.last walked right past, $place. Dragging his rifle by the strap. Is this that thing? Does it pass?",
+                      "$victim.last is $place and doesn't know me. I said his name, he just drags his rifle by the strap. He'll come round, won't he?",
+                      "How do you tell when a man's gone? $victim.last, $place, no answer, rifle dragging by the strap. Maybe he's shell-shocked?",
+                  } },
+          } },
+        { who = "friend", to = "witness", after = {"6m", "35m"},
+          rus = {
+              "Буханка у него в сумке была? Он её ел? Он же ушёл и не поел ничего.",
+              "Ты близко его видел? У него хлеб в сумке должен быть. Целый или откусил? Он голодный ушёл.",
+              "Сумка при нём? Я ему буханку давал, он брать не хотел. Не заметил, она начатая?",
+          },
+          eng = {
+              "Was there a loaf in his bag? Did he eat any of it? He went off without eating anything.",
+              "Did you see him close? There should be bread in his bag. Is it whole or did he take a bite? He left hungry.",
+              "Has he got his bag? I gave him a loaf, he didn't want to take it. Did you notice if it's been started?",
+          },
+          voices = {
+              { as = { faction = {"army", "dolg"} },
+                  rus = {
+                      "Фамилия точно его? И ещё, у него буханка в сумке была. Целая она или нет?",
+                      "Уточни, точно он? И это... хлеб у него с собой был. Он от него ел?",
+                  },
+                  eng = {
+                      "You're certain of the name? And another thing, he had a loaf in his bag. Is it whole or not?",
+                      "Confirm, is it definitely him? And, er... he had bread with him. Did he eat any?",
+                  } },
+              { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "Хлеб он трогал? Там буханка в сумке.",
+                      "У него буханка с собой. Начатая?",
+                  },
+                  eng = {
+                      "Did he touch the bread? There's a loaf in his bag.",
+                      "He's got a loaf on him. Has it been started?",
+                  } },
+          } },
+        { to = "friend", after = {"2m", "9m"},
+          rus = {
+              "Торчит из сумки, целая. Я близко не подходил, вот как отсюда до дороги. Ну а что бы я сделал?",
+              "Целая, наружу торчит. Я не подошёл, до него как до дороги было. Он же с оружием.",
+              "Есть буханка, торчит, не тронутая. Я из-за дерева смотрел. Не испугался, просто незачем было ближе.",
+          },
+          eng = {
+              "It's sticking out of the bag, whole. I didn't go close, from here to the road, say. What could I have done?",
+              "Whole, it's sticking out. I didn't go up to him, he was as far off as the road. He's armed, you know.",
+              "There's a loaf sticking out, not touched. I was behind a tree. I wasn't scared, there was just no need to go closer.",
+          } },
+        { who = "friend", to = "witness", after = {"5m", "30m"},
+          rus = {
+              "Надо бы, чтобы кто-то... Ну, ты понимаешь. Нельзя же, чтоб он так ходил. У тебя патроны с собой есть?",
+              "С ним ведь теперь надо... Обычно это свои делают, а ты там рядом. Патроны-то у тебя есть?",
+              "Он так до зимы ходить может. Кто-нибудь должен бы... Ладно. У тебя патронов с собой сколько?",
+          },
+          eng = {
+              "Somebody ought to... Well, you know. He can't go walking round like that. Have you got rounds on you?",
+              "He'll have to be... It's usually his own people who do it, but you're right there. Have you got any rounds?",
+              "He could go on like that till winter. Someone really should... Never mind. How many rounds have you got on you?",
+          } },
+        { to = "friend", after = {"2m", "8m"},
+          rus = {
+              "Патроны есть. Только нет, мужик, я его два раза в жизни видел. Да он и ушёл уже.",
+              "Есть. Но ты не проси, мы с ним даже не пили ни разу. И не видно его больше, за бугор ушёл.",
+              "Ну есть полмагазина. Я его почти не знал, нехорошо это, чужому. И где он теперь, не знаю.",
+          },
+          eng = {
+              "I've got rounds. But no, mate, I've met him twice in my life. And he's wandered off by now.",
+              "I have. But don't ask me, we never even had a drink together. And I can't see him now, he went over the rise.",
+              "Half a mag, yeah. I hardly knew him, it's not right for a stranger. And I don't know where he is now.",
+          },
+          voices = {
+              { as = { faction = {"army", "dolg"} },
+                rus = {
+                    "Есть, и по уставу я обязан. Напишу, что никого не встретил. Приходите до следующего патруля.",
+                    "Мне их на такое и выдали. В журнале будет, что я его не видел. Приходи раньше второго патруля.",
+                },
+                eng = {
+                    "I have, and by regulations I must. I'll write that I met nobody. Come before the next patrol.",
+                    "That's what they issued them for. The log will say I didn't see him. Get here before the second patrol.",
+                } },
+              { as = { rank = "novice" },
+                  rus = {
+                      "Я не могу. Правда не могу, не просите меня. Патроны есть, хотите, я вам их отдам?",
+                      "Есть, но я нет. Я ни в кого ещё... Не надо меня просить, пожалуйста. Может, рядом ещё кто есть?",
+                  },
+                  eng = {
+                      "I can't. I really can't, please don't ask me. I've got rounds, do you want me to give them to you?",
+                      "I have, but not me. I've never yet... Please don't ask me. Maybe there's somebody else near you?",
+                  } },
+          } },
+        {
+            { who = "friend", to = "witness", after = {"10m", "50m"}, when = { friend = { courage = 10 } },
+              rus = {
+                  "Я сам приду. Тебе ходить не надо, рукой покажешь, в какую сторону. Патроны у меня свои.",
+                  "Выхожу. Дождись, махнёшь, куда он пошёл, дальше я один. Хлеб пусть при нём будет.",
+                  "Сиди там, где сидишь, я приду. Со мной не ходи, место только покажи. Лопата у вас там есть?",
+              },
+              eng = {
+                  "I'll come myself. You don't have to go along, just point which way. I've got my own rounds.",
+                  "I'm setting out. Wait for me, point where he went, I'll go on alone. The bread can stay with him.",
+                  "Stay where you are, I'm coming. You don't go with me, just show me the place. Have you got a spade there?",
+              },
+              does = { {"visit", "friend", "witness"}, {"tie", "friend", "witness", 7} } },
+            { who = "friend", after = {"10m", "50m"},
+              rus = {
+                  "Если кому $victim.last попадётся, не трогайте вы его. И собак не спускайте, он их с детства боится.",
+                  "Если $victim.last навстречу попадётся, обойдите стороной. Собак придержите, он их всегда боялся, даже мелких.",
+                  "Кто с собаками ходит, держите их. $victim.last их за два двора обходил. И не стреляйте в него, ладно?",
+              },
+              eng = {
+                  "If anyone runs into $victim.last, don't touch him. And don't set dogs on him, he's been scared of them since he was a kid.",
+                  "If you meet $victim.last, go round him. Hold your dogs, he was always afraid of them, even small ones.",
+                  "Anyone with dogs, keep hold of them. $victim.last would cross the road for a dog. And don't shoot at him, all right?",
+              },
+              does = { {"tie", "friend", "witness", -5} } },
+        },
+    },
+}

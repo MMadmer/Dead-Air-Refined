@@ -176,6 +176,8 @@ constexpr Slip slips[]{
     {"life", "tension_day", "-0.07", "0,07", [](const Rules& r) { return s64(r.limit.tension_day); }},
     {"life", "truce", "3d", "3w", [](const Rules& r) { return s64(r.limit.truce); }},
     {"life", "air_talks", "9", "-1", [](const Rules& r) { return s64(r.limit.air_talks); }},
+    {"life", "air_enemies", "yes", "perhaps", [](const Rules& r) { return s64(r.limit.air_enemies); }},
+    {"life", "manners", "yes", "2", [](const Rules& r) { return s64(r.limit.manners); }},
     {"life", "caravan_people", "7", "0", [](const Rules& r) { return s64(r.limit.caravan_people); }},
     {"life", "needs", "food:5h", "thirst:5h", [](const Rules& r) { return s64(r.needs_period[1]); }},
     {"life_faction_herons", "reach", "level", "moon", [](const Rules& r) { return s64(r.communities[0].reach); }},

@@ -1,0 +1,171 @@
+-- Somebody has got out of the Zone alive; the one to whom he did not say goodbye learns of it from the common net.
+return {
+    story = 1,
+    on = "left",
+    loud = 50,
+    rest = "2d",
+    cast = {
+        seer = { part = {"saw", "heard", "told"} },
+        friend = { tie = { doer = 15 }, no = { with = "seer" } },
+        doer = {},
+    },
+    lines = {
+        { tells = true,
+          rus = {
+              "Слышали? $doer.last ушёл, совсем, своим ходом. Бритый такой, с двумя сумками. Представляете, сколько он за это время накопил?",
+              "$doer.last сегодня ушёл, насовсем. Я видел, шёл бритый, с двумя сумками. Вот это, видать, денег подкопил.",
+              "Новость: $doer.last с концами, своим ходом. Выбритый, с двумя баулами. Интересно, сколько у него там было?",
+          },
+          eng = {
+              "Did you hear? $doer.last has gone, for good, on his own two legs. Shaved, two bags. Can you imagine how much he must have saved?",
+              "$doer.last left today, for good. I saw him, shaved, two bags. Must have put plenty by.",
+              "News: $doer.last is gone for good, under his own steam. Clean-shaven, two bundles. I wonder how much he had on him?",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "$doer.last ушёл, совсем. Я его с двумя сумками видел, у самого выхода. И ведь никто даже не поинтересовался, что в них.",
+                      "$doer.last с концами. Шёл мимо меня с двумя баулами, спокойно так. Никто даже не спросил, что внутри.",
+                  },
+                  eng = {
+                      "$doer.last has gone, for good. I saw him with two bags, right by the exit. And nobody even asked what was in them.",
+                      "$doer.last is gone for good. Walked past me with two bags, calm as you like. Nobody even asked what was inside.",
+                  } },
+              { as = { faction = {"army"} },
+                  rus = {
+                      "$doer.last через наш пост прошёл, насовсем, бумаги в порядке. А я тут всё ещё служу. Год отслужил, и ещё полгода служить.",
+                      "$doer.last домой ушёл. Через блокпост его пропустили по бумагам. Красиво устроился. Мне бы так.",
+                      "$doer.last ушёл, совсем. На КПП его проверяли, всё чисто. Счастливый. А мне тут ещё служить и служить.",
+                  },
+                  eng = {
+                      "$doer.last went out through our post for good, papers in order. And here I am still serving. A year served, and half a year to go.",
+                      "$doer.last has gone home. Passed through the checkpoint on his papers. Nicely arranged. Wish I could do the same.",
+                      "$doer.last has gone, for good. They checked him at the post, all clean. Lucky bastard. And I've got months of this left.",
+                  } },
+              { as = { faction = {"dolg"} },
+                  rus = {
+                      "$doer.last ушёл, с двумя сумками. Не дело это, но пусть идёт. Хотя я сам, признаться, сумки его сейчас считаю.",
+                      "$doer.last ушёл, и ладно. А сам вот думаю, сколько он вынес. Сумок две было, а набил он их под завязку.",
+                  },
+                  eng = {
+                      "$doer.last has gone, with two bags. It's not right, but let him go. Though I'll admit, I'm counting his bags.",
+                      "$doer.last has gone, fine. But how much did he carry out, I wonder. Two bags, and both stuffed full.",
+                  } },
+              { as = { faction = {"freedom"} },
+                  rus = {
+                      "$doer.last ушёл насовсем. Счастливо! Сейчас, наверное, уже под горячим душем стоит и ржёт над нами.",
+                      "$doer.last домой ушёл. Ну и молодец. Пошли ему бог горячего душа и чистых носков.",
+                  },
+                  eng = {
+                      "$doer.last has gone for good. Good luck to him! He's probably under a hot shower right now, laughing at us.",
+                      "$doer.last has gone home. Good for him. God send him a hot shower and clean socks.",
+                  } },
+              { as = { rank = "novice" },
+                  rus = {
+                      "$doer.last ушёл, совсем. То есть уйти можно вот так просто? А сколько это стоит, кто знает?",
+                      "Говорят, $doer.last домой ушёл. Погодите, так можно просто взять и уйти? И сколько стоило, никто не в курсе?",
+                  },
+                  eng = {
+                      "$doer.last has gone, for good. So you can just leave like that? How much does it cost, does anybody know?",
+                      "They say $doer.last went home. Wait, you can just up and go? And how much did it cost him, anybody know?",
+                  } },
+              { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "$doer.last ушёл, и правильно. Я сам сколько раз собирался, уже не помню. Раз пять, наверное.",
+                      "Правильно $doer.last сделал, что ушёл. Я вон уже третий раз вещи собираю, всё не ухожу.",
+                  },
+                  eng = {
+                      "$doer.last has gone and good on him. How many times have I packed my own stuff, I've lost count. Five, maybe.",
+                      "$doer.last did right to go. I've packed my bags three times already and still haven't left.",
+                  } },
+          } },
+        { who = "friend", to = "seer", after = {"20m", "1h"},
+          rus = {
+              "Во сколько это было? И он ни про кого не спрашивал?",
+              "Когда он выходил, не помнишь? Он про кого-нибудь говорил?",
+              "А во сколько он ушёл? Он меня не вспоминал?",
+          },
+          eng = {
+              "What time was that? And did he ask about anybody?",
+              "When did he leave, do you remember? Did he mention anyone?",
+              "What time did he go? Did he say anything about me?",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "Он мне, кстати, должен был. Спросил, наверное, как теперь долг передать? Никому не оставил на словах ничего?",
+                      "Должок за ним был. Не говорил, на кого переписать, а то как теперь искать?",
+                  },
+                  eng = {
+                      "He owed me, by the way. Did he ask how to pass the debt on? Leave word for anybody?",
+                      "He had a debt with me. Did he say who to collect from, or how am I supposed to find him now?",
+                  } },
+              { as = { faction = {"army", "dolg"} },
+                  rus = {
+                      "Время и направление назови. И это... он на словах ничего для меня не оставлял?",
+                      "Во сколько точно и в какую сторону? И... не передавал ничего для меня?",
+                  },
+                  eng = {
+                      "Give me the time and the direction. And... did he leave any word for me?",
+                      "What time exactly, and which way? And... nothing he wanted passed on to me?",
+                  } },
+          } },
+        {
+            {   -- he takes pity on him
+                who = "seer", to = "friend", after = {"2m", "10m"}, when = { seer = { loyalty = 0 } },
+                rus = {
+                    "Да спрашивал, спрашивал. Про тебя, между прочим. Ждал, сколько мог, а проводник торопил.",
+                    "Конечно, спрашивал. Ждал тебя тут, а проводник ни в какую, время, говорит.",
+                    "Да, про тебя заговаривал. Подождал, но те, кто выводил, тянуть не стали.",
+                },
+                eng = {
+                    "He did ask, he did. About you, as it happens. Waited as long as he could, and the guide kept pushing.",
+                    "Of course he asked. He waited for you here, but the guide wouldn't have it, said it was time.",
+                    "Yes, he mentioned you. He waited a bit, but the men taking him out weren't going to hang about.",
+                },
+                does = { {"tie", "friend", "seer", 9} },
+                lines = {
+                    { who = "friend", to = "seer", after = {"5m", "30m"},
+                      rus = {
+                          "Он письмо моё обещал отправить, давно готово лежит. Ладно. Кто ещё на днях выходит, не слышно?",
+                          "Я письмо написал, чтобы он там отправил, всё ждал. А кто ещё собирается наружу в ближайшее время?",
+                          "Письмо моё он взять обещал, так и лежит у меня. Ну ладно. Кто ещё скоро уходит, знаешь?",
+                      },
+                      eng = {
+                          "He promised to post my letter, it's been ready for a long time. Well. Anybody else going out soon, have you heard?",
+                          "I wrote a letter for him to post out there, kept waiting. Who else is heading out soon?",
+                          "He promised to take my letter, and it's still lying here. Never mind. Anybody else leaving soon, do you know?",
+                      },
+                      does = { {"dream", "friend", "home"} } },
+                },
+            },
+            {   -- he does not even notice
+                who = "seer", to = "friend", after = {"1m", "5m"},
+                rus = {
+                    "Да ни про кого. Выбритый, торопился, с солдатами шутил на выходе. Слушай, а сколько, ты думаешь, у него было?",
+                    "Никого не поминал. Побрился, с вояками посмеялся и пошёл. А деньги, интересно, где взял?",
+                    "Да нет, ничего такого. Бритый, шутил с конвоем, торопился. Вот бы узнать, сколько он поднял.",
+                },
+                eng = {
+                    "Nobody. All shaved, in a hurry, joked with the soldiers at the gate. Here, how much do you reckon he had on him?",
+                    "Didn't mention anyone. Had a shave, had a laugh with the army boys and went. Wonder where he got the money.",
+                    "No, nothing like that. Clean-shaven, joked with the escort and hurried off. I'd love to know how much he made.",
+                },
+                does = { {"tie", "friend", "seer", -6} },
+                lines = {
+                    { who = "friend", to = "seer", after = {"3m", "15m"},
+                        rus = {
+                            "Бритый, говоришь. Ну да, он же моей бритвой всё брился. Пусть забирает.",
+                            "Бритый... Это он моей бритвой, значит, побрился. Ну пусть, мне не жалко.",
+                            "Значит, побрился напоследок. Моей бритвой, между прочим. Ладно, пусть.",
+                        },
+                        eng = {
+                            "Shaved, you say. Well, he always used my razor. Let him keep it.",
+                            "Shaved... that was my razor he used, then. Fine, he can have it.",
+                            "So he had a shave before leaving. With my razor, by the way. Never mind, let him.",
+                        } },
+                },
+            },
+        },
+    },
+}

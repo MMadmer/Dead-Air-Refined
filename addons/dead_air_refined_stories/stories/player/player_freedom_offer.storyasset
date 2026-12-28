@@ -1,0 +1,87 @@
+-- A Freedom man has heard of the player's find and invites him to join: there is no list, there is a hammock.
+return {
+    story = 1,
+    to_player = true,
+    on = "found",
+    loud = 35,
+    rest = "30d",
+    cast = {
+        recruiter = { faction = {"freedom"}, no = { fellow = "doer", knows_player = {-100, -1} } },
+        doer = { player = true },
+    },
+    lines = {
+        {
+            rus = {
+                "Слушай, $player, мне про твой хабар уже птички напели. Чего ты один-то шатаешься? Заходи к нам, у нас без списков и начальства.",
+                "Слышал про твою находку, $player. Ну и чего ты сам по себе? Давай к нам, у нас никто не командует и бумажек подписывать не надо.",
+                "Э, $player! До нас дошло, что тебе артефакт подвернулся. Бросай в одиночку ходить, у нас жить проще, никаких тебе дурацких форм.",
+            },
+            eng = {
+                "Listen, $player, the birds already told me about your find. Why are you wandering on your own? Come to us, no lists and no bosses.",
+                "Heard about your find, $player. So why go it alone? Come to us, nobody gives orders and there's no paperwork.",
+                "Hey, $player! Word reached us that you got an artefact. Stop walking alone, life's easier with us, no stupid forms.",
+            },
+            voices = {
+                { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "Слышал, тебе арт попался. У нашей печки место свободное, приходи.",
+                      "Про находку твою говорят. Есть где прилечь у печки, если что.",
+                  },
+                  eng = {
+                      "Heard you got an artefact. There's a free spot by our stove, come by.",
+                      "People talk about your find. There's room to lie down by the stove, if you want.",
+                  } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Я тут неделю всего, но у нас реально классно. Ты давай приходи, тут не то что у других.",
+                        "Сам недавно к ним прибился, а уже понял: лучше места нет. Приходи, у нас свободно, и с хабаром помогут.",
+                    },
+                    eng = {
+                        "I've only been here a week, but it's really great with us. Come on over, it's not like other places.",
+                        "I joined them not long ago and already see it's the best place. Come, there's room, and they'll help with your loot.",
+                    } },
+            },
+        },
+        { after = {"3m", "12m"},
+            rus = {
+                "И главное, у нас гамак есть. Между трубами, одна тёплая. Садишься в середину, ноги закидываешь, и всё, лежишь как у матери.",
+                "Гамак там между двух труб, одна чуть тёплая, не обожжёшься. Главное, с краю не садись, перевернёт. А так дрыхнешь до обеда.",
+                "Гамак, между прочим, между труб натянут, одна тёплая. Сначала задницей садишься, потом ноги закидываешь и качаешься.",
+            },
+            eng = {
+                "And best of all, we've got a hammock. Between two pipes, one's warm. You sit in the middle, swing your legs up, and that's it, like being home.",
+                "There's a hammock between two pipes, one's a bit warm, won't burn you. Just don't sit on the edge, it flips you. Otherwise you sleep till dinner.",
+                "The hammock, by the way, is strung between pipes, one's warm. First you sit your arse down, then swing your legs up and rock.",
+            } },
+        {
+            {   -- a greedy one comes to the pot
+                after = {"5m", "25m"}, when = { recruiter = { greed = 15 } },
+                rus = {
+                    "И общая касса у нас есть, чисто по желанию. Кто что нашёл, тот что-то и положил. Сейчас там пуговица лежит, но это ничего.",
+                    "Есть ещё котёл общий, сдавать не заставляю. Найдёшь что, подкинешь сколько не жалко. В нём, правда, пока одна пуговица.",
+                    "У нас и котёл общий, добровольно. Кто нашёл, тот и отсыпал. Сейчас в котле пуговица, но мы не привередливые.",
+                },
+                eng = {
+                    "And we've got a common pot, completely voluntary. Whoever finds something puts something in. Right now there's a button in it, but that's all right.",
+                    "There's a shared kitty too, nobody forces you. Find something, toss in what you can spare. There's just one button in it at the moment.",
+                    "We've got a common pot, voluntary. Whoever finds something shares. There's a button in the pot now, but we're not picky.",
+                },
+                does = { {"tie", "recruiter", "doer", 3} },
+            },
+            {   -- the others come to the hammock
+                after = {"2h", "7h"},
+                rus = {
+                    "Кстати, гамак только что рухнул вместе с тем, кто в нём спал. Матрас под ним целый, так что предложение в силе.",
+                    "Только гамак оборвался, там парень спал, но матрас остался. Если что, лежать есть где.",
+                    "Гамак, правда, сорвался вместе с ездоком. Матрас на месте, так что заходи, не стесняйся.",
+                },
+                eng = {
+                    "By the way, the hammock just came down with the bloke sleeping in it. The mattress is fine, so the offer stands.",
+                    "Only the hammock snapped, some guy was sleeping in it, but the mattress is still there. So there's somewhere to lie down, if need be.",
+                    "The hammock, true enough, came down with its rider. Mattress is there, so come on, don't be shy.",
+                },
+                does = { {"tie", "recruiter", "doer", 6} },
+            },
+        },
+    },
+}
