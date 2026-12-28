@@ -37,7 +37,7 @@ private:
     float m_pull_distance{};
     u32 m_capture_time{};
     u32 m_time_start{};
-    CBoneInstance* m_capture_bone{};
+    CBoneInstance* m_capture_bone{}; // none: the player's own hands
     bool b_disabled{};
 
     enum
@@ -55,8 +55,9 @@ private:
     void Init();
 
     void Deactivate();
-    Fvector BoneReach() const;
-    // The bone of the hand in the world.
+    // Of the hand from where the character stands.
+    Fvector HandReach() const;
+    // The hand in the world.
     Fvector HandPosition() const;
     void Hold(const Fvector& at, const Fvector& way);
     bool InCharacter() const;

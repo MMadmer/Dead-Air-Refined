@@ -6,10 +6,10 @@
 #
 #   python tools\ui\talk_layout.py
 import layout
-from layout import BAR, POST, SCROLL, STRIP, U, num
+from layout import AIR, BAR, POST, SCROLL, STRIP, U, num
 
 # ---- the talk
-WIDTH = 860          # the pane, from the upper edge of the screen to the lower one
+WIDTH = 860          # the pane, with the air round it
 CARD = 236           # the partner's card
 FACE = 333           # his portrait
 PATCH, PATCH_RIGHT = 132, 39
@@ -23,6 +23,11 @@ FOOT = 76            # from the replies to the steel below: the button and the a
 
 
 def talk(p):
+    with p.moved(0, AIR - POST, p.W, p.H - 2 * (AIR - POST)):
+        pane(p)
+
+
+def pane(p):
     x = (p.W - WIDTH) / 2
     inside, across = x + POST, WIDTH - 2 * POST
     low = p.H - POST - FOOT
@@ -30,10 +35,10 @@ def talk(p):
     history = POST + CARD + POST + 16
     history_h = top - 10 - POST - 12 - history
 
-    p.comment('dar_dialog_position moves the whole to the left or the right edge of the screen')
-    p.leaf('main', 0, 0, p.W, p.H)
-    p.comment('voice_low, voice_air: under a voice alone the pane is as high as the replies, so far off the edge')
-    p.leaf('pane', x, 0, WIDTH, p.H, shape='talk_panel', voice_low=num(40 * U), voice_air=num((POST + 14) * U))
+    p.comment('dar_dialog_position moves the whole to the left or the right edge of the screen, edge: so far off it')
+    p.leaf('main', *p.screen)
+    p.comment('voice_low, voice_air: under a voice alone the pane is as high as the replies, so far off its lower end')
+    p.leaf('pane', inside, POST, across, p.H - 2 * POST, shape='talk_panel', edge=num(AIR * U * p.kx), voice_low='0', voice_air=num(14 * U))
 
     with p.node('left_character_icon', inside, POST, across, CARD):
         p.plain(FACE, 0, BAR, CARD, 'post')
@@ -103,7 +108,7 @@ ACTS = 100
 
 
 def sleep(p):
-    width = 1640 if p.wide else 1400
+    width = 1640 if p.wide else 1360
     sky_w = width - 2 * POST
     sky_h = round(sky_w * 118 / 591)
     hour = sky_w / 24

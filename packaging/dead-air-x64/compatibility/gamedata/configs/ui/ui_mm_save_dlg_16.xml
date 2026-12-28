@@ -7,64 +7,63 @@
         </auto_static>
         <auto_static x="0" y="0" width="1024" height="768" shape="sys_shade"/>
     </background>
-    <!-- shot: the picture of the chosen save behind the window -->
-    <shot x="0" y="0" width="1024" height="768" quiet="1"/>
+    <!-- title: over the menu without a game -->
+    <title x="122.13" y="52.62" width="136.53" height="102.4" stretch="1">
+        <texture x="0" y="0" width="1502" height="845">ui\ui_start_title</texture>
+    </title>
+    <!-- shot: the picture of the chosen save beside the list -->
+    <shot x="653.33" y="38.4" width="341.87" height="256.4" quiet="1"/>
     <!-- file_item: the sizes of a row and of its parts, for the scripts that fill it with words -->
     <file_item>
-        <main x="0" y="0" width="327.47" height="85.33"/>
-        <fn x="0" y="0" width="231.47" height="85.33"/>
-        <fd x="0" y="0" width="90.67" height="85.33"/>
+        <main x="0" y="0" width="327.47" height="81.78"/>
+        <fn x="0" y="0" width="231.47" height="81.78"/>
+        <fd x="0" y="0" width="90.67" height="81.78"/>
     </file_item>
-    <save_row x="0" y="0" width="327.47" height="85.33">
-        <mark x="0" y="0" width="2.13" height="85.33">
+    <save_row x="0" y="0" width="327.47" height="81.78">
+        <mark x="0" y="0" width="2.13" height="81.78">
             <shape fill="$accent"/>
         </mark>
-        <shot x="2.13" y="2.84" width="106.13" height="79.64"/>
-        <name x="117.87" y="14.22" width="202.13" height="27.02">
+        <shot x="2.13" y="2.84" width="101.33" height="76.09"/>
+        <name x="113.07" y="14.22" width="206.93" height="27.02">
             <text font="graffiti19" font_size="18.49" align="l" vert_align="c" color="$text"></text>
         </name>
-        <level x="117.87" y="46.93" width="102.93" height="19.91">
+        <level x="113.07" y="46.93" width="107.73" height="19.91">
             <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text_dim"></text>
         </level>
         <date x="218.67" y="46.93" width="101.33" height="19.91">
             <text font="letterica18" font_size="14.22" align="r" vert_align="c" color="$text_dim"></text>
         </date>
     </save_row>
-    <form x="0" y="0" width="356.27" height="768">
-        <auto_static x="-5.87" y="-5.69" width="368" height="783.64" shape="shadow"/>
-        <auto_static x="0" y="0" width="356.27" height="768" shape="case"/>
-        <auto_static x="0" y="0" width="356.27" height="9.96" shape="post"/>
-        <auto_static x="0" y="758.04" width="356.27" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="768" shape="post"/>
-        <auto_static x="348.8" y="0" width="7.47" height="768" shape="post"/>
+    <form x="0" y="0" width="1024" height="768">
         <caption x="0" y="0" width="0.53" height="0.71">
             <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
         </caption>
+        <auto_static x="295.47" y="32.71" width="353.07" height="706.84" shape="shadow"/>
+        <auto_static x="301.33" y="38.4" width="341.33" height="691.2" shape="case"/>
         <!-- what is written now: its picture and its name -->
-        <new_shot x="12.8" y="15.64" width="106.13" height="79.64"/>
+        <new_shot x="306.67" y="59.73" width="101.33" height="76.09"/>
         <!-- picture: for the scripts that show the chosen save there -->
-        <picture x="12.8" y="15.64" width="106.13" height="79.64" stretch="1"/>
-        <edit x="128.53" y="35.56" width="204.27" height="39.82" shape="field" file_name_mode="1" max_symb_count="48">
+        <picture x="306.67" y="59.73" width="101.33" height="76.09" stretch="1"/>
+        <edit x="417.6" y="77.87" width="209.07" height="39.82" shape="field" file_name_mode="1" max_symb_count="48">
             <text font="letterica18" font_size="17.07" align="l" vert_align="c" color="$text" x="8.53"></text>
         </edit>
         <!-- list_frame: for the scripts that have it under the list -->
-        <list_frame x="10.67" y="98.13" width="336" height="597.33"/>
-        <list x="10.67" y="98.13" width="336" height="597.33" item_height="85.33" can_select="1" always_show_scroll="0" scroll_profile="thin">
+        <list_frame x="304.53" y="138.67" width="336" height="572.44"/>
+        <list x="304.53" y="138.67" width="336" height="572.44" item_height="81.78" can_select="1" always_show_scroll="0" scroll_profile="thin">
             <font font="letterica18" font_size="17.07" color="$text"/>
             <item shape="list_row_chosen"/>
         </list>
-        <auto_static x="7.47" y="698.31" width="341.33" height="5.69" shape="bar"/>
-        <btn_save x="12.8" y="711.11" width="106.67" height="39.82" accel="gpSTART">
-            <shape style="button_primary"/>
-            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_mm_save</text>
+        <btn_save x="100.8" y="192.71" width="179.2" height="39.82" accel="gpSTART">
+            <shape style="menu_line"/>
+            <text font="graffiti22" font_size="19.91" align="c" vert_align="c">ui_mm_save</text>
         </btn_save>
-        <btn_delete x="124.8" y="711.11" width="106.67" height="39.82" accel="ui_action_1">
-            <shape style="button"/>
-            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_mm_delete</text>
+        <btn_delete x="100.8" y="243.2" width="179.2" height="39.82" accel="ui_action_1">
+            <shape style="menu_line"/>
+            <text font="graffiti22" font_size="19.91" align="c" vert_align="c">ui_mm_delete</text>
         </btn_delete>
-        <btn_cancel x="236.8" y="711.11" width="106.67" height="39.82" accel="ui_back">
-            <shape style="button"/>
-            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_mm_back</text>
+        <btn_cancel x="100.8" y="293.69" width="179.2" height="39.82" accel="ui_back">
+            <shape style="menu_line"/>
+            <text font="graffiti22" font_size="19.91" align="c" vert_align="c">ui_mm_back</text>
         </btn_cancel>
     </form>
 </w>

@@ -49,6 +49,7 @@ struct SlotView
 {
     u16 slot{};
     ItemView item;   // of no number: the slot is empty
+    xr_vector<ItemView> with; // what follows it of its kind, in the same cell
     bool blocked{};  // by what is worn: a helmet by an outfit
     bool active{};   // in the hands
 

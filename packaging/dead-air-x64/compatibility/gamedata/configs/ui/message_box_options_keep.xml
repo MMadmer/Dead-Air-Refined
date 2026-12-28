@@ -1,11 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\options_layout.py: change it there. -->
 <w under_mods="whole">
-    <message_box_options_keep x="263.82" y="281.6" width="496.36" height="204.8" type="yes_no" shape="case" refuse_first="1">
-        <auto_static x="0" y="0" width="496.36" height="9.96" shape="post"/>
-        <auto_static x="0" y="194.84" width="496.36" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="9.96" height="204.8" shape="post"/>
-        <auto_static x="486.4" y="0" width="9.96" height="204.8" shape="post"/>
+    <message_box_options_keep x="263.82" y="281.6" width="496.36" height="204.8" type="yes_no" shape="case_box" refuse_first="1">
         <message_text x="25.6" y="18.49" width="445.16" height="69.69">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" color="$text" complex_mode="1" line_height="19.91">ui_mm_ask_keep_screen</text>
         </message_text>

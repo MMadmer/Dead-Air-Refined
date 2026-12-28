@@ -2,37 +2,32 @@
 <!-- Written by tools\ui\interface_colors_layout.py: change it there. -->
 <w under_mods="whole">
     <main x="0" y="0" width="1024" height="768">
-        <auto_static x="0" y="0" width="1024" height="768" shape="case"/>
-        <auto_static x="9.96" y="729.6" width="1004.09" height="28.44" shape="strip"/>
-        <auto_static x="0" y="723.91" width="1024" height="5.69" shape="bar"/>
-        <auto_static x="351.29" y="9.96" width="9.96" height="713.96" shape="post"/>
-        <auto_static x="9.96" y="224" width="341.33" height="9.96" shape="rail"/>
-        <auto_static x="0" y="0" width="1024" height="9.96" shape="post"/>
-        <auto_static x="0" y="758.04" width="1024" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="9.96" height="768" shape="post"/>
-        <auto_static x="1014.04" y="0" width="9.96" height="768" shape="post"/>
+        <auto_static x="30.58" y="32.71" width="962.84" height="672.71" shape="shadow"/>
+        <auto_static x="38.4" y="38.4" width="947.2" height="657.07" shape="case"/>
+        <auto_static x="379.73" y="38.4" width="9.96" height="657.07" shape="post"/>
+        <auto_static x="38.4" y="252.44" width="341.33" height="9.96" shape="rail"/>
     </main>
-    <hint_strip x="9.96" y="729.6" width="1004.09" height="28.44"/>
+    <hint_strip x="38.4" y="701.16" width="947.2" height="28.44"/>
     <!-- The palettes of ui_themes.xml: a row each, the two colours it grows from and its name. -->
-    <palettes x="19.91" y="24.18" width="320" height="193.42" always_show_scroll="0" vert_interval="4.27" scroll_profile="thin"/>
-    <palette x="0" y="0" width="320" height="44.09">
+    <palettes x="48.36" y="52.62" width="320" height="193.42" always_show_scroll="0" vert_interval="4.27" scroll_profile="thin"/>
+    <palette x="28.44" y="28.44" width="320" height="44.09">
         <shape style="list_row_chosen" mark="left" mark_size="2.84" mark_color="$accent"/>
         <text x="137.96" font="letterica18" font_size="14.93" align="l" vert_align="c"/>
         <main x="9.96" y="7.11" width="55.47" height="29.87" line="$panel_edge" border="0.7"/>
         <accent x="65.42" y="7.11" width="55.47" height="29.87" line="$panel_edge" border="0.7"/>
     </palette>
-    <target_main x="59.73" y="248.89" width="120.89" height="32.71">
+    <target_main x="88.18" y="277.33" width="120.89" height="32.71">
         <shape style="tab"/>
         <text x="11.38" font="graffiti19" font_size="17.07" align="c" vert_align="c">st_da_colors_main</text>
     </target_main>
-    <target_main_swatch x="68.27" y="258.13" width="14.22" height="14.22" line="$panel_edge" border="0.7"/>
-    <target_accent x="180.62" y="248.89" width="120.89" height="32.71">
+    <target_main_swatch x="96.71" y="286.58" width="14.22" height="14.22" line="$panel_edge" border="0.7"/>
+    <target_accent x="209.07" y="277.33" width="120.89" height="32.71">
         <shape style="tab"/>
         <text x="11.38" font="graffiti19" font_size="17.07" align="c" vert_align="c">st_da_colors_accent</text>
     </target_accent>
-    <target_accent_swatch x="189.16" y="258.13" width="14.22" height="14.22" line="$panel_edge" border="0.7"/>
+    <target_accent_swatch x="217.6" y="286.58" width="14.22" height="14.22" line="$panel_edge" border="0.7"/>
     <!-- The scales, the numbers and the two hexes set the same colour; the left half of the plate is the colour it was. -->
-    <picker x="0" y="0" width="351.29" height="723.91">
+    <picker x="28.44" y="28.44" width="351.29" height="667.02">
         <old x="29.87" y="294.4" width="150.04" height="42.67" line="$panel_edge" border="0.7"/>
         <new x="179.91" y="294.4" width="150.04" height="42.67" line="$panel_edge" border="0.7"/>
         <row_h>
@@ -114,241 +109,228 @@
             </field>
         </hex_linear>
     </picker>
-    <template x="376.89" y="27.02" width="213.33" height="29.87" list_length="8" always_show_scroll="0">
+    <template x="405.33" y="55.47" width="213.33" height="29.87" list_length="8" always_show_scroll="0">
         <list_font font="letterica18" font_size="14.22" color="$text"/>
     </template>
-    <preview x="376.89" y="78.22" width="621.51" height="625.78"/>
+    <preview x="405.33" y="106.67" width="564.62" height="576"/>
     <templates>
-        <template x="0" y="0" width="621.51" height="625.78" id="inventory" caption="st_da_colors_tpl_inventory">
-            <auto_static x="55.47" y="0" width="510.58" height="625.78" shape="case"/>
-            <auto_static x="55.47" y="0" width="510.58" height="9.96" shape="post"/>
-            <auto_static x="55.47" y="615.82" width="510.58" height="9.96" shape="post"/>
-            <auto_static x="55.47" y="0" width="9.96" height="625.78" shape="post"/>
-            <auto_static x="556.09" y="0" width="9.96" height="625.78" shape="post"/>
-            <auto_static x="65.42" y="9.96" width="378.31" height="106.67" shape="net"/>
-            <auto_static x="449.42" y="9.96" width="106.67" height="106.67">
+        <template x="28.44" y="28.44" width="564.62" height="576" id="inventory" caption="st_da_colors_tpl_inventory">
+            <auto_static x="29.16" y="4.27" width="506.31" height="571.73" shape="shadow"/>
+            <auto_static x="36.98" y="9.96" width="490.67" height="556.09" shape="case"/>
+            <auto_static x="36.98" y="9.96" width="378.31" height="106.67" shape="net"/>
+            <auto_static x="420.98" y="9.96" width="106.67" height="106.67">
                 <shape style="inset"/>
             </auto_static>
-            <auto_static x="474.31" y="34.84" width="56.89" height="56.89">
+            <auto_static x="445.87" y="34.84" width="56.89" height="56.89">
                 <shape kind="gasmask" fill="$text_muted"/>
             </auto_static>
-            <auto_static x="449.42" y="9.96" width="106.67" height="106.67" shape="portrait_frame"/>
-            <auto_static x="443.73" y="9.96" width="5.69" height="106.67" shape="post"/>
-            <auto_static x="83.91" y="9.96" width="352.71" height="106.67">
+            <auto_static x="420.98" y="9.96" width="106.67" height="106.67" shape="portrait_frame"/>
+            <auto_static x="415.29" y="9.96" width="5.69" height="106.67" shape="post"/>
+            <auto_static x="55.47" y="9.96" width="352.71" height="106.67">
                 <text font="graffiti32" font_size="28.44" align="l" vert_align="c" color="$text">st_da_colors_tpl_money</text>
             </auto_static>
-            <auto_static x="65.42" y="116.62" width="490.67" height="9.96" shape="rail"/>
-            <auto_static x="75.38" y="136.53" width="29.87" height="29.87">
+            <auto_static x="36.98" y="116.62" width="490.67" height="9.96" shape="rail"/>
+            <auto_static x="46.93" y="136.53" width="29.87" height="29.87">
                 <shape style="tool_button"/>
                 <auto_static x="6.57" y="6.57" width="16.73" height="16.73">
                     <shape kind="sort" fill="$text"/>
                 </auto_static>
             </auto_static>
-            <auto_static x="201.24" y="136.53" width="29.87" height="29.87">
+            <auto_static x="172.8" y="136.53" width="29.87" height="29.87">
                 <shape style="tool_button" fill="$button_fill" mark="low" mark_size="2.8" mark_color="$accent"/>
                 <auto_static x="6.4" y="6.4" width="17.07" height="17.07">
                     <shape kind="grid" fill="$button_text"/>
                 </auto_static>
             </auto_static>
-            <auto_static x="232.53" y="136.53" width="29.87" height="29.87">
+            <auto_static x="204.09" y="136.53" width="29.87" height="29.87">
                 <shape style="tool_button"/>
                 <auto_static x="6.57" y="6.57" width="16.73" height="16.73">
                     <shape kind="pistol" fill="$text"/>
                 </auto_static>
             </auto_static>
-            <auto_static x="263.82" y="136.53" width="29.87" height="29.87">
+            <auto_static x="235.38" y="136.53" width="29.87" height="29.87">
                 <shape style="tool_button"/>
                 <auto_static x="6.57" y="6.57" width="16.73" height="16.73">
                     <shape kind="helmet" fill="$text"/>
                 </auto_static>
             </auto_static>
-            <auto_static x="295.11" y="136.53" width="29.87" height="29.87">
+            <auto_static x="266.67" y="136.53" width="29.87" height="29.87">
                 <shape style="tool_button"/>
                 <auto_static x="6.57" y="6.57" width="16.73" height="16.73">
                     <shape kind="cutlery" fill="$text"/>
                 </auto_static>
             </auto_static>
-            <auto_static x="326.4" y="136.53" width="29.87" height="29.87">
+            <auto_static x="297.96" y="136.53" width="29.87" height="29.87">
                 <shape style="tool_button"/>
                 <auto_static x="6.57" y="6.57" width="16.73" height="16.73">
                     <shape kind="medkit" fill="$text"/>
                 </auto_static>
             </auto_static>
-            <auto_static x="357.69" y="136.53" width="29.87" height="29.87">
+            <auto_static x="329.24" y="136.53" width="29.87" height="29.87">
                 <shape style="tool_button"/>
                 <auto_static x="6.57" y="6.57" width="16.73" height="16.73">
                     <shape kind="gem" fill="$text"/>
                 </auto_static>
             </auto_static>
-            <auto_static x="388.98" y="136.53" width="29.87" height="29.87">
+            <auto_static x="360.53" y="136.53" width="29.87" height="29.87">
                 <shape style="tool_button"/>
                 <auto_static x="6.57" y="6.57" width="16.73" height="16.73">
                     <shape kind="gear" fill="$text"/>
                 </auto_static>
             </auto_static>
-            <auto_static x="516.27" y="136.53" width="29.87" height="29.87">
+            <auto_static x="487.82" y="136.53" width="29.87" height="29.87">
                 <shape style="tool_button"/>
                 <auto_static x="6.57" y="6.57" width="16.73" height="16.73">
                     <shape kind="keyboard" fill="$text"/>
                 </auto_static>
             </auto_static>
-            <auto_static x="83.91" y="177.78" width="453.69" height="371.2">
-                <shape style="cell_grid" fraction="11" every="9"/>
+            <auto_static x="55.47" y="177.78" width="453.69" height="329.96">
+                <shape style="cell_grid" fraction="11" every="8"/>
             </auto_static>
-            <item section="wpn_ak74" x="83.91" y="177.78" cell="41.24" plate="cell_selected"/>
-            <item section="ammo_5.45x39_fmj" x="290.13" y="177.78" cell="41.24" count="60"/>
-            <item section="ammo_9x18_fmj" x="372.62" y="177.78" cell="41.24" count="50"/>
-            <item section="wpn_toz34" x="83.91" y="260.27" cell="41.24"/>
-            <item section="grenade_f1" x="331.38" y="260.27" cell="41.24" count="2"/>
-            <item section="medkit" x="372.62" y="260.27" cell="41.24"/>
-            <item section="bandage" x="413.87" y="260.27" cell="41.24" count="3"/>
-            <item section="novice_outfit" x="83.91" y="342.76" cell="41.24"/>
-            <item section="helm_respirator" x="166.4" y="342.76" cell="41.24"/>
-            <item section="bread" x="248.89" y="342.76" cell="41.24"/>
-            <item section="conserva" x="290.13" y="342.76" cell="41.24" count="2"/>
-            <item section="kolbasa" x="331.38" y="342.76" cell="41.24"/>
-            <item section="vodka" x="372.62" y="342.76" cell="41.24" plate="cell_marked"/>
-            <item section="antirad" x="413.87" y="342.76" cell="41.24"/>
-            <item section="detector_simple" x="248.89" y="384" cell="41.24"/>
-            <item section="energy_drink" x="290.13" y="384" cell="41.24" count="4"/>
-            <auto_static x="75.38" y="580.27" width="18.49" height="18.49">
+            <item section="wpn_ak74" x="55.47" y="177.78" cell="41.24" plate="cell_selected"/>
+            <item section="ammo_5.45x39_fmj" x="261.69" y="177.78" cell="41.24" count="60"/>
+            <item section="ammo_9x18_fmj" x="344.18" y="177.78" cell="41.24" count="50"/>
+            <item section="wpn_toz34" x="55.47" y="260.27" cell="41.24"/>
+            <item section="grenade_f1" x="302.93" y="260.27" cell="41.24" count="2"/>
+            <item section="medkit" x="344.18" y="260.27" cell="41.24"/>
+            <item section="bandage" x="385.42" y="260.27" cell="41.24" count="3"/>
+            <item section="novice_outfit" x="55.47" y="342.76" cell="41.24"/>
+            <item section="helm_respirator" x="137.96" y="342.76" cell="41.24"/>
+            <item section="bread" x="220.44" y="342.76" cell="41.24"/>
+            <item section="conserva" x="261.69" y="342.76" cell="41.24" count="2"/>
+            <item section="kolbasa" x="302.93" y="342.76" cell="41.24"/>
+            <item section="vodka" x="344.18" y="342.76" cell="41.24" plate="cell_marked"/>
+            <item section="antirad" x="385.42" y="342.76" cell="41.24"/>
+            <item section="detector_simple" x="220.44" y="384" cell="41.24"/>
+            <item section="energy_drink" x="261.69" y="384" cell="41.24" count="4"/>
+            <auto_static x="46.93" y="530.49" width="18.49" height="18.49">
                 <shape kind="weight" fill="$text"/>
             </auto_static>
-            <auto_static x="100.98" y="578.84" width="92.44" height="21.33">
+            <auto_static x="72.53" y="529.07" width="92.44" height="21.33">
                 <text font="graffiti19" font_size="18.49" align="l" vert_align="c" color="$text">st_da_colors_tpl_weight</text>
             </auto_static>
-            <auto_static x="196.27" y="583.82" width="348.44" height="11.38">
+            <auto_static x="167.82" y="534.04" width="348.44" height="11.38">
                 <shape style="load_fill" fill="$tip_bar" fraction="0.64"/>
             </auto_static>
-            <auto_static x="429.72" y="579.56" width="1.42" height="19.91" shape="load_mark"/>
+            <auto_static x="401.28" y="529.78" width="1.42" height="19.91" shape="load_mark"/>
         </template>
-        <template x="0" y="0" width="621.51" height="625.78" id="trade" caption="st_da_colors_tpl_trade">
-            <auto_static x="0" y="0" width="621.51" height="625.78" shape="case"/>
-            <auto_static x="0" y="0" width="621.51" height="9.96" shape="post"/>
-            <auto_static x="0" y="615.82" width="621.51" height="9.96" shape="post"/>
-            <auto_static x="0" y="0" width="9.96" height="625.78" shape="post"/>
-            <auto_static x="611.56" y="0" width="9.96" height="625.78" shape="post"/>
-            <auto_static x="305.78" y="0" width="9.96" height="625.78" shape="post"/>
-            <auto_static x="9.96" y="9.96" width="183.47" height="106.67" shape="net"/>
-            <auto_static x="199.11" y="9.96" width="106.67" height="106.67">
+        <template x="28.44" y="28.44" width="564.62" height="576" id="trade" caption="st_da_colors_tpl_trade">
+            <auto_static x="2.13" y="4.27" width="560.36" height="571.73" shape="shadow"/>
+            <auto_static x="9.96" y="9.96" width="544.71" height="556.09" shape="case"/>
+            <auto_static x="277.33" y="9.96" width="9.96" height="556.09" shape="post"/>
+            <auto_static x="9.96" y="9.96" width="155.02" height="106.67" shape="net"/>
+            <auto_static x="170.67" y="9.96" width="106.67" height="106.67">
                 <shape style="inset"/>
             </auto_static>
-            <auto_static x="224" y="34.84" width="56.89" height="56.89">
+            <auto_static x="195.56" y="34.84" width="56.89" height="56.89">
                 <shape kind="gasmask" fill="$text_muted"/>
             </auto_static>
-            <auto_static x="199.11" y="9.96" width="106.67" height="106.67" shape="portrait_frame"/>
-            <auto_static x="193.42" y="9.96" width="5.69" height="106.67" shape="post"/>
-            <auto_static x="28.44" y="9.96" width="157.87" height="106.67">
+            <auto_static x="170.67" y="9.96" width="106.67" height="106.67" shape="portrait_frame"/>
+            <auto_static x="164.98" y="9.96" width="5.69" height="106.67" shape="post"/>
+            <auto_static x="28.44" y="9.96" width="129.42" height="106.67">
                 <text font="graffiti32" font_size="28.44" align="l" vert_align="c" color="$text">st_da_colors_tpl_money</text>
             </auto_static>
-            <auto_static x="9.96" y="116.62" width="295.82" height="9.96" shape="rail"/>
-            <auto_static x="14.22" y="130.84" width="287.29" height="91.02" shape="inset"/>
-            <auto_static x="29.87" y="135.11" width="247.47" height="82.49">
+            <auto_static x="9.96" y="116.62" width="267.38" height="9.96" shape="rail"/>
+            <auto_static x="14.22" y="130.84" width="258.84" height="91.02" shape="inset"/>
+            <auto_static x="15.64" y="135.11" width="247.47" height="82.49">
                 <shape style="cell_grid" fraction="6" every="2"/>
             </auto_static>
-            <item section="ammo_9x18_fmj" x="29.87" y="135.11" cell="41.24" count="50"/>
-            <auto_static x="9.96" y="226.13" width="295.82" height="9.96" shape="rail"/>
-            <auto_static x="14.22" y="240.36" width="287.29" height="38.4">
+            <item section="ammo_9x18_fmj" x="15.64" y="135.11" cell="41.24" count="50"/>
+            <auto_static x="9.96" y="226.13" width="267.38" height="9.96" shape="rail"/>
+            <auto_static x="14.22" y="240.36" width="258.84" height="38.4">
                 <shape style="button_primary"/>
                 <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_da_colors_tpl_sell</text>
             </auto_static>
-            <auto_static x="157.87" y="240.36" width="130.84" height="38.4">
+            <auto_static x="143.64" y="240.36" width="116.62" height="38.4">
                 <text font="graffiti19" font_size="17.07" align="r" vert_align="c" color="$button_text">st_da_colors_tpl_sum0</text>
             </auto_static>
-            <auto_static x="9.96" y="283.02" width="295.82" height="9.96" shape="rail"/>
-            <auto_static x="13.51" y="301.51" width="288.71" height="288.71">
-                <shape style="cell_grid" fraction="7" every="7"/>
+            <auto_static x="9.96" y="283.02" width="267.38" height="9.96" shape="rail"/>
+            <auto_static x="19.91" y="301.51" width="247.47" height="247.47">
+                <shape style="cell_grid" fraction="6" every="6"/>
             </auto_static>
-            <item section="wpn_ak74" x="13.51" y="301.51" cell="41.24"/>
-            <item section="medkit" x="219.73" y="301.51" cell="41.24" plate="cell_selected"/>
-            <item section="bandage" x="260.98" y="301.51" cell="41.24" count="5"/>
-            <item section="wpn_toz34" x="13.51" y="384" cell="41.24"/>
-            <item section="kolbasa" x="219.73" y="384" cell="41.24"/>
-            <item section="conserva" x="260.98" y="384" cell="41.24" count="2"/>
-            <item section="grenade_f1" x="219.73" y="425.24" cell="41.24" count="2"/>
-            <item section="energy_drink" x="260.98" y="425.24" cell="41.24"/>
-            <auto_static x="315.73" y="9.96" width="183.47" height="106.67" shape="net"/>
-            <auto_static x="504.89" y="9.96" width="106.67" height="106.67">
+            <item section="wpn_ak74" x="19.91" y="301.51" cell="41.24"/>
+            <item section="medkit" x="226.13" y="301.51" cell="41.24" plate="cell_selected"/>
+            <item section="wpn_toz34" x="19.91" y="384" cell="41.24"/>
+            <item section="kolbasa" x="226.13" y="384" cell="41.24"/>
+            <item section="grenade_f1" x="226.13" y="425.24" cell="41.24" count="2"/>
+            <auto_static x="287.29" y="9.96" width="155.02" height="106.67" shape="net"/>
+            <auto_static x="448" y="9.96" width="106.67" height="106.67">
                 <shape style="inset"/>
             </auto_static>
-            <auto_static x="529.78" y="34.84" width="56.89" height="56.89">
+            <auto_static x="472.89" y="34.84" width="56.89" height="56.89">
                 <shape kind="gasmask" fill="$text_muted"/>
             </auto_static>
-            <auto_static x="504.89" y="9.96" width="106.67" height="106.67" shape="portrait_frame"/>
-            <auto_static x="499.2" y="9.96" width="5.69" height="106.67" shape="post"/>
-            <auto_static x="334.22" y="9.96" width="157.87" height="106.67">
+            <auto_static x="448" y="9.96" width="106.67" height="106.67" shape="portrait_frame"/>
+            <auto_static x="442.31" y="9.96" width="5.69" height="106.67" shape="post"/>
+            <auto_static x="305.78" y="9.96" width="129.42" height="106.67">
                 <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text">st_da_colors_tpl_trader</text>
             </auto_static>
-            <auto_static x="456.53" y="57.6" width="11.38" height="11.38" shape="attitude_friend"/>
-            <auto_static x="315.73" y="116.62" width="295.82" height="9.96" shape="rail"/>
-            <auto_static x="320" y="130.84" width="287.29" height="91.02" shape="inset"/>
-            <auto_static x="335.64" y="135.11" width="247.47" height="82.49">
+            <auto_static x="399.64" y="57.6" width="11.38" height="11.38" shape="attitude_friend"/>
+            <auto_static x="287.29" y="116.62" width="267.38" height="9.96" shape="rail"/>
+            <auto_static x="291.56" y="130.84" width="258.84" height="91.02" shape="inset"/>
+            <auto_static x="292.98" y="135.11" width="247.47" height="82.49">
                 <shape style="cell_grid" fraction="6" every="2"/>
             </auto_static>
-            <item section="wpn_pm" x="335.64" y="135.11" cell="41.24"/>
-            <auto_static x="315.73" y="226.13" width="295.82" height="9.96" shape="rail"/>
-            <auto_static x="320" y="240.36" width="287.29" height="38.4">
+            <item section="wpn_pm" x="292.98" y="135.11" cell="41.24"/>
+            <auto_static x="287.29" y="226.13" width="267.38" height="9.96" shape="rail"/>
+            <auto_static x="291.56" y="240.36" width="258.84" height="38.4">
                 <shape style="button_primary"/>
                 <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_da_colors_tpl_buy</text>
             </auto_static>
-            <auto_static x="463.64" y="240.36" width="130.84" height="38.4">
+            <auto_static x="420.98" y="240.36" width="116.62" height="38.4">
                 <text font="graffiti19" font_size="17.07" align="r" vert_align="c" color="$button_text">st_da_colors_tpl_sum1</text>
             </auto_static>
-            <auto_static x="315.73" y="283.02" width="295.82" height="9.96" shape="rail"/>
-            <auto_static x="319.29" y="301.51" width="288.71" height="288.71">
-                <shape style="cell_grid" fraction="7" every="7"/>
+            <auto_static x="287.29" y="283.02" width="267.38" height="9.96" shape="rail"/>
+            <auto_static x="297.24" y="301.51" width="247.47" height="247.47">
+                <shape style="cell_grid" fraction="6" every="6"/>
             </auto_static>
-            <item section="wpn_mosin" x="319.29" y="301.51" cell="41.24"/>
-            <item section="ammo_12x70_buck" x="525.51" y="342.76" cell="41.24" count="20"/>
-            <item section="stalker_outfit" x="319.29" y="384" cell="41.24"/>
-            <item section="helm_respirator" x="443.02" y="384" cell="41.24"/>
-            <item section="vodka" x="525.51" y="384" cell="41.24"/>
-            <item section="antirad" x="566.76" y="384" cell="41.24"/>
-            <item section="bread" x="525.51" y="425.24" cell="41.24"/>
+            <item section="wpn_mosin" x="297.24" y="301.51" cell="41.24"/>
+            <item section="ammo_12x70_buck" x="503.47" y="342.76" cell="41.24" count="20"/>
+            <item section="stalker_outfit" x="297.24" y="384" cell="41.24"/>
+            <item section="helm_respirator" x="420.98" y="384" cell="41.24"/>
+            <item section="vodka" x="503.47" y="384" cell="41.24"/>
+            <item section="bread" x="503.47" y="425.24" cell="41.24"/>
         </template>
-        <template x="0" y="0" width="621.51" height="625.78" id="dialog" caption="st_da_colors_tpl_dialog">
-            <auto_static x="5.69" y="31.29" width="610.13" height="563.2" shape="case"/>
-            <auto_static x="5.69" y="31.29" width="610.13" height="9.96" shape="post"/>
-            <auto_static x="5.69" y="584.53" width="610.13" height="9.96" shape="post"/>
-            <auto_static x="5.69" y="31.29" width="9.96" height="563.2" shape="post"/>
-            <auto_static x="605.87" y="31.29" width="9.96" height="563.2" shape="post"/>
-            <auto_static x="128" y="41.24" width="477.87" height="106.67" shape="net"/>
-            <auto_static x="15.64" y="41.24" width="106.67" height="106.67">
+        <template x="28.44" y="28.44" width="564.62" height="576" id="dialog" caption="st_da_colors_tpl_dialog">
+            <auto_static x="2.13" y="10.67" width="560.36" height="558.93" shape="shadow"/>
+            <auto_static x="9.96" y="16.36" width="544.71" height="543.29" shape="case"/>
+            <auto_static x="122.31" y="16.36" width="432.36" height="106.67" shape="net"/>
+            <auto_static x="9.96" y="16.36" width="106.67" height="106.67">
                 <shape style="inset"/>
             </auto_static>
-            <auto_static x="40.53" y="66.13" width="56.89" height="56.89">
+            <auto_static x="34.84" y="41.24" width="56.89" height="56.89">
                 <shape kind="gasmask" fill="$text_muted"/>
             </auto_static>
-            <auto_static x="15.64" y="41.24" width="106.67" height="106.67" shape="portrait_frame"/>
-            <auto_static x="122.31" y="41.24" width="5.69" height="106.67" shape="post"/>
-            <auto_static x="146.49" y="41.24" width="452.27" height="106.67">
+            <auto_static x="9.96" y="16.36" width="106.67" height="106.67" shape="portrait_frame"/>
+            <auto_static x="116.62" y="16.36" width="5.69" height="106.67" shape="post"/>
+            <auto_static x="140.8" y="16.36" width="406.76" height="106.67">
                 <text font="graffiti32" font_size="28.44" align="l" vert_align="c" color="$text">st_da_colors_tpl_trader</text>
             </auto_static>
-            <auto_static x="563.2" y="88.89" width="11.38" height="11.38" shape="attitude_friend"/>
-            <auto_static x="15.64" y="147.91" width="590.22" height="9.96" shape="rail"/>
-            <auto_static x="35.56" y="174.93" width="455.11" height="24.18">
+            <auto_static x="512" y="64" width="11.38" height="11.38" shape="attitude_friend"/>
+            <auto_static x="9.96" y="123.02" width="544.71" height="9.96" shape="rail"/>
+            <auto_static x="29.87" y="150.04" width="409.6" height="24.18">
                 <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">st_da_colors_tpl_line1</text>
             </auto_static>
-            <auto_static x="129.42" y="213.33" width="455.11" height="24.18">
+            <auto_static x="123.73" y="188.44" width="409.6" height="24.18">
                 <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text_dim">st_da_colors_tpl_line2</text>
             </auto_static>
-            <auto_static x="35.56" y="251.73" width="455.11" height="24.18">
+            <auto_static x="29.87" y="226.84" width="409.6" height="24.18">
                 <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">st_da_colors_tpl_line3</text>
             </auto_static>
-            <auto_static x="15.64" y="361.24" width="590.22" height="9.96" shape="rail"/>
-            <auto_static x="41.24" y="385.42" width="539.02" height="24.18">
+            <auto_static x="9.96" y="336.36" width="544.71" height="9.96" shape="rail"/>
+            <auto_static x="35.56" y="360.53" width="493.51" height="24.18">
                 <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text_dim">st_da_colors_tpl_ask1</text>
             </auto_static>
-            <auto_static x="41.24" y="423.82" width="539.02" height="24.18">
+            <auto_static x="35.56" y="398.93" width="493.51" height="24.18">
                 <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text_dim">st_da_colors_tpl_ask2</text>
             </auto_static>
-            <auto_static x="41.24" y="462.22" width="539.02" height="24.18">
+            <auto_static x="35.56" y="437.33" width="493.51" height="24.18">
                 <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text_dim">st_da_colors_tpl_ask3</text>
             </auto_static>
-            <auto_static x="41.24" y="500.62" width="539.02" height="24.18">
+            <auto_static x="35.56" y="475.73" width="493.51" height="24.18">
                 <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text_dim">st_da_colors_tpl_ask4</text>
             </auto_static>
-            <auto_static x="21.33" y="541.87" width="578.84" height="36.98">
+            <auto_static x="15.64" y="516.98" width="533.33" height="36.98">
                 <shape style="button_primary"/>
                 <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_da_colors_tpl_trade</text>
             </auto_static>

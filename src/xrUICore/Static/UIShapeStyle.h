@@ -94,6 +94,12 @@ struct SUIShapeStyle
         Disk,
         Flask,
         Void,
+        // the signs of the medicines that work
+        Head,
+        Arm,
+        Plus,
+        HealedDrop,
+        DoseOut,
         // paints of the colour picker: the hue round a disc and the saturation out from its centre at the value
         // `fraction`; fill blending into line (from the left, or from the top when `fraction` is 1 or 3; blended
         // as light adds up, in linear space, when it is 2 or 3); every hue along the box (down it when `fraction`
@@ -136,6 +142,9 @@ struct SUIShapeStyle
         // Ticks `segment` apart and `border` long at the rim, round the angle `fraction`, `gap` radians wide; none nearer
         // to the middle than `from` radians.
         RimTicks,
+        // Time that runs out: a ring of ticks `segment` apart and `border` long, going out clockwise from the top; `fraction` of
+        // it is left, in the fill, the rest in `line`.
+        Dial,
         Count
     };
 

@@ -29,10 +29,6 @@ struct Options final : Model
     Command<> rebuild;
     // A thing of the samples the colours are shown on, by its section: there may be no game yet.
     Query<std::optional<ItemView>, const shared_str&> sample;
-
-    // Said by the window: a pane of it is a hole, and what lies behind is the level itself, still, drawn with what the
-    // player is setting. The last frame it was so.
-    u32 level_seen{};
 };
 
 Options& options();

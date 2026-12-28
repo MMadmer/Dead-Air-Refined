@@ -726,8 +726,6 @@ void CDialogHolder::ShowHints()
         if (hints.empty())
             return;
         m_free_strip = std::make_unique<CUIHintStrip>();
-        if (const SUIShapeSkin* skin = UITheme::Skin("hint_free"))
-            m_free_strip->SetShapeSkin(std::make_unique<SUIShapeSkin>(*skin));
     }
     m_free_strip->Show(std::move(hints));
     m_free_strip->SetVisible(!m_free_strip->Empty());

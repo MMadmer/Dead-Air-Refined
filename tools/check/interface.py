@@ -6,7 +6,8 @@
 
 A layout and its pair for the wide screen hold the same nodes; every look and every named colour a layout, a script or a
 source asks for is in the theme; every Russian text has its English one, and no identifier stands twice. A shader of the
-interface gets every texture it reads from its script: one left out reads as nothing, and the materials go black.
+interface gets every texture it reads from its script: one left out reads as nothing, and the materials go black. A window
+floats: none of its panes, rails and strips lies at an edge of the screen.
 """
 import re
 import sys
@@ -24,13 +25,20 @@ NOT_A_LAYOUT = {"ui_theme.xml", "ui_themes.xml", "ui_looks.xml"}
 
 # Nodes one of the two formats has and the other has no room or no need for; the windows ask for them as optional ones.
 ONE_FORMAT = {
-    # the bench: the wide one keeps the load over the bag, the narrow one the money and the tools
-    "actor_menu.xml": ("workshop:actor_weight_bar", "workshop:actor_money_static", "workshop:inventory_tools"),
+    # the bench: the wide one keeps the load over the bag, the narrow one the money
+    "actor_menu.xml": ("workshop:actor_weight_bar", "workshop:actor_money_static"),
     # the rank stands on the card, or in the sheet where the card is narrow
     "pda_relations.xml": ("companion_item:rank", "companion_sheet:rank"),
     # a word, or a sign where the row of buttons is narrow
     "ui_mods.xml": ("main:update_all:",),
 }
+
+# What a window is made of; the pages of the PDA are counted from the corner of its glass, not of the screen.
+PANES = {"case", "case_box", "panel", "card", "net", "strip", "post", "rail", "bar", "talk_panel", "talk_card", "pda_rim"}
+IN_THE_GLASS = re.compile(r"pda_(?!16)\w+\.xml")
+# Pages whose places are counted from the corner of another node.
+PAGES_OF_A_WINDOW = {"ui_debug_main": "tab_"}
+SCREEN = 1024, 768
 
 faults = []
 
@@ -86,6 +94,19 @@ def looks_asked(node):
                 yield value.split("#")[0]
 
 
+def check_edges(path, node, left=0.0, top=0.0, at=""):
+    page = PAGES_OF_A_WINDOW.get(path.stem.removesuffix("_16"))
+    for child in node:
+        if not isinstance(child.tag, str) or (page and child.tag.startswith(page)):
+            continue
+        x, y, width, height = (float(child.get(key) or 0) for key in ("x", "y", "width", "height"))
+        x, y = (left + x, top + y) if child.get("width") else (left, top)
+        if child.get("shape") in PANES and width and height:
+            if x < 2 or y < 2 or SCREEN[0] - 2 < x + width < SCREEN[0] * 1.1 or SCREEN[1] - 2 < y + height < SCREEN[1] * 1.1:
+                fault(path, f"{at}{child.tag} ({child.get('shape')}) lies at an edge of the screen")
+        check_edges(path, child, x, y, f"{at}{child.tag}:")
+
+
 def check_layouts(looks, colours):
     for path in sorted(UI.glob("*.xml")):
         root = tree(path)
@@ -102,6 +123,9 @@ def check_layouts(looks, colours):
         other = tree(wide)
         if other is None:
             continue
+        if not IN_THE_GLASS.fullmatch(path.name):
+            check_edges(path, root)
+            check_edges(wide, other)
         by_format = ONE_FORMAT.get(path.name, ())
         here, there = ({p for p in paths(t) if not p.startswith(by_format)} if by_format else set(paths(t)) for t in (root, other))
         for file, lost in ((path, sorted(there - here)), (wide, sorted(here - there))):

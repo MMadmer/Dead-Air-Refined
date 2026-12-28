@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\pda_layout.py: change it there. -->
 <w under_mods="whole">
-    <main_wnd x="0" y="49.78" width="961.42" height="630.04">
-        <auto_static x="0" y="0" width="961.42" height="73.96" shape="net"/>
-        <auto_static x="0" y="73.96" width="961.42" height="5.69" shape="bar"/>
+    <main_wnd x="0" y="49.78" width="918.76" height="598.76">
+        <auto_static x="0" y="0" width="918.76" height="73.96" shape="net"/>
+        <auto_static x="0" y="73.96" width="918.76" height="5.69" shape="bar"/>
     </main_wnd>
     <!-- storyline_task_item: the followed task and its step, which stands after the name (gap) -->
-    <storyline_task_item x="0" y="0" width="921.6" height="39.82" hint_wt="500">
+    <storyline_task_item x="0" y="0" width="878.93" height="39.82" hint_wt="500">
         <t_icon x="14.93" y="4.98" width="29.87" height="29.87" stretch="1"/>
-        <t_caption x="55.47" y="0" width="851.91" height="39.82">
+        <t_caption x="55.47" y="0" width="809.24" height="39.82">
             <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text"></text>
         </t_caption>
         <t_step x="55.47" y="0" width="284.44" height="39.82" gap="12.8">
@@ -16,7 +16,7 @@
         </t_step>
         <t_sign x="0" y="17.07" width="5.69" height="5.69" kind="box" fill="$accent"/>
     </storyline_task_item>
-    <btn_task_focus x="924.44" y="2.84" width="34.13" height="34.13" hint="ui_task_btn_focus_center">
+    <btn_task_focus x="881.78" y="2.84" width="34.13" height="34.13" hint="ui_task_btn_focus_center">
         <shape style="tool_button"/>
         <auto_static x="7.51" y="7.51" width="19.11" height="19.11">
             <shape kind="crosshair" fill="$text"/>
@@ -26,25 +26,25 @@
         <shape style="button"/>
         <text font="graffiti19" font_size="15.64" align="c" vert_align="c">missions_list</text>
     </btn_second_task>
-    <filter_treasures x="221.87" y="46.93" width="174.22" height="19.91">
+    <filter_treasures x="221.87" y="46.93" width="163.56" height="19.91">
         <shape style="check"/>
         <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text">filter_treasures_text</text>
     </filter_treasures>
-    <filter_primary_objects x="404.62" y="46.93" width="174.22" height="19.91">
+    <filter_primary_objects x="393.96" y="46.93" width="163.56" height="19.91">
         <shape style="check"/>
         <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text">filter_primary_objects_text</text>
     </filter_primary_objects>
-    <filter_secondary_tasks x="587.38" y="46.93" width="174.22" height="19.91">
+    <filter_secondary_tasks x="566.04" y="46.93" width="163.56" height="19.91">
         <shape style="check"/>
         <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text">filter_secondary_tasks_text</text>
     </filter_secondary_tasks>
-    <filter_quest_npcs x="770.13" y="46.93" width="174.22" height="19.91">
+    <filter_quest_npcs x="738.13" y="46.93" width="163.56" height="19.91">
         <shape style="check"/>
         <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text">filter_quest_npcs_text</text>
     </filter_quest_npcs>
     <map_wnd scroll_enable="0" map_move_step="11">
-        <main_wnd x="0" y="79.64" width="961.42" height="550.4"/>
-        <level_frame x="0" y="0" width="961.42" height="550.4"/>
+        <main_wnd x="0" y="79.64" width="918.76" height="519.11"/>
+        <level_frame x="0" y="0" width="918.76" height="519.11"/>
         <!-- level_name: the width is the room the shade has beside the words -->
         <level_name x="0" y="0" width="17.07" height="21.33" shape="pda_level_name">
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c" color="$screen_ink"></text>
@@ -68,7 +68,7 @@
             </t_hint_text>
         </map_hint_item>
     </map_wnd>
-    <btn_nav_parent x="823.47" y="412.44" width="128" height="128" shape="pda_tools">
+    <btn_nav_parent x="780.8" y="381.16" width="128" height="128" shape="pda_tools">
         <btn_nav_0 x="5.69" y="5.69" width="36.98" height="36.98" hint="ui_map_btn_legend">
             <shape style="tool_button"/>
             <auto_static x="8.87" y="11.09" width="2.96" height="2.96">
@@ -166,7 +166,7 @@
             </auto_static>
         </btn_nav_8>
     </btn_nav_parent>
-    <map_legend_wnd x="691.2" y="8.53" width="260.27" height="393.96">
+    <map_legend_wnd x="648.53" y="4.27" width="260.27" height="393.96">
         <background_frame x="0" y="0" width="260.27" height="393.96" shape="tooltip">
             <auto_static x="9.96" y="41.24" width="240.36" height="1.07" shape="rule"/>
         </background_frame>
@@ -278,8 +278,8 @@
             </item>
         </legend_list>
     </map_legend_wnd>
-    <second_task_wnd x="9.96" y="9.96" width="440.89" height="530.49">
-        <background_frame x="0" y="0" width="440.89" height="530.49" shape="tooltip">
+    <second_task_wnd x="9.96" y="9.96" width="440.89" height="499.2">
+        <background_frame x="0" y="0" width="440.89" height="499.2" shape="tooltip">
             <auto_static x="9.96" y="41.24" width="420.98" height="1.07" shape="rule"/>
         </background_frame>
         <t_caption x="14.22" y="0" width="312.89" height="41.24">
@@ -294,7 +294,7 @@
                 <shape kind="cross" fill="$text" border="2"/>
             </auto_static>
         </btn_close>
-        <task_list x="4.27" y="46.93" width="432.36" height="479.29" row_height="34.13" gap="1.42" bar_width="7.11">
+        <task_list x="4.27" y="46.93" width="432.36" height="448" row_height="34.13" gap="1.42" bar_width="7.11">
             <track shape="scroll_track"/>
             <thumb shape="scroll_thumb"/>
         </task_list>

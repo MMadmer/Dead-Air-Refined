@@ -33,4 +33,14 @@ xr_string decimal(float value, int decimals, bool sign)
     }
     return xr_strcmp(text + (text[0] == '-' || text[0] == '+'), "0") ? text : "0";
 }
+
+xr_string time_left(const int seconds)
+{
+    const auto [number, unit] = seconds < 60 ? std::pair{seconds, "st_left_seconds"} :
+        seconds < 3600                       ? std::pair{seconds / 60, "st_left_minutes"} :
+                                               std::pair{seconds / 3600, "st_left_hours"};
+    string32 text;
+    xr_sprintf(text, "%d%s", number, StringTable().translate(unit).c_str());
+    return text;
+}
 } // namespace ui

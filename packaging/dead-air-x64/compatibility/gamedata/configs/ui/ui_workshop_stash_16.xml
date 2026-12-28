@@ -3,15 +3,9 @@
 <w under_mods="whole">
     <form x="298.67" y="278.76" width="426.67" height="210.49">
         <auto_static x="-298.67" y="-278.76" width="1024" height="768" shape="sys_shade"/>
-        <auto_static x="-5.87" y="-5.69" width="438.4" height="226.13" shape="shadow"/>
-        <auto_static x="0" y="0" width="426.67" height="210.49" shape="case"/>
-        <auto_static x="7.47" y="172.09" width="411.73" height="28.44" shape="strip"/>
+        <auto_static x="1.6" y="4.27" width="423.47" height="172.09" shape="shadow"/>
+        <auto_static x="7.47" y="9.96" width="411.73" height="156.44" shape="case"/>
         <hint_strip x="7.47" y="172.09" width="411.73" height="28.44"/>
-        <auto_static x="0" y="166.4" width="426.67" height="5.69" shape="bar"/>
-        <auto_static x="0" y="0" width="426.67" height="9.96" shape="post"/>
-        <auto_static x="0" y="200.53" width="426.67" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="210.49" shape="post"/>
-        <auto_static x="419.2" y="0" width="7.47" height="210.49" shape="post"/>
         <thing x="11.73" y="12.8" width="108.8" height="150.76">
             <picture x="0" y="0" width="108.8" height="150.76" cell="72.53"/>
         </thing>

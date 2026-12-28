@@ -97,7 +97,7 @@ float g_trefoil(float2 q)
 {
 	float d = g_circle(q, 0.0, 0.17);
 	[unroll] for (int k = 0; k < 3; ++k)
-		d = min(d, g_ring_sector(q, 0.3, 0.92, 1.5707963 + k * 2.0943951, 0.5235988));
+		d = min(d, g_ring_sector(q, 0.3, 0.92, -1.5707963 + k * 2.0943951, 0.5235988));
 	return d;
 }
 
@@ -739,6 +739,43 @@ float g_void(float2 q)
 	return min(abs(length(q) - 0.82) - 0.1, g_cap(q, float2(-0.58, 0.58), float2(0.58, -0.58), 0.1));
 }
 
+// The signs of the medicines that work, after those of the original.
+float g_head(float2 q)
+{
+	float brain = g_ellipse(q, float2(0.04, 0.27), float2(0.46, 0.31));
+	float2 face[6] = { float2(-0.42, 0.3), float2(-0.54, -0.02), float2(-0.4, -0.14), float2(-0.38, -0.36), float2(-0.1, -0.4), float2(0.5, 0.2) };
+	float2 nape[6] = { float2(-0.12, -0.1), float2(-0.1, -0.52), float2(0.42, -0.52), float2(0.36, -0.2), float2(0.5, 0.24), float2(0.0, 0.1) };
+	float folds = min(g_cap(q, float2(-0.26, 0.3), float2(-0.02, 0.42), 0.028), g_cap(q, float2(-0.02, 0.42), float2(0.2, 0.34), 0.028));
+	folds = min(folds, min(g_cap(q, float2(-0.14, 0.14), float2(0.1, 0.22), 0.028), g_cap(q, float2(0.1, 0.22), float2(0.34, 0.14), 0.028)));
+	folds = min(folds, g_cap(q, float2(0.2, 0.34), float2(0.3, 0.42), 0.028));
+	return min(abs(brain) - 0.045, min(max(min(g_poly(q, face, 6), g_poly(q, nape, 6)), -brain), max(folds, brain)));
+}
+
+float g_arm(float2 q)
+{
+	float fore = g_smin(g_box(q, float2(-0.24, 0.58), float2(0.19, 0.13), 0.08), g_cap(q, float2(-0.3, 0.42), float2(-0.38, -0.22), 0.13), 0.08);
+	float upper = g_smin(g_cap(q, float2(-0.3, -0.4), float2(0.26, -0.32), 0.17), g_circle(q, float2(0.0, -0.2), 0.23), 0.08);
+	upper = g_smin(upper, g_cap(q, float2(0.3, -0.2), float2(0.4, 0.08), 0.2), 0.1);
+	return g_smin(fore, upper, 0.05);
+}
+
+float g_plus(float2 q, float arm, float thick) { return min(g_box(q, 0.0, float2(arm, thick), 0.02), g_box(q, 0.0, float2(thick, arm), 0.02)); }
+
+float g_healed_drop(float2 q)
+{
+	float drop = g_smin(g_circle(q, float2(0.0, -0.22), 0.42), g_tri(q, float2(-0.33, -0.06), float2(0.0, 0.68), float2(0.33, -0.06)), 0.12);
+	return max(drop, -g_plus(q - float2(0.0, -0.24), 0.25, 0.085));
+}
+
+// What takes the dose out: a trefoil whose lower blade is an arrow down.
+float g_dose_out(float2 q)
+{
+	float d = g_circle(q, 0.0, 0.17);
+	d = min(d, g_ring_sector(float2(abs(q.x), q.y), 0.3, 0.92, 0.5235988, 0.5235988));
+	d = min(d, g_box(q, float2(0.0, -0.42), float2(0.13, 0.16), 0.0));
+	return min(d, g_tri(q, float2(-0.42, -0.5), float2(0.42, -0.5), float2(0.0, -0.98)));
+}
+
 // kind: SUIShapeStyle::Kind, Trefoil (7) and after; part: what a kind of several signs shows
 float sd_glyph(float kind, float2 q, float part)
 {
@@ -816,6 +853,11 @@ float sd_glyph(float kind, float2 q, float part)
 	case 75: return g_drag(q);
 	case 76: return g_disk(q);
 	case 77: return g_flask(q);
+	case 79: return g_head(q * 0.6 + float2(0.0, 0.04)) / 0.6;
+	case 80: return g_arm(q * 0.7 + float2(0.03, 0.05)) / 0.7;
+	case 81: return g_plus(q, 0.8, 0.29);
+	case 82: return g_healed_drop(q * 0.7) / 0.7;
+	case 83: return g_dose_out(q);
 	default: return g_void(q);
 	}
 }

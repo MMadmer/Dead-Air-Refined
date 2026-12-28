@@ -2,20 +2,14 @@
 <!-- Written by tools\ui\points_layout.py: change it there. -->
 <w under_mods="whole" script="ui_ami_position">
     <background x="14.22" y="108.8" width="995.56" height="550.4">
-        <auto_static x="-7.82" y="-5.69" width="1011.2" height="566.04" shape="shadow"/>
-        <auto_static x="0" y="0" width="995.56" height="550.4" shape="case"/>
+        <auto_static x="2.13" y="4.27" width="991.29" height="512" shape="shadow"/>
+        <auto_static x="9.96" y="9.96" width="975.64" height="496.36" shape="case"/>
         <auto_static x="9.96" y="9.96" width="975.64" height="41.24" shape="net"/>
         <auto_static x="25.6" y="9.96" width="944.36" height="41.24">
             <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text">st_points</text>
         </auto_static>
         <auto_static x="9.96" y="51.2" width="975.64" height="5.69" shape="bar"/>
-        <auto_static x="9.96" y="512" width="975.64" height="28.44" shape="strip"/>
         <hint_strip x="9.96" y="512" width="975.64" height="28.44"/>
-        <auto_static x="0" y="506.31" width="995.56" height="5.69" shape="bar"/>
-        <auto_static x="0" y="0" width="995.56" height="9.96" shape="post"/>
-        <auto_static x="0" y="540.44" width="995.56" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="9.96" height="550.4" shape="post"/>
-        <auto_static x="985.6" y="0" width="9.96" height="550.4" shape="post"/>
         <auto_static x="213.33" y="56.89" width="5.69" height="449.42" shape="post"/>
         <auto_static x="600.18" y="56.89" width="5.69" height="449.42" shape="post"/>
         <auto_static x="219.02" y="298.67" width="381.16" height="1.07" shape="rule"/>

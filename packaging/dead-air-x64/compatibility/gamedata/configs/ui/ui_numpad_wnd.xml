@@ -3,15 +3,9 @@
 <w under_mods="whole" script="ui_numpad">
     <main x="298.67" y="100.27" width="426.67" height="567.47"/>
     <background x="0" y="0" width="426.67" height="567.47">
-        <auto_static x="-7.82" y="-5.69" width="442.31" height="583.11" shape="shadow"/>
-        <auto_static x="0" y="0" width="426.67" height="567.47" shape="case"/>
-        <auto_static x="9.96" y="529.07" width="406.76" height="28.44" shape="strip"/>
+        <auto_static x="2.13" y="4.27" width="422.4" height="529.07" shape="shadow"/>
+        <auto_static x="9.96" y="9.96" width="406.76" height="513.42" shape="case"/>
         <hint_strip x="9.96" y="529.07" width="406.76" height="28.44"/>
-        <auto_static x="0" y="523.38" width="426.67" height="5.69" shape="bar"/>
-        <auto_static x="0" y="0" width="426.67" height="9.96" shape="post"/>
-        <auto_static x="0" y="557.51" width="426.67" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="9.96" height="567.47" shape="post"/>
-        <auto_static x="416.71" y="0" width="9.96" height="567.47" shape="post"/>
         <auto_static x="9.96" y="9.96" width="406.76" height="92.44" shape="screen"/>
         <auto_static x="9.96" y="102.4" width="406.76" height="9.96" shape="rail"/>
         <auto_static x="141.75" y="112.36" width="5.69" height="347.02" shape="post"/>

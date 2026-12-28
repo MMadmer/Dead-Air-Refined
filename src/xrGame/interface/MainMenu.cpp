@@ -37,7 +37,6 @@
 #include "xrEngine/xr_input.h"
 #include "xrEngine/da_media.h"
 #include "xrServices/RemoteConfig.h"
-#include "xrInterface/Model/Options.h"
 #include "xrInterface/Views/Menu/UIInterfaceColorsWnd.h"
 #include "xrInterface/Views/Menu/UIMenuCorner.h"
 #include "xrUICore/ComboBox/UIComboBox.h"
@@ -217,7 +216,6 @@ void CMainMenu::Activate(bool bActivate)
             m_startDialog->HideDialog();
 
         CleanInternals();
-        m_shows_level = false;
         if (g_pGameLevel)
         {
             g_pGameLevel->SetUpdates(true);
@@ -292,12 +290,10 @@ bool CMainMenu::CanSkipSceneRendering()
     return IsActive() && !m_Flags.test(flGameSaveScreenshot) && !m_Flags.test(flFrameCapture) && !ShowsWorld();
 }
 
-bool CMainMenu::ShowsWorld() const { return IsActive() && (m_shows_level || XmsMenuWorld::Shown()); }
+bool CMainMenu::ShowsWorld() const { return IsActive() && XmsMenuWorld::Shown(); }
 
 bool CMainMenu::TakesCleanFrame() const
 {
-    if (m_shows_level)
-        return true;
     const XmsScreens::Choice& choice = XmsScreens::CurrentMenu();
     return m_Flags.test(flFrameCapture) && choice.screen && choice.screen->game_frame;
 }
@@ -466,7 +462,7 @@ void CMainMenu::IR_OnControllerTouch(Fvector2 move)
 bool CMainMenu::OnRenderPPUI_query()
 {
     return IsActive() && !m_Flags.test(flGameSaveScreenshot) && !m_Flags.test(flFrameCapture) && b_shniaganeed_pp &&
-        !m_shows_level && !XmsMenuWorld::Wanted();
+        !XmsMenuWorld::Wanted();
 }
 
 static void ReplaceBackdrop(bool replaced)
@@ -515,7 +511,7 @@ void CMainMenu::ForgetScreen()
 
 void CMainMenu::DrawScreen()
 {
-    if (m_shows_level || !m_screenLayers || !m_screenLayers->Built())
+    if (!m_screenLayers || !m_screenLayers->Built())
         return;
     m_screenLayers->FollowDisplay();
     m_layers_surface.Show(*m_screenLayers);
@@ -601,16 +597,9 @@ void CMainMenu::OnFrame()
     if (IsActive() && !g_pGameLevel && XmsMenuWorld::Shown() && Device.Paused())
         Device.Pause(FALSE, TRUE, FALSE, "menu world");
     CDialogHolder::OnFrame();
-    const bool sees_level = ui::options().level_seen == Device.dwFrame;
-    if (const bool level = IsActive() && g_pGameLevel && sees_level; level != m_shows_level)
-    {
-        m_shows_level = level;
-        if (g_pGameLevel)
-            g_pGameLevel->SetDrawn(level);
-    }
-    // A window over the main menu (the options, a new game, the mods, ...) has the level under it blurred, unless it is
-    // looked at.
-    if (IsActive() && XmsMenuWorld::Shown() && !sees_level && TopInputReceiver() && TopInputReceiver() != m_startDialog)
+    // Any window over the main menu (the options, a new game, the mods, ...) has the world under it blurred. Over a game
+    // the menu stands on a frame of it that is blurred already.
+    if (IsActive() && XmsMenuWorld::Shown() && TopInputReceiver() && TopInputReceiver() != m_startDialog)
         g_pGamePersistent->AskBackdropBlur(Device.dwFrame);
 
     // screenshot stuff

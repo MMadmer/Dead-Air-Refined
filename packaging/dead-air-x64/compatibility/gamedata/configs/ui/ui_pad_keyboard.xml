@@ -2,12 +2,8 @@
 <!-- Written by tools\ui\pad_keyboard_layout.py: change it there. -->
 <w under_mods="whole">
     <board x="198.4" y="362.67" width="627.2" height="337.07" above="17.07">
-        <auto_static x="-7.82" y="-5.69" width="642.84" height="352.71" shape="shadow"/>
-        <auto_static x="0" y="0" width="627.2" height="337.07" shape="case"/>
-        <auto_static x="0" y="0" width="627.2" height="9.96" shape="post"/>
-        <auto_static x="0" y="327.11" width="627.2" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="9.96" height="337.07" shape="post"/>
-        <auto_static x="617.24" y="0" width="9.96" height="337.07" shape="post"/>
+        <auto_static x="2.13" y="4.27" width="622.93" height="332.8" shape="shadow"/>
+        <auto_static x="9.96" y="9.96" width="607.29" height="317.16" shape="case"/>
         <field x="25.6" y="24.18" width="576" height="35.56" shape="field">
             <text font="letterica18" font_size="17.78" align="l" vert_align="c" color="$text" x="11.38"></text>
         </field>

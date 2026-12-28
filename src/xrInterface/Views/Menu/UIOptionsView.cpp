@@ -5,7 +5,6 @@
 #include "xrInterface/Views/Menu/UIOptionsView.h"
 
 #include "xrEngine/xr_input.h"
-#include "xrInterface/Model/Options.h"
 #include "xrInterface/Stage/UIDialogWnd.h"
 #include "xrUICore/FontManager/FontManager.h"
 #include "xrUICore/Static/UIPadGlyph.h"
@@ -67,21 +66,18 @@ CUIOptionsView::CUIOptionsView() : CUIWindow("options_view"), m_stick(xr_new<CUI
     m_stick->SetAutoDelete(true);
     m_stick->Show(false);
     AttachChild(m_stick);
-    StayAwake(SeesLevel());
 }
-
-bool CUIOptionsView::SeesLevel() const { return m_kind == Kind::World || m_kind == Kind::Crosshair; }
 
 void CUIOptionsView::Look(pcstr kind)
 {
     const auto found = std::ranges::find_if(Names, [kind](pcstr name) { return 0 == xr_strcmp(name, kind); });
-    m_kind = found == std::end(Names) ? Kind::World : Kind(found - std::begin(Names));
+    m_kind = found == std::end(Names) ? Kind::None : Kind(found - std::begin(Names));
     m_stick->Show(m_kind == Kind::Stick);
     for (CUIWindow* over = GetParent(); over; over = over->GetParent())
         if (auto* const dialog = smart_cast<CUIDialogWnd*>(over))
             dialog->WatchSticks(m_kind == Kind::Stick);
     m_pad_there = pInput->IsControllerAvailable();
-    StayAwake(m_kind == Kind::Stick || m_kind == Kind::Pad || SeesLevel());
+    StayAwake(m_kind == Kind::Stick || m_kind == Kind::Pad);
 }
 
 void CUIOptionsView::Set(pcstr name, float value)
@@ -114,8 +110,6 @@ void CUIOptionsView::Update()
 {
     CUIWindow::Update();
 
-    if (SeesLevel())
-        ui::options().level_seen = Device.dwFrame;
     if (m_kind == Kind::Pad)
         Change(m_pad_there, pInput->IsControllerAvailable());
     if (m_kind != Kind::Stick)
@@ -143,15 +137,15 @@ void CUIOptionsView::Update()
 
 void CUIOptionsView::Draw()
 {
-    if (m_kind != Kind::World && m_kind != Kind::Crosshair)
+    if (m_kind != Kind::None)
     {
         Frect rect;
         GetAbsoluteRect(rect);
-        draw_styled(rect, "inset");
+        draw_styled(rect, "case");
     }
     switch (m_kind)
     {
-    case Kind::World: break;
+    case Kind::None: break;
     case Kind::Crosshair: DrawCrosshair(); break;
     case Kind::Stick: DrawStick(); break;
     case Kind::Pad: DrawPad(); break;

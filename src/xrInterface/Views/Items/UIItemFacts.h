@@ -36,6 +36,8 @@ private:
         CUIStatic* sign{};
         CUIShape* drawn{}; // the sign of a property without a texture
         CUIStatic* value{};
+        CUIStatic* words{}; // the name where it has a place of its own
+        CUIStatic* time{}; // how long it works yet
         float magnitude{1.f};
         int decimals{};
         bool with_sign{}; // a plus before what is more than nothing

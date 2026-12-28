@@ -53,6 +53,7 @@ function options_dialog:InitControls()
 	xml:InitStatic				("background", self)
 	self.dialog					= xml:InitStatic("main_dialog:dialog", self)
 	xml:InitStatic				("main_dialog:cap_options", self.dialog)
+	dead_air_x64_saves.show_title(xml, "main_dialog:title", self.dialog)
 
 	local function page(window)
 		window:InitControls		(0,0, xml, self)

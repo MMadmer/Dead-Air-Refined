@@ -4,79 +4,66 @@
     <properties_box>
         <shape style="menu" mark="left" mark_size="2.84" mark_color="$accent_dim">
         </shape>
-        <list x="0" y="0" width="7.11" height="7.11" item_height="29.87" always_show_scroll="0" can_select="1" top_indent="5.69" bottom_indent="5.69" right_ident="17.07" left_ident="17.07" scroll_profile="thin">
+        <list x="28.44" y="28.44" width="7.11" height="7.11" item_height="29.87" always_show_scroll="0" can_select="1" top_indent="5.69" bottom_indent="5.69" right_ident="17.07" left_ident="17.07" scroll_profile="thin">
             <font font="letterica18" font_size="14.22" color="$text"/>
             <item shape="menu_row"/>
         </list>
     </properties_box>
     <!-- The case with one side in it; the frame of its panes lies over the wider one, too. -->
     <main x="0" y="0" width="1024" height="768">
-        <auto_static x="-7.82" y="-5.69" width="702.58" height="783.64" shape="shadow"/>
-        <auto_static x="0" y="0" width="686.93" height="768" shape="case"/>
-        <auto_static x="9.96" y="729.6" width="667.02" height="28.44" shape="strip"/>
-        <auto_static x="0" y="723.91" width="686.93" height="5.69" shape="bar"/>
-        <auto_static x="0" y="0" width="686.93" height="9.96" shape="post"/>
-        <auto_static x="0" y="758.04" width="686.93" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="9.96" height="768" shape="post"/>
-        <auto_static x="676.98" y="0" width="9.96" height="768" shape="post"/>
+        <auto_static x="30.58" y="32.71" width="652.8" height="672.71" shape="shadow"/>
+        <auto_static x="38.4" y="38.4" width="637.16" height="657.07" shape="case"/>
     </main>
     <!-- The case with both sides, for a trade and a search, and before a technician. -->
-    <left_background x="0" y="0" width="1024" height="768">
-        <auto_static x="-7.82" y="-5.69" width="1039.64" height="783.64" shape="shadow"/>
-        <auto_static x="0" y="0" width="1024" height="768" shape="case"/>
-        <auto_static x="9.96" y="729.6" width="1004.09" height="28.44" shape="strip"/>
-        <auto_static x="0" y="723.91" width="1024" height="5.69" shape="bar"/>
-        <auto_static x="0" y="0" width="1024" height="9.96" shape="post"/>
-        <auto_static x="0" y="758.04" width="1024" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="9.96" height="768" shape="post"/>
-        <auto_static x="1014.04" y="0" width="9.96" height="768" shape="post"/>
+    <left_background x="28.44" y="28.44" width="967.11" height="711.11">
+        <auto_static x="2.13" y="4.27" width="962.84" height="672.71" shape="shadow"/>
+        <auto_static x="9.96" y="9.96" width="947.2" height="657.07" shape="case"/>
     </left_background>
-    <frame x="0" y="0" width="1024" height="768">
-        <auto_static x="9.96" y="9.96" width="199.11" height="106.67" shape="net"/>
-        <auto_static x="214.76" y="9.96" width="123.73" height="106.67" shape="inset"/>
-        <auto_static x="209.07" y="9.96" width="5.69" height="106.67" shape="post"/>
-        <auto_static x="9.96" y="116.62" width="328.53" height="5.69" shape="bar"/>
-        <auto_static x="21.33" y="690.49" width="17.07" height="17.07">
+    <frame x="28.44" y="28.44" width="967.11" height="711.11">
+        <auto_static x="9.96" y="9.96" width="169.24" height="106.67" shape="net"/>
+        <auto_static x="184.89" y="9.96" width="123.73" height="106.67" shape="inset"/>
+        <auto_static x="179.2" y="9.96" width="5.69" height="106.67" shape="post"/>
+        <auto_static x="9.96" y="116.62" width="298.67" height="5.69" shape="bar"/>
+        <auto_static x="21.33" y="633.6" width="17.07" height="17.07">
             <shape kind="weight" fill="$text_dim"/>
         </auto_static>
-        <auto_static x="338.49" y="9.96" width="9.96" height="713.96" shape="post"/>
-        <auto_static x="676.98" y="9.96" width="9.96" height="713.96" shape="post"/>
-        <auto_static x="452.27" y="9.96" width="5.69" height="391.11" shape="post"/>
-        <auto_static x="567.47" y="9.96" width="5.69" height="391.11" shape="post"/>
-        <auto_static x="348.44" y="72.53" width="103.82" height="5.69" shape="bar"/>
-        <auto_static x="348.44" y="324.27" width="103.82" height="5.69" shape="bar"/>
-        <auto_static x="573.16" y="72.53" width="103.82" height="5.69" shape="bar"/>
-        <auto_static x="573.16" y="324.27" width="103.82" height="5.69" shape="bar"/>
-        <auto_static x="392.53" y="9.96" width="5.69" height="62.58" shape="post"/>
-        <auto_static x="457.96" y="116.62" width="109.51" height="5.69" shape="bar"/>
-        <auto_static x="457.96" y="280.18" width="109.51" height="5.69" shape="bar"/>
-        <auto_static x="348.44" y="401.07" width="328.53" height="5.69" shape="bar"/>
-        <auto_static x="348.44" y="466.49" width="328.53" height="5.69" shape="bar"/>
-        <auto_static x="348.44" y="526.22" width="328.53" height="5.69" shape="bar"/>
-        <auto_static x="426.31" y="406.76" width="5.69" height="59.73" shape="post"/>
-        <auto_static x="509.87" y="406.76" width="5.69" height="59.73" shape="post"/>
-        <auto_static x="593.42" y="406.76" width="5.69" height="59.73" shape="post"/>
+        <auto_static x="308.62" y="9.96" width="9.96" height="657.07" shape="post"/>
+        <auto_static x="422.4" y="9.96" width="5.69" height="365.51" shape="post"/>
+        <auto_static x="537.6" y="9.96" width="5.69" height="365.51" shape="post"/>
+        <auto_static x="318.58" y="72.53" width="103.82" height="5.69" shape="bar"/>
+        <auto_static x="318.58" y="307.2" width="103.82" height="5.69" shape="bar"/>
+        <auto_static x="543.29" y="72.53" width="103.82" height="5.69" shape="bar"/>
+        <auto_static x="543.29" y="307.2" width="103.82" height="5.69" shape="bar"/>
+        <auto_static x="428.09" y="108.09" width="109.51" height="5.69" shape="bar"/>
+        <auto_static x="428.09" y="265.96" width="109.51" height="5.69" shape="bar"/>
+        <auto_static x="318.58" y="375.47" width="328.53" height="5.69" shape="bar"/>
+        <auto_static x="318.58" y="440.89" width="328.53" height="5.69" shape="bar"/>
+        <auto_static x="318.58" y="500.62" width="328.53" height="5.69" shape="bar"/>
+        <auto_static x="396.44" y="381.16" width="5.69" height="59.73" shape="post"/>
+        <auto_static x="480" y="381.16" width="5.69" height="59.73" shape="post"/>
+        <auto_static x="563.56" y="381.16" width="5.69" height="59.73" shape="post"/>
     </frame>
-    <!-- Over the head of the other side: the bench of a technician has its own. -->
-    <other_frame x="0" y="0" width="1024" height="768">
-        <auto_static x="686.93" y="9.96" width="197.69" height="106.67" shape="net"/>
-        <auto_static x="890.31" y="9.96" width="123.73" height="106.67" shape="inset"/>
-        <auto_static x="884.62" y="9.96" width="5.69" height="106.67" shape="post"/>
-        <auto_static x="686.93" y="116.62" width="327.11" height="5.69" shape="bar"/>
+    <!-- Beside the other side and over its head: the bench of a technician has its own. -->
+    <other_frame x="28.44" y="28.44" width="967.11" height="711.11">
+        <auto_static x="657.07" y="9.96" width="170.67" height="106.67" shape="net"/>
+        <auto_static x="833.42" y="9.96" width="123.73" height="106.67" shape="inset"/>
+        <auto_static x="827.73" y="9.96" width="5.69" height="106.67" shape="post"/>
+        <auto_static x="657.07" y="116.62" width="300.09" height="5.69" shape="bar"/>
+        <auto_static x="647.11" y="9.96" width="9.96" height="657.07" shape="post"/>
     </other_frame>
-    <actor_ch_info x="9.96" y="9.96" width="328.53" height="106.67">
-        <icon x="204.8" y="0" width="123.73" height="106.67" stretch="1">
+    <actor_ch_info x="38.4" y="38.4" width="298.67" height="106.67">
+        <icon x="174.93" y="0" width="123.73" height="106.67" stretch="1">
             <deadbody color="$text_muted"/>
         </icon>
-        <icon_over x="204.8" y="0" width="123.73" height="106.67" shape="portrait_frame"/>
+        <icon_over x="174.93" y="0" width="123.73" height="106.67" shape="portrait_frame"/>
     </actor_ch_info>
-    <actor_money_static x="28.44" y="9.96" width="176.36" height="106.67">
-        <text font="graffiti32" font_size="28.44" align="l" vert_align="c" color="$text"></text>
+    <actor_money_static x="56.89" y="38.4" width="146.49" height="106.67">
+        <text font="graffiti22" font_size="24.18" align="l" vert_align="c" color="$text"></text>
     </actor_money_static>
-    <actor_weight x="45.51" y="688.36" width="78.22" height="21.33">
+    <actor_weight x="73.96" y="659.91" width="78.22" height="21.33">
         <text font="graffiti19" font_size="18.49" align="l" vert_align="c" color="$text"></text>
     </actor_weight>
-    <actor_weight_bar x="125.16" y="693.33" width="201.96" height="11.38" hint_delay="500">
+    <actor_weight_bar x="153.6" y="664.89" width="172.09" height="11.38" hint_delay="500">
         <track shape="load_track"/>
         <fill shape="load_fill"/>
         <mark shape="load_mark"/>
@@ -84,38 +71,38 @@
         <overload color="$warn"/>
         <slow color="$bad"/>
     </actor_weight_bar>
-    <partner_ch_info x="686.93" y="9.96" width="327.11" height="106.67">
-        <icon x="203.38" y="0" width="123.73" height="106.67" stretch="1">
+    <partner_ch_info x="685.51" y="38.4" width="300.09" height="106.67">
+        <icon x="176.36" y="0" width="123.73" height="106.67" stretch="1">
             <deadbody color="$text_muted"/>
         </icon>
-        <icon_over x="203.38" y="0" width="123.73" height="106.67" shape="portrait_frame"/>
+        <icon_over x="176.36" y="0" width="123.73" height="106.67" shape="portrait_frame"/>
         <!-- alone_y: with neither a patch nor money under it -->
-        <name_static x="12.8" y="5.69" width="146.49" height="32.71" alone_y="36.98">
+        <name_static x="12.8" y="5.69" width="119.47" height="32.71" alone_y="36.98">
             <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text"></text>
         </name_static>
         <!-- x: how far behind the name; which look it has is said by the attitude -->
         <attitude_sign x="15.64" y="0" width="11.38" height="11.38" shape="attitude_neutral"/>
         <commumity_icon x="9.96" y="45.51" width="54.04" height="54.04" stretch="1"/>
     </partner_ch_info>
-    <partner_money_static x="763.73" y="65.42" width="115.2" height="34.13">
+    <partner_money_static x="762.31" y="93.87" width="88.18" height="34.13">
         <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text"></text>
     </partner_money_static>
-    <box_name x="699.73" y="9.96" width="176.36" height="106.67">
+    <box_name x="698.31" y="38.4" width="149.33" height="106.67">
         <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text" complex_mode="1" line_height="27.02"></text>
     </box_name>
-    <box_picture x="890.31" y="9.96" width="123.73" height="106.67"/>
-    <takeall_button x="692.62" y="679.82" width="315.73" height="38.4" hint="ui_st_take_all_hint">
+    <box_picture x="861.87" y="38.4" width="123.73" height="106.67"/>
+    <takeall_button x="691.2" y="651.38" width="288.71" height="38.4" hint="ui_st_take_all_hint">
         <window_name>takeall_button</window_name>
         <shape style="button_primary"/>
         <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_st_take_all</text>
-        <auto_static x="214.76" y="10.67" width="17.07" height="17.07">
+        <auto_static x="187.73" y="10.67" width="17.07" height="17.07">
             <shape kind="weight" fill="$button_text"/>
         </auto_static>
-        <partner_weight x="237.51" y="0" width="73.96" height="38.4">
+        <partner_weight x="210.49" y="0" width="73.96" height="38.4">
             <text font="graffiti19" font_size="17.07" align="l" vert_align="c" color="$button_text"></text>
         </partner_weight>
     </takeall_button>
-    <dragdrop_bag x="30.72" y="170.67" width="299.8" height="492" cell_width="41" cell_height="41" rows_num="12" cols_num="7" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
+    <dragdrop_bag x="44.23" y="199.11" width="299.8" height="451" cell_width="41" cell_height="41" rows_num="11" cols_num="7" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
         <cells style="cell_grid">
             <item style="cell_item"/>
             <selected style="cell_selected"/>
@@ -127,7 +114,7 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_bag>
-    <dragdrop_deadbody_bag x="706.99" y="170.67" width="299.8" height="492" cell_width="41" cell_height="41" rows_num="12" cols_num="7" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
+    <dragdrop_deadbody_bag x="692.06" y="199.11" width="299.8" height="410" cell_width="41" cell_height="41" rows_num="10" cols_num="7" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
         <cells style="cell_grid">
             <item style="cell_item"/>
             <selected style="cell_selected"/>
@@ -139,50 +126,50 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_deadbody_bag>
-    <trade_barter_button x="15.64" y="324.27" width="317.16" height="38.4" hint="ui_st_barter_hint">
+    <trade_barter_button x="44.09" y="352.71" width="287.29" height="38.4" hint="ui_st_barter_hint">
         <window_name>trade_barter_button</window_name>
         <shape style="button_primary"/>
         <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_st_barter</text>
     </trade_barter_button>
-    <trade_sell_button x="15.64" y="324.27" width="317.16" height="38.4" hint="ui_st_sell_hint">
+    <trade_sell_button x="44.09" y="352.71" width="287.29" height="38.4" hint="ui_st_sell_hint">
         <window_name>trade_sell_button</window_name>
         <shape style="button_primary"/>
         <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_st_sell</text>
     </trade_sell_button>
-    <trade_buy_button x="692.62" y="324.27" width="315.73" height="38.4" hint="ui_st_buy_hint">
+    <trade_buy_button x="691.2" y="352.71" width="288.71" height="38.4" hint="ui_st_buy_hint">
         <window_name>trade_buy_button</window_name>
         <shape style="button_primary"/>
         <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_st_buy</text>
     </trade_buy_button>
-    <right_delimiter x="9.96" y="9.96" width="328.53" height="438.04">
-        <auto_static x="5.69" y="119.47" width="317.16" height="173.51" shape="inset"/>
-        <auto_static x="0" y="300.09" width="328.53" height="5.69" shape="bar"/>
-        <auto_static x="0" y="356.98" width="328.53" height="5.69" shape="bar"/>
+    <right_delimiter x="38.4" y="38.4" width="298.67" height="433.78">
+        <auto_static x="5.69" y="119.47" width="287.29" height="173.51" shape="inset"/>
+        <auto_static x="0" y="300.09" width="298.67" height="5.69" shape="bar"/>
+        <auto_static x="0" y="356.98" width="298.67" height="5.69" shape="bar"/>
         <trade_caption x="19.91" y="324.98" width="17.07" height="17.07">
             <shape kind="weight" fill="$button_text"/>
         </trade_caption>
         <trade_weight_max x="42.67" y="314.31" width="92.44" height="38.4">
             <text font="graffiti19" font_size="15.64" align="l" vert_align="c" color="$button_text"></text>
         </trade_weight_max>
-        <trade_price x="164.27" y="314.31" width="144.36" height="38.4">
+        <trade_price x="149.33" y="314.31" width="129.42" height="38.4">
             <text font="graffiti19" font_size="18.49" align="r" vert_align="c" color="$button_text"></text>
         </trade_price>
     </right_delimiter>
-    <left_delimiter x="686.93" y="9.96" width="327.11" height="438.04">
-        <auto_static x="5.69" y="119.47" width="315.73" height="173.51" shape="inset"/>
-        <auto_static x="0" y="300.09" width="327.11" height="5.69" shape="bar"/>
-        <auto_static x="0" y="356.98" width="327.11" height="5.69" shape="bar"/>
+    <left_delimiter x="685.51" y="38.4" width="300.09" height="433.78">
+        <auto_static x="5.69" y="119.47" width="288.71" height="173.51" shape="inset"/>
+        <auto_static x="0" y="300.09" width="300.09" height="5.69" shape="bar"/>
+        <auto_static x="0" y="356.98" width="300.09" height="5.69" shape="bar"/>
         <trade_caption x="19.91" y="324.98" width="17.07" height="17.07">
             <shape kind="weight" fill="$button_text"/>
         </trade_caption>
         <trade_weight_max x="42.67" y="314.31" width="92.44" height="38.4">
             <text font="graffiti19" font_size="15.64" align="l" vert_align="c" color="$button_text"></text>
         </trade_weight_max>
-        <trade_price x="163.56" y="314.31" width="143.64" height="38.4">
+        <trade_price x="150.04" y="314.31" width="130.13" height="38.4">
             <text font="graffiti19" font_size="18.49" align="r" vert_align="c" color="$button_text"></text>
         </trade_price>
     </left_delimiter>
-    <dragdrop_actor_trade x="30.72" y="133.69" width="299.8" height="164" cell_width="41" cell_height="41" rows_num="4" cols_num="7" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
+    <dragdrop_actor_trade x="64.73" y="162.13" width="258.8" height="164" cell_width="41" cell_height="41" rows_num="4" cols_num="6" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
         <cells style="cell_grid">
             <item style="cell_item"/>
             <selected style="cell_selected"/>
@@ -194,7 +181,7 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_actor_trade>
-    <dragdrop_partner_trade x="706.99" y="133.69" width="299.8" height="164" cell_width="41" cell_height="41" rows_num="4" cols_num="7" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
+    <dragdrop_partner_trade x="712.56" y="162.13" width="258.8" height="164" cell_width="41" cell_height="41" rows_num="4" cols_num="6" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
         <cells style="cell_grid">
             <item style="cell_item"/>
             <selected style="cell_selected"/>
@@ -206,7 +193,7 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_partner_trade>
-    <dragdrop_actor_trade_bag x="30.72" y="419.56" width="299.8" height="246" cell_width="41" cell_height="41" rows_num="6" cols_num="7" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
+    <dragdrop_actor_trade_bag x="44.23" y="443.73" width="299.8" height="205" cell_width="41" cell_height="41" rows_num="5" cols_num="7" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
         <cells style="cell_grid">
             <item style="cell_item"/>
             <selected style="cell_selected"/>
@@ -218,7 +205,7 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_actor_trade_bag>
-    <dragdrop_partner_bag x="706.99" y="419.56" width="299.8" height="287" cell_width="41" cell_height="41" rows_num="7" cols_num="7" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
+    <dragdrop_partner_bag x="692.06" y="443.73" width="299.8" height="246" cell_width="41" cell_height="41" rows_num="6" cols_num="7" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
         <cells style="cell_grid">
             <item style="cell_item"/>
             <selected style="cell_selected"/>
@@ -231,11 +218,11 @@
         </cells>
     </dragdrop_partner_bag>
     <!-- The world beside the bag: a thing let go over it falls to the ground, the sign goes with it. -->
-    <dragdrop_trash x="686.93" y="0" width="337.07" height="768" cell_width="337" cell_height="768" rows_num="1" cols_num="1" a="0"/>
-    <trash_sign x="0" y="0" width="31.29" height="31.29">
+    <dragdrop_trash x="685.51" y="0" width="338.49" height="768" cell_width="338" cell_height="768" rows_num="1" cols_num="1" a="0"/>
+    <trash_sign x="28.44" y="28.44" width="31.29" height="31.29">
         <shape kind="bin" fill="$text"/>
     </trash_sign>
-    <dragdrop_grenade x="351.29" y="12.8" width="38.4" height="56.89" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="36" cell_height="36" rows_num="1" cols_num="1">
+    <dragdrop_binocular x="349.87" y="41.24" width="98.13" height="56.89" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="41" cell_height="41" rows_num="1" cols_num="2">
         <cells>
             <empty kind="grenade" fill="$text_muted#59"/>
             <item style="cell_item"/>
@@ -247,23 +234,9 @@
             <picked style="cell_picked"/>
             <dim style="cell_dim"/>
         </cells>
-    </dragdrop_grenade>
-    <grenade_slot_highlight x="348.44" y="9.96" width="44.09" height="62.58" shape="slot_related"/>
-    <dragdrop_binocular x="401.07" y="12.8" width="48.36" height="56.89" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="24" cell_height="24" rows_num="1" cols_num="2">
-        <cells>
-            <empty kind="binocular" fill="$text_muted#59"/>
-            <item style="cell_item"/>
-            <selected style="cell_selected"/>
-            <marked style="cell_marked"/>
-            <related style="cell_related"/>
-            <blocked style="cell_blocked"/>
-            <drop style="cell_drop"/>
-            <picked style="cell_picked"/>
-            <dim style="cell_dim"/>
-        </cells>
     </dragdrop_binocular>
-    <binocular_slot_highlight x="398.22" y="9.96" width="54.04" height="62.58" shape="slot_related"/>
-    <dragdrop_pistol x="351.29" y="81.07" width="98.13" height="240.36" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="37" cell_height="37" rows_num="6" cols_num="2" vertical_placement="1">
+    <binocular_slot_highlight x="347.02" y="38.4" width="103.82" height="62.58" shape="slot_related"/>
+    <dragdrop_pistol x="349.87" y="109.51" width="98.13" height="223.29" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="36" cell_height="36" rows_num="6" cols_num="2" vertical_placement="1">
         <cells>
             <empty kind="rifle" fill="$text_muted#59" turn="1"/>
             <item style="cell_item"/>
@@ -276,7 +249,7 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_pistol>
-    <progess_bar_weapon1 x="377.6" y="311.47" width="45.51" height="2.84" horz="1" min="0" max="1" pos="0">
+    <progess_bar_weapon1 x="376.18" y="322.84" width="45.51" height="2.84" horz="1" min="0" max="1" pos="0">
         <background x="0" y="0" width="45.51" height="2.84">
             <auto_static x="-4.27" y="-0.71" width="1.42" height="4.98" stretch="1">
                 <shape fill="$text_muted#CC"/>
@@ -295,8 +268,8 @@
             <shape style="wear"/>
         </progress>
     </progess_bar_weapon1>
-    <inv_slot2_highlight x="348.44" y="78.22" width="103.82" height="246.04" shape="slot_related"/>
-    <dragdrop_sidearm x="351.29" y="332.8" width="98.13" height="65.42" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="41" cell_height="41" rows_num="1" cols_num="2">
+    <inv_slot2_highlight x="347.02" y="106.67" width="103.82" height="228.98" shape="slot_related"/>
+    <dragdrop_sidearm x="349.87" y="344.18" width="98.13" height="56.89" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="41" cell_height="41" rows_num="1" cols_num="2">
         <cells>
             <empty kind="pistol" fill="$text_muted#59"/>
             <item style="cell_item"/>
@@ -309,7 +282,7 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_sidearm>
-    <progess_bar_sidearm x="377.6" y="388.27" width="45.51" height="2.84" horz="1" min="0" max="1" pos="0">
+    <progess_bar_sidearm x="376.18" y="391.11" width="45.51" height="2.84" horz="1" min="0" max="1" pos="0">
         <background x="0" y="0" width="45.51" height="2.84">
             <auto_static x="-4.27" y="-0.71" width="1.42" height="4.98" stretch="1">
                 <shape fill="$text_muted#CC"/>
@@ -328,8 +301,8 @@
             <shape style="wear"/>
         </progress>
     </progess_bar_sidearm>
-    <sidearm_highlight x="348.44" y="329.96" width="103.82" height="71.11" shape="slot_related"/>
-    <dragdrop_helmet x="460.8" y="12.8" width="103.82" height="100.98" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="41" cell_height="41" rows_num="2" cols_num="2">
+    <sidearm_highlight x="347.02" y="341.33" width="103.82" height="62.58" shape="slot_related"/>
+    <dragdrop_helmet x="459.38" y="41.24" width="103.82" height="92.44" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="41" cell_height="41" rows_num="2" cols_num="2">
         <cells>
             <empty kind="helmet" fill="$text_muted#59"/>
             <item style="cell_item"/>
@@ -342,7 +315,7 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_helmet>
-    <progess_bar_helmet x="489.96" y="103.82" width="45.51" height="2.84" horz="1" min="0" max="1" pos="0">
+    <progess_bar_helmet x="488.53" y="123.73" width="45.51" height="2.84" horz="1" min="0" max="1" pos="0">
         <background x="0" y="0" width="45.51" height="2.84">
             <auto_static x="-4.27" y="-0.71" width="1.42" height="4.98" stretch="1">
                 <shape fill="$text_muted#CC"/>
@@ -361,13 +334,13 @@
             <shape style="wear"/>
         </progress>
     </progess_bar_helmet>
-    <helmet_slot_highlight x="457.96" y="9.96" width="109.51" height="106.67" shape="slot_related"/>
-    <helmet_over x="457.96" y="9.96" width="109.51" height="106.67" shape="blocker">
-        <auto_static x="44.8" y="43.38" width="19.91" height="19.91">
+    <helmet_slot_highlight x="456.53" y="38.4" width="109.51" height="98.13" shape="slot_related"/>
+    <helmet_over x="456.53" y="38.4" width="109.51" height="98.13" shape="blocker">
+        <auto_static x="44.8" y="39.11" width="19.91" height="19.91">
             <shape kind="cross" fill="$text_muted" border="2"/>
         </auto_static>
     </helmet_over>
-    <dragdrop_outfit x="460.8" y="125.16" width="103.82" height="152.18" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="41" cell_height="41" rows_num="3" cols_num="2">
+    <dragdrop_outfit x="459.38" y="145.07" width="103.82" height="146.49" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="41" cell_height="41" rows_num="3" cols_num="2">
         <cells>
             <empty kind="shield" fill="$text_muted#59"/>
             <item style="cell_item"/>
@@ -380,7 +353,7 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_outfit>
-    <progess_bar_outfit x="489.96" y="267.38" width="45.51" height="2.84" horz="1" min="0" max="1" pos="0">
+    <progess_bar_outfit x="488.53" y="281.6" width="45.51" height="2.84" horz="1" min="0" max="1" pos="0">
         <background x="0" y="0" width="45.51" height="2.84">
             <auto_static x="-4.27" y="-0.71" width="1.42" height="4.98" stretch="1">
                 <shape fill="$text_muted#CC"/>
@@ -399,8 +372,8 @@
             <shape style="wear"/>
         </progress>
     </progess_bar_outfit>
-    <outfit_slot_highlight x="457.96" y="122.31" width="109.51" height="157.87" shape="slot_related"/>
-    <dragdrop_backpack x="460.8" y="288.71" width="103.82" height="109.51" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="41" cell_height="41" rows_num="2" cols_num="2">
+    <outfit_slot_highlight x="456.53" y="142.22" width="109.51" height="152.18" shape="slot_related"/>
+    <dragdrop_backpack x="459.38" y="302.93" width="103.82" height="98.13" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="41" cell_height="41" rows_num="2" cols_num="2">
         <cells>
             <empty kind="pack" fill="$text_muted#59"/>
             <item style="cell_item"/>
@@ -413,7 +386,7 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_backpack>
-    <progess_bar_backpack x="489.96" y="388.27" width="45.51" height="2.84" horz="1" min="0" max="1" pos="0">
+    <progess_bar_backpack x="488.53" y="391.11" width="45.51" height="2.84" horz="1" min="0" max="1" pos="0">
         <background x="0" y="0" width="45.51" height="2.84">
             <auto_static x="-4.27" y="-0.71" width="1.42" height="4.98" stretch="1">
                 <shape fill="$text_muted#CC"/>
@@ -432,13 +405,13 @@
             <shape style="wear"/>
         </progress>
     </progess_bar_backpack>
-    <backpack_slot_highlight x="457.96" y="285.87" width="109.51" height="115.2" shape="slot_related"/>
-    <backpack_over x="457.96" y="285.87" width="109.51" height="115.2" shape="blocker">
-        <auto_static x="44.8" y="47.64" width="19.91" height="19.91">
+    <backpack_slot_highlight x="456.53" y="300.09" width="109.51" height="103.82" shape="slot_related"/>
+    <backpack_over x="456.53" y="300.09" width="109.51" height="103.82" shape="blocker">
+        <auto_static x="44.8" y="41.96" width="19.91" height="19.91">
             <shape kind="cross" fill="$text_muted" border="2"/>
         </auto_static>
     </backpack_over>
-    <dragdrop_detector x="576" y="12.8" width="98.13" height="56.89" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="41" cell_height="41" rows_num="1" cols_num="2">
+    <dragdrop_detector x="574.58" y="41.24" width="98.13" height="56.89" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="41" cell_height="41" rows_num="1" cols_num="2">
         <cells>
             <empty kind="gauge" fill="$text_muted#59"/>
             <item style="cell_item"/>
@@ -451,8 +424,8 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_detector>
-    <detector_slot_highlight x="573.16" y="9.96" width="103.82" height="62.58" shape="slot_related"/>
-    <dragdrop_automatic x="576" y="81.07" width="98.13" height="240.36" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="37" cell_height="37" rows_num="6" cols_num="2" vertical_placement="1">
+    <detector_slot_highlight x="571.73" y="38.4" width="103.82" height="62.58" shape="slot_related"/>
+    <dragdrop_automatic x="574.58" y="109.51" width="98.13" height="223.29" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="36" cell_height="36" rows_num="6" cols_num="2" vertical_placement="1">
         <cells>
             <empty kind="rifle" fill="$text_muted#59" turn="1"/>
             <item style="cell_item"/>
@@ -465,7 +438,7 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_automatic>
-    <progess_bar_weapon2 x="602.31" y="311.47" width="45.51" height="2.84" horz="1" min="0" max="1" pos="0">
+    <progess_bar_weapon2 x="600.89" y="322.84" width="45.51" height="2.84" horz="1" min="0" max="1" pos="0">
         <background x="0" y="0" width="45.51" height="2.84">
             <auto_static x="-4.27" y="-0.71" width="1.42" height="4.98" stretch="1">
                 <shape fill="$text_muted#CC"/>
@@ -484,8 +457,8 @@
             <shape style="wear"/>
         </progress>
     </progess_bar_weapon2>
-    <inv_slot3_highlight x="573.16" y="78.22" width="103.82" height="246.04" shape="slot_related"/>
-    <dragdrop_knife x="576" y="332.8" width="98.13" height="65.42" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="41" cell_height="41" rows_num="1" cols_num="2">
+    <inv_slot3_highlight x="571.73" y="106.67" width="103.82" height="228.98" shape="slot_related"/>
+    <dragdrop_knife x="574.58" y="344.18" width="98.13" height="56.89" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="41" cell_height="41" rows_num="1" cols_num="2">
         <cells>
             <empty kind="knife" fill="$text_muted#59"/>
             <item style="cell_item"/>
@@ -498,7 +471,7 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_knife>
-    <progess_bar_knife x="602.31" y="388.27" width="45.51" height="2.84" horz="1" min="0" max="1" pos="0">
+    <progess_bar_knife x="600.89" y="391.11" width="45.51" height="2.84" horz="1" min="0" max="1" pos="0">
         <background x="0" y="0" width="45.51" height="2.84">
             <auto_static x="-4.27" y="-0.71" width="1.42" height="4.98" stretch="1">
                 <shape fill="$text_muted#CC"/>
@@ -517,8 +490,8 @@
             <shape style="wear"/>
         </progress>
     </progess_bar_knife>
-    <knife_highlight x="573.16" y="329.96" width="103.82" height="71.11" shape="slot_related"/>
-    <dragdrop_quick_slots x="367.1" y="410.31" width="293" height="41" cell_width="41" cell_height="41" a="0" rows_num="1" cols_num="4" cell_sp_x="43" cell_sp_y="0" custom_placement="1">
+    <knife_highlight x="571.73" y="341.33" width="103.82" height="62.58" shape="slot_related"/>
+    <dragdrop_quick_slots x="365.68" y="413.16" width="293" height="41" cell_width="41" cell_height="41" a="0" rows_num="1" cols_num="4" cell_sp_x="43" cell_sp_y="0" custom_placement="1">
         <cells>
             <item style="cell_item"/>
             <selected style="cell_selected"/>
@@ -530,20 +503,20 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_quick_slots>
-    <quick_slot_highlight x="348.44" y="406.76" width="78.31" height="59.73" dx="84" shape="slot_related"/>
-    <quick_slot1_text x="354.13" y="448" width="42.67" height="15.64">
+    <quick_slot_highlight x="347.02" y="409.6" width="78.31" height="59.73" dx="84" shape="slot_related"/>
+    <quick_slot1_text x="352.71" y="450.84" width="42.67" height="15.64">
         <text font="letterica18" font_size="12.8" align="l" vert_align="c" color="$text_muted">quick_use_str_1</text>
     </quick_slot1_text>
-    <quick_slot2_text x="438.13" y="448" width="42.67" height="15.64">
+    <quick_slot2_text x="436.71" y="450.84" width="42.67" height="15.64">
         <text font="letterica18" font_size="12.8" align="l" vert_align="c" color="$text_muted">quick_use_str_2</text>
     </quick_slot2_text>
-    <quick_slot3_text x="522.13" y="448" width="42.67" height="15.64">
+    <quick_slot3_text x="520.71" y="450.84" width="42.67" height="15.64">
         <text font="letterica18" font_size="12.8" align="l" vert_align="c" color="$text_muted">quick_use_str_3</text>
     </quick_slot3_text>
-    <quick_slot4_text x="606.13" y="448" width="42.67" height="15.64">
+    <quick_slot4_text x="604.71" y="450.84" width="42.67" height="15.64">
         <text font="letterica18" font_size="12.8" align="l" vert_align="c" color="$text_muted">quick_use_str_4</text>
     </quick_slot4_text>
-    <dragdrop_belt x="351.71" y="475.73" width="322" height="47" cell_width="46" cell_height="47" rows_num="1" cols_num="7" a="0">
+    <dragdrop_belt x="350.29" y="478.58" width="322" height="47" cell_width="46" cell_height="47" rows_num="1" cols_num="7" a="0">
         <cells>
             <empty kind="trefoil" fill="$text_muted#59"/>
             <item style="cell_item"/>
@@ -556,18 +529,18 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_belt>
-    <artefact_slot_highlight x="351.71" y="475.73" width="46" height="47" dx="46" shape="slot_related"/>
-    <actor_state_info x="348.44" y="531.91" width="328.53" height="192">
+    <artefact_slot_highlight x="350.29" y="478.58" width="46" height="47" dx="46" shape="slot_related"/>
+    <actor_state_info x="347.02" y="534.76" width="328.53" height="160.71">
         <hint_wnd x="0" y="0" width="320" height="120.18">
             <background x="0" y="0" width="320" height="120.18" border="10" shape="tooltip"/>
             <text x="12.09" y="9.96" width="295.82" height="100.27" always_show_scroll="0" fit_to_height="1" complex_mode="1">
                 <font font="letterica18" font_size="14.22" color="$text_dim" align="l" vert_align="t"/>
             </text>
         </hint_wnd>
-        <auto_static x="11.38" y="12.8" width="19.91" height="19.91">
+        <auto_static x="11.38" y="9.96" width="19.91" height="19.91">
             <shape kind="heart" fill="$text"/>
         </auto_static>
-        <health_state x="41.24" y="12.8" width="246.04" height="19.91">
+        <health_state x="41.24" y="9.96" width="246.04" height="19.91">
             <hint_text delay="800">st_da_state_health</hint_text>
             <state_progress x="0" y="0" width="246.04" height="19.91" horz="1" min="0" max="1" pos="0">
                 <progress>
@@ -576,11 +549,11 @@
                 <background shape="bar_track"/>
             </state_progress>
         </health_state>
-        <auto_static x="11.38" y="44.09" width="19.91" height="19.91">
+        <auto_static x="11.38" y="38.4" width="19.91" height="19.91">
             <shape kind="cutlery" fill="$text"/>
         </auto_static>
         <!-- satiety, whatever its name -->
-        <stamina_state x="41.24" y="47.64" width="246.04" height="12.8">
+        <stamina_state x="41.24" y="41.96" width="246.04" height="12.8">
             <hint_text delay="800">st_da_state_satiety</hint_text>
             <state_progress x="0" y="0" width="246.04" height="12.8" horz="1" min="0" max="1" pos="0">
                 <progress>
@@ -589,7 +562,7 @@
                 <background shape="bar_track"/>
             </state_progress>
         </stamina_state>
-        <bleeding_state x="297.24" y="12.8" width="19.91" height="19.91">
+        <bleeding_state x="297.24" y="9.96" width="19.91" height="19.91">
             <hint_text delay="800">st_da_state_bleeding</hint_text>
             <icon x="0" y="0" width="19.91" height="19.91" light_anim="ui_slow_blinking" la_cyclic="1" la_texture="1" la_text="0" la_alpha="1">
                 <shape kind="drop" fill="$good"/>
@@ -602,10 +575,10 @@
             </icon3>
         </bleeding_state>
         <!-- the dose that was measured last, dim before the first measurement -->
-        <auto_static x="297.24" y="44.09" width="19.91" height="19.91">
+        <auto_static x="297.24" y="38.4" width="19.91" height="19.91">
             <shape kind="trefoil" fill="$text_muted"/>
         </auto_static>
-        <radiation_state x="297.24" y="44.09" width="19.91" height="19.91">
+        <radiation_state x="297.24" y="38.4" width="19.91" height="19.91">
             <hint_text delay="800">st_da_measured_dose_hint</hint_text>
             <icon x="0" y="0" width="19.91" height="19.91">
                 <shape kind="trefoil" fill="$good"/>
@@ -617,7 +590,7 @@
                 <shape kind="trefoil" fill="$bad"/>
             </icon3>
         </radiation_state>
-        <radia_sensor x="11.38" y="83.91" width="144.36" height="17.07">
+        <radia_sensor x="11.38" y="71.11" width="144.36" height="17.07">
             <hint_text delay="800">st_da_state_radiation</hint_text>
             <icon x="0" y="0" width="17.07" height="17.07">
                 <shape kind="trefoil" fill="$text"/>
@@ -629,7 +602,7 @@
                 <background shape="bar_track"/>
             </state_progress>
         </radia_sensor>
-        <acid_sensor x="11.38" y="110.22" width="144.36" height="17.07">
+        <acid_sensor x="11.38" y="93.16" width="144.36" height="17.07">
             <hint_text delay="800">st_da_state_chemical</hint_text>
             <icon x="0" y="0" width="17.07" height="17.07">
                 <shape kind="biohazard" fill="$text"/>
@@ -641,7 +614,7 @@
                 <background shape="bar_track"/>
             </state_progress>
         </acid_sensor>
-        <shock_sensor x="11.38" y="136.53" width="144.36" height="17.07">
+        <shock_sensor x="11.38" y="115.2" width="144.36" height="17.07">
             <hint_text delay="800">st_da_state_shock</hint_text>
             <icon x="0" y="0" width="17.07" height="17.07">
                 <shape kind="bolt" fill="$text"/>
@@ -653,7 +626,7 @@
                 <background shape="bar_track"/>
             </state_progress>
         </shock_sensor>
-        <fire_sensor x="11.38" y="162.84" width="144.36" height="17.07">
+        <fire_sensor x="11.38" y="137.24" width="144.36" height="17.07">
             <hint_text delay="800">st_da_state_burn</hint_text>
             <icon x="0" y="0" width="17.07" height="17.07">
                 <shape kind="flame" fill="$text"/>
@@ -665,7 +638,7 @@
                 <background shape="bar_track"/>
             </state_progress>
         </fire_sensor>
-        <psi_sensor x="172.8" y="83.91" width="144.36" height="17.07">
+        <psi_sensor x="172.8" y="71.11" width="144.36" height="17.07">
             <hint_text delay="800">st_da_state_psi</hint_text>
             <icon x="0" y="0" width="17.07" height="17.07">
                 <shape kind="psi" fill="$text"/>
@@ -677,7 +650,7 @@
                 <background shape="bar_track"/>
             </state_progress>
         </psi_sensor>
-        <wound_sensor x="172.8" y="110.22" width="144.36" height="17.07">
+        <wound_sensor x="172.8" y="93.16" width="144.36" height="17.07">
             <hint_text delay="800">st_da_state_wound</hint_text>
             <icon x="0" y="0" width="17.07" height="17.07">
                 <shape kind="claw" fill="$text"/>
@@ -689,7 +662,7 @@
                 <background shape="bar_track"/>
             </state_progress>
         </wound_sensor>
-        <fire_wound_sensor x="172.8" y="136.53" width="144.36" height="17.07">
+        <fire_wound_sensor x="172.8" y="115.2" width="144.36" height="17.07">
             <hint_text delay="800">st_da_state_fire_wound</hint_text>
             <icon x="0" y="0" width="17.07" height="17.07">
                 <shape kind="shield" fill="$text"/>
@@ -701,7 +674,7 @@
                 <background shape="bar_track"/>
             </state_progress>
         </fire_wound_sensor>
-        <power_sensor x="172.8" y="162.84" width="144.36" height="17.07">
+        <power_sensor x="172.8" y="137.24" width="144.36" height="17.07">
             <hint_text delay="800">st_da_state_power</hint_text>
             <icon x="0" y="0" width="17.07" height="17.07">
                 <shape kind="runner" fill="$text"/>
@@ -713,8 +686,169 @@
                 <background shape="bar_track"/>
             </state_progress>
         </power_sensor>
+        <!-- the medicines that work now, beside the window while nothing else stands there: the sign in the ring of the time that is left and how strongly each works; the name is in the hint -->
+        <effects x="348.44" y="-496.36" width="150.76" height="42.67" shape="case">
+            <rows x="11.38" y="7.11" width="128" height="48.36">
+                <boost_health_restore x="0" y="0" width="128" height="48.36">
+                    <caption x="13.51" y="9.96" width="15.64" height="15.64">
+                        <shape kind="plus" fill="$text"/>
+                    </caption>
+                    <time x="0" y="2.84" width="42.67" height="42.67">
+                        <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+                        <text y="9.24" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+                    </time>
+                    <value x="52.62" y="0" width="75.38" height="48.36" magnitude="60000" unit_str="st_perc_min">
+                        <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
+                    </value>
+                </boost_health_restore>
+                <boost_power_restore x="0" y="0" width="128" height="48.36">
+                    <caption x="13.51" y="9.96" width="15.64" height="15.64">
+                        <shape kind="runner" fill="$text"/>
+                    </caption>
+                    <time x="0" y="2.84" width="42.67" height="42.67">
+                        <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+                        <text y="9.24" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+                    </time>
+                    <value x="52.62" y="0" width="75.38" height="48.36" magnitude="100000" unit_str="st_microg">
+                        <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
+                    </value>
+                </boost_power_restore>
+                <boost_radiation_restore x="0" y="0" width="128" height="48.36">
+                    <caption x="13.51" y="9.96" width="15.64" height="15.64">
+                        <shape kind="dose_out" fill="$text"/>
+                    </caption>
+                    <time x="0" y="2.84" width="42.67" height="42.67">
+                        <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+                        <text y="9.24" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+                    </time>
+                    <value x="52.62" y="0" width="75.38" height="48.36" magnitude="6000000" unit_str="st_msv_sec">
+                        <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
+                    </value>
+                </boost_radiation_restore>
+                <boost_bleeding_restore x="0" y="0" width="128" height="48.36">
+                    <caption x="13.51" y="9.96" width="15.64" height="15.64">
+                        <shape kind="healed_drop" fill="$text"/>
+                    </caption>
+                    <time x="0" y="2.84" width="42.67" height="42.67">
+                        <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+                        <text y="9.24" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+                    </time>
+                    <value x="52.62" y="0" width="75.38" height="48.36" magnitude="150000" unit_str="st_ml_min" show_sign="0">
+                        <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
+                    </value>
+                </boost_bleeding_restore>
+                <boost_max_weight x="0" y="0" width="128" height="48.36">
+                    <caption x="13.51" y="9.96" width="15.64" height="15.64">
+                        <shape kind="arm" fill="$text"/>
+                    </caption>
+                    <time x="0" y="2.84" width="42.67" height="42.67">
+                        <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+                        <text y="9.24" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+                    </time>
+                    <value x="52.62" y="0" width="75.38" height="48.36" magnitude="1" unit_str="st_kg">
+                        <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
+                    </value>
+                </boost_max_weight>
+                <boost_radiation_protection x="0" y="0" width="128" height="48.36">
+                    <caption x="13.51" y="9.96" width="15.64" height="15.64">
+                        <shape kind="trefoil" fill="$text"/>
+                    </caption>
+                    <time x="0" y="2.84" width="42.67" height="42.67">
+                        <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+                        <text y="9.24" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+                    </time>
+                    <value x="52.62" y="0" width="75.38" height="48.36" magnitude="12000" unit_str="st_msv">
+                        <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
+                    </value>
+                </boost_radiation_protection>
+                <boost_telepat_protection x="0" y="0" width="128" height="48.36">
+                    <caption x="13.51" y="9.96" width="15.64" height="15.64">
+                        <shape kind="head" fill="$text"/>
+                    </caption>
+                    <time x="0" y="2.84" width="42.67" height="42.67">
+                        <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+                        <text y="9.24" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+                    </time>
+                    <value x="52.62" y="0" width="75.38" height="48.36" magnitude="100" unit_str="st_mt">
+                        <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
+                    </value>
+                </boost_telepat_protection>
+                <boost_chemburn_protection x="0" y="0" width="128" height="48.36">
+                    <caption x="13.51" y="9.96" width="15.64" height="15.64">
+                        <shape kind="biohazard" fill="$text"/>
+                    </caption>
+                    <time x="0" y="2.84" width="42.67" height="42.67">
+                        <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+                        <text y="9.24" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+                    </time>
+                    <value x="52.62" y="0" width="75.38" height="48.36" magnitude="100" unit_str="st_perc">
+                        <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
+                    </value>
+                </boost_chemburn_protection>
+                <boost_burn_immunity x="0" y="0" width="128" height="48.36">
+                    <caption x="13.51" y="9.96" width="15.64" height="15.64">
+                        <shape kind="flame" fill="$text"/>
+                    </caption>
+                    <time x="0" y="2.84" width="42.67" height="42.67">
+                        <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+                        <text y="9.24" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+                    </time>
+                    <value x="52.62" y="0" width="75.38" height="48.36" magnitude="300" unit_str="st_kw_m2">
+                        <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
+                    </value>
+                </boost_burn_immunity>
+                <boost_shock_immunity x="0" y="0" width="128" height="48.36">
+                    <caption x="13.51" y="9.96" width="15.64" height="15.64">
+                        <shape kind="bolt" fill="$text"/>
+                    </caption>
+                    <time x="0" y="2.84" width="42.67" height="42.67">
+                        <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+                        <text y="9.24" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+                    </time>
+                    <value x="52.62" y="0" width="75.38" height="48.36" magnitude="480" unit_str="st_v">
+                        <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
+                    </value>
+                </boost_shock_immunity>
+                <boost_radiation_immunity x="0" y="0" width="128" height="48.36">
+                    <caption x="13.51" y="9.96" width="15.64" height="15.64">
+                        <shape kind="trefoil" fill="$text"/>
+                    </caption>
+                    <time x="0" y="2.84" width="42.67" height="42.67">
+                        <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+                        <text y="9.24" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+                    </time>
+                    <value x="52.62" y="0" width="75.38" height="48.36" magnitude="3000" unit_str="st_msv">
+                        <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
+                    </value>
+                </boost_radiation_immunity>
+                <boost_telepat_immunity x="0" y="0" width="128" height="48.36">
+                    <caption x="13.51" y="9.96" width="15.64" height="15.64">
+                        <shape kind="head" fill="$text"/>
+                    </caption>
+                    <time x="0" y="2.84" width="42.67" height="42.67">
+                        <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+                        <text y="9.24" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+                    </time>
+                    <value x="52.62" y="0" width="75.38" height="48.36" magnitude="300" unit_str="st_mt">
+                        <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
+                    </value>
+                </boost_telepat_immunity>
+                <boost_chemburn_immunity x="0" y="0" width="128" height="48.36">
+                    <caption x="13.51" y="9.96" width="15.64" height="15.64">
+                        <shape kind="biohazard" fill="$text"/>
+                    </caption>
+                    <time x="0" y="2.84" width="42.67" height="42.67">
+                        <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+                        <text y="9.24" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+                    </time>
+                    <value x="52.62" y="0" width="75.38" height="48.36" magnitude="380000" unit_str="st_perc">
+                        <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
+                    </value>
+                </boost_chemburn_immunity>
+            </rows>
+        </effects>
     </actor_state_info>
-    <hint_wnd x="0" y="0" width="320" height="120.18">
+    <hint_wnd x="28.44" y="28.44" width="320" height="120.18">
         <background x="0" y="0" width="320" height="120.18" border="10" shape="tooltip"/>
         <text x="12.09" y="9.96" width="295.82" height="100.27" always_show_scroll="0" fit_to_height="1" complex_mode="1">
             <font font="letterica18" font_size="14.22" color="$text_dim" align="l" vert_align="t"/>
@@ -722,60 +856,60 @@
     </hint_wnd>
     <!-- With a gamepad: where the card of the chosen thing stands, so that it does not cover those beside it. Of the tops it takes the lowest one it fits under; info_back lies under it down to the bottom of the room. -->
     <info_places>
-        <inventory x="695.47" y="9.96" width="307.2" height="713.96"/>
-        <upgrade x="179.2" y="15.64" width="307.2" height="708.27"/>
-        <search x="348.44" y="9.96" width="328.53" height="713.96">
-            <top y="285.87"/>
-            <top y="406.76"/>
-            <top y="472.18"/>
-            <top y="531.91"/>
+        <inventory x="694.04" y="38.4" width="307.2" height="657.07"/>
+        <upgrade x="207.64" y="44.09" width="307.2" height="651.38"/>
+        <search x="347.02" y="38.4" width="328.53" height="657.07">
+            <top y="300.09"/>
+            <top y="409.6"/>
+            <top y="475.02"/>
+            <top y="534.76"/>
         </search>
-        <trade x="348.44" y="9.96" width="328.53" height="713.96">
-            <top y="285.87"/>
-            <top y="406.76"/>
-            <top y="472.18"/>
-            <top y="531.91"/>
+        <trade x="347.02" y="38.4" width="328.53" height="657.07">
+            <top y="300.09"/>
+            <top y="409.6"/>
+            <top y="475.02"/>
+            <top y="534.76"/>
         </trade>
     </info_places>
-    <info_back x="348.44" y="9.96" width="328.53" height="713.96">
+    <info_back x="347.02" y="38.4" width="328.53" height="657.07">
         <shape kind="glass" fill="$panel"/>
     </info_back>
-    <hint_strip x="9.96" y="729.6" width="667.02" height="28.44"/>
-    <hint_strip_wide x="9.96" y="729.6" width="1004.09" height="28.44"/>
+    <hint_strip x="38.4" y="701.16" width="637.16" height="28.44"/>
+    <hint_strip_wide x="38.4" y="701.16" width="947.2" height="28.44"/>
     <!-- Before a technician: the grids that have a place here move to it, the others are not shown. -->
     <workshop>
-        <frame x="0" y="0" width="1024" height="768">
+        <frame x="28.44" y="28.44" width="967.11" height="711.11">
             <auto_static x="9.96" y="9.96" width="150.76" height="83.91" shape="net"/>
             <auto_static x="9.96" y="93.87" width="150.76" height="5.69" shape="bar"/>
-            <auto_static x="18.49" y="700.44" width="17.07" height="17.07">
+            <auto_static x="18.49" y="633.6" width="17.07" height="17.07">
                 <shape kind="weight" fill="$text_dim"/>
             </auto_static>
-            <auto_static x="160.71" y="9.96" width="9.96" height="713.96" shape="post"/>
-            <auto_static x="9.96" y="403.91" width="150.76" height="5.69" shape="bar"/>
-            <auto_static x="9.96" y="465.07" width="150.76" height="5.69" shape="bar"/>
-            <auto_static x="9.96" y="526.22" width="150.76" height="5.69" shape="bar"/>
-            <auto_static x="9.96" y="576" width="72.53" height="5.69" shape="bar"/>
-            <auto_static x="9.96" y="625.78" width="150.76" height="5.69" shape="bar"/>
-            <auto_static x="82.49" y="531.91" width="5.69" height="93.87" shape="post"/>
-            <auto_static x="82.49" y="631.47" width="5.69" height="56.89" shape="post"/>
-            <auto_static x="9.96" y="688.36" width="150.76" height="5.69" shape="bar"/>
+            <auto_static x="160.71" y="9.96" width="9.96" height="657.07" shape="post"/>
+            <auto_static x="9.96" y="348.44" width="150.76" height="5.69" shape="bar"/>
+            <auto_static x="9.96" y="405.33" width="150.76" height="5.69" shape="bar"/>
+            <auto_static x="9.96" y="462.22" width="150.76" height="5.69" shape="bar"/>
+            <auto_static x="9.96" y="512" width="72.53" height="5.69" shape="bar"/>
+            <auto_static x="9.96" y="561.78" width="150.76" height="5.69" shape="bar"/>
+            <auto_static x="82.49" y="467.91" width="5.69" height="93.87" shape="post"/>
+            <auto_static x="82.49" y="567.47" width="5.69" height="54.04" shape="post"/>
+            <auto_static x="9.96" y="621.51" width="150.76" height="5.69" shape="bar"/>
         </frame>
-        <actor_money_static x="9.96" y="9.96" width="150.76" height="83.91">
+        <actor_money_static x="38.4" y="38.4" width="150.76" height="83.91">
             <text font="graffiti22" font_size="21.33" align="c" vert_align="c" color="$text"></text>
         </actor_money_static>
-        <actor_weight x="42.67" y="698.31" width="78.22" height="21.33">
+        <actor_weight x="71.11" y="659.91" width="78.22" height="21.33">
             <text font="graffiti19" font_size="18.49" align="l" vert_align="c" color="$text"></text>
         </actor_weight>
         <!-- the row of tools has no room over so narrow a grid: it folds into this place -->
-        <inventory_tools x="23.47" y="103.82" width="125.16" height="93.87"/>
-        <dragdrop_bag x="12.78" y="206.22" width="145.11" height="184" cell_width="23" cell_height="23" rows_num="8" cols_num="6"/>
-        <dragdrop_pistol x="12.8" y="412.44" width="145.07" height="49.78" cell_width="23" cell_height="23" rows_num="2" cols_num="6"/>
-        <dragdrop_automatic x="12.8" y="473.6" width="145.07" height="49.78" cell_width="23" cell_height="23" rows_num="2" cols_num="6"/>
-        <dragdrop_sidearm x="12.8" y="534.76" width="66.84" height="38.4" cell_width="27" cell_height="27" rows_num="1" cols_num="2"/>
-        <dragdrop_knife x="12.8" y="584.53" width="66.84" height="38.4" cell_width="27" cell_height="27" rows_num="1" cols_num="2"/>
-        <dragdrop_outfit x="91.02" y="534.76" width="66.84" height="88.18" cell_width="27" cell_height="27" rows_num="3" cols_num="2"/>
-        <dragdrop_helmet x="12.8" y="634.31" width="66.84" height="51.2" cell_width="22" cell_height="22" rows_num="2" cols_num="2"/>
-        <dragdrop_backpack x="91.02" y="634.31" width="66.84" height="51.2" cell_width="22" cell_height="22" rows_num="2" cols_num="2"/>
+        <inventory_tools x="51.91" y="132.27" width="125.16" height="93.87"/>
+        <dragdrop_bag x="41.22" y="234.67" width="145.11" height="138" cell_width="23" cell_height="23" rows_num="6" cols_num="6"/>
+        <dragdrop_pistol x="41.24" y="385.42" width="145.07" height="45.51" cell_width="23" cell_height="23" rows_num="2" cols_num="6"/>
+        <dragdrop_automatic x="41.24" y="442.31" width="145.07" height="45.51" cell_width="23" cell_height="23" rows_num="2" cols_num="6"/>
+        <dragdrop_sidearm x="41.24" y="499.2" width="66.84" height="38.4" cell_width="27" cell_height="27" rows_num="1" cols_num="2"/>
+        <dragdrop_knife x="41.24" y="548.98" width="66.84" height="38.4" cell_width="27" cell_height="27" rows_num="1" cols_num="2"/>
+        <dragdrop_outfit x="119.47" y="499.2" width="66.84" height="88.18" cell_width="27" cell_height="27" rows_num="3" cols_num="2"/>
+        <dragdrop_helmet x="41.24" y="598.76" width="66.84" height="48.36" cell_width="22" cell_height="22" rows_num="2" cols_num="2"/>
+        <dragdrop_backpack x="119.47" y="598.76" width="66.84" height="48.36" cell_width="22" cell_height="22" rows_num="2" cols_num="2"/>
     </workshop>
     <action_sounds>
         <snd_open>interface\inv_open</snd_open>

@@ -214,6 +214,8 @@ void CUIMainIngameWnd::InitBoosts(CUIXml& xml)
         boost.icon = UIHelper::CreateStatic(xml, maingame_boosts[i], this, false);
         if (!boost.icon)
             continue;
+        string128 path;
+        boost.time = UIHelper::CreateStatic(xml, strconcat(path, maingame_boosts[i], ":time"), boost.icon, false);
         boost.color = boost.icon->GetTextureColor();
         boost.icon->Show(false);
     }
@@ -296,22 +298,27 @@ void CUIMainIngameWnd::ShowSigns(const std::array<ui::HudDegree, size_t(ui::HudS
     }
 }
 
-void CUIMainIngameWnd::ShowBoosts(const std::array<ui::HudBoostState, size_t(ui::HudBoost::Count)>& boosts)
+void CUIMainIngameWnd::ShowBoosts(const std::array<ui::HudBoostView, size_t(ui::HudBoost::Count)>& boosts)
 {
+    constexpr int ends_in = 5; // seconds
     float x = m_boosts_right;
     for (size_t i = m_boosts.size(); i-- > 0;)
     {
-        const SBoost& boost = m_boosts[i];
+        SBoost& boost = m_boosts[i];
         if (!boost.icon)
             continue;
-        const bool works = boosts[i] != ui::HudBoostState::None;
-        boost.icon->Show(works);
-        if (!works)
+        const auto& [left, whole] = boosts[i];
+        boost.icon->Show(left > 0);
+        if (const bool ends = left > 0 && left <= ends_in; std::exchange(boost.ends, ends) != ends)
+        {
+            boost.icon->SetColorAnimation(ends ? "ui_slow_blinking_alpha" : nullptr, maingame_blinks);
+            if (!ends)
+                boost.icon->SetTextureColor(boost.color);
+        }
+        if (left <= 0)
             continue;
-        const bool ends = boosts[i] == ui::HudBoostState::Ends;
-        boost.icon->SetColorAnimation(ends ? "ui_slow_blinking_alpha" : nullptr, maingame_blinks);
-        if (!ends)
-            boost.icon->SetTextureColor(boost.color);
+        if (boost.time)
+            UIHelper::TellTimeLeft(*boost.time, left, whole);
         if (m_boosts_right <= 0.f)
             continue;
         boost.icon->SetWndPos({x - boost.icon->GetWidth(), boost.icon->GetWndPos().y});

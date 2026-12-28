@@ -44,6 +44,9 @@ bool CUIItemFacts::InitFacts(CUIXml& xml, const pcstr node)
 
         strconcat(part, path, ":value");
         row.value = UIHelper::CreateStatic(xml, part, row.cell, false);
+        row.words = UIHelper::CreateStatic(xml, strconcat(part, path, ":name"), row.cell, false);
+        row.time = UIHelper::CreateStatic(xml, strconcat(part, path, ":time"), row.cell, false);
+        strconcat(part, path, ":value");
         if (!row.value)
             continue;
         row.magnitude = xml.ReadAttribFlt(part, 0, "magnitude", 1.f);
@@ -170,6 +173,10 @@ bool CUIItemFacts::ShowFacts(const std::span<const ui::ItemFact> facts)
             if (row->picture_bad.size() && row->picture.size())
                 row->sign->InitTexture((bad ? row->picture_bad : row->picture).c_str());
         }
+        if (row->words)
+            row->words->SetText(fact.name.c_str());
+        if (row->time)
+            UIHelper::TellTimeLeft(*row->time, fact.left, fact.whole);
         const bool number = !fis_zero(fact.value);
         if (row->value && number)
         {

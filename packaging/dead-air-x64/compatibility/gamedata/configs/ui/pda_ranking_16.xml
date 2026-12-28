@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\pda_pages_layout.py: change it there. -->
 <w under_mods="whole">
-    <main_wnd x="0" y="49.78" width="977.07" height="630.04">
+    <main_wnd x="0" y="49.78" width="960" height="598.76">
         <auto_static x="0" y="0" width="172.8" height="189.16" shape="net"/>
         <auto_static x="172.8" y="0" width="4.27" height="189.16" shape="bar"/>
-        <auto_static x="0" y="189.16" width="977.07" height="9.96" shape="rail"/>
-        <auto_static x="574.93" y="199.11" width="7.47" height="430.93" shape="post"/>
+        <auto_static x="0" y="189.16" width="960" height="9.96" shape="rail"/>
+        <auto_static x="557.87" y="199.11" width="7.47" height="399.64" shape="post"/>
     </main_wnd>
     <player>
         <portrait x="7.47" y="8.53" width="156.8" height="132.27" stretch="1">
@@ -23,178 +23,177 @@
     </player>
     <stat_info>
         <value color="$screen_ink"/>
-        <stat x="206.93" y="4.27" width="246.4" height="30.1">
+        <stat x="206.93" y="4.27" width="240.71" height="30.1">
             <auto_static x="-23.47" y="5.81" width="13.87" height="18.49">
                 <shape kind="clock" fill="$screen_dim"/>
             </auto_static>
             <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$screen_dim">st_pda_deed_1</text>
         </stat>
-        <stat x="206.93" y="34.37" width="246.4" height="30.1">
+        <stat x="206.93" y="34.37" width="240.71" height="30.1">
             <auto_static x="-23.47" y="5.81" width="13.87" height="18.49">
                 <shape kind="burst" fill="$screen_dim"/>
             </auto_static>
             <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$screen_dim">st_pda_deed_2</text>
         </stat>
-        <stat x="206.93" y="94.58" width="246.4" height="30.1">
+        <stat x="206.93" y="94.58" width="240.71" height="30.1">
             <auto_static x="-23.47" y="5.81" width="13.87" height="18.49">
                 <shape kind="check" fill="$screen_dim" border="2"/>
             </auto_static>
             <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$screen_dim">st_pda_deed_3</text>
         </stat>
-        <stat x="206.93" y="124.68" width="246.4" height="30.1">
+        <stat x="206.93" y="124.68" width="240.71" height="30.1">
             <auto_static x="-23.47" y="5.81" width="13.87" height="18.49">
                 <shape kind="claw" fill="$screen_dim"/>
             </auto_static>
             <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$screen_dim">st_pda_deed_4</text>
         </stat>
-        <stat x="206.93" y="154.79" width="246.4" height="30.1">
+        <stat x="206.93" y="154.79" width="240.71" height="30.1">
             <auto_static x="-23.47" y="5.81" width="13.87" height="18.49">
                 <shape kind="crosshair" fill="$screen_dim"/>
             </auto_static>
             <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$screen_dim">st_pda_deed_5</text>
         </stat>
-        <stat x="471.47" y="124.68" width="246.4" height="30.1">
+        <stat x="465.78" y="124.68" width="240.71" height="30.1">
             <auto_static x="-23.47" y="5.81" width="13.87" height="18.49">
                 <shape kind="impact" fill="$screen_dim"/>
             </auto_static>
             <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$screen_dim">st_pda_deed_6</text>
         </stat>
-        <stat x="471.47" y="94.58" width="246.4" height="30.1">
+        <stat x="465.78" y="94.58" width="240.71" height="30.1">
             <auto_static x="-23.47" y="5.81" width="13.87" height="18.49">
                 <shape kind="stash" fill="$screen_dim"/>
             </auto_static>
             <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$screen_dim">st_pda_deed_7</text>
         </stat>
-        <stat x="206.93" y="64.47" width="246.4" height="30.1">
+        <stat x="206.93" y="64.47" width="240.71" height="30.1">
             <auto_static x="-23.47" y="5.81" width="13.87" height="18.49">
                 <shape kind="psi" fill="$screen_dim"/>
             </auto_static>
             <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$screen_dim">st_pda_deed_8</text>
         </stat>
-        <stat x="736" y="4.27" width="246.4" height="30.1">
+        <stat x="724.62" y="4.27" width="240.71" height="30.1">
             <auto_static x="-23.47" y="5.81" width="13.87" height="18.49">
                 <shape kind="scales" fill="$screen_dim"/>
             </auto_static>
             <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$screen_dim">st_pda_deed_9</text>
         </stat>
-        <stat x="736" y="34.37" width="246.4" height="30.1">
+        <stat x="724.62" y="34.37" width="240.71" height="30.1">
             <auto_static x="-23.47" y="5.81" width="13.87" height="18.49">
                 <shape kind="bolt" fill="$screen_dim"/>
             </auto_static>
             <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$screen_dim">st_pda_deed_10</text>
         </stat>
-        <stat x="471.47" y="64.47" width="246.4" height="30.1">
+        <stat x="465.78" y="64.47" width="240.71" height="30.1">
             <auto_static x="-23.47" y="5.81" width="13.87" height="18.49">
                 <shape kind="gem" fill="$screen_dim"/>
             </auto_static>
             <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$screen_dim">st_pda_deed_11</text>
         </stat>
-        <stat x="471.47" y="4.27" width="246.4" height="30.1">
+        <stat x="465.78" y="4.27" width="240.71" height="30.1">
             <auto_static x="-23.47" y="5.81" width="13.87" height="18.49">
                 <shape kind="medkit" fill="$screen_dim"/>
             </auto_static>
             <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$screen_dim">st_pda_deed_12</text>
         </stat>
-        <stat x="736" y="94.58" width="246.4" height="30.1">
+        <stat x="724.62" y="94.58" width="240.71" height="30.1">
             <auto_static x="-23.47" y="5.81" width="13.87" height="18.49">
                 <shape kind="exit" fill="$screen_dim"/>
             </auto_static>
             <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$screen_dim">st_pda_deed_13</text>
         </stat>
-        <stat x="471.47" y="34.37" width="246.4" height="30.1">
+        <stat x="465.78" y="34.37" width="240.71" height="30.1">
             <auto_static x="-23.47" y="5.81" width="13.87" height="18.49">
                 <shape kind="lock" fill="$screen_dim"/>
             </auto_static>
             <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$screen_dim">st_pda_deed_14</text>
         </stat>
-        <stat x="471.47" y="154.79" width="246.4" height="30.1">
+        <stat x="465.78" y="154.79" width="240.71" height="30.1">
             <auto_static x="-23.47" y="5.81" width="13.87" height="18.49">
                 <shape kind="paw" fill="$screen_dim"/>
             </auto_static>
             <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$screen_dim">st_pda_deed_15</text>
         </stat>
-        <stat x="736" y="124.68" width="246.4" height="30.1">
+        <stat x="724.62" y="124.68" width="240.71" height="30.1">
             <auto_static x="-23.47" y="5.81" width="13.87" height="18.49">
                 <shape kind="pistol" fill="$screen_dim"/>
             </auto_static>
-            <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$screen_dim">st_pda_deed_16</text>
         </stat>
         <stat x="23.47" y="0" width="2.13" height="30.1">
         </stat>
-        <stat x="736" y="64.47" width="246.4" height="30.1">
+        <stat x="724.62" y="64.47" width="240.71" height="30.1">
             <auto_static x="-23.47" y="5.81" width="13.87" height="18.49">
                 <shape kind="pin" fill="$screen_dim"/>
             </auto_static>
             <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$screen_dim">st_pda_deed_18</text>
         </stat>
-        <stat_value x="258.13" y="4.27" width="171.73" height="30.1">
+        <stat_value x="258.13" y="4.27" width="166.04" height="30.1">
             <text font="letterica18" font_size="14.93" align="r" vert_align="c" color="$screen_ink"></text>
         </stat_value>
-        <stat_value x="360.53" y="34.37" width="69.33" height="30.1">
+        <stat_value x="354.84" y="34.37" width="69.33" height="30.1">
             <text font="letterica18" font_size="14.93" align="r" vert_align="c" color="$screen_ink"></text>
         </stat_value>
-        <stat_value x="360.53" y="94.58" width="69.33" height="30.1">
+        <stat_value x="354.84" y="94.58" width="69.33" height="30.1">
             <text font="letterica18" font_size="14.93" align="r" vert_align="c" color="$screen_ink"></text>
         </stat_value>
-        <stat_value x="360.53" y="124.68" width="69.33" height="30.1">
+        <stat_value x="354.84" y="124.68" width="69.33" height="30.1">
             <text font="letterica18" font_size="14.93" align="r" vert_align="c" color="$screen_ink"></text>
         </stat_value>
-        <stat_value x="360.53" y="154.79" width="69.33" height="30.1">
+        <stat_value x="354.84" y="154.79" width="69.33" height="30.1">
             <text font="letterica18" font_size="14.93" align="r" vert_align="c" color="$screen_ink"></text>
         </stat_value>
-        <stat_value x="625.07" y="124.68" width="69.33" height="30.1">
+        <stat_value x="613.69" y="124.68" width="69.33" height="30.1">
             <text font="letterica18" font_size="14.93" align="r" vert_align="c" color="$screen_ink"></text>
         </stat_value>
-        <stat_value x="625.07" y="94.58" width="69.33" height="30.1">
+        <stat_value x="613.69" y="94.58" width="69.33" height="30.1">
             <text font="letterica18" font_size="14.93" align="r" vert_align="c" color="$screen_ink"></text>
         </stat_value>
-        <stat_value x="360.53" y="64.47" width="69.33" height="30.1">
+        <stat_value x="354.84" y="64.47" width="69.33" height="30.1">
             <text font="letterica18" font_size="14.93" align="r" vert_align="c" color="$screen_ink"></text>
         </stat_value>
-        <stat_value x="889.6" y="4.27" width="69.33" height="30.1">
+        <stat_value x="872.53" y="4.27" width="69.33" height="30.1">
             <text font="letterica18" font_size="14.93" align="r" vert_align="c" color="$screen_ink"></text>
         </stat_value>
-        <stat_value x="889.6" y="34.37" width="69.33" height="30.1">
+        <stat_value x="872.53" y="34.37" width="69.33" height="30.1">
             <text font="letterica18" font_size="14.93" align="r" vert_align="c" color="$screen_ink"></text>
         </stat_value>
-        <stat_value x="625.07" y="64.47" width="69.33" height="30.1">
+        <stat_value x="613.69" y="64.47" width="69.33" height="30.1">
             <text font="letterica18" font_size="14.93" align="r" vert_align="c" color="$screen_ink"></text>
         </stat_value>
-        <stat_value x="625.07" y="4.27" width="69.33" height="30.1">
+        <stat_value x="613.69" y="4.27" width="69.33" height="30.1">
             <text font="letterica18" font_size="14.93" align="r" vert_align="c" color="$screen_ink"></text>
         </stat_value>
-        <stat_value x="889.6" y="94.58" width="69.33" height="30.1">
+        <stat_value x="872.53" y="94.58" width="69.33" height="30.1">
             <text font="letterica18" font_size="14.93" align="r" vert_align="c" color="$screen_ink"></text>
         </stat_value>
-        <stat_value x="625.07" y="34.37" width="69.33" height="30.1">
+        <stat_value x="613.69" y="34.37" width="69.33" height="30.1">
             <text font="letterica18" font_size="14.93" align="r" vert_align="c" color="$screen_ink"></text>
         </stat_value>
-        <stat_value x="625.07" y="154.79" width="69.33" height="30.1">
+        <stat_value x="613.69" y="154.79" width="69.33" height="30.1">
             <text font="letterica18" font_size="14.93" align="r" vert_align="c" color="$screen_ink"></text>
         </stat_value>
-        <stat_value x="811.2" y="124.68" width="147.73" height="30.1">
+        <stat_value x="701.16" y="124.68" width="240.71" height="30.1">
             <text font="letterica18" font_size="14.93" align="r" vert_align="c" color="$screen_ink"></text>
         </stat_value>
         <stat_value x="-67.2" y="0" width="69.33" height="30.1">
             <text font="letterica18" font_size="14.93" align="r" vert_align="c" color="$screen_ink"></text>
         </stat_value>
-        <stat_value x="889.6" y="64.47" width="69.33" height="30.1">
+        <stat_value x="872.53" y="64.47" width="69.33" height="30.1">
             <text font="letterica18" font_size="14.93" align="r" vert_align="c" color="$screen_ink"></text>
         </stat_value>
     </stat_info>
-    <achievements_background x="0" y="199.11" width="574.93" height="430.93"/>
-    <achievements_wnd x="2.13" y="201.96" width="570.67" height="425.24" columns="2" row_height="106.31" gap="0" margin="7.47" bar_width="7.11">
+    <achievements_background x="0" y="199.11" width="557.87" height="399.64"/>
+    <achievements_wnd x="2.13" y="201.96" width="553.6" height="393.96" columns="2" row_height="98.49" gap="0" margin="7.47" bar_width="7.11">
         <track shape="scroll_track"/>
         <thumb shape="scroll_thumb"/>
     </achievements_wnd>
-    <achievements_itm x="0" y="0" width="281.6" height="106.31" shape="list_row_marks">
-        <icon x="6.4" y="8.53" width="67.2" height="89.6" stretch="1">
-            <auto_static x="0" y="0" width="67.2" height="89.6" shape="portrait_frame"/>
+    <achievements_itm x="0" y="0" width="273.07" height="98.49" shape="list_row_marks">
+        <icon x="6.4" y="8.53" width="60.8" height="81.07" stretch="1">
+            <auto_static x="0" y="0" width="60.8" height="81.07" shape="portrait_frame"/>
         </icon>
-        <name x="84.27" y="8.53" width="190.93" height="19.91">
+        <name x="77.87" y="8.53" width="188.8" height="19.91">
             <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$screen_ink"></text>
         </name>
-        <gives x="84.27" y="32.71" width="190.93" height="67.91">
+        <gives x="77.87" y="32.71" width="188.8" height="60.09">
             <text font="letterica18" font_size="14.22" align="l" vert_align="t" color="$screen_dim" complex_mode="1" line_height="18.49"></text>
         </gives>
         <hint_wnd x="0" y="0" width="176" height="71.11">
@@ -204,22 +203,22 @@
             </text>
         </hint_wnd>
     </achievements_itm>
-    <coc_ranking_background x="582.4" y="199.11" width="394.67" height="430.93"/>
-    <coc_ranking_wnd x="585.6" y="201.96" width="389.33" height="374.04" columns="1" row_height="41.56" gap="0" margin="7.47" bar_width="7.11">
+    <coc_ranking_background x="565.33" y="199.11" width="394.67" height="399.64"/>
+    <coc_ranking_wnd x="568.53" y="201.96" width="389.33" height="342.76" columns="1" row_height="38.08" gap="0" margin="7.47" bar_width="7.11">
         <track shape="scroll_track"/>
         <thumb shape="scroll_thumb"/>
     </coc_ranking_wnd>
-    <coc_ranking_itm x="0" y="0" width="381.87" height="41.56">
+    <coc_ranking_itm x="0" y="0" width="381.87" height="38.08">
         <shape style="list_row_marks"/>
-        <place x="0" y="0" width="25.6" height="41.56">
+        <place x="0" y="0" width="25.6" height="38.08">
             <text font="letterica18" font_size="14.93" align="r" vert_align="c" color="$screen_dim"></text>
         </place>
-        <faction x="36.27" y="5.14" width="23.47" height="31.29" stretch="1">
+        <faction x="36.27" y="3.4" width="23.47" height="31.29" stretch="1">
         </faction>
-        <name x="70.4" y="0" width="236.8" height="41.56">
+        <name x="70.4" y="0" width="236.8" height="38.08">
             <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$screen_ink"></text>
         </name>
-        <points x="296.53" y="0" width="72.53" height="41.56">
+        <points x="296.53" y="0" width="72.53" height="38.08">
             <text font="graffiti19" font_size="15.64" align="r" vert_align="c" color="$screen_ink"></text>
         </points>
         <hint_wnd x="0" y="0" width="176" height="71.11">
@@ -229,7 +228,7 @@
             </text>
         </hint_wnd>
     </coc_ranking_itm>
-    <coc_ranking_wnd_actor x="582.4" y="578.84" width="394.67" height="51.2" shape="card">
+    <coc_ranking_wnd_actor x="565.33" y="547.56" width="394.67" height="51.2" shape="card">
         <auto_static x="0" y="0" width="394.67" height="5.69" shape="bar"/>
     </coc_ranking_wnd_actor>
     <coc_ranking_itm_actor x="3.2" y="8.53" width="381.87" height="39.82">

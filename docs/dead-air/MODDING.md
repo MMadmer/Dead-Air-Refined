@@ -1783,7 +1783,8 @@ layout = pda\app.pdaasset     ; a .pdaasset inside the module
 - `tab = <text>` of the layout makes it one page of the PDA, behind a tab of its own beside the game's; without it the
   layout takes the whole glass. `look` of an item and `row_look` of a list name a look of the interface's theme
   (`ui_theme.xml`) in place of plain colours, so a page follows the theme the player chose.
-- Optional nodes of `pda.xml` itself: `clock_date_wnd` (the date in numbers beside the clock), `module_page` (where a page
+- Optional nodes of `pda.xml` itself: `under_glass` (its `auto_static` are drawn before `background_static`: the rim of the
+  device and its shadow), `clock_date_wnd` (the date in numbers beside the clock), `module_page` (where a page
   behind a tab lies), `hint_strip`, `map_wnd:level_name`; `margin` of `map_hint_item`.
 - A layout with an error (`E3xx`) is not shown: the log names the problems and the stock
   PDA stays. Warnings (`W3xx`) are logged.
@@ -4660,25 +4661,26 @@ acceptance probe: a weapon drawn, the rig swapped to the PDA's and back three ti
 draws and holsters on the far side of each swap.
 
 
-## The options window: seven pages from data
+## The options window: pages from data
 
-The options are one window of seven pages - Graphics, Sound, Game, Interface, Controls, Gamepad, Other - and the last of them
-also holds the rows nobody gave a place. Each is one scrolling list: a header per section, a row per setting
-with its name on the left and its control in one column on the right. What a row does is said in the pane beside the list,
-where the level is seen through, or a thing is drawn: the crosshair, the stick, the gamepad, the scale of the interface.
+The options are one window of nine pages - Graphics, Sound, Game, Weather, Interface, Controls, Gamepad, Accessibility, Other -
+and the last of them also holds the rows nobody gave a place. The pages are lines of the menu, the rows float at the right of
+them over the blurred scene. Each is one scrolling list: a header per section, a row per setting
+with its name on the left and its control in one column on the right. What a row does is said beside the list, on
+nothing, and under it a thing is drawn where words are not enough: the crosshair, the stick, the gamepad, the scale of the
+interface.
 
 **The window only reads.** Opening the game or the options writes nothing: a control shows the value the player has, and a
 default holds only as long as he has none. Bounds, steps and lists of values are how a value is shown and never change it; a
 value is written when the player has changed it.
 
-**What is seldom needed waits under "More"** at the end of its page: the rows of `[advanced] rows` and whole sections of
-`[advanced] groups`, to which a module adds its own. "Defaults", "Apply" and the search for a change count them all the same.
+**A page shows every row it has**, under the headers of its sections; nothing waits behind a button.
 
 **No option is known to the code by name.** Three kinds of files say everything:
 
 | File | What it says |
 | --- | --- |
-| `configs\dead_air_x64_option_pages.ltx` | the pages, the sections of each, the rows of each section, what stands under "More", what is drawn beside a row |
+| `configs\dead_air_x64_option_pages.ltx` | the pages, the sections of each, the rows of each section, what is drawn beside a row |
 | `configs\dead_air_x64_video_options.ltx`, `..._sound_options.ltx`, `..._controls_options.ltx` | rows that change a console command, and rows of the engine's own |
 | `configs\dead_air_x64_gameplay_options.ltx` | what is hidden and renamed of the rows that scripts put into `gameplay_options` |
 
@@ -4731,8 +4733,8 @@ their values as they are;
 - The page Controls ends with the keys: a section per group of `ui_keybinding.xml`, a row per action with the key and the
   alternative. A mod that adds an action there adds its hint as `<caption id>_hint`. Keys a layout of the keyboard does not
   name are shown by the string `st_key_<key>`.
-- The weather is a section of the page Game, a row for every level of its own under "More"; `ui_mm_atmosfear_options.xml` and the window it lays out stay for add-ons that
-  bring their own `atmosfear_options.script`, and that window opens from there.
+- The weather is a page of its own with a row for every level. `ui_mm_atmosfear_options.xml` and the window it lays out stay for
+  add-ons that bring their own `atmosfear_options.script`, and that window opens from there.
 - An add-on with its own `ui_mm_opt_main.script` still works: it gets the old pages, one list each, without the rows of the
   kinds `own` and `choice`. The nodes its scripts ask for (`tab_video`, `video_adv`, `tab_sound`, `tab_controls`,
   `tab_gameplay`) stay in the layout.
@@ -4764,6 +4766,30 @@ put bolts into the backpack, the trade window and the pickup list. Under DAR2's 
 backpack frame. The bolt now has `ui\ui_da_x64_bolt` (built from the bolt model's own texture: the
 hex head, its end face and the thread) and a description, `st_bolt_descr`; the section is carried in
 the overlay as `configs\weapons\w_bolt.ltx`.
+
+## What the player carries (`ph_capture_visuals`)
+
+The player drags the bodies and carries the things whose models the section `[ph_capture_visuals]` of `system.ltx` lists,
+as in the game. A line may also name a folder: `actors` stands for every model in it. The game lists a part of its people
+and beasts alone; `configs\dead_air_x64_carried.ltx` adds the rest, all but the pseudogiant. A module adds its own models by
+a change of the section `[ph_capture_visuals]`.
+
+What is dragged hangs from the hands of the player, before him and as high as he looks, whatever model of a body he wears.
+How hard he holds it says `[capture]` of the user data of that model (`pull_force`, `capture_force`, `distance`,
+`time_limit`); without the section he is as strong as a man of the game.
+
+## How many things lie in one cell (`max_stack`)
+
+Equal things of the rucksack, of a stash and of a trader lie in one cell with their number on it. `max_stack = 50` in the
+section of an item lets no more than fifty into a cell: what is over takes the next one. Without the key, or with 0, there
+is no limit; `dont_stack = true` gives every piece a cell of its own, and so it is for whatever inherits
+`identity_immunities` until its section says `dont_stack = false`. The bolt has 50. It is a matter of the window alone: the
+weight, the saves and the scripts know nothing of it.
+
+A slot with a grenade in it, whichever its number, holds the whole supply of a kind: the grenade that hangs there and those
+of its section that follow it are one cell with one number, taken to the slot and back to the rucksack together. For the
+scripts nothing has changed: one grenade is in the slot, the others are in the rucksack. After a throw the next one is of the
+same kind while there is any.
 
 ## Legacy script calls and luabind overloads
 
@@ -4969,14 +4995,15 @@ button, an empty slot), `slab` and `pressed` (the metal of a button), `rail` (th
 with collars `ends` long), `net` (the punched sheet behind a name), `raster` (the glass of a device), `scan` (lines over a
 portrait), `stencil` (the sprayed frame), `torn` (a strip torn at its `sides`: `l`, `t`, `r`, `b`), `ticks` (the scale of every
 quantity: ticks `segment` apart, those up to `fraction` of the length in the fill, each `every`-th
-taller, from the first; a negative `every` makes the last of each group the tall one).
+taller, from the first; a negative `every` makes the last of each group the tall one), `dial` (a ring of ticks `segment` apart and
+`border` long, those up to `fraction` of the turn in the fill and the rest in the `line`; it goes out clockwise from the top).
 
 **Pictograms** (`kind=`): `trefoil`, `grid`, `pistol`, `helmet`, `cutlery`, `medkit`, `gem`, `gear`,
 `sort`, `biohazard`, `bolt`, `flame`, `psi`, `claw`, `bullet`, `impact`, `burst`, `heart`, `drop`,
 `runner`, `weight`, `clock`, `wrench`, `crosshair`, `hand`, `gauge`, `shield`, `cartridge`, `moon`,
 `upgrade`, `pin`, `keyboard`, `scales`, `gasmask`, `globe`, `again`, `warning`, `bin`, `stand`, `crouch`, `paw`, `exit`,
 `stash`, `swords`, `grenade`, `lamp`, `goggles`, `pack`, `sound`, `radio`, `rifle`, `knife`, `binocular`, `lock`, `door`, `steer`, `bed`, `talk`,
-`drag`, `disk`, `flask`, `void`, the parts of a gamepad's signs `dpad`, `pad_circle`, `pad_square`, `pad_triangle`, `pad_cross`,
+`drag`, `disk`, `flask`, `void`, the signs of medicines `head`, `arm`, `plus`, `healed_drop`, `dose_out`, the parts of a gamepad's signs `dpad`, `pad_circle`, `pad_square`, `pad_triangle`, `pad_cross`,
 `pad_stick`, `pad_menu`, `pad_view`, `pad_touch`, and the stroke glyphs `search`, `check`, `cross`, `chevron`, `star`.
 They are solid shapes in the fill colour, square on screen whatever the node's aspect; a `line` with a
 `border` gives them a glow.
@@ -5031,9 +5058,10 @@ Nodes of `actor_menu.xml` that were not there before 1.7.0, each of them optiona
 | --- | --- |
 | `other_frame` | the plate of the partner's side |
 | `box_name`, `box_picture` | the name and the picture of the box being searched |
+| `actor_state_info:effects` | the medicines that work now, beside the window while nothing else stands there: `rows` with a node for each effect, and in it `caption`, `value` (as on the card of a thing) and `time` (as in a sign of the HUD); a node `name` is filled where there is one |
 | `takeall_button:partner_weight` | the weight of everything the button takes |
 | `partner_ch_info:attitude_sign`, attribute `alone_y` of `partner_ch_info:name_static` | a sign of the attitude; where the name stands without a faction under it |
-| `workshop:frame`, `workshop:dragdrop_bag`, `workshop:inventory_tools` | the bench of a technician: its plate, the bag beside it, the row of tools on a narrow screen |
+| `workshop:frame`, `workshop:dragdrop_bag`, `workshop:inventory_tools` | the bench of a technician: its plate, the bag beside it, the row of tools |
 | `hint_strip_wide` | the strip of keys while the window takes the whole width |
 | `info_places:inventory`, `:search`, `:trade`, `:upgrade`, `info_back` | with a gamepad, the room of the card of the chosen thing in each mode, its `top`s, and what lies under the card; without them the card stands beside the thing |
 | `<cells><empty kind=.../></cells>` of a list | the pictogram of an empty slot |
@@ -5054,7 +5082,7 @@ changes how much of the world shows behind it. What it understands besides the n
 
 | Node or attribute | What it does |
 | --- | --- |
-| `pane`, `rail_head`, `rail_replies` | the plate and its steel; it is as high as the replies need, between `min_height` and `max_height` |
+| `pane`, `rail_head`, `rail_replies` | the plate and its steel; it is as high as the replies need, between `min_height` and `max_height`, and stays `edge` away from the edges of the screen |
 | `scroll_room` | the room kept for the scroll bar |
 | `key_sign`, `text_keys`, `text_right`, `text_air` | the sign of the key before a reply, the shift of its text for it, and the margins |
 | `voice_low`, `voice_air` | the smallest height of a turn and the space between two |
@@ -5094,7 +5122,8 @@ place for is simply not there. What is new is asked for by attributes and by nod
 
 | Node | Attributes |
 |---|---|
-| `main` | `boosters_right`, `boosters_step`: the signs of medicines that work (`indicator_booster_*`) stand together, the last of them at this edge |
+| `main` | the signs of medicines that work (`indicator_booster_*`) stand together. `boosters_right`: their right edge; `boosters_step`: the step of the row to the left |
+| `indicator_booster_*` | the node `time` inside a sign: the number of what is left, in seconds, minutes or hours; a look of the kind `dial` on it shows how much of the whole that is. Without it the sign stands alone |
 | `indicator_bleeding` | `clean`: the picture lies over the whole window, its middle is free of it up to this part of the way to an edge |
 | `static_health`, `static_stamina` of `hud_states` | `fade`: seen for so many seconds after a change and while less than a half is left; `faded`: what stays of it afterwards; `opacity`. The scale and the child `sign` belong to the group, the coordinates of the scale are counted from it |
 | `static_weapon` | `whole="1"`: everything about the weapon lies in this group and is counted from it |
@@ -5422,6 +5451,7 @@ the services', and their buttons only close them:
 | --- | --- |
 | `dar_ui_dialog update available\|downloading\|ready\|failed` | the update in that state |
 | `dar_ui_dialog update_major` | the new major version |
+| `dar_ui_dialog mods` | the window of the mods |
 | `dar_ui_dialog bug_report` | the bug report |
 | `dar_ui_dialog content [repairing]` | the content repair: the problems, or a repair under way |
 | `dar_ui_dialog crash_prompt` | the question about the last crash |

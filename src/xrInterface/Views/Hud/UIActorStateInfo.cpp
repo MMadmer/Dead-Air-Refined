@@ -158,6 +158,17 @@ void ui_actor_state_wnd::init_from_xml(CUIXml& xml, pcstr path)
     shield(BodyShield::Bullet, "fire_wound_sensor");
     shield(BodyShield::Shock, "shock_sensor");
     shield(BodyShield::Power, "power_sensor");
+
+    m_effects = UIHelper::CreateStatic(xml, "effects", this, false);
+    if (m_effects)
+    {
+        m_effects_rows = xr_new<CUIItemFacts>("effects");
+        m_effects_rows->SetAutoDelete(true);
+        m_effects->AttachChild(m_effects_rows);
+        m_effects_rows->InitFacts(xml, "effects:rows");
+        m_effects_low = m_effects_rows->GetWndPos().y;
+        m_effects->Show(false);
+    }
     xml.SetLocalRoot(stored_root);
 
     ui::Body& body = ui::body();
@@ -174,6 +185,21 @@ void ui_actor_state_wnd::init_from_xml(CUIXml& xml, pcstr path)
     m_binder.Bind(body.shields, this, &ui_actor_state_wnd::ShowShields);
     m_binder.Bind(body.radiation, [this](float dose) { m_main->Ring(dose); });
     m_binder.Bind(body.needle, [this](float needle) { m_main->Point(needle); });
+    if (m_effects)
+        m_binder.Bind(body.effects, this, &ui_actor_state_wnd::ShowEffects);
+}
+
+void ui_actor_state_wnd::ShowEffects(const xr_vector<ui::ItemFact>& effects)
+{
+    const bool any = m_effects_rows->ShowFacts(effects);
+    m_effects->SetHeight(m_effects_rows->GetHeight() + 2.f * m_effects_low);
+    m_effects->Show(any && m_effects_room);
+}
+
+void ui_actor_state_wnd::RoomForEffects(const bool room)
+{
+    if (std::exchange(m_effects_room, room) != room && m_effects)
+        ShowEffects(ui::body().effects);
 }
 
 // The dose is told only when it is measured: its hint the number, in the colour of the sign, and when.

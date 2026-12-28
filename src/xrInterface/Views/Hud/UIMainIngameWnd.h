@@ -50,10 +50,13 @@ private:
         CUIStatic* icon{};
         Blood* blood{};
     };
+    // The sign of a medicine that works and how long it still does.
     struct SBoost
     {
         CUIStatic* icon{};
+        CUIStatic* time{};
         u32 color{};
+        bool ends{};
     };
     struct SQuickSlot
     {
@@ -68,7 +71,7 @@ private:
     void InitFlashingIcons(CUIXml& xml);
 
     void ShowSigns(const std::array<ui::HudDegree, size_t(ui::HudSign::Count)>& signs);
-    void ShowBoosts(const std::array<ui::HudBoostState, size_t(ui::HudBoost::Count)>& boosts);
+    void ShowBoosts(const std::array<ui::HudBoostView, size_t(ui::HudBoost::Count)>& boosts);
     void ShowQuickSlots();
     void ShowInvincible(bool invincible);
     void ShowDisk();

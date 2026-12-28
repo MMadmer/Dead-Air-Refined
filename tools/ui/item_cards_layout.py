@@ -5,8 +5,9 @@
 import os
 
 import layout
+from effect_rows import EFFECT
 from inventory_bench_layout import SIGNS
-from layout import BAR, HEAD, POST, STRIP, U, num
+from layout import AIR, BAR, HEAD, POST, STRIP, U, num
 
 CARD, PAD = 432, 22  # of a card over a cell; the view stretches it to the place it is put into
 INNER = CARD - 2 * PAD
@@ -167,26 +168,6 @@ WORTH = (
     ('fire_wound_immunity', 'shield', 200, 'st_perc', {}),
     ('additional_weight', 'weight', 1, 'st_kg', dict(decimals=1)),
 )
-EFFECT = (
-    ('boost_health_restore', 'heart', 60000, 'st_perc_min', {}),
-    ('boost_power_restore', 'runner', 100000, 'st_microg', {}),
-    ('boost_radiation_restore', 'trefoil', 6000000, 'st_msv_sec', {}),
-    ('boost_bleeding_restore', 'drop', 150000, 'st_ml_min', dict(show_sign=0)),
-    ('boost_max_weight', 'weight', 1, 'st_kg', {}),
-    ('boost_radiation_protection', 'trefoil', 12000, 'st_msv', {}),
-    ('boost_telepat_protection', 'psi', 100, 'st_mt', {}),
-    ('boost_chemburn_protection', 'biohazard', 100, 'st_perc', {}),
-    ('boost_burn_immunity', 'flame', 300, 'st_kw_m2', {}),
-    ('boost_shock_immunity', 'bolt', 480, 'st_v', {}),
-    ('boost_radiation_immunity', 'trefoil', 3000, 'st_msv', {}),
-    ('boost_telepat_immunity', 'psi', 300, 'st_mt', {}),
-    ('boost_chemburn_immunity', 'biohazard', 380000, 'st_perc', {}),
-    ('boost_satiety', 'cutlery', 1000, 'st_item_kcal', {}),
-    ('boost_bleeding', 'drop', 1250, 'st_ml_min', dict(show_sign=0)),
-    ('boost_radiation', 'trefoil', 10000, 'st_msv', {}),
-    ('boost_anabiotic', 'moon', None, None, {}),
-    ('boost_time', 'clock', 1, 'st_cmp_unit_sec', dict(show_sign=0)),
-)
 
 
 def write_part(tag, *given):
@@ -216,18 +197,17 @@ def comparison(p):
               'columns would be narrower than column_width. A piece says what follows: grow and move, by x and y. label_width: the least '
               'one of the names of the rows, label_gap what is left after the longest. gap: at the sides of what stands in a column, '
               'gap_narrow in one of the width narrow or less. The weights are configs\\dead_air_x64_item_compare.ltx.')
-    with p.node('compare_window', 0, 0, p.W, p.H, rows=ROWS, width_most=across(p, p.W - 28), column_width=across(p, 196),
+    with p.node('compare_window', 0, 0, p.W, p.H, rows=ROWS, width_most=across(p, p.W - 2 * (AIR - POST)), column_width=across(p, 196),
                 label_width=across(p, 250), label_gap=across(p, 44), gap=across(p, 24), gap_narrow=across(p, 10), narrow=across(p, 260),
                 best='$good'):
         p.leaf('shade', 0, 0, p.W, p.H, shape='compare_shade')
         with p.node('board', (p.W - w) / 2, (p.H - HIGH) / 2, w, HIGH):
             in_ = w - 2 * POST
+            deep = HIGH - FOOT - POST
             for x, y, width, height, look, grow, move in (
-                    (-11, -8, w + 22, HIGH + 22, 'shadow', 'xy', None), (0, 0, w, HIGH, 'case', 'xy', None),
+                    (POST - 11, POST - 8, in_ + 22, deep + 22, 'shadow', 'xy', None), (POST, POST, in_, deep, 'case', 'xy', None),
                     (POST, POST, in_, HEAD, 'net', 'x', None), (POST, POST + HEAD, in_, BAR, 'bar', 'x', None),
-                    (POST, TOP + CROWN, in_, BAR, 'bar', 'x', None), (POST, HIGH - POST - STRIP, in_, STRIP, 'strip', 'x', 'y'),
-                    (0, HIGH - FOOT, w, BAR, 'bar', 'x', 'y'), (0, 0, w, POST, 'post', 'x', None), (0, HIGH - POST, w, POST, 'post', 'x', 'y'),
-                    (0, 0, POST, HIGH, 'post', 'y', None), (w - POST, 0, POST, HIGH, 'post', 'y', 'x')):
+                    (POST, TOP + CROWN, in_, BAR, 'bar', 'x', None)):
                 p.leaf('piece', x, y, width, height, shape=look, grow=grow, move=move)
             p.comment('the column of the best one')
             p.leaf('column_winner', 0, TOP, 300, HIGH - FOOT - TOP, fill='$accent#1A', grow='y')

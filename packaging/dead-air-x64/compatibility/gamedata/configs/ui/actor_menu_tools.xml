@@ -8,7 +8,7 @@
 
          size, spacing, gap   - the side of a button, the space between two, the space before the filters
          filters              - left: after the order; center: in the middle of the grid's width
-         overhang             - how far the row reaches past both sides of the grid
+         overhang             - how far the row reaches past both sides of the cells
          sign, sign_gap       - the signs of the gamepad's bumpers at both ends of the filters, their distance to them
          lift, margin         - how far the row may rise above the grid, the least space to what stands above it
          gap_below            - the space between the row and the grid
@@ -30,7 +30,7 @@
                                 default), instead_of the action whose place it takes while it can be pressed, in a row
                                 that has no room for both. The key that does the same is added to the hint. A mod adds
                                 its own with a patch of this file. -->
-    <inventory_tools size="29.87" spacing="1.42" gap="5.69" overhang="8.53" sign="21.33" sign_gap="4.27" lift="38.4" margin="1.42" gap_below="8.53" glyph_inset="0.2" filters="center">
+    <inventory_tools size="29.87" spacing="1.42" gap="5.69" overhang="0" sign="21.33" sign_gap="4.27" lift="38.4" margin="5.69" gap_below="8.53" glyph_inset="0.2" filters="center">
         <button shape="tool_button"/>
         <glyph shape="tool_glyph"/>
         <sort glyph="sort" hint_actor="st_da_inv_sort_actor" hint_loot="st_da_inv_sort_loot" hint_trader="st_da_inv_sort_trader"/>

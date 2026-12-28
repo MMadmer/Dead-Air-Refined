@@ -38,6 +38,7 @@
 #include "player/InteractionFocus.h"
 #include "player/LandingRoll.h"
 #include "player/PdaInHands.h"
+#include "player/da_pda3d.h"
 #include "player/PlayerCommand.h"
 #include "player/PlayerMovement.h"
 #include "object/Screen.h"
@@ -114,6 +115,11 @@ void CActor::PressAction(EGameActions action, float depth)
         m_command.Press(action, depth);
         if (seat->def().allow_weapon)
             inventory().Action(static_cast<u16>(action), CMD_START);
+        return;
+    }
+    if (action == kWPN_RELOAD && HandsHoldItem())
+    {
+        m_reload_held = 0.f;
         return;
     }
     if (inventory().Action(static_cast<u16>(action), CMD_START))
@@ -260,6 +266,8 @@ void CActor::IR_OnKeyboardRelease(int cmd)
 
     if (cmd == kUSE && !psActorFlags.test(AF_MULTI_ITEM_PICKUP))
         m_bPickupMode = false;
+    if (cmd == kWPN_RELOAD)
+        LetReloadGo();
 
     if (m_pda.Release(static_cast<EGameActions>(cmd)) || inventory().Action(static_cast<u16>(cmd), CMD_STOP) || sitting())
         return;
@@ -305,6 +313,7 @@ void CActor::HoldAction(EGameActions action, float depth)
             cam_Active()->Move(action, 0, GetLookFactor());
         break;
     case kUSE: HoldUse(); break;
+    case kWPN_RELOAD: HoldReload(); break;
     default: m_command.Hold(action, depth); break;
     }
 }
@@ -522,6 +531,46 @@ bool CActor::LetUseGo()
         return false;
     ui::hud().holding = 0.f;
     return true;
+}
+
+// The slot of the animations is not the player's: what lies there is a script's hand at work.
+bool CActor::HandsHoldItem() const
+{
+    if (m_pda.IsShown())
+        return true;
+    if (inventory().ActiveItem())
+        return inventory().GetActiveSlot() != ANIMATION_SLOT;
+    const auto* const detector = smart_cast<const CCustomDetector*>(inventory().ItemFromSlot(DETECTOR_SLOT));
+    return detector && detector->GetState() != CHUDState::eHidden;
+}
+
+void CActor::PutHeldItemAway()
+{
+    if (m_pda.IsShown())
+        da_pda3d::hide_window();
+    else if (inventory().ActiveItem())
+        inventory().Activate(NO_ACTIVE_SLOT);
+    else if (auto* const detector = smart_cast<CCustomDetector*>(inventory().ItemFromSlot(DETECTOR_SLOT)))
+        detector->HideDetector(false);
+}
+
+void CActor::HoldReload()
+{
+    if (m_reload_held < 0.f)
+        return;
+    constexpr float puts_away_after = 0.4f;
+    m_reload_held += Device.fTimeDelta;
+    if (m_reload_held < puts_away_after)
+        return;
+    m_reload_held = -1.f;
+    if (HandsHoldItem())
+        PutHeldItemAway();
+}
+
+void CActor::LetReloadGo()
+{
+    if (std::exchange(m_reload_held, -1.f) >= 0.f && Heeds(kWPN_RELOAD) && !sitting())
+        inventory().Action(kWPN_RELOAD, CMD_START);
 }
 
 bool CActor::CarryPointed()

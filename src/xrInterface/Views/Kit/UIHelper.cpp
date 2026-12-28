@@ -8,6 +8,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
+#include "xrInterface/Model/ItemDetails.h"
 
 #include "xrUICore/ProgressBar/UIProgressBar.h"
 #include "xrUICore/ProgressBar/UIProgressShape.h"
@@ -326,4 +327,15 @@ CUIDragDropReferenceList* UIHelper::CreateDragDropReferenceList(CUIXml& xml, LPC
         ui->SetAutoDelete(true);
     }
     return ui;
+}
+
+void UIHelper::TellTimeLeft(CUIStatic& window, const int left, const int whole)
+{
+    window.SetText(ui::time_left(left).c_str());
+    SUIShapeSkin* const skin = window.GetShapeSkin();
+    if (!skin || skin->looks[SUIShapeSkin::Normal].kind != SUIShapeStyle::Kind::Dial)
+        return;
+    const float share = whole > 0 ? std::min(float(left) / float(whole), 1.f) : 1.f;
+    if (std::exchange(skin->looks[SUIShapeSkin::Normal].fraction, share) != share)
+        window.Stale();
 }

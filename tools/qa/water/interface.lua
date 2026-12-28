@@ -2,8 +2,8 @@
 -- fit, nodes off the screen, controls over one another.
 --
 --   tools\qa\stand\Invoke-Stand.ps1 -Name interface -Scenario interface -Save <any> -WindowShots -Seconds 240
---       -Globals 'qa_part = "items"'         (hud, items, workshop, pda, services, menu, options, monkey; all without it but
---       menu and monkey)
+--       -Globals 'qa_part = "items"'         (hud, effects, items, workshop, pda, services, menu, options, monkey; several by a space;
+--       all without it but menu and monkey)
 --
 -- qa_pad = "xbox" plays the same with a gamepad in the hands: the frame of the choice, the hints of its buttons.
 -- qa_theme = "rust" takes another palette.
@@ -15,7 +15,7 @@ local function cmd(s) get_console():execute(s) end
 
 local steps = {}
 local function step(wait, fn) steps[#steps + 1] = { wait, fn } end
-local function part(name) return not qa_part or qa_part == name end
+local function part(name) return not qa_part or (" " .. qa_part .. " "):find(" " .. name .. " ", 1, true) end
 
 -- The window is grabbed a moment after the line: nothing changes until it is surely taken.
 local function shot(name, wait)
@@ -112,6 +112,33 @@ if part("hud") then
 	step(0, function() cmd("g_god on") end)
 	step(1500, function() cmd("dar_ui_stats") end)
 	step(5000, function() printf("[qa] a still HUD, five seconds:") cmd("dar_ui_stats") end)
+end
+
+-- Medicines that work: their signs on the HUD in the rings of their time, and the list beside the inventory.
+local function medicines()
+	local taken = { "drug_booster", "drug_radioprotector", "drug_psy_blockade", "drug_antidot", "medkit_army", "antirad" }
+	step(0, function() give(unpack(taken)) end)
+	step(2500, function()
+		for _, section in ipairs(taken) do
+			local object = db.actor:object(section)
+			if object then db.actor:eat(object) end
+		end
+	end)
+end
+
+if part("effects") then
+	medicines()
+	shot("effects_new", 500)
+	shot("effects", 7000)
+	-- What lies in one cell in number: the grenades of the slot, no more bolts than their section allows.
+	step(0, function()
+		cmd("g_infinite_bolts 0")
+		for _ = 1, 4 do give("grenade_f1", "grenade_rgd5") end
+		for _ = 1, 60 do give("bolt") end
+	end)
+	step(2500, function() end)
+	window("inventory")
+	hide()
 end
 
 if part("items") then
@@ -270,12 +297,30 @@ if part("services") then
 	step(0, function() cmd("dar_ui_key kESCAPE") end)
 end
 
--- The pause over the game and the window of saves over it, with the picture of the moment.
+-- The pause over the game with its windows, then the main menu with the same ones.
 if qa_part == "menu" then
+	local function windows(of, names)
+		for _, name in ipairs(names) do
+			step(0, function()
+				local ok, trouble = pcall(function() pause["OnButton_" .. name](pause) end)
+				if not ok then printf("[qa] %s FAIL %s", name, tostring(trouble)) end
+			end)
+			shot(of .. name:gsub("_clicked", ""), 2500)
+			step(0, function() cmd("dar_ui_key kESCAPE") end)
+			step(1200, function() end)
+		end
+	end
 	step(0, function() cmd("main_menu on") end)
 	shot("pause", 2000)
-	step(0, function() pause:OnButton_save_clicked() end)
-	shot("pause_save", 1500)
+	windows("pause_", { "save_clicked", "load_clicked", "options_clicked" })
+	step(0, function() cmd("disconnect") end)
+	step(12000, function() cmd("main_menu on") end)
+	shot("menu", 6000)
+	step(0, function() cmd("dar_ui_dialog mods") end)
+	shot("menu_mods", 2500)
+	step(0, function() cmd("dar_ui_key kESCAPE") end)
+	step(1200, function() end)
+	windows("menu_", { "options_clicked", "load_clicked", "new_stalker_game" })
 end
 
 -- The last one: its steps are known once it is open.
@@ -302,7 +347,7 @@ end
 
 local current, last, over = 1, 0, false
 local function on_update()
-	if not db.actor then return end
+	if not db.actor and qa_part ~= "menu" then return end
 	frames = frames + 1
 	if frames < 90 then return end
 	local now = time_global_async() -- goes on in the pause
@@ -326,5 +371,16 @@ function on_game_start()
 		if update then update(self) else CUIScriptWnd.Update(self) end
 		pause = self
 		on_update()
+	end
+	-- The menu gives its place to the window it opens.
+	if qa_part == "menu" then
+		for _, class in ipairs({ ui_save_dialog.save_dialog, ui_load_dialog.load_dialog, ui_mm_opt_main.options_dialog,
+			ui_mm_faction_select.faction_ui }) do
+			local own = class.Update
+			class.Update = function(self)
+				if own then own(self) else CUIScriptWnd.Update(self) end
+				on_update()
+			end
+		end
 	end
 end

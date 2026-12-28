@@ -224,8 +224,7 @@ void CUITalkDialogWnd::LeaveFocus()
 
 void CUITalkDialogWnd::Open()
 {
-    // The steel of our own pane goes to the very edge.
-    const float margin = m_pane ? 0.f : 8.f;
+    const float margin = m_xml.ReadAttribFlt("pane", 0, "edge", 8.f);
     float by = 0.f;
     if (m_extent.x < m_extent.y && g_dar_dialog_position != 1)
         by = g_dar_dialog_position ? UI_BASE_WIDTH - margin - m_extent.y : margin - m_extent.x;

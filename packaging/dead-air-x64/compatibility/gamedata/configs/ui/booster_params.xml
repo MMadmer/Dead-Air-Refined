@@ -5,7 +5,7 @@
     <prop_line x="0" y="2.84" width="275.91" height="1.07" shape="tooltip_rule"/>
     <boost_health_restore x="0" y="0" width="99.56" height="19.91">
         <caption x="0" y="0.71" width="17.07" height="17.07">
-            <shape kind="heart" fill="$text_dim"/>
+            <shape kind="plus" fill="$text_dim"/>
         </caption>
         <value x="21.33" y="0" width="78.22" height="19.91" magnitude="60000" unit_str="st_perc_min">
             <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text"></text>
@@ -21,7 +21,7 @@
     </boost_power_restore>
     <boost_radiation_restore x="0" y="0" width="99.56" height="19.91">
         <caption x="0" y="0.71" width="17.07" height="17.07">
-            <shape kind="trefoil" fill="$text_dim"/>
+            <shape kind="dose_out" fill="$text_dim"/>
         </caption>
         <value x="21.33" y="0" width="78.22" height="19.91" magnitude="6000000" unit_str="st_msv_sec">
             <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text"></text>
@@ -29,7 +29,7 @@
     </boost_radiation_restore>
     <boost_bleeding_restore x="0" y="0" width="99.56" height="19.91">
         <caption x="0" y="0.71" width="17.07" height="17.07">
-            <shape kind="drop" fill="$text_dim"/>
+            <shape kind="healed_drop" fill="$text_dim"/>
         </caption>
         <value x="21.33" y="0" width="78.22" height="19.91" magnitude="150000" unit_str="st_ml_min" show_sign="0">
             <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text"></text>
@@ -37,7 +37,7 @@
     </boost_bleeding_restore>
     <boost_max_weight x="0" y="0" width="99.56" height="19.91">
         <caption x="0" y="0.71" width="17.07" height="17.07">
-            <shape kind="weight" fill="$text_dim"/>
+            <shape kind="arm" fill="$text_dim"/>
         </caption>
         <value x="21.33" y="0" width="78.22" height="19.91" magnitude="1" unit_str="st_kg">
             <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text"></text>
@@ -53,7 +53,7 @@
     </boost_radiation_protection>
     <boost_telepat_protection x="0" y="0" width="99.56" height="19.91">
         <caption x="0" y="0.71" width="17.07" height="17.07">
-            <shape kind="psi" fill="$text_dim"/>
+            <shape kind="head" fill="$text_dim"/>
         </caption>
         <value x="21.33" y="0" width="78.22" height="19.91" magnitude="100" unit_str="st_mt">
             <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text"></text>
@@ -93,7 +93,7 @@
     </boost_radiation_immunity>
     <boost_telepat_immunity x="0" y="0" width="99.56" height="19.91">
         <caption x="0" y="0.71" width="17.07" height="17.07">
-            <shape kind="psi" fill="$text_dim"/>
+            <shape kind="head" fill="$text_dim"/>
         </caption>
         <value x="21.33" y="0" width="78.22" height="19.91" magnitude="300" unit_str="st_mt">
             <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text"></text>

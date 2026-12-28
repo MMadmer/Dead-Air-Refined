@@ -55,6 +55,7 @@ public:
     bool quest_item{};
     bool system_item{};
     bool no_stack{};
+    u32 max_stack{}; // of them in one cell; 0: any number
     // The item may be activated (and stays up) while inventory slots are blocked by a no-weapon zone, a ladder or a
     // vehicle: it is not a weapon.
     bool ignores_slots_blocked{};

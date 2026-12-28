@@ -3,17 +3,13 @@
 <w under_mods="whole">
     <main x="206.22" y="156.44" width="611.56" height="455.11">
         <auto_static x="-206.22" y="-156.44" width="1024" height="768" shape="sys_shade"/>
-        <auto_static x="-7.82" y="-5.69" width="627.2" height="470.76" shape="shadow"/>
-        <auto_static x="0" y="0" width="611.56" height="455.11" shape="case"/>
+        <auto_static x="2.13" y="4.27" width="607.29" height="450.84" shape="shadow"/>
+        <auto_static x="9.96" y="9.96" width="591.64" height="435.2" shape="case"/>
         <auto_static x="9.96" y="9.96" width="591.64" height="41.24" shape="net"/>
         <caption x="25.6" y="9.96" width="560.36" height="41.24">
             <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text">st_bug_report_caption</text>
         </caption>
         <auto_static x="9.96" y="51.2" width="591.64" height="5.69" shape="bar"/>
-        <auto_static x="0" y="0" width="611.56" height="9.96" shape="post"/>
-        <auto_static x="0" y="445.16" width="611.56" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="9.96" height="455.11" shape="post"/>
-        <auto_static x="601.6" y="0" width="9.96" height="455.11" shape="post"/>
         <title_label x="25.6" y="69.69" width="560.36" height="19.91">
             <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text_dim">st_services_report_title</text>
         </title_label>

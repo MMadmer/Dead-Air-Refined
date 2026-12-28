@@ -7,7 +7,7 @@
 # The nodes are those the scripts of the game ask for (ui_main_menu.script, ui_load_dialog.script, ui_save_dialog.script,
 # ui_mm_faction_select.script), under their old names: a script of a mod finds each where the window has it.
 import layout
-from layout import BAR, CHECK, POST, U
+from layout import AIR, BAR, CHECK, POST, U
 
 MENU_X = 357    # the middle of the lines of the menu
 LINE_W, LINE_H, STEP = 336, 56, 71
@@ -23,6 +23,23 @@ def film(p):
 def title(p, tag):
     with p.node(tag, MENU_X - 128, 74, 256, 144, stretch=1):
         p.raw('<texture x="0" y="0" width="1502" height="845">ui\\ui_start_title</texture>')
+
+
+def column(p):
+    """Where the lines beside a window of the menu stand: x, width. In 16:9 those of the menu itself."""
+    return (MENU_X - LINE_W / 2, LINE_W) if p.wide else (AIR, 230)
+
+
+def beside(p):
+    """Where a window beside those lines begins."""
+    x, w = column(p)
+    return x + w + (40 if p.wide else 20)
+
+
+def line(p, i, tag, words, **attrs):
+    """A line of a window's column, the i-th from the first of the menu."""
+    x, w = column(p)
+    p.button(tag, x, FIRST + i * STEP - LINE_H / 2, w, words, LINE_H, 'menu_line', 28, **attrs)
 
 
 def shaded(p):
@@ -90,20 +107,24 @@ def corner(p):
 
 # ---------------------------------------------------------------- saves
 PANE = 640                                 # the list with its scroll bar
-RH, ROWS = 120, 8                          # a save, how many are seen
+RH, ROWS = 115, 8                          # a save, how many are seen
 RW = PANE - 26
 SHOT_H = RH - 8
 SHOT_W = round(SHOT_H * 16 / 9)
 SX = SHOT_W + 22                           # where the words of a save begin
-PH = 1080 - 2 * POST
 OTHERS = [('btn_delete', 'ui_mm_delete', 'ui_action_1'), ('btn_cancel', 'ui_mm_back', 'ui_back')]
 
 
 def saves(p, buttons, new):
     with p.node('background', 0, 0, p.W, p.H, stretch=1):
         shaded(p)
-    p.comment('shot: the picture of the chosen save behind the window')
-    p.leaf('shot', 0, 0, p.W, p.H, quiet=1)
+    px = beside(p)
+    side = px + PANE + 20
+    seen = p.W - AIR - side
+    p.comment('title: over the menu without a game')
+    title(p, 'title')
+    p.comment('shot: the picture of the chosen save beside the list')
+    p.leaf('shot', side, AIR, seen, seen * 9 / 16, quiet=1)
     p.comment('file_item: the sizes of a row and of its parts, for the scripts that fill it with words')
     with p.node('file_item'):
         p.leaf('main', 0, 0, RW, RH)
@@ -116,35 +137,31 @@ def saves(p, buttons, new):
         p.head('name', SX, 20, RW - SX - 14, 38, size=26)
         p.text('level', SX, 66, RW - SX - 200, 28, color='text_dim')
         p.text('date', RW - 14 - 190, 66, 190, 28, color='text_dim', align='r')
-    with p.window('form', PANE + 2 * POST, 1080, x=0, y=0, hints=False) as room:
+    with p.whole('form'):
         p.text('caption', 0, 0, 1, 1)
-        first = room.y + 4
+        p.pane(px, AIR, PANE, p.H - 2 * AIR)
+        x, first = px + 6, AIR + (p.H - 2 * AIR - ROWS * RH) / 2
         if new:
             p.comment('what is written now: its picture and its name')
-            p.leaf('new_shot', room.x + 6 + 4, first + 4, SHOT_W, SHOT_H)
+            p.leaf('new_shot', x + 4, first + 4, SHOT_W, SHOT_H)
             p.comment('picture: for the scripts that show the chosen save there')
-            p.leaf('picture', room.x + 6 + 4, first + 4, SHOT_W, SHOT_H, stretch=1)
-            with p.node('edit', room.x + 6 + SX, first + RH / 2 - 28, RW - SX - 10, 56, shape='field', file_name_mode=1, max_symb_count=48):
+            p.leaf('picture', x + 4, first + 4, SHOT_W, SHOT_H, stretch=1)
+            with p.node('edit', x + SX, first + RH / 2 - 28, RW - SX - 10, 56, shape='field', file_name_mode=1, max_symb_count=48):
                 p.words(size=24, x_=layout.num(16 * U * p.kx))
             first += RH
         else:
-            side = p.W - (PANE + 2 * POST) - 40
-            at = PANE + 2 * POST + 20
-            high = side * 9 / 16
             p.comment('picture, file_caption, file_data: for the scripts that show the chosen save beside the list')
-            p.leaf('picture', at, (1080 - high) / 2, side, high, stretch=1)
-            p.text('file_caption', at, (1080 + high) / 2 + 12, side, 34, size=24, align='c')
-            p.text('file_data', at, (1080 + high) / 2 + 50, side, 100, color='text_dim', align='c', wrap=True)
+            p.leaf('picture', side, AIR, seen, seen * 9 / 16, stretch=1)
+            p.text('file_caption', side, AIR + seen * 9 / 16 + 12, seen, 34, size=24, align='c')
+            p.text('file_data', side, AIR + seen * 9 / 16 + 50, seen, 100, color='text_dim', align='c', wrap=True)
         p.comment('list_frame: for the scripts that have it under the list')
-        p.leaf('list_frame', room.x + 6, first, PANE - 10, (ROWS - new) * RH)
-        with p.node('list', room.x + 6, first, PANE - 10, (ROWS - new) * RH, item_height=layout.num(RH * U), can_select=1, always_show_scroll=0,
+        p.leaf('list_frame', x, first, PANE - 10, (ROWS - new) * RH)
+        with p.node('list', x, first, PANE - 10, (ROWS - new) * RH, item_height=layout.num(RH * U), can_select=1, always_show_scroll=0,
                     scroll_profile='thin'):
             p.leaf('font', **p.font(24, False), color='$text')
             p.leaf('item', shape='list_row_chosen')
-        p.bar(room.x, room.y + PH - 84, PANE)
-        w = (PANE - 20 - 10 * (len(buttons) - 1)) / len(buttons)
         for i, (tag, words, accel) in enumerate(buttons):
-            p.button(tag, room.x + 10 + i * (w + 10), room.y + PH - 66, w, words, 56, 'button_primary' if i == 0 else 'button', accel=accel)
+            line(p, i, tag, words, accel=accel)
 
 
 def load(p):
@@ -213,7 +230,7 @@ def choices(p, x, y, w, rows):
 
 def new_game(p):
     w = 1240 if p.wide else 880
-    fx, fy = p.W - w - (40 if p.wide else 20), 40
+    fx, fy = p.W - w - (AIR if p.wide else 20), 40
     x, y, iw = fx + POST, fy + POST, w - 2 * POST
     half = (iw - POST) / 2
     band = 60 if p.wide else 104
@@ -222,14 +239,9 @@ def new_game(p):
         title(p, 'auto_static')
     with p.node('main_dialog'):
         with p.node('dialog', 0, 0, p.W, p.H):
-            p.plain(fx - 11, fy - 8, w + 22, FORM_H + 22, 'shadow')
-            p.plain(fx, fy, w, FORM_H, 'case')
+            p.pane(x, y, iw, FORM_H - 2 * POST)
             p.plain(x, y, iw, NAME, 'net')
             p.bar(x, y + NAME, iw)
-            p.plain(fx, fy, w, POST, 'post')
-            p.plain(fx, fy + FORM_H - POST, w, POST, 'post')
-            p.post(fx, fy, FORM_H)
-            p.post(fx + w - POST, fy, FORM_H)
         p.text('cap_character_name', x + 22, y, 70, NAME, 'st_mm_faction_cap_character_name', 24, 'text_dim')
         field = (x + 92, y + 8, 560 if p.wide else 290, 46)
         with p.node('input_character_name', *field, shape='field', max_symb_count=48):

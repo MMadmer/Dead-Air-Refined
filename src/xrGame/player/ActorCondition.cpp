@@ -590,7 +590,7 @@ void CActorCondition::load(IReader& input_packet)
         SBooster B;
         B.m_type = (EBoostParams)input_packet.r_u8();
         B.fBoostValue = input_packet.r_float();
-        B.fBoostTime = input_packet.r_float();
+        B.fBoostTime = B.fBoostWhole = input_packet.r_float();
         if (B.m_type >= eBoostMaxCount)
         {
             Msg("! The save holds a booster of type %u, which there is not: it is left out", u32(B.m_type));
@@ -822,7 +822,8 @@ bool CActorCondition::ApplyBooster(const SBooster& B, const shared_str& sect)
     // One of a kind at a time.
     if (const auto it = m_needs.medicines.find(B.m_type); it != m_needs.medicines.end())
         Boost(B.m_type, -it->second.fBoostValue);
-    m_needs.medicines[B.m_type] = B;
+    SBooster& taken = m_needs.medicines[B.m_type] = B;
+    taken.fBoostWhole = B.fBoostTime;
     Boost(B.m_type, B.fBoostValue);
     return true;
 }

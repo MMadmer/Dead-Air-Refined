@@ -35,12 +35,7 @@ class Sample:
         self.p.sign('auto_static', x, y, size, kind, color)
 
     def case(self, x, y, w, h):
-        p = self.p
-        p.plain(x, y, w, h, 'case')
-        p.plain(x, y, w, POST, 'post')
-        p.plain(x, y + h - POST, w, POST, 'post')
-        p.post(x, y, h)
-        p.post(x + w - POST, y, h)
+        self.p.pane(x + POST, y + POST, w - 2 * POST, h - 2 * POST)
 
     def person(self, x, y, w, name, size, friend=False, face_first=False):
         """The head of a side: a name or a sum on the punched sheet and the face."""
@@ -90,7 +85,7 @@ class Sample:
                 p.leaf('shape', style='tool_button', fill='$button_fill', mark='low', mark_size=2.8, mark_color='$accent')
                 p.sign('auto_static', 9, 9, 24, kind, 'button_text')
         p.tool('auto_static', inside + w - 56, y, 'keyboard')
-        self.bag(inside, y + 58, w, 9, [
+        self.bag(inside, y + 58, w, 8, [
             ('wpn_ak74', 0, 0, dict(plate='cell_selected')),
             ('ammo_5.45x39_fmj', 5, 0, dict(count=60)),
             ('ammo_9x18_fmj', 7, 0, dict(count=50)),
@@ -118,7 +113,7 @@ class Sample:
 
     def worn(self, x, w):
         p, h = self.p, self.h
-        p.post(x - POST, 0, h)
+        p.post(x - POST, POST, h - 2 * POST)
         top = POST + 34
         p.plain(x + 14, top, w - 28, 300, 'tooltip')
         self.say(x + 36, top + 14, 200, 40, 'st_da_colors_tpl_ak', 28, stencil=True)
@@ -159,7 +154,7 @@ class Sample:
         p, w, h = self.p, self.w, self.h
         self.case(0, 0, w, h)
         half = (w - 3 * POST) / 2
-        p.post(POST + half, 0, h)
+        p.post(POST + half, POST, h - 2 * POST)
         sides = (('st_da_colors_tpl_money', 40, False, 'st_da_colors_tpl_sell', 'st_da_colors_tpl_sum0', [('ammo_9x18_fmj', 0, 0, dict(count=50))], [
                     ('wpn_ak74', 0, 0, {}), ('medkit', 5, 0, dict(plate='cell_selected')), ('bandage', 6, 0, dict(count=5)),
                     ('wpn_toz34', 0, 2, {}), ('kolbasa', 5, 2, {}), ('conserva', 6, 2, dict(count=2)), ('grenade_f1', 5, 3, dict(count=2)),
@@ -213,20 +208,19 @@ def field(p, x, y, w, h):
 
 
 def window(p):
+    with p.aired():
+        whole(p)
+
+
+def whole(p):
     left = 562 if p.wide else 480     # the pane of the choice
     foot = p.H - POST - STRIP - BAR
     edge = left - 16                  # where its rows end
-    with p.node('main', 0, 0, p.W, p.H):
-        p.plain(0, 0, p.W, p.H, 'case')
-        p.plain(POST, p.H - POST - STRIP, p.W - 2 * POST, STRIP, 'strip')
-        p.bar(0, foot, p.W)
+    with p.whole('main'):
+        p.pane(POST, POST, p.W - 2 * POST, foot - POST)
         p.post(POST + left, POST, foot - POST)
         p.rail(POST, 315, left)
-        p.plain(0, 0, p.W, POST, 'post')
-        p.plain(0, p.H - POST, p.W, POST, 'post')
-        p.post(0, 0, p.H)
-        p.post(p.W - POST, 0, p.H)
-    p.leaf('hint_strip', POST, p.H - POST - STRIP, p.W - 2 * POST, STRIP)
+    p.leaf('hint_strip', POST, foot + BAR, p.W - 2 * POST, STRIP)
 
     p.comment('The palettes of ui_themes.xml: a row each, the two colours it grows from and its name.')
     p.leaf('palettes', 28, 34, left - 30, 272, always_show_scroll=0, vert_interval=num(6 * U), scroll_profile='thin')
@@ -265,11 +259,12 @@ def window(p):
     w = p.W - x - (60 if p.wide else 36)
     with p.node('template', x, 38, 300, 42, list_length=8, always_show_scroll=0):
         p.leaf('list_font', **p.font(20, False), color='$text')
-    p.leaf('preview', x, 110, w, 880)
+    high = foot - 110 - 18
+    p.leaf('preview', x, 110, w, high)
     with p.node('templates'):
         for name, draw in SAMPLES:
-            with p.node('template', 0, 0, w, 880, id=name, caption='st_da_colors_tpl_' + name):
-                draw(Sample(p, w, 880))
+            with p.node('template', 0, 0, w, high, id=name, caption='st_da_colors_tpl_' + name):
+                draw(Sample(p, w, high))
 
 
 if __name__ == '__main__':

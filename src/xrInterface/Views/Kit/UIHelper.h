@@ -57,6 +57,8 @@ public:
     static CUIDragDropListEx* CreateDragDropListEx(CUIXml& xml, LPCSTR ui_path, int index, CUIWindow* parent, bool critical = true);
     static CUIDragDropReferenceList* CreateDragDropReferenceList(CUIXml& xml, LPCSTR ui_path, CUIWindow* parent, bool critical = true);
 
+    // The time in the text of the window and, where its look is a dial, the share of it that is left.
+    static void TellTimeLeft(CUIStatic& window, int left, int whole);
 }; // class UIHelper
 
 #endif // UI_HELPER_H_INCLUDED

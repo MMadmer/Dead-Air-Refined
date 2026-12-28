@@ -97,6 +97,7 @@ void ComposeGameConfig()
     lay_over(settings, "dead_air_x64_life.ltx");
     set_keys(settings, "dead_air_x64_aim_zoom.ltx");
     set_keys(settings, "dead_air_x64_lamps.ltx");
+    set_keys(settings, "dead_air_x64_carried.ltx");
 
     XMS::ApplyConfigStage(&settings);
     // The two files read before that take what the modules patch of them like any later one.

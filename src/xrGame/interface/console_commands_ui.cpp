@@ -348,7 +348,7 @@ public:
     }
 };
 
-// dar_ui_dialog update [available|downloading|ready|failed] | update_major | bug_report
+// dar_ui_dialog update [available|downloading|ready|failed] | update_major | mods | bug_report
 // | content [planning|repairing|installing|repaired|failed|space|checking|recovery]
 // | crash_prompt | loading [<per cent>]: one of the game's dialogs over whatever is on screen, the update
 // windows over a made-up release - for their layouts.
@@ -406,6 +406,10 @@ public:
             if (!window->IsShown())
                 window->ShowDialog(true);
             window->Preview(snapshot);
+        }
+        else if (0 == xr_stricmp(what, "mods"))
+        {
+            MainMenu()->ShowModsDialog();
         }
         else if (0 == xr_stricmp(what, "update_major"))
         {
@@ -496,7 +500,7 @@ public:
             window->ShowDialog(true);
         }
         else
-            Msg("! dar_ui_dialog update [available|downloading|ready|failed] | update_major | bug_report | content [planning|repairing|installing|repaired|failed|space|checking|recovery] | crash_prompt | loading [<per cent>]");
+            Msg("! dar_ui_dialog update [available|downloading|ready|failed] | update_major | mods | bug_report | content [planning|repairing|installing|repaired|failed|space|checking|recovery] | crash_prompt | loading [<per cent>]");
     }
 
     void Save(IWriter*) override {}

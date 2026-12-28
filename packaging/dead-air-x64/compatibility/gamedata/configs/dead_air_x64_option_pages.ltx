@@ -7,10 +7,9 @@
 ;                      string ui_mm_grp_<id>. A name that nothing answers to is skipped, so the lists may
 ;                      hold more than is installed. Rows not listed come after them, alphabetically.
 ;                      @<row> is a guest: the row has its place in another section and stands here too.
-;   [advanced]         rows and whole groups that a page shows only once "More" at its end is pressed.
 ;   [joined]           <old section> = <section>: where the rows go that a module puts in a section of old.
 ;   [views]            <row> or <section> = what is drawn in the pane beside the rows: crosshair, stick,
-;                      pad, scale, safe, subtitle. Without a line here the level is seen there.
+;                      pad, scale, safe, subtitle. Without a line here nothing is, and the words stand alone.
 ;   [access_set_<need>] <row> = <value>  what the switch of that need on the page of accessibility puts on at
 ;                      once: 0 or 1, a number, the name of an item, the number of a list of the engine.
 ;
@@ -22,7 +21,7 @@
 ; .ltxp can append to a list (+groups = ..., +rows = ...).
 
 [pages]
-order = video, sound, gameplay, interface, controls, gamepad, access, other
+order = video, sound, gameplay, weather, interface, controls, gamepad, access, other
 
 [page_video]
 groups = screen, aa, quality, rtx, camera, color, effects
@@ -65,7 +64,7 @@ rows = dynamic_music, radio_mod, radio_station, streamer_mode
 rows = cc_captioning, cc_icc, captions_large, captions_back
 
 [page_gameplay]
-groups = rules, saves, world, events, climate, character, periods
+groups = rules, saves, world, events, character
 
 [group_rules]
 rows = only_campfire, sleep_deprived, use_battery, fast_travel, mechanic_feature, infinite_bolts, lootmoney_option, rain_douses_fires
@@ -79,11 +78,14 @@ rows = zone_speed, alife_stalker_pop, alife_mutant_pop, heli_spawn, release_drop
 [group_events]
 rows = blowout, psi_storm, fallout
 
-[group_climate]
-rows = season, season_day, season_daylight, moon_phase, season_weather, weather_window
-
 [group_character]
 rows = left_handed, multi_item_pickup, aim_animation, unload_ammo, wall_reaction, extra_animations, hand_animation, first_person_death
+
+[page_weather]
+groups = climate, periods
+
+[group_climate]
+rows = season, season_day, season_daylight, moon_phase, season_weather, weather_window
 
 ; A row for every level whose weather AtmosFear runs, by its name.
 [group_periods]
@@ -200,11 +202,6 @@ rows = localization, pause_in_background, major_update_notice, debug_menu
 
 [group_menu]
 rows = auto_continue_on_load, loading_stages, seasonal_screens, community_links
-
-; What a page shows only once "More" at its end is pressed: rows, and sections whole. Everybody meets the rest first.
-[advanced]
-groups = periods, marks
-rows = hdr_paper_white, hdr_peak, low_latency, fps_counter, dlss_model, upscale_sharpness, grass_distance, detail_height, color_r, color_g, color_b, vibrance, technicolor, sun_shafts, bloom, lens_flare, show_tracers, photomode, sharp, aberration, vignette, snd_headphones, dynamic_range, eax, heli_engine_sound, streamer_mode, cc_icc, captions_large, captions_back, mechanic_feature, infinite_bolts, lootmoney_option, rain_douses_fires, quicksave_cnt, heli_spawn, release_dropped_items, season_day, season_daylight, moon_phase, season_weather, unload_ammo, wall_reaction, extra_animations, hand_animation, first_person_death, ground_items, letterbox, hud_safe_area, tips, crosshair_distance, dialog_position, instant_inventory, lessons_forget, inv_hotkeys, cursor_sens, pad_outer, pad_curve, pad_ui_stick, pad_gyro_sens, pad_light, pad_glyphs, major_update_notice, debug_menu, loading_stages, seasonal_screens, community_links
 
 [joined]
 image      = color

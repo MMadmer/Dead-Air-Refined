@@ -104,5 +104,5 @@ TEST(interface_theme, a_look_is_of_the_theme_and_its_states_follow_it)
     CHECK(button->looks[SUIShapeSkin::Normal].kind == SUIShapeStyle::Kind::Slab);
     CHECK(button->looks[SUIShapeSkin::Pushed].kind == SUIShapeStyle::Kind::Pressed);
     CHECK(button->looks[SUIShapeSkin::Highlight].fill == colour("accent"));
-    CHECK(UITheme::Skin("combo_list") && UITheme::Skin("hint_free") && !UITheme::Skin("nobody_made_it"));
+    CHECK(UITheme::Skin("combo_list") && UITheme::Skin("hint_shade") && !UITheme::Skin("nobody_made_it"));
 }

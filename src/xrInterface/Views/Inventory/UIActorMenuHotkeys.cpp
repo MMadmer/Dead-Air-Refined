@@ -8,6 +8,7 @@
 #include "xrInterface/Model/InventoryTools.h"
 #include "xrInterface/Stage/PadStage.h"
 #include "xrInterface/Views/Inventory/UIActorMenu.h"
+#include "xrInterface/Views/Inventory/UIActorMenuOutfit.h"
 #include "xrInterface/Views/Inventory/UIActorMenuTools.h"
 #include "xrInterface/Views/Items/UICellItem.h"
 #include "xrInterface/Views/Items/UIDragDropListEx.h"
@@ -679,9 +680,10 @@ void CUIActorMenu::SyncHotkeys()
 {
     if (m_compare_wnd && m_compare_wnd->IsShown() && m_currMenuMode == mmUndefined)
         m_compare_wnd->Close();
+    const bool show = m_hotkeys_panel && g_inventory_hotkeys_panel && m_currMenuMode != mmUndefined;
+    m_outfit->RoomForEffects(m_currMenuMode == mmInventory && !show);
     if (!m_hotkeys_panel)
         return;
-    const bool show = g_inventory_hotkeys_panel && m_currMenuMode != mmUndefined;
     if (show)
         m_hotkeys_panel->Fill(HotkeyWindow());
     m_hotkeys_panel->Show(show);
@@ -1037,7 +1039,8 @@ void CUIActorMenu::PrunePicks()
     const auto here = [&](u16 id)
     {
         const auto in = [id](const ui::List<ui::ItemView>& list) { return list.Find(id) != nullptr; };
-        const auto worn = [id](const auto& row) { return row.value.item.id == id; };
+        const auto worn = [id](const auto& row)
+        { return row.value.item.id == id || std::ranges::contains(row.value.with, id, &ui::ItemView::id); };
         return in(inventory.bag) || in(inventory.belt) || in(inventory.theirs) || in(inventory.sells) ||
             in(inventory.buys) || std::ranges::any_of(inventory.slots.Rows(), worn);
     };

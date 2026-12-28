@@ -3,21 +3,15 @@
 <w under_mods="whole">
     <form x="49.78" y="86.76" width="924.44" height="594.49">
         <auto_static x="-49.78" y="-86.76" width="1024" height="768" shape="sys_shade"/>
-        <auto_static x="-7.82" y="-5.69" width="940.09" height="610.13" shape="shadow"/>
-        <auto_static x="0" y="0" width="924.44" height="594.49" shape="case"/>
+        <auto_static x="2.13" y="4.27" width="920.18" height="556.09" shape="shadow"/>
+        <auto_static x="9.96" y="9.96" width="904.53" height="540.44" shape="case"/>
         <auto_static x="9.96" y="9.96" width="904.53" height="41.24" shape="net"/>
         <caption x="25.6" y="9.96" width="873.24" height="41.24">
             <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text"></text>
         </caption>
         <auto_static x="9.96" y="51.2" width="904.53" height="5.69" shape="bar"/>
-        <auto_static x="9.96" y="556.09" width="904.53" height="28.44" shape="strip"/>
         <hint_strip x="9.96" y="556.09" width="904.53" height="28.44"/>
         <auto_static x="465.07" y="56.89" width="9.96" height="493.51" shape="post"/>
-        <auto_static x="0" y="550.4" width="924.44" height="5.69" shape="bar"/>
-        <auto_static x="0" y="0" width="924.44" height="9.96" shape="post"/>
-        <auto_static x="0" y="584.53" width="924.44" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="9.96" height="594.49" shape="post"/>
-        <auto_static x="914.49" y="0" width="9.96" height="594.49" shape="post"/>
         <list x="24.18" y="73.96" width="430.67" height="85.33" item_height="85.33" columns="2" can_select="1" always_show_scroll="0" scroll_profile="thin" choose="press">
             <font font="letterica18" font_size="14.93" color="$text"/>
             <item>

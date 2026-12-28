@@ -45,6 +45,9 @@ struct ItemFact
     shared_str name;
     float value{};
     Tone tone{Tone::Plain}; // whether it does good
+    int left{}, whole{}; // seconds it goes on for yet, of how many; 0: it is not one that works now
+
+    bool operator==(const ItemFact&) const = default;
 };
 
 // What a weapon fires and what is in it.
@@ -157,4 +160,6 @@ Comparison& comparison();
 
 // The number as the language of the game writes it: 5,13 or 5.13. No more digits after the mark than are needed.
 [[nodiscard]] xr_string decimal(float value, int decimals, bool sign = false);
+// Seconds in the largest unit they fill: 45 s, 4 min, 2 h, by the words of the language.
+[[nodiscard]] xr_string time_left(int seconds);
 } // namespace ui

@@ -38,11 +38,13 @@ constexpr std::pair<pcstr, Kind> kinds[] = {{"box", Kind::Box}, {"star", Kind::S
     {"sound", Kind::Sound}, {"radio", Kind::Radio}, {"rifle", Kind::Rifle}, {"knife", Kind::Knife}, {"binocular", Kind::Binocular},
     {"lock", Kind::Lock}, {"door", Kind::Door}, {"steer", Kind::Steer}, {"bed", Kind::Bed}, {"talk", Kind::Talk}, {"drag", Kind::Drag},
     {"disk", Kind::Disk}, {"flask", Kind::Flask}, {"void", Kind::Void},
+    {"head", Kind::Head}, {"arm", Kind::Arm}, {"plus", Kind::Plus}, {"healed_drop", Kind::HealedDrop},
+    {"dose_out", Kind::DoseOut},
     {"hue_wheel", Kind::HueWheel}, {"gradient", Kind::Gradient}, {"hue_bar", Kind::HueBar}, {"hit_arc", Kind::HitArc}, {"sector", Kind::Sector},
     {"glass", Kind::Glass}, {"well", Kind::Well}, {"plate", Kind::Plate}, {"slab", Kind::Slab}, {"pressed", Kind::Pressed},
     {"rail", Kind::Rail}, {"net", Kind::Net}, {"raster", Kind::Raster}, {"scan", Kind::Scan}, {"stencil", Kind::Stencil},
     {"torn", Kind::Torn}, {"crosses", Kind::Crosses}, {"ticks", Kind::Ticks},
-    {"wheel", Kind::Wheel}, {"sector_frame", Kind::SectorFrame}, {"rim_ticks", Kind::RimTicks}};
+    {"wheel", Kind::Wheel}, {"sector_frame", Kind::SectorFrame}, {"rim_ticks", Kind::RimTicks}, {"dial", Kind::Dial}};
 static_assert(std::size(kinds) == size_t(Kind::Count), "every kind has a name");
 
 // The lengths and the shares a node may give, each a bit of what it gives; the other bits follow them.
@@ -759,7 +761,7 @@ UIShapeQuad shape_quad(const SScreenShape& s, const SUIShapeStyle& style)
         mode.set(number, style.fraction, style.gap * unit, 0.f);
     else if (style.kind == Kind::SectorFrame)
         mode.set(number, style.fraction, 0.f, style.gap);
-    else if (style.kind == Kind::RimTicks)
+    else if (style.kind == Kind::RimTicks || style.kind == Kind::Dial)
     {
         radius = style.segment * unit;
         mode.set(number, style.fraction, style.from, style.gap);

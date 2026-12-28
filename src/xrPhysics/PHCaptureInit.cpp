@@ -12,6 +12,20 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Bone.hpp"
 
+// What the model of the character says of how it drags.
+static const CInifile* capture_numbers(CPHCharacter& character)
+{
+    const CInifile* const ini = character.PhysicsRefObject()->ObjectKinematics()->LL_UserData();
+    return ini && ini->section_exist("capture") ? ini : nullptr;
+}
+
+static bool has_own_hands(CPHCharacter& character)
+{
+    Fvector at;
+    float reach;
+    return character.PhysicsRefObject()->ObjectHands(at, reach);
+}
+
 bool can_capture(CPHCharacter* a_character, IPhysicsShellHolder* a_taget_object)
 {
     if (!a_taget_object || !a_taget_object->ObjectPPhysicsShell() ||
@@ -21,12 +35,7 @@ bool can_capture(CPHCharacter* a_character, IPhysicsShellHolder* a_taget_object)
         !a_character->PhysicsRefObject()->ObjectKinematics())
         return false;
 
-    IKinematics* p_kinematics = a_character->PhysicsRefObject()->ObjectKinematics();
-    VERIFY(p_kinematics);
-    CInifile* ini = p_kinematics->LL_UserData();
-    if (!ini || !ini->section_exist("capture"))
-        return false;
-    return true;
+    return has_own_hands(*a_character) || capture_numbers(*a_character);
 }
 
 bool can_capture(CPHCharacter* a_character, IPhysicsShellHolder* a_taget_object, u16 a_taget_element)
@@ -47,11 +56,12 @@ static CBoneInstance* get_capture_bone(CPHCharacter* a_character)
 {
     VERIFY(a_character);
     VERIFY(a_character->PhysicsRefObject());
+    if (has_own_hands(*a_character))
+        return nullptr;
     IKinematics* p_kinematics = a_character->PhysicsRefObject()->ObjectKinematics();
     VERIFY(p_kinematics);
-    CInifile* ini = p_kinematics->LL_UserData();
+    const CInifile* ini = capture_numbers(*a_character);
     VERIFY(ini);
-    VERIFY(ini->section_exist("capture"));
     u16 capture_bone_id = p_kinematics->LL_BoneID(ini->r_string("capture", "bone"));
 
     R_ASSERT2(capture_bone_id != BI_NONE, "wrong capture bone");
@@ -70,9 +80,8 @@ CPHCapture::CPHCapture(
     VERIFY(m_taget_object->ObjectPPhysicsShell());
     VERIFY(a_character);
     m_capture_bone = get_capture_bone(a_character);
-    VERIFY(m_capture_bone);
-    m_taget_element =
-        cast_PHElement(m_taget_object->ObjectPPhysicsShell()->NearestToPoint(m_capture_bone->mTransform.c, cb));
+    const Fvector near_to = m_capture_bone ? m_capture_bone->mTransform.c : HandPosition();
+    m_taget_element = cast_PHElement(m_taget_object->ObjectPPhysicsShell()->NearestToPoint(near_to, cb));
     if (!m_taget_element)
         return;
     Init();
@@ -103,27 +112,26 @@ void CPHCapture::Init()
     VERIFY(m_character);
     VERIFY(m_character->PhysicsRefObject());
     VERIFY(m_character->PhysicsRefObject()->ObjectKinematics());
-    VERIFY(m_capture_bone);
 
-    IKinematics* p_kinematics = m_character->PhysicsRefObject()->ObjectKinematics();
-    VERIFY(p_kinematics);
-    CInifile* ini = p_kinematics->LL_UserData();
-    VERIFY(ini);
+    // The numbers of a man, for a player whose model says nothing.
+    const CInifile* const ini = capture_numbers(*m_character);
+    const auto number = [ini](const pcstr key, const float mans) { return ini ? ini->r_float("capture", key) : mans; };
 
-    m_pull_distance = ini->r_float("capture", "pull_distance");
+    if (Fvector at; !m_character->PhysicsRefObject()->ObjectHands(at, m_pull_distance))
+        m_pull_distance = number("pull_distance", 1.4f);
     if (HandPosition().distance_to(m_taget_element->mass_Center()) > m_pull_distance)
         return;
 
     float pool_force_factor = 4.f;
-    m_capture_distance = ini->r_float("capture", "distance"); // distance
-    m_capture_force = ini->r_float("capture", "capture_force"); // capture force
-    m_capture_time = ini->r_u32("capture", "time_limit") * 1000; // time;
+    m_capture_distance = number("distance", 0.3f);
+    m_capture_force = number("capture_force", 20500.f);
+    m_capture_time = u32(number("time_limit", 3.f) * 1000.f);
     m_time_start = ph_world->Times().dwTimeGlobal;
-    float max_pull_force = ini->r_float("capture", "pull_force"); // pull force
+    float max_pull_force = number("pull_force", 8000.f);
     m_pull_force = pool_force_factor * ph_world->Gravity() * m_taget_element->PhysicsShell()->getMass();
     if (m_pull_force > max_pull_force)
         m_pull_force = max_pull_force;
-    float pulling_vel_scale = ini->r_float("capture", "velocity_scale"); //
+    float pulling_vel_scale = number("velocity_scale", 0.022f);
 
     m_taget_element->set_DynamicLimits(default_l_limit * pulling_vel_scale, default_w_limit * pulling_vel_scale);
     m_character->PassThrough(m_taget_object);

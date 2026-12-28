@@ -7,9 +7,10 @@
 # The 4:3 files serve two: a screen of 4:3 and the device in the player's hands, whose glass alone is shown there
 # (CUIPdaWnd::Narrow). What a page of the PDA lies in is counted from the corner of the glass.
 import layout
-from layout import BAR, HEAD, STRIP
+from layout import AIR, BAR, HEAD, STRIP
 
-GX, GY = 44, 38          # the glass in the body
+RIM = 6                  # round the glass
+GY = AIR + RIM           # the top of the glass
 TOP = 62                 # the row of the tabs
 PY = TOP + BAR           # the first line of a page
 SEAM = 2                 # between two tabs
@@ -19,7 +20,12 @@ TABS = (('eptTasks', 'pda_btn_quests'), ('eptRanking', 'pda_btn_ranking'), ('ept
 
 def glass(p):
     """The size of the glass."""
-    return p.W - 2 * GX, p.H - 2 * GY
+    return p.W - 2 * edge(p), p.H - 2 * GY
+
+
+def edge(p):
+    """From the edge of the screen to the glass. That of 4:3 keeps the shape of the glass of the device in the hands."""
+    return AIR + RIM if p.wide else 74
 
 
 def page(p):
@@ -29,53 +35,37 @@ def page(p):
 
 
 def body(p):
-    """The device round the glass: painted steel, darker guards at the corners, the rim the glass is sunk into."""
+    """What the glass lies in over the game: a shade and a thin rim."""
     w, h = glass(p)
-    guard = 176
-    p.plain(0, 0, p.W, GY, 'pda_body')
-    p.plain(0, p.H - GY, p.W, GY, 'pda_body')
-    p.plain(0, GY, GX, h, 'pda_body')
-    p.plain(p.W - GX, GY, GX, h, 'pda_body')
-    for x in (0, p.W - guard):
-        p.plain(x, 0, guard, GY, 'pda_guard')
-        p.plain(x, p.H - GY, guard, GY, 'pda_guard')
-    for x in (0, p.W - GX):
-        p.plain(x, GY, GX, guard - GY, 'pda_guard')
-        p.plain(x, p.H - guard, GX, guard - GY, 'pda_guard')
-    p.plain(0, 0, p.W, layout.POST, 'post')
-    p.plain(0, p.H - layout.POST, p.W, layout.POST, 'post')
-    p.post(0, 0, p.H)
-    p.post(p.W - layout.POST, 0, p.H)
-    rim = 5
-    p.plain(GX - rim, GY - rim, w + 2 * rim, rim, 'pda_rim')
-    p.plain(GX - rim, GY + h, w + 2 * rim, rim, 'pda_rim')
-    p.plain(GX - rim, GY, rim, h, 'pda_rim')
-    p.plain(GX + w, GY, rim, h, 'pda_rim')
+    x, y = edge(p) - RIM, GY - RIM
+    p.comment('under_glass: drawn before the glass')
+    with p.node('under_glass'):
+        p.plain(x - 11, y - 8, w + 2 * RIM + 22, h + 2 * RIM + 22, 'shadow')
+        p.plain(x, y, w + 2 * RIM, h + 2 * RIM, 'pda_rim')
 
 
 def pda(p):
+    x0 = edge(p)
     w, h = glass(p)
     p.leaf('main', 0, 0, p.W, p.H)
     body(p)
     p.comment('background_static: the glass, all that the device in the hands shows; the pages lie in it')
-    with p.node('background_static', GX, GY, w, h, shape='screen'):
+    with p.node('background_static', x0, GY, w, h, shape='screen'):
         p.plain(0, 0, w, TOP, 'net')
         p.bar(0, TOP, w)
-        p.bar(0, h - STRIP - BAR, w)
-        p.plain(0, h - STRIP, w, STRIP, 'strip')
     p.comment('noice_static: over every page; its place is also that of a layout of a module with the whole screen')
-    p.leaf('noice_static', GX, GY, w, h, shape='pda_glass')
+    p.leaf('noice_static', x0, GY, w, h, shape='pda_glass')
     p.comment('module_page: of a layout of a module that has a tab, from the corner of the glass')
     p.leaf('module_page', *page(p))
 
-    p.head('clock_wnd', GX + w - 188, GY + 3, 120, 32, size=28, align='r', color='screen_ink')
-    p.text('clock_date_wnd', GX + w - 198, GY + 33, 130, 26, size=23, align='r', color='screen_ink')
-    p.tool('close_button', GX + w - 54, GY + 9, 'cross', size=44, hint='pda_btn_close')
-    p.leaf('hint_strip', GX, GY + h - STRIP, w, STRIP)
+    p.head('clock_wnd', x0 + w - 188, GY + 3, 120, 32, size=28, align='r', color='screen_ink')
+    p.text('clock_date_wnd', x0 + w - 198, GY + 33, 130, 26, size=23, align='r', color='screen_ink')
+    p.tool('close_button', x0 + w - 54, GY + 9, 'cross', size=44, hint='pda_btn_close')
+    p.leaf('hint_strip', x0, GY + h - STRIP, w, STRIP)
 
     left, right = 62, w - 240
     each = (right - left - SEAM * (len(TABS) - 1)) / len(TABS)
-    with p.node('tab', GX + left, GY + 6, right - left, TOP - 6):
+    with p.node('tab', x0 + left, GY + 6, right - left, TOP - 6):
         for i, (tab, words) in enumerate(TABS):
             p.button('button', i * (each + SEAM), 0, each, words, h=TOP - 6, style='tab', size=26, id=tab, hint=words + '_hint')
 

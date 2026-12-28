@@ -218,7 +218,7 @@ function save_dialog:OnButton_del_clicked()
 
 	self.mbox_mode = 2
 	self:Mark(self.taken)
-	dead_air_x64_saves.ask_beside(self.form, self.message_box, "message_box_delete_file_name")
+	dead_air_x64_saves.ask_beside(self.shot, self.message_box, "message_box_delete_file_name")
 end
 
 function save_dialog:delete_selected_file()
@@ -244,7 +244,7 @@ function save_dialog:OnButton_ok_clicked()
 	for i=1,#illegal do
 		if (string.find(self.new_save,illegal[i])) then
 			self.mbox_mode = 0
-			dead_air_x64_saves.ask_beside(self.form, self.message_box, "message_box_illegal_file_name")
+			dead_air_x64_saves.ask_beside(self.shot, self.message_box, "message_box_illegal_file_name")
 			return
 		end
 	end
@@ -252,7 +252,7 @@ function save_dialog:OnButton_ok_clicked()
 	-- check for empty name
 	if string.len(self.new_save) == 0 then
 		self.mbox_mode = 0
-		dead_air_x64_saves.ask_beside(self.form, self.message_box, "message_box_empty_file_name")
+		dead_air_x64_saves.ask_beside(self.shot, self.message_box, "message_box_empty_file_name")
 		return
 	end
 
@@ -260,7 +260,7 @@ function save_dialog:OnButton_ok_clicked()
 	if getFS():exist("$game_saves$", self.new_save .. saved_game_extension ) ~= nil then
 		self.mbox_mode = 1
 		self:Mark(self.new_save)
-		dead_air_x64_saves.ask_beside(self.form, self.message_box, "message_box_file_already_exist")
+		dead_air_x64_saves.ask_beside(self.shot, self.message_box, "message_box_file_already_exist")
 		return
 	end
 

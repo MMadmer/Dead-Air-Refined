@@ -49,6 +49,9 @@ public:
     virtual bool IsCollideWithBullets() = 0; //--#SM+#--
     // The hands of the player are wanted for what is dragged along.
     virtual void HideAllWeapons(bool hide) = 0;
+    // Where the hands of the player hold what he drags, from where he stands, and how far they take it from. False: the bone
+    // named for it by the model holds, within the distance named there.
+    virtual bool ObjectHands(Fvector& /*at*/, float& /*reach*/) { return false; }
     virtual CPHSoundPlayer* ObjectPhSoundPlayer() = 0;
     virtual ICollisionDamageReceiver* ObjectPhCollisionDamageReceiver() = 0;
     virtual void BonceDamagerCallback(float& damage_factor) = 0;

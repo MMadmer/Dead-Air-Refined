@@ -2,7 +2,8 @@
 #
 # Lengths are pixels of a screen 1080 lines high: 1920 across in 16:9, 1440 in 4:3. A layout file holds units of 768 lines
 # and squeezes x into 1024; both are done on the way out. The parts below are those of the page of parts of the design: a
-# window is drawn from them alone, so that all windows have one steel, one strip of hints and one size of button.
+# window is drawn from them alone, so that all windows have one pane, one strip of hints and one size of button. A window lies
+# over the game or the menu and never fills the screen to its edge: AIR is left free on every side.
 #
 #   import layout
 #   def window(p):
@@ -21,10 +22,11 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 U = 768 / 1080
 PITCH = 1.28   # from a line of a text to the next, in heights of its letters
 
-POST = 14    # the steel round a window and between its panes
+POST = 14    # the steel between the panes of a window; as much air is left round a window inside its own place
+AIR = 54     # what every window leaves free at each edge of the screen: a twentieth of its height
 BAR = 8      # the thin steel inside a pane
 HEAD = 58    # the punched sheet behind a window's name
-STRIP = 40   # the strip of hints along the lower edge
+STRIP = 40   # the hints, on nothing under the lower edge of a window
 CELL = 58    # a cell of the bag
 BUTTON = 46
 TAB = 44
@@ -56,14 +58,45 @@ class Room:
 class Page:
     def __init__(self, wide, root='w'):
         self.wide = wide
-        self.W, self.H = (1920 if wide else 1440), 1080
+        self.W, self.H = self.across, self.high = (1920 if wide else 1440), 1080
         self.kx = 0.75 if wide else 1.0
         self.root = root
         self.out, self.depth = [], 1
+        self.off, self.inside = (0, 0), 0
 
     # ---- nodes
     def rect(self, x, y, w, h):
         return 'x="%s" y="%s" width="%s" height="%s"' % (num(x * U * self.kx), num(y * U), num(w * U * self.kx), num(h * U))
+
+    def placed(self, x, y, w, h):
+        off = (0, 0) if self.inside else self.off
+        return self.rect(x + off[0], y + off[1], w, h)
+
+    @contextlib.contextmanager
+    def moved(self, x, y, w=None, h=None):
+        """What is laid on the screen here counts from (x, y); w, h: the size its describer takes for that of the screen."""
+        was = self.off, self.W, self.H
+        self.off, self.W, self.H = (x, y), w or self.W, h or self.H
+        yield
+        self.off, self.W, self.H = was
+
+    def aired(self, side=AIR):
+        """The largest window there is: its describer has the screen without the air at its edges, the pane lies POST inside."""
+        return self.moved(side - POST, AIR - POST, self.W - 2 * (side - POST), self.H - 2 * (AIR - POST))
+
+    @property
+    def screen(self):
+        """The whole screen, from where places are counted now: for a node of the game that always covered it."""
+        return -self.off[0], -self.off[1], self.across, self.high
+
+    @contextlib.contextmanager
+    def whole(self, tag, **attrs):
+        """A node over the whole screen; places inside are counted as those outside it."""
+        self.raw('<%s %s%s>' % (tag, self.rect(0, 0, self.across, self.high), self.attrs(attrs)))
+        self.depth += 1
+        yield
+        self.depth -= 1
+        self.raw('</%s>' % tag)
 
     def raw(self, line):
         self.out.append('    ' * self.depth + line)
@@ -78,15 +111,17 @@ class Page:
     @contextlib.contextmanager
     def node(self, tag, x=None, y=None, w=None, h=None, **attrs):
         """A node others lie in; their places are counted from its corner."""
-        place = '' if x is None else ' ' + self.rect(x, y, w, h)
+        place = '' if x is None else ' ' + self.placed(x, y, w, h)
         self.raw('<%s%s%s>' % (tag, place, self.attrs(attrs)))
         self.depth += 1
+        self.inside += x is not None
         yield
+        self.inside -= x is not None
         self.depth -= 1
         self.raw('</%s>' % tag)
 
     def leaf(self, tag, x=None, y=None, w=None, h=None, text=None, **attrs):
-        place = '' if x is None else ' ' + self.rect(x, y, w, h)
+        place = ' ' + self.placed(x, y, w, h) if x is not None else ' y="%s"' % y if y is not None else ''
         if attrs.get('complex_mode') and 'font_size' in attrs:
             attrs.setdefault('line_height', num(float(attrs['font_size']) * PITCH))
         if text is None:
@@ -123,6 +158,12 @@ class Page:
         """A name, a sum: the stencil letters."""
         self.text(tag, x, y, w, h, text, size, stencil=True, **attrs)
 
+    def dial(self, tag, x, y, size, low=0):
+        """The time that is left: a ring of ticks that goes out, the number in it, so much lower than the middle."""
+        with self.node(tag, x, y, size, size):
+            self.leaf('shape', kind='dial', fill='$text#CC', line='$text#2E', segment=num(4.4 * U), border=num(6 * U))
+            self.words(size=17, align='c', y=num(low * U))
+
     # ---- steel
     def post(self, x, y, h):
         self.plain(x, y, POST, h, 'post')
@@ -137,12 +178,17 @@ class Page:
         self.plain(x, y, w, 1.5, 'rule')
 
     # ---- windows
+    def pane(self, x, y, w, h):
+        """The body of a window: dark glass over what lies behind it, and its shadow."""
+        self.plain(x - 11, y - 8, w + 22, h + 22, 'shadow')
+        self.plain(x, y, w, h, 'case')
+
     @contextlib.contextmanager
     def window(self, tag, w, h, title=None, x=None, y=None, posts=(), rails=(), hints=True, shade=None, title_tag='caption',
                title_h=HEAD, whole=False, **attrs):
-        """A window: a pane in steel, its name on the punched sheet, the strip of hints. Its node covers the window, or the
-        whole screen (whole=True, for a node of the game that always did); what is laid inside counts from the corner
-        of the window either way when it is placed by the room this gives. posts, rails: offsets of the inner steel."""
+        """A window: a pane, its name on the punched sheet, the hints under it. Its node covers the window with the air round
+        the pane, or the whole screen (whole=True, for a node of the game that always did); what is laid inside counts from
+        the corner of the window either way when it is placed by the room this gives. posts, rails: offsets of the steel."""
         x = (self.W - w) / 2 if x is None else x
         y = (self.H - h) / 2 if y is None else y
         ox, oy = (x, y) if whole else (0, 0)
@@ -150,9 +196,8 @@ class Page:
         with self.node(tag, *frame, **attrs):
             if shade:
                 self.plain(-x + ox, -y + oy, self.W, self.H, shade)
-            self.plain(ox - 11, oy - 8, w + 22, h + 22, 'shadow')
-            self.plain(ox, oy, w, h, 'case')
             foot = h - POST - STRIP - BAR if hints else h - POST
+            self.pane(ox + POST, oy + POST, w - 2 * POST, foot - POST)
             top = POST
             if title is not None:
                 self.plain(ox + POST, oy + POST, w - 2 * POST, title_h, 'net')
@@ -160,18 +205,11 @@ class Page:
                 self.bar(ox + POST, oy + POST + title_h, w - 2 * POST)
                 top += title_h + BAR
             if hints:
-                self.plain(ox + POST, oy + h - POST - STRIP, w - 2 * POST, STRIP, 'strip')
                 self.leaf('hint_strip', ox + POST, oy + h - POST - STRIP, w - 2 * POST, STRIP)
             for at in rails:
                 self.rail(ox + POST, oy + at, w - 2 * POST)
             for at in posts:
                 self.post(ox + at, oy + top, foot - top)
-            if hints:
-                self.plain(ox, oy + foot, w, BAR, 'bar')
-            self.plain(ox, oy, w, POST, 'post')
-            self.plain(ox, oy + h - POST, w, POST, 'post')
-            self.post(ox, oy, h)
-            self.post(ox + w - POST, oy, h)
             yield Room(ox + POST, oy + top, w - 2 * POST, foot - top)
 
     # ---- controls

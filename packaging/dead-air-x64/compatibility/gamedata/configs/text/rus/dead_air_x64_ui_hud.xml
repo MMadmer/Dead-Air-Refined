@@ -3,6 +3,15 @@
     <string id="st_hud_metres">
         <text>%d ì</text>
     </string>
+    <string id="st_left_seconds">
+        <text>ñ</text>
+    </string>
+    <string id="st_left_minutes">
+        <text>ì</text>
+    </string>
+    <string id="st_left_hours">
+        <text>÷</text>
+    </string>
     <string id="st_hud_north">
         <text>Ñ</text>
     </string>

@@ -4,6 +4,7 @@
 #include "StdAfx.h"
 #include "Words.h"
 #include "interface/sources/HudSource.h"
+#include "interface/sources/ItemsSource.h"
 #include "interface/sources/Sources.h"
 
 #include "xrInterface/Model/Hud.h"
@@ -155,6 +156,8 @@ std::optional<ui::HudBoost> hud_boost(EBoostParams type)
     }
 }
 
+int seconds_left(const SBooster& booster) { return std::max(iCeil(booster.fBoostTime), 0); }
+
 void fill_hud_body(const CActor& actor, const CActorCondition& conditions)
 {
     ui::Hud& hud = ui::hud();
@@ -168,15 +171,13 @@ void fill_hud_body(const CActor& actor, const CActorCondition& conditions)
     hud.armor = outfit ? hud_hundredth(outfit->GetCondition()) : -1.f;
     hud.invincible = !!GodMode();
 
-    constexpr float ends_in = 3.f; // seconds
-    std::array<ui::HudBoostState, size_t(ui::HudBoost::Count)> boosts{};
+    std::array<ui::HudBoostView, size_t(ui::HudBoost::Count)> boosts;
     for (const auto& [type, booster] : conditions.GetCurBoosterInfluences())
     {
-        if (const auto boost = hud_boost(booster.m_type))
-        {
-            boosts[size_t(*boost)] =
-                booster.fBoostTime <= ends_in ? ui::HudBoostState::Ends : ui::HudBoostState::Works;
-        }
+        const auto boost = hud_boost(booster.m_type);
+        // of two that share a sign the longer one is told
+        if (ui::HudBoostView* const shown = boost ? &boosts[size_t(*boost)] : nullptr; shown && shown->left < seconds_left(booster))
+            *shown = {seconds_left(booster), iCeil(booster.fBoostWhole)};
     }
     hud.boosts = boosts;
 
@@ -605,6 +606,18 @@ void fill_body()
     say(ui::BodyShield::Bullet, bullet, conditions.GetMaxFireWoundProtection());
     say(ui::BodyShield::Power, actor->GetRestoreSpeed(ALife::ePowerRestoreSpeed), conditions.GetMaxPowerRestoreSpeed());
     body.shields = shields;
+
+    xr_vector<ui::ItemFact> effects;
+    for (const auto& [type, booster] : conditions.GetCurBoosterInfluences())
+    {
+        auto fact = sources::boost_fact(booster.m_type, booster.fBoostValue);
+        if (!fact || booster.fBoostTime <= 0.f)
+            continue;
+        fact->left = seconds_left(booster);
+        fact->whole = iCeil(booster.fBoostWhole);
+        effects.push_back(std::move(*fact));
+    }
+    body.effects = std::move(effects);
 }
 } // namespace
 

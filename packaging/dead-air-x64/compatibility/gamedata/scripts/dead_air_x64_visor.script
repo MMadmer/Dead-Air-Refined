@@ -37,8 +37,11 @@ local wipe_slot = 13
 -- player was still watching a rifle being holstered.
 local wipe_delay = 0.35
 local wipe_len = 0.55
+local back_after = 300 -- ms the wipe needs to give the hands back
 
 local was_wiping = false
+local held_slot = 0 -- what was in the hands when the key went down
+local wiped_at = nil
 local pushed = -1
 local pushed_worn = nil
 local pushed_at = 0
@@ -97,7 +100,26 @@ local function update()
     if wiping and not was_wiping and worn then
         get_console():execute(string.format("visor_wipe %.2f %.2f", wipe_delay, wipe_len))
     end
+    if was_wiping and not wiping then
+        wiped_at = time_global()
+    end
     was_wiping = wiping
+
+    -- The key that wipes puts the item away on its way: the item comes back, as after any other wipe.
+    if wiped_at and time_global() - wiped_at > back_after then
+        if held_slot ~= 0 and db.actor:active_slot() == 0 and db.actor:item_in_slot(held_slot) then
+            db.actor:activate_slot(held_slot)
+        end
+        wiped_at = nil
+    end
+end
+
+local function on_key_press(key)
+    if not db.actor or dik_to_bind(key) ~= key_bindings.kWPN_RELOAD then return end
+    -- While the hand wipes, what is to come back is known already.
+    if db.actor:active_slot() ~= wipe_slot and not wiped_at then
+        held_slot = db.actor:active_slot() or 0
+    end
 end
 
 -- The facts of the lesson about the glass (configs/ui/ui_lessons.xml): drops have stood on it for a while, the hand wipes it.
@@ -111,4 +133,5 @@ end
 
 function on_game_start()
     RegisterScriptCallback("actor_on_update", update)
+    RegisterScriptCallback("on_key_press", on_key_press)
 end

@@ -153,7 +153,7 @@ match = inv_grid_x, inv_grid_y, inv_grid_width, inv_grid_height, icons_texture, 
 
 [group.inventory]
 title = Inventory
-match = inv_weight, slot, belt, can_take, dont_stack, default_to_ruck, system_item, ignore_slots_blocked, highlight_equipped, sprint_allowed, control_inertion_factor, animation_slot, single_handed, hand_dependence, empty_weight
+match = inv_weight, slot, belt, can_take, dont_stack, max_stack, default_to_ruck, system_item, ignore_slots_blocked, highlight_equipped, sprint_allowed, control_inertion_factor, animation_slot, single_handed, hand_dependence, empty_weight
 
 [group.economy]
 title = Economy
@@ -402,6 +402,10 @@ help = The item can be taken from the world.
 [item.dont_stack]
 title = Do Not Stack
 help = Every piece of it takes a cell of its own in the rucksack.
+
+[item.max_stack]
+title = Pieces in One Cell
+help = How many pieces lie in one cell of the rucksack. What is over that takes another cell. 0: any number.
 
 [item.default_to_ruck]
 title = Into the Rucksack

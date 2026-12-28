@@ -72,8 +72,8 @@ void tell_hud()
     std::array<ui::HudDegree, size_t(ui::HudSign::Count)> signs;
     signs.fill(ui::HudDegree::High);
     hud.signs = signs;
-    std::array<ui::HudBoostState, size_t(ui::HudBoost::Count)> boosts;
-    boosts.fill(ui::HudBoostState::Works);
+    std::array<ui::HudBoostView, size_t(ui::HudBoost::Count)> boosts;
+    boosts.fill({.left = 95, .whole = 120});
     hud.boosts = boosts;
     ui::HudWeapon weapon;
     weapon.rounds = 24;

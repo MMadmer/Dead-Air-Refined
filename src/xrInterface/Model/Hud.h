@@ -7,6 +7,7 @@
 #pragma once
 
 #include "xrInterface/Model/Inventory.h"
+#include "xrInterface/Model/ItemDetails.h"
 
 #include <array>
 
@@ -33,7 +34,7 @@ enum class HudSign : u8
     Count
 };
 
-// What a medicine helps with, and whether it is about to stop.
+// What a medicine helps with.
 enum class HudBoost : u8
 {
     Psi,
@@ -46,11 +47,11 @@ enum class HudBoost : u8
     Dose,
     Count
 };
-enum class HudBoostState : u8
+struct HudBoostView
 {
-    None,
-    Works,
-    Ends
+    int left{}, whole{}; // seconds; 0 left: nothing works
+
+    bool operator==(const HudBoostView&) const = default;
 };
 
 // What an anomaly does to him, by the numbers of the game.
@@ -261,7 +262,7 @@ struct Hud final : Model
     Field<float> armor{*this, -1.f}; // less than 0: he wears none
     Field<float> health_blink{*this}; // a change larger than this is a jump
     Field<std::array<HudDegree, size_t(HudSign::Count)>> signs{*this};
-    Field<std::array<HudBoostState, size_t(HudBoost::Count)>> boosts{*this};
+    Field<std::array<HudBoostView, size_t(HudBoost::Count)>> boosts{*this};
     Field<std::array<HudHazardView, size_t(HudHazard::Count)>> hazards{*this};
     Field<bool> invincible{*this};
 
@@ -344,6 +345,7 @@ struct Body final : Model
     Field<float> armor{*this}, armor_strength{*this}; // the condition of the outfit and what its breast stops
     Field<std::array<float, size_t(BodyShield::Count)>> shields{*this}; // of the most there can be
     Field<float> radiation{*this}, needle{*this};
+    Field<xr_vector<ItemFact>> effects{*this}; // of the medicines that work now
 };
 Body& body();
 } // namespace ui

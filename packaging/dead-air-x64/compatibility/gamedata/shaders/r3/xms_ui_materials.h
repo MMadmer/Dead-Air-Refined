@@ -325,6 +325,20 @@ float ui_rim_ticks(float2 p, float outer, float pitch, float height, float middl
 	return saturate(tick * 0.5 - abs(along - (floor(along / pitch) + 0.5) * pitch) + 0.5) * saturate(outer - r + 0.5) * saturate(r - outer + height + 0.5);
 }
 
+// A ring of ticks that goes out clockwise from the top: `share` of it is left.
+float4 ui_dial(float2 p, float outer, float pitch, float height, float share, float4 lit, float4 other)
+{
+	float r = length(p);
+	float count = max(round(UI_TURN * outer / max(pitch, 1.0)), 1.0);
+	float at = frac(atan2(p.x, -p.y) / UI_TURN) * count;
+	float n = min(floor(at), count - 1.0);
+	float off = abs(at - n - 0.5) * UI_TURN * r / count;
+	float seen = saturate(max(pitch * 0.25, 0.5) - off + 0.5) * saturate(outer - r + 0.5) * saturate(r - outer + height + 0.5);
+	// a share that is not nothing shows at least one tick
+	float left = share > 0.0 ? max(round(count * share), 1.0) : 0.0;
+	return (n >= count - left ? lit : other) * seen;
+}
+
 // The kinds from 105, in the order of SUIShapeStyle::Kind. The answer is premultiplied.
 float4 ui_material(int kind, float2 p, float2 half_size, float2 corner, float4 mode, float4 fill, float4 line_color)
 {
@@ -340,6 +354,8 @@ float4 ui_material(int kind, float2 p, float2 half_size, float2 corner, float4 m
 		float outer = min(half_size.x, half_size.y);
 		if (kind == 118)
 			return ui_wheel(p, outer * ui_pixel, corner.x * ui_pixel, corner.y * ui_pixel, mode.z * ui_pixel, mode.y, fill, line_color);
+		if (kind == 121)
+			return ui_dial(p, outer, corner.x, corner.y, mode.y, float4(fill.rgb * fill.a, fill.a), float4(line_color.rgb * line_color.a, line_color.a));
 		return float4(fill.rgb * fill.a, fill.a) * (kind == 119 ? ui_sector_frame(p, outer, mode.y, mode.w, corner.y, corner.x) :
 			ui_rim_ticks(p, outer, corner.x, corner.y, mode.y, mode.z, mode.w));
 	}

@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\pda_pages_layout.py: change it there. -->
 <w under_mods="whole" script="ui_pda_encyclopedia_tab">
-    <main_wnd x="0" y="49.78" width="961.42" height="630.04"/>
-    <frame1 x="0" y="0" width="147.91" height="630.04">
-        <auto_static x="142.22" y="0" width="5.69" height="630.04" shape="bar"/>
+    <main_wnd x="0" y="49.78" width="918.76" height="598.76"/>
+    <frame1 x="0" y="0" width="147.91" height="598.76">
+        <auto_static x="142.22" y="0" width="5.69" height="598.76" shape="bar"/>
         <caption x="0" y="0" width="2.84" height="2.84"/>
     </frame1>
-    <frame2 x="317.16" y="0" width="644.27" height="630.04"/>
-    <border x="147.91" y="0" width="169.24" height="630.04">
-        <auto_static x="163.56" y="0" width="5.69" height="630.04" shape="bar"/>
+    <frame2 x="317.16" y="0" width="601.6" height="598.76"/>
+    <border x="147.91" y="0" width="169.24" height="598.76">
+        <auto_static x="163.56" y="0" width="5.69" height="598.76" shape="bar"/>
     </border>
-    <category_list x="4.27" y="4.27" width="133.69" height="621.51" columns="1" row_height="36.98" gap="1.42" margin="0" bar_width="7.11">
+    <category_list x="4.27" y="4.27" width="133.69" height="590.22" columns="1" row_height="36.98" gap="1.42" margin="0" bar_width="7.11">
         <track shape="scroll_track"/>
         <thumb shape="scroll_thumb"/>
     </category_list>
@@ -24,7 +24,7 @@
         <lock x="12.8" y="11.38" width="14.22" height="14.22" kind="lock" fill="$text_muted"/>
         <mark x="110.93" y="13.51" width="9.96" height="9.96" kind="chevron" fill="$screen_ink" border="2" turn="3"/>
     </category_item>
-    <article_list x="152.18" y="4.27" width="156.44" height="621.51" columns="1" row_height="34.13" gap="0" margin="9.96" bar_width="7.11">
+    <article_list x="152.18" y="4.27" width="156.44" height="590.22" columns="1" row_height="34.13" gap="0" margin="9.96" bar_width="7.11">
         <track shape="scroll_track"/>
         <thumb shape="scroll_thumb"/>
     </article_list>
@@ -38,24 +38,24 @@
         <lock x="9.96" y="10.67" width="12.8" height="12.8" kind="lock" fill="$text_muted"/>
     </article_item>
     <description>
-        <scrollbar x="334.22" y="18.49" width="368.36" height="580.27" columns="1" row_height="48.36" gap="0" margin="9.96" bar_width="7.11">
+        <scrollbar x="334.22" y="18.49" width="325.69" height="556.09" columns="1" row_height="48.36" gap="0" margin="9.96" bar_width="7.11">
             <track shape="scroll_track"/>
             <thumb shape="scroll_thumb"/>
         </scrollbar>
-        <information x="0" y="0" width="348.44" height="24.18">
+        <information x="0" y="0" width="305.78" height="24.18">
             <text font="letterica18" font_size="15.64" align="l" vert_align="t" color="$screen_ink" complex_mode="1" line_height="24.18"></text>
         </information>
     </description>
     <pictures>
-        <picture x="718.22" y="8.53" width="234.67" height="119.42" stretch="1">
+        <picture x="675.56" y="8.53" width="234.67" height="119.42" stretch="1">
             <auto_static x="0" y="0" width="234.67" height="119.42" shape="portrait_frame"/>
         </picture>
-        <picture x="718.22" y="136.49" width="234.67" height="119.42" stretch="1">
+        <picture x="675.56" y="136.49" width="234.67" height="119.42" stretch="1">
             <auto_static x="0" y="0" width="234.67" height="119.42" shape="portrait_frame"/>
         </picture>
-        <picture x="718.22" y="264.45" width="234.67" height="119.42" stretch="1">
+        <picture x="675.56" y="264.45" width="234.67" height="119.42" stretch="1">
             <auto_static x="0" y="0" width="234.67" height="119.42" shape="portrait_frame"/>
         </picture>
     </pictures>
-    <find x="782.22" y="8.53" width="170.67" height="170.67" shape="inset"/>
+    <find x="739.56" y="8.53" width="170.67" height="170.67" shape="inset"/>
 </w>

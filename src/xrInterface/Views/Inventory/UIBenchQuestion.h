@@ -36,7 +36,6 @@ private:
         CUIWindow* window{};
         // They grow with the window: the glass and the steel round it.
         xr_vector<CUIStatic*> tall;
-        CUIStatic* foot{};
         CUIBenchPicture* thing{};
         CUIStatic* upgrade{}; // its picture
         // One under another, each `gap` below what is above it.

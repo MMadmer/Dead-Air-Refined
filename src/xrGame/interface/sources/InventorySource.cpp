@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 
 #include "StdAfx.h"
+#include "interface/sources/ItemsSource.h"
 #include "interface/sources/Sources.h"
 
 #include "alife/alife_registry_wrapper.h"
@@ -19,6 +20,7 @@
 #include "item/ActorHelmet.h"
 #include "item/CustomDetector.h"
 #include "item/CustomOutfit.h"
+#include "item/Grenade.h"
 #include "item/Inventory.h"
 #include "item/InventoryBox.h"
 #include "item/InventoryOwner.h"
@@ -261,6 +263,15 @@ static bool trader_gives(const CInventoryItem& item)
     return s.partner && item.parent_id() == s.partner->object_id() && s.partner->AllowItemToTrade(&item, place);
 }
 
+// The grenade that hangs in the slot for the ones of its kind in the rucksack, which are shown in its cell.
+static CInventoryItem* hangs_for(const CInventoryItem& item)
+{
+    if (s.mode != mmInventory || !smart_cast<const CGrenade*>(&item))
+        return nullptr;
+    CInventoryItem* const there = own().ItemFromSlot(item.BaseSlot());
+    return there && there->object().cNameSect() == item.object().cNameSect() ? there : nullptr;
+}
+
 static bool to_bag(CInventoryItem& item)
 {
     const u16 id = item.object_id();
@@ -268,7 +279,10 @@ static bool to_bag(CInventoryItem& item)
     {
         leave_tables(id);
         if (own().InRuck(&item))
-            return true;
+        {
+            CInventoryItem* const there = hangs_for(item);
+            return !there || to_bag(*there);
+        }
         if (!own().Ruck(&item))
             return false;
     }
@@ -338,7 +352,8 @@ static bool to_slot(CInventoryItem& item, const u16 slot, const bool instead)
     }
 
     // The place is taken.
-    if (!instead || slot == NO_ACTIVE_SLOT || (inventory.SlotIsPersistent(slot) && slot != DETECTOR_SLOT))
+    if (!instead || slot == NO_ACTIVE_SLOT ||
+        (inventory.SlotIsPersistent(slot) && slot != DETECTOR_SLOT && slot != GRENADE_SLOT))
         return false;
     if (slot == INV_SLOT_2 && inventory.CanPutInSlot(&item, INV_SLOT_3))
         return to_slot(item, INV_SLOT_3, instead);
@@ -420,25 +435,6 @@ static bool use_up(const CInventoryItem& item)
         hand_over(item, actor_id(), {iActorBag});
     Level().Post({GEG_PLAYER_ITEM_EAT, actor_id(), GameEvent::Object{item.object_id()}});
     done(ui::Deed::Used);
-    return true;
-}
-
-// What lies in one slot in number is taken in the hands; another kind of it changes places with the one there.
-static bool to_hands(CInventoryItem& item)
-{
-    const u16 slot = item.BaseSlot();
-    if (slot != GRENADE_SLOT)
-        return false;
-    CInventoryItem* there = own().ItemFromSlot(slot);
-    if (there && there->object().cNameSect() != item.object().cNameSect())
-    {
-        to_bag(*there);
-        if (!is_mine(item))
-            hand_over(item, actor_id(), {iActorSlot, slot});
-        Level().Post({GEG_PLAYER_ITEM2SLOT, actor_id(), GameEvent::ItemToSlot{item.object_id(), slot}});
-        done(ui::Deed::ToSlot);
-    }
-    Level().Post({GEG_PLAYER_ACTIVATE_SLOT, actor_id(), GameEvent::Slot{slot}});
     return true;
 }
 
@@ -557,8 +553,6 @@ static pcstr send(const u16 id, const EDDListType from)
     }
 
     if (s.mode != mmUpgrade && use_up(*item))
-        return answer(true);
-    if (to_hands(*item))
         return answer(true);
     const u16 slot = item->BaseSlot();
     if (own().InSlot(item) && !own().SlotIsPersistent(slot))
@@ -899,7 +893,8 @@ static bool may(const u16 id, const EDDListType to, const u16 asked)
         if (!slot_fits(*item, slot) || !may_wear(slot) || (s.mode == mmTrade && !is_mine(*item)))
             return false;
         const CInventoryItem* there = own().ItemFromSlot(slot);
-        return !there || there == item || !own().SlotIsPersistent(slot) || slot == DETECTOR_SLOT;
+        return !there || there == item || !own().SlotIsPersistent(slot) || slot == DETECTOR_SLOT ||
+            slot == GRENADE_SLOT;
     }
     case iActorBag: return is_mine(*item) || s.mode == mmDeadBodySearch;
     case iActorBelt: return own().InBelt(item) || (own().CanPutInBelt(item) && (s.mode != mmTrade || is_mine(*item)));
@@ -1236,6 +1231,21 @@ static bool is_slot_shown(const u16 slot)
     }
 }
 
+// Grenades are thrown one after another: those of the kind that hangs in a slot lie there in number, though all of them but
+// one are things of the rucksack.
+static void fill_grenades(ui::SlotView& slot, xr_vector<ui::ItemView>& bag)
+{
+    const auto rest = std::ranges::stable_partition(
+        bag, [&slot](const ui::ItemView& item) { return !item.stack || item.section != slot.item.section; });
+    if (rest.empty())
+        return;
+    slot.with.assign(rest.begin(), rest.end());
+    bag.erase(rest.begin(), rest.end());
+    slot.item.stack = slot.with.front().stack;
+    for (ui::ItemView& item : slot.with)
+        item.stack = slot.item.stack;
+}
+
 static void write_own(ui::Inventory& model)
 {
     CInventory& inventory = own();
@@ -1277,6 +1287,12 @@ static void write_own(ui::Inventory& model)
         if (CInventoryItem* item = item_of(moving.id); item && !is_mine(*item))
             lay(*item);
 
+    // Only the window of his own things shows the slots beside the rucksack.
+    if (s.mode == mmInventory)
+        for (ui::SlotView& slot : slots)
+            if (smart_cast<const CGrenade*>(item_of(slot.item.id)))
+                fill_grenades(slot, bag);
+    sources::limit_stacks(bag);
     inventory_tools::sort_items(bag);
     model.bag.Set(std::move(bag));
     model.belt.Set(std::move(belt));
@@ -1346,6 +1362,7 @@ static void write_theirs(ui::Inventory& model)
         }
         for (const ui::ItemView& item : theirs)
             weight += item.weight;
+        sources::limit_stacks(theirs);
         inventory_tools::sort_items(theirs);
     }
     model.theirs.Set(std::move(theirs));
@@ -1377,6 +1394,7 @@ static void write_tables(ui::Inventory& model)
         xr_vector<ui::ItemView> views;
         for (const u16 id : ids)
             views.push_back(view_of(*item_of(id)));
+        sources::limit_stacks(views);
         return views;
     };
     model.sells.Set(table(s.sells));

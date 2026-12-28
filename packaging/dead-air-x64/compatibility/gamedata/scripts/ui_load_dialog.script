@@ -61,6 +61,7 @@ function load_dialog:InitControls()
 	self.xml				= xml
 
 	xml:InitStatic			("background",self)
+	dead_air_x64_saves.show_title(xml, "title", self)
 	-- A layout with a row for a save shows its picture there and behind the window; one without them, as the game's own once
 	-- was, tells of the chosen save beside the list.
 	self.pictured			= xml:NodeExist("save_row") and xml:NodeExist("shot")
@@ -364,7 +365,7 @@ function load_dialog:OnButton_load_clicked()
 
 	if ( not valid_saved_game(item.fn:GetText()) ) then
 		self.msgbox_id						= 0
-		dead_air_x64_saves.ask_beside(self.form, self.message_box, "message_box_invalid_saved_game")
+		dead_air_x64_saves.ask_beside(self.shot, self.message_box, "message_box_invalid_saved_game")
 		return
 	end
 
@@ -379,7 +380,7 @@ function load_dialog:OnButton_load_clicked()
 	end
 
 	self.msgbox_id							= 2
-	dead_air_x64_saves.ask_beside(self.form, self.message_box, "message_box_confirm_load_save")
+	dead_air_x64_saves.ask_beside(self.shot, self.message_box, "message_box_confirm_load_save")
 end
 
 function load_dialog:OnButton_back_clicked()
@@ -396,7 +397,7 @@ function load_dialog:OnButton_del_clicked()
 
 	self.msgbox_id = 1
 	self:Mark(true)
-	dead_air_x64_saves.ask_beside(self.form, self.message_box, "message_box_delete_file_name")
+	dead_air_x64_saves.ask_beside(self.shot, self.message_box, "message_box_delete_file_name")
 end
 
 function load_dialog:OnKeyboard(dik, keyboard_action)  --virtual function

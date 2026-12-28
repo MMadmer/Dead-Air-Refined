@@ -69,9 +69,12 @@ void CPHCapture::PhTune(float /*step*/)
         m_character->Enable();
 }
 
-Fvector CPHCapture::BoneReach() const
+Fvector CPHCapture::HandReach() const
 {
     Fvector reach;
+    float taken_from;
+    if (m_character->PhysicsRefObject()->ObjectHands(reach, taken_from))
+        return reach;
     m_character->PhysicsRefObject()->ObjectXFORM().transform_dir(reach, m_capture_bone->mTransform.c);
     return reach;
 }
@@ -80,7 +83,7 @@ Fvector CPHCapture::HandPosition() const
 {
     Fvector position;
     m_character->GetPosition(position);
-    return position.add(BoneReach());
+    return position.add(HandReach());
 }
 
 void CPHCapture::Hold(const Fvector& at, const Fvector& way)
@@ -114,7 +117,7 @@ void CPHCapture::PullingUpdate()
         return;
     }
 
-    m_reach = BoneReach();
+    m_reach = HandReach();
     m_strain = 0.f;
     const Fvector hand = HandPosition();
     Fvector dir = Fvector().sub(hand, m_taget_element->mass_Center());
@@ -164,8 +167,8 @@ void CPHCapture::CapturedUpdate()
         m_taget_element->EnabledStateOnStep() && mag > m_capture_force / 2.2f)
         m_character->ApplyForce(Fvector().mul(pull, m_capture_force / 15.f / mag));
 
-    // The bone moves by frames, the hand by steps.
-    m_reach.mad(Fvector().sub(BoneReach(), m_reach), followed);
+    // The body moves by frames, the hand by steps.
+    m_reach.mad(Fvector().sub(HandReach(), m_reach), followed);
     Fvector at;
     m_character->GetPosition(at);
     bodies.lead(m_hand, Fmatrix().translate(at.add(m_reach)));

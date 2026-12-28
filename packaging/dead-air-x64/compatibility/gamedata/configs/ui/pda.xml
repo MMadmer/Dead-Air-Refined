@@ -2,72 +2,55 @@
 <!-- Written by tools\ui\pda_layout.py: change it there. -->
 <w under_mods="whole">
     <main x="0" y="0" width="1024" height="768"/>
-    <auto_static x="0" y="0" width="1024" height="27.02" shape="pda_body"/>
-    <auto_static x="0" y="740.98" width="1024" height="27.02" shape="pda_body"/>
-    <auto_static x="0" y="27.02" width="31.29" height="713.96" shape="pda_body"/>
-    <auto_static x="992.71" y="27.02" width="31.29" height="713.96" shape="pda_body"/>
-    <auto_static x="0" y="0" width="125.16" height="27.02" shape="pda_guard"/>
-    <auto_static x="0" y="740.98" width="125.16" height="27.02" shape="pda_guard"/>
-    <auto_static x="898.84" y="0" width="125.16" height="27.02" shape="pda_guard"/>
-    <auto_static x="898.84" y="740.98" width="125.16" height="27.02" shape="pda_guard"/>
-    <auto_static x="0" y="27.02" width="31.29" height="98.13" shape="pda_guard"/>
-    <auto_static x="0" y="642.84" width="31.29" height="98.13" shape="pda_guard"/>
-    <auto_static x="992.71" y="27.02" width="31.29" height="98.13" shape="pda_guard"/>
-    <auto_static x="992.71" y="642.84" width="31.29" height="98.13" shape="pda_guard"/>
-    <auto_static x="0" y="0" width="1024" height="9.96" shape="post"/>
-    <auto_static x="0" y="758.04" width="1024" height="9.96" shape="post"/>
-    <auto_static x="0" y="0" width="9.96" height="768" shape="post"/>
-    <auto_static x="1014.04" y="0" width="9.96" height="768" shape="post"/>
-    <auto_static x="27.73" y="23.47" width="968.53" height="3.56" shape="pda_rim"/>
-    <auto_static x="27.73" y="740.98" width="968.53" height="3.56" shape="pda_rim"/>
-    <auto_static x="27.73" y="27.02" width="3.56" height="713.96" shape="pda_rim"/>
-    <auto_static x="992.71" y="27.02" width="3.56" height="713.96" shape="pda_rim"/>
+    <!-- under_glass: drawn before the glass -->
+    <under_glass>
+        <auto_static x="40.53" y="32.71" width="942.93" height="706.84" shape="shadow"/>
+        <auto_static x="48.36" y="38.4" width="927.29" height="691.2" shape="pda_rim"/>
+    </under_glass>
     <!-- background_static: the glass, all that the device in the hands shows; the pages lie in it -->
-    <background_static x="31.29" y="27.02" width="961.42" height="713.96" shape="screen">
-        <auto_static x="0" y="0" width="961.42" height="44.09" shape="net"/>
-        <auto_static x="0" y="44.09" width="961.42" height="5.69" shape="bar"/>
-        <auto_static x="0" y="679.82" width="961.42" height="5.69" shape="bar"/>
-        <auto_static x="0" y="685.51" width="961.42" height="28.44" shape="strip"/>
+    <background_static x="52.62" y="42.67" width="918.76" height="682.67" shape="screen">
+        <auto_static x="0" y="0" width="918.76" height="44.09" shape="net"/>
+        <auto_static x="0" y="44.09" width="918.76" height="5.69" shape="bar"/>
     </background_static>
     <!-- noice_static: over every page; its place is also that of a layout of a module with the whole screen -->
-    <noice_static x="31.29" y="27.02" width="961.42" height="713.96" shape="pda_glass"/>
+    <noice_static x="52.62" y="42.67" width="918.76" height="682.67" shape="pda_glass"/>
     <!-- module_page: of a layout of a module that has a tab, from the corner of the glass -->
-    <module_page x="0" y="49.78" width="961.42" height="630.04"/>
-    <clock_wnd x="859.02" y="29.16" width="85.33" height="22.76">
+    <module_page x="0" y="49.78" width="918.76" height="598.76"/>
+    <clock_wnd x="837.69" y="44.8" width="85.33" height="22.76">
         <text font="graffiti22" font_size="19.91" align="r" vert_align="c" color="$screen_ink"></text>
     </clock_wnd>
-    <clock_date_wnd x="851.91" y="50.49" width="92.44" height="18.49">
+    <clock_date_wnd x="830.58" y="66.13" width="92.44" height="18.49">
         <text font="letterica18" font_size="16.36" align="r" vert_align="c" color="$screen_ink"></text>
     </clock_date_wnd>
-    <close_button x="954.31" y="33.42" width="31.29" height="31.29" hint="pda_btn_close">
+    <close_button x="932.98" y="49.07" width="31.29" height="31.29" hint="pda_btn_close">
         <shape style="tool_button"/>
         <auto_static x="6.88" y="6.88" width="17.52" height="17.52">
             <shape kind="cross" fill="$text" border="2"/>
         </auto_static>
     </close_button>
-    <hint_strip x="31.29" y="712.53" width="961.42" height="28.44"/>
-    <tab x="75.38" y="31.29" width="746.67" height="39.82">
-        <button x="0" y="0" width="123.26" height="39.82" hint="pda_btn_quests_hint" id="eptTasks">
+    <hint_strip x="52.62" y="696.89" width="918.76" height="28.44"/>
+    <tab x="96.71" y="46.93" width="704" height="39.82">
+        <button x="0" y="0" width="116.15" height="39.82" hint="pda_btn_quests_hint" id="eptTasks">
             <shape style="tab"/>
             <text font="graffiti19" font_size="18.49" align="c" vert_align="c">pda_btn_quests</text>
         </button>
-        <button x="124.68" y="0" width="123.26" height="39.82" hint="pda_btn_ranking_hint" id="eptRanking">
+        <button x="117.57" y="0" width="116.15" height="39.82" hint="pda_btn_ranking_hint" id="eptRanking">
             <shape style="tab"/>
             <text font="graffiti19" font_size="18.49" align="c" vert_align="c">pda_btn_ranking</text>
         </button>
-        <button x="249.36" y="0" width="123.26" height="39.82" hint="pda_btn_relations_hint" id="eptRelations">
+        <button x="235.14" y="0" width="116.15" height="39.82" hint="pda_btn_relations_hint" id="eptRelations">
             <shape style="tab"/>
             <text font="graffiti19" font_size="18.49" align="c" vert_align="c">pda_btn_relations</text>
         </button>
-        <button x="374.04" y="0" width="123.26" height="39.82" hint="pda_btn_contacts_hint" id="eptContacts">
+        <button x="352.71" y="0" width="116.15" height="39.82" hint="pda_btn_contacts_hint" id="eptContacts">
             <shape style="tab"/>
             <text font="graffiti19" font_size="18.49" align="c" vert_align="c">pda_btn_contacts</text>
         </button>
-        <button x="498.73" y="0" width="123.26" height="39.82" hint="pda_btn_encyclopedia_hint" id="eptEncyclopedia">
+        <button x="470.28" y="0" width="116.15" height="39.82" hint="pda_btn_encyclopedia_hint" id="eptEncyclopedia">
             <shape style="tab"/>
             <text font="graffiti19" font_size="18.49" align="c" vert_align="c">pda_btn_encyclopedia</text>
         </button>
-        <button x="623.41" y="0" width="123.26" height="39.82" hint="pda_btn_logs_hint" id="eptLogs">
+        <button x="587.85" y="0" width="116.15" height="39.82" hint="pda_btn_logs_hint" id="eptLogs">
             <shape style="tab"/>
             <text font="graffiti19" font_size="18.49" align="c" vert_align="c">pda_btn_logs</text>
         </button>

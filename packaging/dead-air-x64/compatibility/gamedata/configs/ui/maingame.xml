@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\hud_layout.py: change it there. -->
 <w under_mods="whole">
-    <!-- CUIMainIngameWnd. boosters_right, boosters_step of main: the signs of medicines that work stand together at this edge; without them each has its own place -->
-    <main x="0" y="0" width="1024" height="768" boosters_right="992.71" boosters_step="24.18"/>
+    <!-- CUIMainIngameWnd. The signs of medicines that work stand together at the edge boosters_right of main, boosters_step apart; without them each has its own place -->
+    <main x="0" y="0" width="1024" height="768" boosters_right="979.2" boosters_step="51.2"/>
     <!-- what can be done with the thing under the crosshair: its picture, the button and the sign of the act. quick_action: its middle and the size of a sign; key: of a key, gap: between them, apart: between two acts. quick_info: the words of a script there is no sign for -->
     <pick_up_item x="469.33" y="578.84" width="85.33" height="64"/>
     <quick_info x="31.29" y="652.8" width="961.42" height="21.33" light_anim="ui_btn_hint" la_cyclic="0" la_texture="0" la_text="1" la_alpha="1">
@@ -24,38 +24,70 @@
     <indicator_weapon_broken x="964.27" y="960" width="28.44" height="28.44" stretch="1"/>
     <indicator_overweight x="964.27" y="995.56" width="28.44" height="28.44" stretch="1"/>
     <indicator_radiation x="964.27" y="1031.11" width="28.44" height="28.44" stretch="1"/>
-    <!-- what a medicine does while it does it; it blinks before the end -->
-    <indicator_booster_psy x="807.82" y="684.09" width="15.64" height="15.64">
-        <shape style="hud_sign" kind="psi" fill="#FFFFFFFF"/>
-        <texture color="$text#CC"/>
+    <!-- what a medicine does while it does it, and the time that is left; the sign blinks before the end -->
+    <indicator_booster_psy x="963.56" y="655.64" width="15.64" height="15.64">
+        <shape style="hud_sign" kind="head" fill="#FFFFFFFF"/>
+        <texture color="$text#E6"/>
+        <time x="-13.51" y="-7.11" width="42.67" height="42.67">
+            <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+            <text y="9.24" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+        </time>
     </indicator_booster_psy>
-    <indicator_booster_radia x="832" y="684.09" width="15.64" height="15.64">
+    <indicator_booster_radia x="963.56" y="655.64" width="15.64" height="15.64">
         <shape style="hud_sign" kind="trefoil" fill="#FFFFFFFF"/>
-        <texture color="$text#CC"/>
+        <texture color="$text#E6"/>
+        <time x="-13.51" y="-7.11" width="42.67" height="42.67">
+            <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+            <text y="9.24" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+        </time>
     </indicator_booster_radia>
-    <indicator_booster_chem x="856.18" y="684.09" width="15.64" height="15.64">
+    <indicator_booster_chem x="963.56" y="655.64" width="15.64" height="15.64">
         <shape style="hud_sign" kind="biohazard" fill="#FFFFFFFF"/>
-        <texture color="$text#CC"/>
+        <texture color="$text#E6"/>
+        <time x="-13.51" y="-7.11" width="42.67" height="42.67">
+            <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+            <text y="9.24" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+        </time>
     </indicator_booster_chem>
-    <indicator_booster_wound x="880.36" y="684.09" width="15.64" height="15.64">
-        <shape style="hud_sign" kind="drop" fill="#FFFFFFFF"/>
-        <texture color="$text#CC"/>
+    <indicator_booster_wound x="963.56" y="655.64" width="15.64" height="15.64">
+        <shape style="hud_sign" kind="healed_drop" fill="#FFFFFFFF"/>
+        <texture color="$text#E6"/>
+        <time x="-13.51" y="-7.11" width="42.67" height="42.67">
+            <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+            <text y="9.24" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+        </time>
     </indicator_booster_wound>
-    <indicator_booster_weight x="904.53" y="684.09" width="15.64" height="15.64">
-        <shape style="hud_sign" kind="weight" fill="#FFFFFFFF"/>
-        <texture color="$text#CC"/>
+    <indicator_booster_weight x="963.56" y="655.64" width="15.64" height="15.64">
+        <shape style="hud_sign" kind="arm" fill="#FFFFFFFF"/>
+        <texture color="$text#E6"/>
+        <time x="-13.51" y="-7.11" width="42.67" height="42.67">
+            <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+            <text y="9.24" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+        </time>
     </indicator_booster_weight>
-    <indicator_booster_health x="928.71" y="684.09" width="15.64" height="15.64">
-        <shape style="hud_sign" kind="heart" fill="#FFFFFFFF"/>
-        <texture color="$text#CC"/>
+    <indicator_booster_health x="963.56" y="655.64" width="15.64" height="15.64">
+        <shape style="hud_sign" kind="plus" fill="#FFFFFFFF"/>
+        <texture color="$text#E6"/>
+        <time x="-13.51" y="-7.11" width="42.67" height="42.67">
+            <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+            <text y="9.24" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+        </time>
     </indicator_booster_health>
-    <indicator_booster_power x="952.89" y="684.09" width="15.64" height="15.64">
+    <indicator_booster_power x="963.56" y="655.64" width="15.64" height="15.64">
         <shape style="hud_sign" kind="runner" fill="#FFFFFFFF"/>
-        <texture color="$text#CC"/>
+        <texture color="$text#E6"/>
+        <time x="-13.51" y="-7.11" width="42.67" height="42.67">
+            <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+            <text y="9.24" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+        </time>
     </indicator_booster_power>
-    <indicator_booster_rad x="977.07" y="684.09" width="15.64" height="15.64">
-        <shape style="hud_sign" kind="flask" fill="#FFFFFFFF"/>
-        <texture color="$text#CC"/>
+    <indicator_booster_rad x="963.56" y="655.64" width="15.64" height="15.64">
+        <shape style="hud_sign" kind="dose_out" fill="#FFFFFFFF"/>
+        <texture color="$text#E6"/>
+        <time x="-13.51" y="-7.11" width="42.67" height="42.67">
+            <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+            <text y="9.24" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+        </time>
     </indicator_booster_rad>
     <!-- nothing lights it any more -->
     <flashing_icons>

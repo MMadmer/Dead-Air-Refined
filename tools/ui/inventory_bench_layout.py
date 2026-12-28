@@ -4,11 +4,10 @@
 #
 #   python tools\ui\inventory_bench_layout.py
 import layout
+from actor_menu_layout import IH, Window
 from layout import BAR, POST, U
 
-MW, RW, IH = 678, 494, 1004      # the pane of the tree, the pane of the card, the height inside the case
-RX = MW + POST
-BENCH = RX + RW
+RW = 494                         # the pane of the card
 NW, NH = 164, 78                 # a node
 
 # The large pictures of suits and helmets on their sheet: their sections name a set of tools instead.
@@ -52,7 +51,7 @@ def wrench(p, x, y):
     shape(p, 'wrench', x, y, 40, 40, 'wrench', fill='$text_dim', broken='$warn')
 
 
-def tree(p):
+def tree(p, MW):
     lengths = units(side=20, margin=16, pair=8, gap_least=6, gap=13, gap_most=110, link_room=40, scroll_step=NH + 13)
     with p.node('tree', 0, 268 + POST, MW, IH - 268 - POST, **lengths):
         p.leaf('link', shape='post', **units(thickness=BAR))
@@ -79,10 +78,11 @@ def tree(p):
             p.head('money', POST, 0, NW - POST, NH, size=30, align='c', color='negative')
 
 
-def card(p):
+def card(p, RX):
     w = 452
-    with p.node('card', RX, 496, RW, 408, **units(gap_name=8, gap_words=14)):
-        with p.node('rows', 18, 0, RW - 28, 408, bar_width=layout.num(6 * U), vert_interval=0, right_ident=0, left_ident=0):
+    high = IH - 596
+    with p.node('card', RX, 496, RW, high, **units(gap_name=8, gap_words=14)):
+        with p.node('rows', 18, 0, RW - 28, high, bar_width=layout.num(6 * U), vert_interval=0, right_ident=0, left_ident=0):
             p.leaf('track', fill='$panel_edge#66')
             p.leaf('thumb', fill='$accent_dim')
         p.head('name', 0, 0, w, 40, size=30, wrap=True)
@@ -111,7 +111,7 @@ def card(p):
                     p.sign('auto_static', 0, 0, 64, kind)
 
 
-def technician(p):
+def technician(p, RX):
     with p.node('technician', RX, 0, RW, 300):
         p.leaf('portrait', 0, 0, RW, 300, stretch=1)
         p.leaf('glass', 0, 0, RW, 300, shape='portrait_frame')
@@ -122,7 +122,20 @@ def technician(p):
 
 
 def bench(p):
-    left = 720 if p.wide else 240
+    with p.aired():
+        pane(p)
+
+    p.comment('Large pictures of things whose own settings name none, by their sections, in pixels of the sheet.')
+    with p.node('pictures'):
+        for section, (x, y, w, h) in SUITS.items():
+            p.leaf('thing', section=section, sheet='ui\\ui_actor_armor', x_=x, y_=y, width=w, height=h)
+
+
+def pane(p):
+    left = Window(p).shelf + 2 * POST
+    BENCH = p.W - POST - left
+    MW = BENCH - RW - POST          # the pane of the tree
+    RX = MW + POST
     with p.node('bench', left, POST, BENCH, IH):
         p.comment('An empty bench: what may be laid on it, only just seen.')
         with p.node('open', 0, 0, BENCH, IH):
@@ -141,20 +154,20 @@ def bench(p):
 
         p.comment('The thing above its tree. `least`, `most` and `room` are heights of the pane of the picture.')
         with p.node('thing', 0, 0, MW, IH):
-            p.leaf('picture', 19, 12, 640, 244, **units(cell=122, head=60, low=12, least=198, room=268, most=460))
-            p.head('name', 22, 12, 640, 45, size=40)
+            p.leaf('picture', 19, 12, MW - 38, 244, **units(cell=122, head=60, low=12, least=198, room=268, most=460))
+            p.head('name', 22, 12, MW - 38, 45, size=40)
             p.leaf('rail', 0, 268, MW, POST, shape='rail')
             p.leaf('lamp', fill='$good', looked='$accent', line='#000000', **units(border=2, radius=9, size=18))
-            tree(p)
+            tree(p, MW)
 
-        technician(p)
+        technician(p, RX)
         with p.node('work', RX, 300, RW, 180):
             p.rail(0, 0, RW)
             wrench(p, 18, 32)
             scale(p, 74, 34, RW - 92, 36)
             p.button('btn_repair', 16, 100, RW - 32, 'ui_inv_repair', h=56, accel='ui_action_1')
             p.bar(0, 172, RW)
-        card(p)
+        card(p, RX)
         with p.node('foot', RX, IH - 92, RW, 92):
             p.rail(0, 0, RW)
             p.head('price', 18, 14, 204, 78, size=40, enough='$text', short='$negative')
@@ -166,14 +179,9 @@ def bench(p):
             p.rail(RX, 300, RW)
 
     with p.node('question', 0, 0, p.W, p.H):
-        p.leaf('auto_static', 0, 0, p.W, p.H, shape='blocker')
+        p.leaf('auto_static', POST, POST, p.W - 2 * POST, IH, shape='blocker')
         question(p, 'install', 620, 420)
         question(p, 'repair', 520, 420)
-
-    p.comment('Large pictures of things whose own settings name none, by their sections, in pixels of the sheet.')
-    with p.node('pictures'):
-        for section, (x, y, w, h) in SUITS.items():
-            p.leaf('thing', section=section, sheet='ui\\ui_actor_armor', x_=x, y_=y, width=w, height=h)
 
 
 def question(p, tag, w, h):
@@ -181,11 +189,7 @@ def question(p, tag, w, h):
     foot_room = 104                                     # from the words to the lower edge
     with p.node(tag, (p.W - w) / 2, (p.H - h) / 2, w, h, **units(gap=10, foot_room=foot_room)):
         p.leaf('shadow', -11, -8, w + 22, h + 22, shape='shadow')
-        p.leaf('case', 0, 0, w, h, shape='case')
-        p.leaf('head', 0, 0, w, POST, shape='post')
-        p.leaf('foot', 0, h - POST, w, POST, shape='post')
-        p.leaf('left', 0, 0, POST, h, shape='post')
-        p.leaf('right', w - POST, 0, POST, h, shape='post')
+        p.leaf('case', 0, 0, w, h, shape='case_box')
         if install:
             p.leaf('picture', (w - 282) / 2, 36, 282, 150, stretch=1)
             p.text('words', 32, 204, w - 64, 30, size=22, color='text_dim', align='c', wrap=True)

@@ -144,7 +144,10 @@ bool CUIInventoryToolbar::Init(CUIXml& xml)
     // act at its end, all of it shrinks together.
     const float kx = UI().get_current_kx();
     constexpr size_t filters = size_t(EItemCategory::Count);
-    const float room = list_size.x / kx + 2.f * overhang;
+    // As wide as the cells: the scroll bar behind the last column is not under the row.
+    const float cells = float(m_list->CellsCapacity().x * (m_list->CellSize().x + m_list->CellsSpacing().x));
+    const float across = cells > 0.f ? std::min(cells, list_size.x) : list_size.x;
+    const float room = across / kx + 2.f * overhang;
     const float signs = sign > 0.f ? sign + sign_gap : 0.f;
     const float left = size + (mode_width > 0.f ? spacing + mode_width : 0.f) + gap + signs;
     const float filters_width = filters * (size + spacing) - spacing;

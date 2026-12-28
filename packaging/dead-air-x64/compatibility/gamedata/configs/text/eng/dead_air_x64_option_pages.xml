@@ -38,7 +38,7 @@
 		<text>Fire mode</text>
 	</string>
 	<string id="ui_mm_da_kb_reload">
-		<text>Reload / wipe the mask</text>
+		<text>Reload / put away</text>
 	</string>
 	<!-- Options -> Sound: the hint of every row (st_da_x64_sound_hint_<row>). -->
 	<string id="st_da_x64_sound_hint_master_volume">
@@ -225,7 +225,7 @@
 		<text>Aim while held. With a knife, a heavy stab; with a grenade, a wind-up for a long throw.</text>
 	</string>
 	<string id="kb_reload_hint">
-		<text>Reload or clear a jam. Hold for a second to wipe the glass of the mask.</text>
+		<text>Reload or clear a jam. Hold to put away what is in the hands; with a mask on, keep holding to wipe its glass.</text>
 	</string>
 	<string id="kb_func_hint">
 		<text>Switch to the underbarrel grenade launcher and back, if one is fitted.</text>
@@ -473,7 +473,7 @@
 		<text>Aim</text>
 	</string>
 	<string id="kb_reload">
-		<text>Reload / wipe the mask</text>
+		<text>Reload / put away</text>
 	</string>
 	<string id="kb_func">
 		<text>Underbarrel launcher</text>

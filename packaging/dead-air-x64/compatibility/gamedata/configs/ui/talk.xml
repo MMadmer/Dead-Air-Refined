@@ -1,27 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\talk_layout.py: change it there. -->
 <w under_mods="whole">
-    <!-- dar_dialog_position moves the whole to the left or the right edge of the screen -->
+    <!-- dar_dialog_position moves the whole to the left or the right edge of the screen, edge: so far off it -->
     <main x="0" y="0" width="1024" height="768"/>
-    <!-- voice_low, voice_air: under a voice alone the pane is as high as the replies, so far off the edge -->
-    <pane x="206.22" y="0" width="611.56" height="768" shape="talk_panel" voice_low="28.44" voice_air="19.91"/>
-    <left_character_icon x="216.18" y="9.96" width="591.64" height="167.82">
+    <!-- voice_low, voice_air: under a voice alone the pane is as high as the replies, so far off its lower end -->
+    <pane x="216.18" y="38.4" width="591.64" height="691.2" shape="talk_panel" edge="38.4" voice_low="0" voice_air="9.96"/>
+    <left_character_icon x="216.18" y="38.4" width="591.64" height="167.82">
         <auto_static x="236.8" y="0" width="5.69" height="167.82" shape="post"/>
         <auto_static x="242.49" y="0" width="349.16" height="167.82" shape="talk_card"/>
     </left_character_icon>
-    <rail_head x="216.18" y="177.78" width="591.64" height="9.96" shape="rail"/>
-    <frame_top x="234.67" y="199.11" width="563.2" height="325.69"/>
-    <answers_list x="0" y="0" width="563.2" height="325.69" always_show_scroll="0" scroll_profile="thin" vert_interval="14.22"/>
-    <rail_replies x="216.18" y="533.33" width="591.64" height="9.96" shape="rail"/>
+    <rail_head x="216.18" y="206.22" width="591.64" height="9.96" shape="rail"/>
+    <frame_top x="234.67" y="227.56" width="563.2" height="268.8"/>
+    <answers_list x="0" y="28.44" width="563.2" height="268.8" always_show_scroll="0" scroll_profile="thin" vert_interval="14.22"/>
+    <rail_replies x="216.18" y="504.89" width="591.64" height="9.96" shape="rail"/>
     <!-- the replies grow upwards from min_height to max_height, then scroll; scroll_room is what the bar takes -->
-    <frame_bottom x="226.13" y="550.4" width="571.73" height="153.6"/>
-    <questions_list x="0" y="0" width="571.73" height="153.6" always_show_scroll="0" scroll_profile="thin" vert_interval="0" min_height="153.6" max_height="345.6" scroll_room="15.64"/>
-    <button x="221.87" y="709.69" width="580.27" height="42.67" key_sign="1">
+    <frame_bottom x="226.13" y="521.96" width="571.73" height="153.6"/>
+    <questions_list x="0" y="28.44" width="571.73" height="153.6" always_show_scroll="0" scroll_profile="thin" vert_interval="0" min_height="153.6" max_height="345.6" scroll_room="15.64"/>
+    <button x="221.87" y="681.24" width="580.27" height="42.67" key_sign="1">
         <shape style="button"/>
         <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_st_trade</text>
     </button>
     <!-- a reply: the whole row is the button; text_keys: how far its words give way to its key -->
-    <question_item x="0" y="0" width="571.73" height="38.4" min_height="38.4">
+    <question_item x="0" y="28.44" width="571.73" height="38.4" min_height="38.4">
         <content_text x="0" y="0" width="571.73" height="38.4" shape="talk_answer" text_air="8.53" text_right="14.22" text_keys="32.71">
             <text font="letterica18" font_size="16.36" align="l" vert_align="c" complex_mode="1" x="14.22" line_height="21.33"></text>
         </content_text>
@@ -29,29 +29,29 @@
             <text font="letterica18" font_size="14.22" align="c" vert_align="c" color="$text"></text>
         </num_text>
     </question_item>
-    <other_answer_item x="0" y="0" width="543.29" height="21.33" min_height="21.33">
+    <other_answer_item x="0" y="28.44" width="543.29" height="21.33" min_height="21.33">
         <content_text x="0" y="0" width="543.29" height="21.33">
             <text font="letterica18" font_size="17.07" align="l" vert_align="t" color="$text" complex_mode="1" line_height="24.18"></text>
         </content_text>
     </other_answer_item>
-    <actor_answer_item x="0" y="0" width="543.29" height="21.33" min_height="21.33">
+    <actor_answer_item x="0" y="28.44" width="543.29" height="21.33" min_height="21.33">
         <content_text x="93.87" y="0" width="449.42" height="21.33">
             <text font="letterica18" font_size="17.07" align="l" vert_align="t" color="$text_dim" complex_mode="1" line_height="24.18"></text>
         </content_text>
     </actor_answer_item>
-    <iconed_answer_item x="0" y="0" width="543.29" height="51.2" min_height="51.2" only_text="1">
+    <iconed_answer_item x="0" y="28.44" width="543.29" height="51.2" min_height="51.2" only_text="1">
         <msg_icon x="0" y="2.84" width="79.64" height="45.51" stretch="1"/>
         <content_text x="93.87" y="0" width="449.42" height="51.2">
             <text font="graffiti19" font_size="18.49" align="l" vert_align="c" color="$text" complex_mode="1" line_height="23.47"></text>
         </content_text>
     </iconed_answer_item>
-    <iconed_trade_info x="0" y="0" width="543.29" height="51.2" min_height="51.2" only_text="1">
+    <iconed_trade_info x="0" y="28.44" width="543.29" height="51.2" min_height="51.2" only_text="1">
         <msg_icon x="0" y="2.84" width="79.64" height="45.51" stretch="1"/>
         <content_text x="93.87" y="0" width="449.42" height="51.2">
             <text font="graffiti19" font_size="18.49" align="l" vert_align="c" color="$text" complex_mode="1" line_height="23.47"></text>
         </content_text>
     </iconed_trade_info>
-    <simple_answer_item x="0" y="0" width="543.29" height="21.33" min_height="21.33">
+    <simple_answer_item x="0" y="28.44" width="543.29" height="21.33" min_height="21.33">
         <content_text x="93.87" y="0" width="449.42" height="21.33">
             <text font="letterica18" font_size="17.07" align="l" vert_align="t" color="$text" complex_mode="1" line_height="24.18"></text>
         </content_text>

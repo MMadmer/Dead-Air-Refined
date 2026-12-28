@@ -1,12 +1,13 @@
 # Writes the layouts of the options: the window with its pages (ui_mm_opt.xml), the window of the weather it had before its
 # pages did (ui_mm_atmosfear_options.xml) and the questions over them (message_box_options_*.xml).
 #
-# Three panes in one steel: the pages, the rows of a page, and what the row under the cursor does - a hole to the level, or a
-# thing drawn over it. A row is laid by scripts (dead_air_x64_option_list.script) from the templates of <option_list>; its
+# The pages stand where the lines of the menu do and look as they do; beside them floats the window with the rows of a page, and
+# beside it what the row under the cursor does, when there is something to show or to say. A row is laid by scripts (dead_air_x64_option_list.script) from the templates of <option_list>; its
 # control is a node of its own only where a command had one before (<video_page>, <sound_page>, <controls_page>,
 # <tab_gameplay>), the others are made from the templates too.
 import layout
-from layout import BAR, BUTTON, POST, STRIP, U, num
+from layout import AIR, BAR, BUTTON, POST, STRIP, U, num
+from menu_layout import FIRST, LINE_H, STEP, beside, column as lines, title
 
 ROW = 44
 TITLE = 54          # the name of a section over its rows
@@ -14,7 +15,8 @@ MARGIN = 14         # from the steel to a row
 TEXT = 30           # from the edge of a row to its name
 GAP = 8             # between two controls of a row
 TASK = 62           # the column of the box beside a list
-PAGES = [('video', 'ui_mm_page_video'), ('sound', 'ui_mm_sound'), ('gameplay', 'ui_mm_gameplay'), ('interface', 'ui_mm_page_interface'),
+PAGES = [('video', 'ui_mm_page_video'), ('sound', 'ui_mm_sound'), ('gameplay', 'ui_mm_gameplay'), ('weather', 'ui_mm_page_weather'),
+         ('interface', 'ui_mm_page_interface'),
          ('controls', 'ui_mm_controls'), ('gamepad', 'ui_mm_page_gamepad'), ('access', 'ui_mm_page_access'),
          ('other', 'ui_mm_page_other')]
 VIDEO, ADVANCED, PRESET = 'mm_opt_video', 'mm_opt_video_adv', 'mm_opt_video_preset'
@@ -22,17 +24,17 @@ SOUND, CONTROLS, GAME = 'mm_opt_sound', 'mm_opt_controls', 'mm_opt_gameplay'
 
 
 class Panes:
-    """Where the three panes stand and what a row is cut into, in pixels of 1080 lines."""
+    """Where the pages, the rows and what is beside them stand and what a row is cut into, in pixels of 1080 lines."""
 
     def __init__(self, p):
-        self.pages = (POST, 300 if p.wide else 240)
-        self.rows = (self.pages[0] + self.pages[1] + POST, 860 if p.wide else 740)
-        self.view = (self.rows[0] + self.rows[1] + POST, 0)
-        self.view = (self.view[0], p.W - POST - self.view[0])
-        self.top, self.bottom = POST, p.H - POST - STRIP - BAR
+        self.pages = lines(p)
+        self.rows = (beside(p), 780 if p.wide else 740)
+        self.view = (self.rows[0] + self.rows[1] + 20, 0)
+        self.view = (self.view[0], p.W - AIR - self.view[0])
+        self.top, self.bottom = AIR, p.H - AIR - STRIP - BAR
         self.body = self.bottom - self.top
         self.row = self.rows[1] - 2 * MARGIN - 26
-        self.at = 440 if p.wide else 330
+        self.at = 366 if p.wide else 330
         self.wide = self.row - self.at - MARGIN
 
 
@@ -136,7 +138,7 @@ def sound_extra(p, s):
 
 def keys(p, s):
     """The columns of the keys: (x, width) of the key, the other one, the button of the gamepad."""
-    wide = 128 if p.wide else 124
+    wide = 124
     return (s.at, wide), (s.at + wide + GAP, wide), (s.at + 2 * (wide + GAP), s.wide - 2 * (wide + GAP))
 
 
@@ -285,8 +287,6 @@ def templates(p, s):
     p.leaf('rule_header', 0, 30, s.row, 1.5, shape='rule')
     p.raw('<templ_item width="%s" height="%s" shape="option_row"/>' % (num(s.row * U * p.kx), num(ROW * U)))
     p.raw('<templ_item_many width="%s" height="%s" shape="option_row_many"/>' % (num(s.row * U * p.kx), num(ROW * U)))
-    p.raw('<templ_more width="%s" height="%s"/>' % (num(s.row * U * p.kx), num((ROW + 32) * U)))
-    press(p, 'more', TEXT, 16, s.row - 2 * TEXT)
     p.text('cap_item', TEXT, 0, s.at - TEXT - 14, ROW, '', 21, complex_mode=1)
     p.text('readout', s.at - 116, 0, 100, ROW, '', 20, align='r')
 
@@ -307,40 +307,33 @@ def made(p, s):
     column(p, 'cap_event', s.at + s.wide - TASK - 14, TASK + 28, 'ui_mm_af_task_short')
 
 
-def steel(p, s, posts):
-    """The panes at the left, the strip of hints, the steel round everything; at the right stays a hole."""
-    right = s.view[0]
-    p.plain(0, 0, right, p.H, 'case')
-    p.plain(right, s.bottom, p.W - right, p.H - s.bottom, 'case')
-    p.plain(POST, s.bottom + BAR, p.W - 2 * POST, STRIP, 'strip')
-    p.plain(0, s.bottom, p.W, BAR, 'bar')
-    for x in posts:
-        p.post(x, POST, s.body)
-    p.plain(0, 0, p.W, POST, 'post')
-    p.plain(0, p.H - POST, p.W, POST, 'post')
-    p.post(0, 0, p.H)
-    p.post(p.W - POST, 0, p.H)
+PAGE_H = LINE_H     # the line of a page
+VIEW_H = 620        # what is shown beside the rows with the words under it
 
 
 def options(p):
     s = Panes(p)
     with p.node('background', 0, 0, p.W, p.H):
-        steel(p, s, (s.rows[0] - POST, s.view[0] - POST))
+        p.plain(0, 0, p.W, p.H, 'sys_shade')
+        p.pane(s.rows[0], s.top, s.rows[1], s.body)
     with p.node('main_dialog'):
         p.leaf('dialog', 0, 0, p.W, p.H)
-        p.head('cap_options', s.pages[0] + 34, 18, s.pages[1] - 48, 36, '', 24)
-        with p.node('tab', s.pages[0] + 14, 70, s.pages[1] - 28, 884, accelerators=1):
+        p.comment('title: over the menu without a game')
+        title(p, 'title')
+        p.leaf('cap_options', 0, 0, 1, 1)
+        x, w = s.pages
+        with p.node('tab', x, FIRST - PAGE_H / 2, w, s.bottom - FIRST + PAGE_H / 2, accelerators=1):
             for i, (name, words) in enumerate(PAGES):
-                with p.node('button', 0, i * 88, s.pages[1] - 28, 80, id=name):
+                with p.node('button', 0, i * STEP, w, PAGE_H, id=name):
                     p.leaf('shape', style='option_page')
-                    p.leaf('text', text=words, x_=num(20 * U * p.kx), **p.font(26, True), align='l', vert_align='c')
-        p.leaf('view', s.view[0], s.top, s.view[1], s.body)
-        with p.node('view_words', s.view[0], s.bottom - 100, s.view[1], 100, shape='case'):
-            p.bar(0, 0, s.view[1])
-        p.text('view_words_text', 28, BAR + 22, s.view[1] - 56, 30, '', 21, valign='t', complex_mode=1)
-        p.leaf('hint_strip', POST, s.bottom + BAR, p.W - 2 * POST, STRIP)
-        p.button('btn_accept', POST + 8, s.bottom + BAR + 2, 200, 'ui_mm_apply', h=STRIP - 4, size=22)
-        p.button('btn_cancel', POST + 216, s.bottom + BAR + 2, 200, 'ui_mm_cancel', h=STRIP - 4, size=22)
+                    p.leaf('text', text=words, **p.font(28 if p.wide else 24, True), align='c', vert_align='c')
+        p.comment('view: from the top of the window down to the lower edge of view_words')
+        p.leaf('view', s.view[0], s.top, s.view[1], VIEW_H)
+        p.leaf('view_words', s.view[0], s.top + VIEW_H - 100, s.view[1], 100, shape='case')
+        p.text('view_words_text', 28, 22, s.view[1] - 56, 30, '', 21, valign='t', complex_mode=1)
+        p.leaf('hint_strip', AIR, s.bottom + BAR, p.W - 2 * AIR, STRIP)
+        p.button('btn_accept', AIR, s.bottom + BAR + 2, 200, 'ui_mm_apply', h=STRIP - 4, size=22)
+        p.button('btn_cancel', AIR + 208, s.bottom + BAR + 2, 200, 'ui_mm_cancel', h=STRIP - 4, size=22)
     p.leaf('tab_size', s.rows[0], s.top, s.rows[1], s.body)
     with p.node('option_list'):
         templates(p, s)
@@ -367,12 +360,13 @@ def options(p):
     stock(p, s, 'tab_sound', STOCK_SOUND)
     stock(p, s, 'tab_controls', STOCK_CONTROLS)
     # the line of a download the stock window of the options had
-    p.leaf('download_static', p.W - 700, p.H - 120, 680, 100, shape='case')
-    p.text('download_text', p.W - 680, p.H - 112, 500, 36, 'mm_mp_progress', 20)
-    with p.node('progress_download', p.W - 680, p.H - 64, 500, 16, horz=1, min=0, max=100, pos=0):
+    x, y = p.W - AIR - 680, s.bottom - 100
+    p.leaf('download_static', x, y, 680, 100, shape='case')
+    p.text('download_text', x + 20, y + 8, 500, 36, 'mm_mp_progress', 20)
+    with p.node('progress_download', x + 20, y + 56, 500, 16, horz=1, min=0, max=100, pos=0):
         p.leaf('progress', shape='sys_bar_fill')
         p.leaf('background', shape='sys_bar_track')
-    p.button('btn_cancel_download', p.W - 160, p.H - 92, 130, 'mm_mp_cancel', size=22)
+    p.button('btn_cancel_download', x + 540, y + 28, 130, 'mm_mp_cancel', size=22)
 
 
 # ---- the window of the weather
@@ -384,15 +378,16 @@ MOONS = [('8days', 'st_cap_moon_cycle_length_8'), ('28days', 'st_cap_moon_cycle_
 def atmosfear(p):
     s = Panes(p)
     with p.node('background', 0, 0, p.W, p.H):
-        steel(p, s, (s.rows[0] - POST, s.view[0] - POST))
+        p.plain(0, 0, p.W, p.H, 'sys_shade')
+        p.pane(s.rows[0], s.top, s.rows[1], s.body)
     with p.node('main_dialog'):
         p.leaf('dialog', 0, 0, p.W, p.H)
         for i, (tag, words) in enumerate(WEATHER + [('btn_moon_options', 'st_cap_af_moon_options'), ('btn_default_options', 'ui_mm_default')]):
-            with p.node(tag, s.pages[0] + 14, 70 + i * 88, s.pages[1] - 28, 80):
+            with p.node(tag, s.pages[0], FIRST - PAGE_H / 2 + i * STEP, s.pages[1], PAGE_H):
                 p.leaf('shape', style='option_page')
-                p.leaf('text', text=words, x_=num(20 * U * p.kx), **p.font(26, True), align='l', vert_align='c')
-        p.button('btn_accept', p.W - POST - 428, s.bottom + BAR + 2, 210, 'ui_mm_apply', h=STRIP - 4, size=22, accel='gpSTART')
-        p.button('btn_cancel', p.W - POST - 212, s.bottom + BAR + 2, 204, 'ui_mm_cancel', h=STRIP - 4, size=22, accel='ui_back')
+                p.leaf('text', text=words, **p.font(28 if p.wide else 24, True), align='c', vert_align='c')
+        for i, (tag, words, accel) in enumerate((('btn_accept', 'ui_mm_apply', 'gpSTART'), ('btn_cancel', 'ui_mm_cancel', 'ui_back'))):
+            p.button(tag, s.rows[0] + s.rows[1] - 414 + i * 210, s.bottom + BAR + 2, 204, words, h=STRIP - 4, size=22, accel=accel)
     p.leaf('tab_size', s.rows[0], s.top, s.rows[1], s.body)
     with p.node('option_list'):
         templates(p, s)
@@ -455,12 +450,8 @@ def question(p, kind):
     words, w, h, buttons = QUESTIONS[kind]
     side, big = POST + 22, 56
     h += 2 * POST
-    with p.node('message_box_options_' + kind, (p.W - w) / 2, (p.H - h) / 2, w, h, type='yes_no_cancel' if len(buttons) == 3 else 'yes_no', shape='case',
+    with p.node('message_box_options_' + kind, (p.W - w) / 2, (p.H - h) / 2, w, h, type='yes_no_cancel' if len(buttons) == 3 else 'yes_no', shape='case_box',
                 refuse_first=1):
-        p.plain(0, 0, w, POST, 'post')
-        p.plain(0, h - POST, w, POST, 'post')
-        p.post(0, 0, h)
-        p.post(w - POST, 0, h)
         y = h - POST - 20 - big
         room = 62 if kind == 'keep' else 0
         p.text('message_text', side, POST + 12, w - 2 * side, y - POST - 24 - room, words, 22, align='c', complex_mode=1)
@@ -488,7 +479,7 @@ if __name__ == '__main__':
         'tab_controls:key_binding:list:item_text', 'tab_controls:key_binding:scroll_view:item_key', 'tab_controls:key_binding:frame', 'tab_controls:key_binding:header_3',
         'tab_controls:btn_default', 'tab_controls:cap_keyboardsetup', 'video_adv:scroll_v', 'video_adv:templ_item', 'video_adv:btn_to_simply', 'tab_video:btn_advanced',
         'download_static', 'download_text', 'progress_download', 'btn_cancel_download'] + own +
-        ['option_list:' + tag for tag in 'scroll_v templ_header cap_header rule_header templ_more more templ_item templ_item_many cap_item readout list check track button list_first '
+        ['option_list:' + tag for tag in 'scroll_v templ_header cap_header rule_header templ_item templ_item_many cap_item readout list check track button list_first '
                                         'list_second cap_first cap_second list_event check_event cap_event'.split()] +
         names('tab_video', STOCK_VIDEO, *VALUES) + names('video_adv', STOCK_ADVANCED) + names('tab_sound', STOCK_SOUND) + names('tab_controls', STOCK_CONTROLS))
     layout.write('ui_mm_atmosfear_options.xml', atmosfear, keeps=[

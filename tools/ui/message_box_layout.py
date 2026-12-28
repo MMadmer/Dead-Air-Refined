@@ -67,11 +67,7 @@ REFUSE_FIRST = {'message_box_change_level', 'message_box_quit_windows', 'message
 def box(p, name):
     kind, words, buttons = BOXES[name]
     w, h = 700, 268
-    with p.node(name, (p.W - w) / 2, (p.H - h) / 2, w, h, type=kind, shape='case', grows=1, refuse_first=1 if name in REFUSE_FIRST else None):
-        p.plain(0, 0, w, POST, 'post')
-        p.plain(0, h - POST, w, POST, 'post')
-        p.post(0, 0, h)
-        p.post(w - POST, 0, h)
+    with p.node(name, (p.W - w) / 2, (p.H - h) / 2, w, h, type=kind, shape='case_box', grows=1, refuse_first=1 if name in REFUSE_FIRST else None):
         y = h - POST - 20 - BIG
         if words is not None:
             low = y - POST - 24 - (FIELD + 12 if kind == 'yes_no_copy' else 0)

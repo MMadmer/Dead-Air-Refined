@@ -2,20 +2,14 @@
 <!-- Written by tools\ui\item_cards_layout.py: change it there. -->
 <w under_mods="whole">
     <!-- Drawn for so many rows as it says; the window is lower when there are fewer and wider, up to width_most, when the columns would be narrower than column_width. A piece says what follows: grow and move, by x and y. label_width: the least one of the names of the rows, label_gap what is left after the longest. gap: at the sides of what stands in a column, gap_narrow in one of the width narrow or less. The weights are configs\dead_air_x64_item_compare.ltx. -->
-    <compare_window x="0" y="0" width="1024" height="768" rows="9" width_most="1004.09" column_width="139.38" label_width="177.78" label_gap="31.29" gap="17.07" gap_narrow="7.11" narrow="184.89" best="$good">
+    <compare_window x="0" y="0" width="1024" height="768" rows="9" width_most="967.11" column_width="139.38" label_width="177.78" label_gap="31.29" gap="17.07" gap_narrow="7.11" narrow="184.89" best="$good">
         <shade x="0" y="0" width="1024" height="768" shape="compare_shade"/>
         <board x="9.96" y="81.78" width="1004.09" height="604.44">
-            <piece x="-7.82" y="-5.69" width="1019.73" height="620.09" shape="shadow" grow="xy"/>
-            <piece x="0" y="0" width="1004.09" height="604.44" shape="case" grow="xy"/>
+            <piece x="2.13" y="4.27" width="999.82" height="566.04" shape="shadow" grow="xy"/>
+            <piece x="9.96" y="9.96" width="984.18" height="550.4" shape="case" grow="xy"/>
             <piece x="9.96" y="9.96" width="984.18" height="41.24" shape="net" grow="x"/>
             <piece x="9.96" y="51.2" width="984.18" height="5.69" shape="bar" grow="x"/>
             <piece x="9.96" y="246.04" width="984.18" height="5.69" shape="bar" grow="x"/>
-            <piece x="9.96" y="566.04" width="984.18" height="28.44" shape="strip" grow="x" move="y"/>
-            <piece x="0" y="560.36" width="1004.09" height="5.69" shape="bar" grow="x" move="y"/>
-            <piece x="0" y="0" width="1004.09" height="9.96" shape="post" grow="x"/>
-            <piece x="0" y="594.49" width="1004.09" height="9.96" shape="post" grow="x" move="y"/>
-            <piece x="0" y="0" width="9.96" height="604.44" shape="post" grow="y"/>
-            <piece x="994.13" y="0" width="9.96" height="604.44" shape="post" grow="y" move="x"/>
             <!-- the column of the best one -->
             <column_winner x="0" y="56.89" width="213.33" height="503.47" fill="$accent#1A" grow="y"/>
             <tabs x="49.78" y="14.93" width="284.44" height="31.29" accelerators="1">

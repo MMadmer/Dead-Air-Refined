@@ -28,6 +28,7 @@
 #include "item/HandsDirector.h"
 #include "item/HandsHold.h"
 #include "player/PlayerMovement.h"
+#include "object/Interaction.h"
 #include "object/ShootingObject.h"
 #include "item/WeaponAmmo.h"
 #include "xrEngine/IGame_Level.h"
@@ -131,6 +132,23 @@ void CActor::SetCantRunState(bool bDisable)
         Level().Post({ GEG_PLAYER_DISABLE_SPRINT, ID(), GameEvent::SprintBlock{ s8(bDisable ? 1 : -1) } });
     };
 }
+
+// Before him, where he looks: lower when he looks down or crouches.
+bool CActor::ObjectHands(Fvector& at, float& reach)
+{
+    constexpr float ahead = 0.65f, lowered = 0.35f, of_height = 0.6f;
+    // From the hands to the middle of what they take, which lies deeper than the look has met it.
+    constexpr float to_middle = 0.4f;
+    Fvector look = LookCamera().pose.forward();
+    const float up = look.y;
+    look.y = 0.f;
+    look.normalize_safe();
+    at.mul(look, ahead);
+    at.y = CameraHeight() * of_height + up * lowered;
+    reach = Interaction::arm_reach + to_middle;
+    return true;
+}
+
 // Something is dragged along with the hands.
 void CActor::HideAllWeapons(bool hide)
 {

@@ -46,4 +46,6 @@ public:
     void ReadBench(CUIXml& xml);
     void Bind(ui::Binder& shown);
     void ShowFor(EMenuMode mode);
+    // Whether the side of the window is free for the list of the medicines that work.
+    void RoomForEffects(bool room);
 };

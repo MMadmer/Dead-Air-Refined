@@ -122,6 +122,7 @@ struct CUICommunityPanel::Impl
     u32 serial{};
     CUIStaticItem item;
     bool shown{};
+    bool behind{}; // another window lies over the menu
 
     Fvector2 cursor{ -1.f, -1.f }; // CSS pixels
     bool over{};
@@ -358,9 +359,12 @@ void CUICommunityPanel::Update()
     if (!m->doc)
         return;
 
-    // Behind another window the page stands as it is, and nothing of it is hovered.
+    // Behind another window the page is not shown, and nothing of it is hovered: its place is that of the window's hints.
     auto* dialog = smart_cast<CUIDialogWnd*>(GetTop());
-    if (dialog && dialog->GetHolder() && dialog->GetHolder()->TopInputReceiver() != dialog)
+    const bool behind = dialog && dialog->GetHolder() && dialog->GetHolder()->TopInputReceiver() != dialog;
+    if (std::exchange(m->behind, behind) != behind)
+        Stale();
+    if (behind)
     {
         if (m->cursor.x >= 0.f)
             m->leave();
@@ -388,6 +392,8 @@ void CUICommunityPanel::Update()
 
 void CUICommunityPanel::Draw()
 {
+    if (m->behind)
+        return;
     if (m->shown)
     {
         // The picture pixel for pixel: its rectangle of the screen back into the interface's units.

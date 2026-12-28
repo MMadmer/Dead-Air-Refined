@@ -23,7 +23,7 @@ def tools(p):
 
          size, spacing, gap   - the side of a button, the space between two, the space before the filters
          filters              - left: after the order; center: in the middle of the grid's width
-         overhang             - how far the row reaches past both sides of the grid
+         overhang             - how far the row reaches past both sides of the cells
          sign, sign_gap       - the signs of the gamepad's bumpers at both ends of the filters, their distance to them
          lift, margin         - how far the row may rise above the grid, the least space to what stands above it
          gap_below            - the space between the row and the grid
@@ -45,8 +45,8 @@ def tools(p):
                                 default), instead_of the action whose place it takes while it can be pressed, in a row
                                 that has no room for both. The key that does the same is added to the hint. A mod adds
                                 its own with a patch of this file.''')
-    with p.node('inventory_tools', size=side(42), spacing=side(2), gap=side(8), overhang=side(12), sign=side(30), sign_gap=side(6),
-                lift=side(54), margin=side(2), gap_below=side(12), glyph_inset='0.2', filters='center'):
+    with p.node('inventory_tools', size=side(42), spacing=side(2), gap=side(8), overhang='0', sign=side(30), sign_gap=side(6),
+                lift=side(54), margin=side(8), gap_below=side(12), glyph_inset='0.2', filters='center'):
         p.leaf('button', shape='tool_button')
         p.leaf('glyph', shape='tool_glyph')
         p.leaf('sort', glyph='sort', hint_actor='st_da_inv_sort_actor', hint_loot='st_da_inv_sort_loot',

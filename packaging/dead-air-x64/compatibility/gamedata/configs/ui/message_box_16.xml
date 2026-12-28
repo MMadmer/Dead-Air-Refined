@@ -1,11 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\message_box_layout.py: change it there. -->
 <w under_mods="nodes">
-    <message_box_change_level x="325.33" y="288.71" width="373.33" height="190.58" type="yes_no" shape="case" grows="1" refuse_first="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_change_level x="325.33" y="288.71" width="373.33" height="190.58" type="yes_no" shape="case_box" grows="1" refuse_first="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">level_changer_invitation</text>
         </message_text>
@@ -20,11 +16,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_No</text>
         </button_no>
     </message_box_change_level>
-    <message_box_change_level_disabled x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_change_level_disabled x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">level_changer_invitation</text>
         </message_text>
@@ -34,11 +26,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_Yes</text>
         </button_ok>
     </message_box_change_level_disabled>
-    <message_box_error x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_error x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_st_error</text>
         </message_text>
@@ -48,11 +36,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_OK</text>
         </button_ok>
     </message_box_error>
-    <message_box_empty_file_name x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_empty_file_name x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_st_file_name_is_empty</text>
         </message_text>
@@ -62,11 +46,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_OK</text>
         </button_ok>
     </message_box_empty_file_name>
-    <message_box_delete_file_name x="325.33" y="288.71" width="373.33" height="190.58" type="yes_no" shape="case" grows="1" refuse_first="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_delete_file_name x="325.33" y="288.71" width="373.33" height="190.58" type="yes_no" shape="case_box" grows="1" refuse_first="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_mm_delete_existing_file_q</text>
         </message_text>
@@ -81,11 +61,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_No</text>
         </button_no>
     </message_box_delete_file_name>
-    <message_box_file_already_exist x="325.33" y="288.71" width="373.33" height="190.58" type="yes_no" shape="case" grows="1" refuse_first="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_file_already_exist x="325.33" y="288.71" width="373.33" height="190.58" type="yes_no" shape="case_box" grows="1" refuse_first="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_st_file_exist_owerwrite_q</text>
         </message_text>
@@ -100,11 +76,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_No</text>
         </button_no>
     </message_box_file_already_exist>
-    <message_box_buy_spawn x="325.33" y="288.71" width="373.33" height="190.58" type="yes_no" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_buy_spawn x="325.33" y="288.71" width="373.33" height="190.58" type="yes_no" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">a</text>
         </message_text>
@@ -119,11 +91,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_No</text>
         </button_no>
     </message_box_buy_spawn>
-    <message_box_quit_windows x="325.33" y="288.71" width="373.33" height="190.58" type="quit_windows" shape="case" grows="1" refuse_first="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_quit_windows x="325.33" y="288.71" width="373.33" height="190.58" type="quit_windows" shape="case_box" grows="1" refuse_first="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_mm_quit_windows_message</text>
         </message_text>
@@ -138,11 +106,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_No</text>
         </button_no>
     </message_box_quit_windows>
-    <message_box_quit_game x="325.33" y="288.71" width="373.33" height="190.58" type="quit_game" shape="case" grows="1" refuse_first="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_quit_game x="325.33" y="288.71" width="373.33" height="190.58" type="quit_game" shape="case_box" grows="1" refuse_first="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_st_want_to_leave_game_q</text>
         </message_text>
@@ -157,11 +121,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_No</text>
         </button_no>
     </message_box_quit_game>
-    <message_box_confirm_load_save x="325.33" y="288.71" width="373.33" height="190.58" type="yes_no" shape="case" grows="1" refuse_first="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_confirm_load_save x="325.33" y="288.71" width="373.33" height="190.58" type="yes_no" shape="case_box" grows="1" refuse_first="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_st_load_game_confirm</text>
         </message_text>
@@ -176,11 +136,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_No</text>
         </button_no>
     </message_box_confirm_load_save>
-    <message_box_invalid_saved_game x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_invalid_saved_game x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_st_invalid_saved_game</text>
         </message_text>
@@ -190,11 +146,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_OK</text>
         </button_ok>
     </message_box_invalid_saved_game>
-    <message_box_invalid_host x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_invalid_host x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_st_conn_invalid_host</text>
         </message_text>
@@ -204,11 +156,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_OK</text>
         </button_ok>
     </message_box_invalid_host>
-    <message_box_invalid_pass x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_invalid_pass x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_st_conn_invalid_pass</text>
         </message_text>
@@ -218,11 +166,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_OK</text>
         </button_ok>
     </message_box_invalid_pass>
-    <message_box_session_full x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_session_full x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_st_conn_sess_full</text>
         </message_text>
@@ -232,11 +176,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_OK</text>
         </button_ok>
     </message_box_session_full>
-    <message_box_server_reject x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_server_reject x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_st_conn_rejected_server</text>
         </message_text>
@@ -246,11 +186,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_OK</text>
         </button_ok>
     </message_box_server_reject>
-    <message_box_cdkey_invalid x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_cdkey_invalid x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_st_conn_cdkey_invalid</text>
         </message_text>
@@ -260,11 +196,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_OK</text>
         </button_ok>
     </message_box_cdkey_invalid>
-    <message_box_cdkey_in_use x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_cdkey_in_use x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_st_conn_cdkey_in_use</text>
         </message_text>
@@ -274,11 +206,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_OK</text>
         </button_ok>
     </message_box_cdkey_in_use>
-    <message_box_cdkey_disabled x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_cdkey_disabled x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_st_conn_cdkey_disabled</text>
         </message_text>
@@ -288,11 +216,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_OK</text>
         </button_ok>
     </message_box_cdkey_disabled>
-    <message_box_different_version x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_different_version x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_st_conn_version_differs</text>
         </message_text>
@@ -302,11 +226,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_OK</text>
         </button_ok>
     </message_box_different_version>
-    <message_box_gs_service_not_available x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_gs_service_not_available x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_st_err_gs_not_available</text>
         </message_text>
@@ -316,11 +236,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_OK</text>
         </button_ok>
     </message_box_gs_service_not_available>
-    <message_box_sb_master_server_connect_failed x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_sb_master_server_connect_failed x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_st_err_sb_master_server_conn_fail</text>
         </message_text>
@@ -330,11 +246,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_OK</text>
         </button_ok>
     </message_box_sb_master_server_connect_failed>
-    <msg_box_new_patch x="325.33" y="288.71" width="373.33" height="190.58" type="yes_no" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <msg_box_new_patch x="325.33" y="288.71" width="373.33" height="190.58" type="yes_no" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_st_conn_new_patch</text>
         </message_text>
@@ -349,11 +261,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_No</text>
         </button_no>
     </msg_box_new_patch>
-    <msg_box_no_new_patch x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <msg_box_no_new_patch x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_st_conn_no_new_patch</text>
         </message_text>
@@ -363,11 +271,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_OK</text>
         </button_ok>
     </msg_box_no_new_patch>
-    <cant_vote x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <cant_vote x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_st_voting_disabled</text>
         </message_text>
@@ -377,11 +281,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_OK</text>
         </button_ok>
     </cant_vote>
-    <select_map x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <select_map x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_st_select_one_map</text>
         </message_text>
@@ -391,11 +291,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_OK</text>
         </button_ok>
     </select_map>
-    <message_box_restart_game x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_restart_game x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_mm_need_restart</text>
         </message_text>
@@ -405,11 +301,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_OK</text>
         </button_ok>
     </message_box_restart_game>
-    <message_box_check_r2 x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_check_r2 x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_st_cant_run_r2</text>
         </message_text>
@@ -419,11 +311,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_OK</text>
         </button_ok>
     </message_box_check_r2>
-    <msg_box_patch_download_error x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <msg_box_patch_download_error x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_st_patch_download_error</text>
         </message_text>
@@ -433,11 +321,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_OK</text>
         </button_ok>
     </msg_box_patch_download_error>
-    <msg_box_patch_download_success x="325.33" y="288.71" width="373.33" height="190.58" type="yes_no" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <msg_box_patch_download_success x="325.33" y="288.71" width="373.33" height="190.58" type="yes_no" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_st_patch_download_success</text>
         </message_text>
@@ -452,11 +336,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_No</text>
         </button_no>
     </msg_box_patch_download_success>
-    <msg_box_connect_to_master_server x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <msg_box_connect_to_master_server x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_st_connecting_to_masterserver</text>
         </message_text>
@@ -466,11 +346,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_mm_cancel</text>
         </button_ok>
     </msg_box_connect_to_master_server>
-    <msg_box_kicked_by_server x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <msg_box_kicked_by_server x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_st_kicked_by_server</text>
         </message_text>
@@ -480,11 +356,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_OK</text>
         </button_ok>
     </msg_box_kicked_by_server>
-    <msg_box_error_loading x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <msg_box_error_loading x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">ui_st_error_loading</text>
         </message_text>
@@ -494,11 +366,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_OK</text>
         </button_ok>
     </msg_box_error_loading>
-    <message_box_yes_no x="325.33" y="288.71" width="373.33" height="190.58" type="yes_no" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_yes_no x="325.33" y="288.71" width="373.33" height="190.58" type="yes_no" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">a</text>
         </message_text>
@@ -513,11 +381,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_No</text>
         </button_no>
     </message_box_yes_no>
-    <message_box_ok x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_ok x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">a</text>
         </message_text>
@@ -527,11 +391,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_OK</text>
         </button_ok>
     </message_box_ok>
-    <message_box_direct_ip x="325.33" y="288.71" width="373.33" height="190.58" type="direct_ip" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_direct_ip x="325.33" y="288.71" width="373.33" height="190.58" type="direct_ip" shape="case_box" grows="1">
         <cap_host x="19.2" y="28.44" width="122.67" height="29.87">
             <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text_muted">mm_mp_host_port</text>
         </cap_host>
@@ -557,11 +417,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_Cancel</text>
         </button_no>
     </message_box_direct_ip>
-    <message_box_password x="325.33" y="288.71" width="373.33" height="190.58" type="password" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_password x="325.33" y="288.71" width="373.33" height="190.58" type="password" shape="case_box" grows="1">
         <cap_user_password x="19.2" y="28.44" width="122.67" height="29.87">
             <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text_muted">mm_mp_userpassword</text>
         </cap_user_password>
@@ -587,11 +443,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_Cancel</text>
         </button_no>
     </message_box_password>
-    <message_box_download_level x="325.33" y="288.71" width="373.33" height="190.58" type="yes_no_copy" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_download_level x="325.33" y="288.71" width="373.33" height="190.58" type="yes_no_copy" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="66.84">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">download_map</text>
         </message_text>
@@ -615,11 +467,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_Cancel</text>
         </button_no>
     </message_box_download_level>
-    <message_box_gs_info x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_gs_info x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02"></text>
         </message_text>
@@ -629,29 +477,17 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_Cancel</text>
         </button_ok>
     </message_box_gs_info>
-    <message_box_gs_acc_creation x="325.33" y="288.71" width="373.33" height="190.58" type="info" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_gs_acc_creation x="325.33" y="288.71" width="373.33" height="190.58" type="info" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02"></text>
         </message_text>
     </message_box_gs_acc_creation>
-    <message_box_gs_changing_unick x="325.33" y="288.71" width="373.33" height="190.58" type="info" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_gs_changing_unick x="325.33" y="288.71" width="373.33" height="190.58" type="info" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02"></text>
         </message_text>
     </message_box_gs_changing_unick>
-    <message_box_gs_result x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_gs_result x="325.33" y="288.71" width="373.33" height="190.58" type="ok" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02"></text>
         </message_text>
@@ -661,11 +497,7 @@
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_OK</text>
         </button_ok>
     </message_box_gs_result>
-    <message_box_gs_question x="325.33" y="288.71" width="373.33" height="190.58" type="yes_no" shape="case" grows="1">
-        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="180.62" width="373.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="190.58" shape="post"/>
-        <auto_static x="365.87" y="0" width="7.47" height="190.58" shape="post"/>
+    <message_box_gs_question x="325.33" y="288.71" width="373.33" height="190.58" type="yes_no" shape="case_box" grows="1">
         <message_text x="19.2" y="18.49" width="334.93" height="105.24">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02"></text>
         </message_text>

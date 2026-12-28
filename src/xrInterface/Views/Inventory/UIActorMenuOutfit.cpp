@@ -196,8 +196,14 @@ void CActorMenuOutfit::ShowSlots()
         const ui::SlotView* const there = slots.Find(slot);
         if (id == CUIActorMenu::eInventoryHelmetList || id == CUIActorMenu::eInventoryBackpackList)
             list->SetCellsCapacity(there && there->blocked ? Ivector2{0, 0} : list->MaxCellsCapacity());
-        const bool holds = there && there->item.id != ui::ItemView::NoObject;
-        list->Show(holds ? std::span(&there->item, 1) : std::span<const ui::ItemView>{});
+        xr_vector<ui::ItemView> things;
+        if (there && there->item.id != ui::ItemView::NoObject)
+        {
+            things.push_back(there->item);
+            things.insert(things.end(), there->with.begin(), there->with.end());
+        }
+        list->SetGrouping(things.size() > 1);
+        list->Show(things);
     }
 }
 
@@ -231,3 +237,5 @@ void CActorMenuOutfit::ShowFor(EMenuMode)
     }
     static_cast<CUIWindow*>(m_state)->Show(!bench);
 }
+
+void CActorMenuOutfit::RoomForEffects(const bool room) { m_state->RoomForEffects(room); }

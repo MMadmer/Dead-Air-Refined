@@ -68,6 +68,7 @@ ItemDef::ItemDef(const CInifile& ini, const shared_str& section_) : section(sect
     read(quest_item, "quest_item");
     read(system_item, "system_item");
     read(no_stack, "dont_stack");
+    read(max_stack, "max_stack");
     read(ignores_slots_blocked, "ignore_slots_blocked");
     read(uses_condition, "use_condition");
     read(highlight_equipped, "highlight_equipped");

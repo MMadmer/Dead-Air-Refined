@@ -3,18 +3,14 @@
 <w under_mods="whole">
     <main x="197.33" y="118.04" width="629.33" height="531.91">
         <auto_static x="-197.33" y="-118.04" width="1024" height="768" shape="sys_shade"/>
-        <auto_static x="-5.87" y="-5.69" width="641.07" height="547.56" shape="shadow"/>
-        <auto_static x="0" y="0" width="629.33" height="531.91" shape="case"/>
+        <auto_static x="1.6" y="4.27" width="626.13" height="527.64" shape="shadow"/>
+        <auto_static x="7.47" y="9.96" width="614.4" height="512" shape="case"/>
         <auto_static x="7.47" y="9.96" width="614.4" height="41.24" shape="net"/>
         <caption x="19.2" y="9.96" width="590.93" height="41.24">
             <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text"></text>
         </caption>
         <auto_static x="7.47" y="51.2" width="614.4" height="5.69" shape="bar"/>
         <auto_static x="205.87" y="56.89" width="7.47" height="465.07" shape="post"/>
-        <auto_static x="0" y="0" width="629.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="521.96" width="629.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="531.91" shape="post"/>
-        <auto_static x="621.87" y="0" width="7.47" height="531.91" shape="post"/>
         <close x="594.13" y="15.64" width="22.4" height="29.87">
             <shape style="tool_button"/>
             <auto_static x="4.93" y="6.57" width="12.54" height="16.73">

@@ -65,7 +65,6 @@ protected:
     CUIUpdateWnd* m_updateDialog{};
     CUIMajorUpdateWnd* m_majorUpdateDialog{};
     CUIContentWnd* m_contentDialog{};
-    bool m_shows_level{}; // behind the hole of the options (ui::Options::level_seen)
     std::unique_ptr<CUISaveIndicator> m_saveIndicator;
     std::unique_ptr<CUIXmsScreenLayers> m_screenLayers;
     bool m_contentDialogFailed{};

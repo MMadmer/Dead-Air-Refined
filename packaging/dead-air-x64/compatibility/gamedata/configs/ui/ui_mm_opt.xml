@@ -2,76 +2,74 @@
 <!-- Written by tools\ui\options_layout.py: change it there. -->
 <w under_mods="whole">
     <background x="0" y="0" width="1024" height="768">
-        <auto_static x="0" y="0" width="726.76" height="768" shape="case"/>
-        <auto_static x="726.76" y="723.91" width="297.24" height="44.09" shape="case"/>
-        <auto_static x="9.96" y="729.6" width="1004.09" height="28.44" shape="strip"/>
-        <auto_static x="0" y="723.91" width="1024" height="5.69" shape="bar"/>
-        <auto_static x="180.62" y="9.96" width="9.96" height="713.96" shape="post"/>
-        <auto_static x="716.8" y="9.96" width="9.96" height="713.96" shape="post"/>
-        <auto_static x="0" y="0" width="1024" height="9.96" shape="post"/>
-        <auto_static x="0" y="758.04" width="1024" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="9.96" height="768" shape="post"/>
-        <auto_static x="1014.04" y="0" width="9.96" height="768" shape="post"/>
+        <auto_static x="0" y="0" width="1024" height="768" shape="sys_shade"/>
+        <auto_static x="208.36" y="32.71" width="541.87" height="672.71" shape="shadow"/>
+        <auto_static x="216.18" y="38.4" width="526.22" height="657.07" shape="case"/>
     </background>
     <main_dialog>
         <dialog x="0" y="0" width="1024" height="768"/>
-        <cap_options x="34.13" y="12.8" width="136.53" height="25.6">
-            <text font="graffiti19" font_size="17.07" align="l" vert_align="c" color="$text"></text>
-        </cap_options>
-        <tab x="19.91" y="49.78" width="150.76" height="628.62" accelerators="1">
-            <button x="0" y="0" width="150.76" height="56.89" id="video">
+        <!-- title: over the menu without a game -->
+        <title x="162.84" y="52.62" width="182.04" height="102.4" stretch="1">
+            <texture x="0" y="0" width="1502" height="845">ui\ui_start_title</texture>
+        </title>
+        <cap_options x="0" y="0" width="0.71" height="0.71"/>
+        <tab x="38.4" y="192.71" width="163.56" height="502.76" accelerators="1">
+            <button x="0" y="0" width="163.56" height="39.82" id="video">
                 <shape style="option_page"/>
-                <text x="14.22" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_page_video</text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_mm_page_video</text>
             </button>
-            <button x="0" y="62.58" width="150.76" height="56.89" id="sound">
+            <button x="0" y="50.49" width="163.56" height="39.82" id="sound">
                 <shape style="option_page"/>
-                <text x="14.22" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_sound</text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_mm_sound</text>
             </button>
-            <button x="0" y="125.16" width="150.76" height="56.89" id="gameplay">
+            <button x="0" y="100.98" width="163.56" height="39.82" id="gameplay">
                 <shape style="option_page"/>
-                <text x="14.22" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_gameplay</text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_mm_gameplay</text>
             </button>
-            <button x="0" y="187.73" width="150.76" height="56.89" id="interface">
+            <button x="0" y="151.47" width="163.56" height="39.82" id="weather">
                 <shape style="option_page"/>
-                <text x="14.22" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_page_interface</text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_mm_page_weather</text>
             </button>
-            <button x="0" y="250.31" width="150.76" height="56.89" id="controls">
+            <button x="0" y="201.96" width="163.56" height="39.82" id="interface">
                 <shape style="option_page"/>
-                <text x="14.22" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_controls</text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_mm_page_interface</text>
             </button>
-            <button x="0" y="312.89" width="150.76" height="56.89" id="gamepad">
+            <button x="0" y="252.44" width="163.56" height="39.82" id="controls">
                 <shape style="option_page"/>
-                <text x="14.22" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_page_gamepad</text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_mm_controls</text>
             </button>
-            <button x="0" y="375.47" width="150.76" height="56.89" id="access">
+            <button x="0" y="302.93" width="163.56" height="39.82" id="gamepad">
                 <shape style="option_page"/>
-                <text x="14.22" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_page_access</text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_mm_page_gamepad</text>
             </button>
-            <button x="0" y="438.04" width="150.76" height="56.89" id="other">
+            <button x="0" y="353.42" width="163.56" height="39.82" id="access">
                 <shape style="option_page"/>
-                <text x="14.22" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_page_other</text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_mm_page_access</text>
+            </button>
+            <button x="0" y="403.91" width="163.56" height="39.82" id="other">
+                <shape style="option_page"/>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_mm_page_other</text>
             </button>
         </tab>
-        <view x="726.76" y="9.96" width="287.29" height="713.96"/>
-        <view_words x="726.76" y="652.8" width="287.29" height="71.11" shape="case">
-            <auto_static x="0" y="0" width="287.29" height="5.69" shape="bar"/>
-        </view_words>
-        <view_words_text x="19.91" y="21.33" width="247.47" height="21.33">
+        <!-- view: from the top of the window down to the lower edge of view_words -->
+        <view x="756.62" y="38.4" width="228.98" height="440.89"/>
+        <view_words x="756.62" y="408.18" width="228.98" height="71.11" shape="case"/>
+        <view_words_text x="19.91" y="15.64" width="189.16" height="21.33">
             <text font="letterica18" font_size="14.93" align="l" vert_align="t" color="$text" complex_mode="1" line_height="19.2"></text>
         </view_words_text>
-        <hint_strip x="9.96" y="729.6" width="1004.09" height="28.44"/>
-        <btn_accept x="15.64" y="731.02" width="142.22" height="25.6">
+        <hint_strip x="38.4" y="701.16" width="947.2" height="28.44"/>
+        <btn_accept x="38.4" y="702.58" width="142.22" height="25.6">
             <shape style="button"/>
             <text font="graffiti19" font_size="15.64" align="c" vert_align="c">ui_mm_apply</text>
         </btn_accept>
-        <btn_cancel x="163.56" y="731.02" width="142.22" height="25.6">
+        <btn_cancel x="186.31" y="702.58" width="142.22" height="25.6">
             <shape style="button"/>
             <text font="graffiti19" font_size="15.64" align="c" vert_align="c">ui_mm_cancel</text>
         </btn_cancel>
     </main_dialog>
-    <tab_size x="190.58" y="9.96" width="526.22" height="713.96"/>
+    <tab_size x="216.18" y="38.4" width="526.22" height="657.07"/>
     <option_list>
-        <scroll_v x="9.96" y="7.11" width="506.31" height="704" always_show_scroll="0" vert_interval="0"/>
+        <scroll_v x="9.96" y="7.11" width="506.31" height="647.11" always_show_scroll="0" vert_interval="0"/>
         <templ_header width="487.82" height="38.4"/>
         <cap_header x="21.33" y="8.53" width="298.67" height="24.18">
             <text font="graffiti19" font_size="17.07" align="l" vert_align="c" color="$text"></text>
@@ -79,11 +77,6 @@
         <rule_header x="0" y="21.33" width="487.82" height="1.07" shape="rule"/>
         <templ_item width="487.82" height="31.29" shape="option_row"/>
         <templ_item_many width="487.82" height="31.29" shape="option_row_many"/>
-        <templ_more width="487.82" height="54.04"/>
-        <more x="21.33" y="11.38" width="445.16" height="27.02">
-            <shape style="button"/>
-            <text font="graffiti19" font_size="15.64" align="c" vert_align="c"></text>
-        </more>
         <cap_item x="21.33" y="0" width="203.38" height="31.29">
             <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text" complex_mode="1" line_height="19.2"></text>
         </cap_item>
@@ -465,7 +458,7 @@
         <list_axr x="234.67" y="2.84" width="243.2" height="25.6" shape="option_field" list_length="8" always_show_scroll="0">
             <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_axr>
-        <scroll_v x="9.96" y="7.11" width="506.31" height="704" always_show_scroll="0" vert_interval="0"/>
+        <scroll_v x="9.96" y="7.11" width="506.31" height="647.11" always_show_scroll="0" vert_interval="0"/>
         <templ_header width="487.82" height="38.4"/>
         <cap_header x="21.33" y="8.53" width="298.67" height="24.18">
             <text font="graffiti19" font_size="17.07" align="l" vert_align="c" color="$text"></text>
@@ -473,11 +466,6 @@
         <rule_header x="0" y="21.33" width="487.82" height="1.07" shape="rule"/>
         <templ_item width="487.82" height="31.29" shape="option_row"/>
         <templ_item_many width="487.82" height="31.29" shape="option_row_many"/>
-        <templ_more width="487.82" height="54.04"/>
-        <more x="21.33" y="11.38" width="445.16" height="27.02">
-            <shape style="button"/>
-            <text font="graffiti19" font_size="15.64" align="c" vert_align="c"></text>
-        </more>
         <cap_item x="21.33" y="0" width="203.38" height="31.29">
             <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text" complex_mode="1" line_height="19.2"></text>
         </cap_item>
@@ -614,7 +602,7 @@
         </btn_advanced>
     </tab_video>
     <video_adv>
-        <scroll_v x="9.96" y="7.11" width="506.31" height="657.07" always_show_scroll="0" vert_interval="0"/>
+        <scroll_v x="9.96" y="7.11" width="506.31" height="600.18" always_show_scroll="0" vert_interval="0"/>
         <templ_item width="487.82" height="31.29"/>
         <cap_vis_dist x="21.33" y="0" width="206.22" height="31.29">
             <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_vis_distance</text>
@@ -907,7 +895,7 @@
         <check_r4_tessellation x="234.67" y="5.69" width="19.91" height="19.91" shape="check">
             <options_item entry="r4_enable_tessellation" group="mm_opt_video_adv" depend="vid"/>
         </check_r4_tessellation>
-        <btn_to_simply x="234.67" y="671.29" width="243.2" height="27.02">
+        <btn_to_simply x="234.67" y="614.4" width="243.2" height="27.02">
             <shape style="button"/>
             <text font="graffiti19" font_size="15.64" align="c" vert_align="c">ui_mm_simply</text>
         </btn_to_simply>
@@ -987,7 +975,7 @@
             <options_item entry="mouse_sens" group="mm_opt_controls"/>
         </track_mousesens>
         <cap_keyboardsetup x="0" y="0" width="0.71" height="0.71"/>
-        <key_binding x="9.96" y="110.93" width="487.82" height="546.13">
+        <key_binding x="9.96" y="110.93" width="487.82" height="489.24">
             <header_1 x="0" y="0" width="270.22" height="22.76">
                 <auto_static x="0" y="0" width="270.22" height="22.76">
                     <text font="letterica18" font_size="12.8" align="l" vert_align="c" color="$text_muted">ui_mm_action</text>
@@ -1003,12 +991,12 @@
                     <text font="letterica18" font_size="12.8" align="l" vert_align="c" color="$text_muted">ui_mm_alternative</text>
                 </auto_static>
             </header_3>
-            <frame x="0" y="25.6" width="487.82" height="520.53"/>
-            <list x="0" y="25.6" width="487.82" height="520.53" item_height="24.18" always_show_scroll="1">
+            <frame x="0" y="25.6" width="487.82" height="463.64"/>
+            <list x="0" y="25.6" width="487.82" height="463.64" item_height="24.18" always_show_scroll="1">
                 <group_name font="letterica18" font_size="14.93" color="$accent"/>
                 <item_text font="letterica18" font_size="14.22" color="$text"/>
             </list>
-            <scroll_view x="0" y="25.6" width="487.82" height="520.53" always_show_scroll="1" vert_interval="3">
+            <scroll_view x="0" y="25.6" width="487.82" height="463.64" always_show_scroll="1" vert_interval="3">
                 <item_group x="0" y="0" width="466.49" height="24.18">
                     <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$accent"></text>
                 </item_group>
@@ -1017,20 +1005,20 @@
                 </item_key>
             </scroll_view>
         </key_binding>
-        <btn_default x="234.67" y="671.29" width="243.2" height="27.02">
+        <btn_default x="234.67" y="614.4" width="243.2" height="27.02">
             <shape style="button"/>
             <text font="graffiti19" font_size="15.64" align="c" vert_align="c">ui_mm_default</text>
         </btn_default>
     </tab_controls>
-    <download_static x="526.22" y="682.67" width="483.56" height="71.11" shape="case"/>
-    <download_text x="540.44" y="688.36" width="355.56" height="25.6">
+    <download_static x="502.04" y="624.36" width="483.56" height="71.11" shape="case"/>
+    <download_text x="516.27" y="630.04" width="355.56" height="25.6">
         <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text">mm_mp_progress</text>
     </download_text>
-    <progress_download x="540.44" y="722.49" width="355.56" height="11.38" horz="1" min="0" max="100" pos="0">
+    <progress_download x="516.27" y="664.18" width="355.56" height="11.38" horz="1" min="0" max="100" pos="0">
         <progress shape="sys_bar_fill"/>
         <background shape="sys_bar_track"/>
     </progress_download>
-    <btn_cancel_download x="910.22" y="702.58" width="92.44" height="32.71">
+    <btn_cancel_download x="886.04" y="644.27" width="92.44" height="32.71">
         <shape style="button"/>
         <text font="graffiti19" font_size="15.64" align="c" vert_align="c">mm_mp_cancel</text>
     </btn_cancel_download>

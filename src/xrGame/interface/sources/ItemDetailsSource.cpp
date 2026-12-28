@@ -189,7 +189,7 @@ Tone tone_of(const float value, const bool more_is_good) { return (value > 0.f) 
 void tell(xr_vector<ui::ItemFact>& facts, const pcstr row, const pcstr name, const float value, const bool more_is_good)
 {
     if (!fis_zero(value))
-        facts.push_back({row, told_as(name), value, tone_of(value, more_is_good)});
+        facts.push_back({.row = row, .name = told_as(name), .value = value, .tone = tone_of(value, more_is_good)});
 }
 
 // What a worn artefact or a backpack does, less as it wears.
@@ -199,7 +199,7 @@ xr_vector<ui::ItemFact> worth_of(CInventoryItem& item)
     const shared_str& section = item.object().cNameSect();
     const float left = item.GetCondition();
     if (item.IsUsingCondition())
-        made.push_back({"condition", told_as("ui_inv_af_condition"), left});
+        made.push_back({.row = "condition", .name = told_as("ui_inv_af_condition"), .value = left});
 
     const CArtefact* const artefact = item.object().cast_artefact();
     const CBackpack* const backpack = smart_cast<CBackpack*>(&item);
@@ -226,42 +226,21 @@ xr_vector<ui::ItemFact> worth_of(CInventoryItem& item)
 // What it does to who eats, drinks or injects it: the lines of its section.
 xr_vector<ui::ItemFact> effect_of(const shared_str& section)
 {
-    constexpr pcstr names[eBoostExplImmunity] = {"ui_inv_health", "ui_inv_power", "ui_inv_radiation", "ui_inv_bleeding",
-        "ui_inv_outfit_additional_weight", "ui_inv_outfit_radiation_protection", "ui_inv_outfit_telepatic_protection",
-        "ui_inv_outfit_chemical_burn_protection", "ui_inv_outfit_burn_immunity", "ui_inv_outfit_shock_immunity",
-        "ui_inv_outfit_radiation_immunity", "ui_inv_outfit_telepatic_immunity", "ui_inv_outfit_chemical_burn_immunity"};
-
     xr_vector<ui::ItemFact> made;
     const auto line = [&section](const pcstr key) { return pSettings->read_if_exists<float>(section, key, 0.f); };
     for (u32 i = 0; i < eBoostExplImmunity; ++i)
     {
-        const pcstr row = ef_boosters_section_names[i];
-        const float value = line(row);
-        switch (i)
-        {
-        // radiation taken out of the body
-        case eBoostRadiationRestore: tell(made, row, names[i], -value, false); break;
-        case eBoostBurnImmunity: tell(made, row, names[i], value / item_compare::zone_max(ALife::eHitTypeBurn), true); break;
-        case eBoostShockImmunity: tell(made, row, names[i], value / item_compare::zone_max(ALife::eHitTypeShock), true); break;
-        case eBoostRadiationImmunity:
-        case eBoostRadiationProtection: tell(made, row, names[i], value / item_compare::zone_max(ALife::eHitTypeRadiation), true); break;
-        case eBoostTelepaticImmunity:
-        case eBoostTelepaticProtection: tell(made, row, names[i], value / item_compare::zone_max(ALife::eHitTypeTelepatic), true); break;
-        case eBoostChemicalBurnImmunity:
-        case eBoostChemicalBurnProtection:
-            tell(made, row, names[i], value / item_compare::zone_max(ALife::eHitTypeChemicalBurn), true);
-            break;
-        default: tell(made, row, names[i], value, true);
-        }
+        if (auto fact = sources::boost_fact(EBoostParams(i), line(ef_boosters_section_names[i])))
+            made.push_back(std::move(*fact));
     }
     tell(made, "boost_satiety", "ui_inv_satiety", line("eat_satiety"), true);
     tell(made, "boost_bleeding", "ui_inv_bleeding", line("wounds_heal_perc"), true);
     tell(made, "boost_radiation", "ui_inv_radiation", line("eat_radiation"), false);
     // it carries through an emission: there is no number to tell
     if (section == "drug_anabiotic")
-        made.push_back({"boost_anabiotic", told_as("ui_inv_survive_surge"), 0.f, Tone::Good});
+        made.push_back({.row = "boost_anabiotic", .name = told_as("ui_inv_survive_surge"), .tone = Tone::Good});
     if (const float time = line("boost_time"); !fis_zero(time) && !made.empty())
-        made.push_back({"boost_time", told_as("ui_inv_effect_time"), time});
+        made.push_back({.row = "boost_time", .name = told_as("ui_inv_effect_time"), .value = time});
     return made;
 }
 
@@ -683,6 +662,37 @@ pcstr choose_purpose(const ui::ComparePurpose purpose)
 }
 } // namespace
 } // namespace item_details
+
+std::optional<ui::ItemFact> sources::boost_fact(const EBoostParams type, const float value)
+{
+    using namespace item_details;
+
+    constexpr pcstr names[eBoostExplImmunity] = {"ui_inv_health", "ui_inv_power", "ui_inv_radiation", "ui_inv_bleeding",
+        "ui_inv_outfit_additional_weight", "ui_inv_outfit_radiation_protection", "ui_inv_outfit_telepatic_protection",
+        "ui_inv_outfit_chemical_burn_protection", "ui_inv_outfit_burn_immunity", "ui_inv_outfit_shock_immunity",
+        "ui_inv_outfit_radiation_immunity", "ui_inv_outfit_telepatic_immunity", "ui_inv_outfit_chemical_burn_immunity"};
+    if (type >= std::size(names) || fis_zero(value))
+        return std::nullopt;
+
+    const auto share_of = [](const ALife::EHitType hit) { return 1.f / item_compare::zone_max(hit); };
+    float scale = 1.f;
+    switch (type)
+    {
+    // radiation taken out of the body
+    case eBoostRadiationRestore: scale = -1.f; break;
+    case eBoostBurnImmunity: scale = share_of(ALife::eHitTypeBurn); break;
+    case eBoostShockImmunity: scale = share_of(ALife::eHitTypeShock); break;
+    case eBoostRadiationImmunity:
+    case eBoostRadiationProtection: scale = share_of(ALife::eHitTypeRadiation); break;
+    case eBoostTelepaticImmunity:
+    case eBoostTelepaticProtection: scale = share_of(ALife::eHitTypeTelepatic); break;
+    case eBoostChemicalBurnImmunity:
+    case eBoostChemicalBurnProtection: scale = share_of(ALife::eHitTypeChemicalBurn); break;
+    default: break;
+    }
+    return ui::ItemFact{.row = ef_boosters_section_names[type], .name = told_as(names[type]), .value = value * scale,
+        .tone = tone_of(value * scale, type != eBoostRadiationRestore)};
+}
 
 void sources::attach_item_details()
 {

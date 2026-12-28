@@ -4,22 +4,25 @@
 #
 #   python tools\ui\actor_menu_layout.py
 import layout
+from effect_rows import EFFECT
 from layout import BAR, CELL, POST, SCROLL, STRIP, U
 
-IH = 1004                       # the height inside the case, over the strip of hints
+IH = 924                        # the height of the pane, over the hints
 HEAD, BEAM = 150, 158           # the head of a pane: who it is about; where what is under it begins
 ORDER, GRID = 172, 226          # the row of tools, the grid under it
-TABLE, SLAB, REST = 168, 442, 576   # of a trade: the table, the sum with its button, the rest of the things
+TABLE, SLAB, REST = 168, 442, 570   # of a trade: the table, the sum with its button, the rest of the things
 SLAB_H = 54
-SIDE, SLOTS = 146, 550          # the outer columns of what is worn, their height
-POCKET = 62                     # the grenade's part of the place it shares with the binoculars
-QUICK, BELT, STATE = 558, 650, 734
+SIDE, SLOTS = 146, 514          # the outer columns of what is worn, their height
+LONG = 418                      # where the long arms end
+HEAD_END, SUIT_END = 138, 360   # the same of the helmet and the suit
+QUICK, BELT, STATE = 522, 614, 698
+RACK = 584                      # before a technician: where the places of what he works on begin
+WORKING = {name for name, *_ in EFFECT if name not in ('boost_satiety', 'boost_bleeding', 'boost_radiation', 'boost_anabiotic', 'boost_time')}
 COMB, COMB_H = 76, 7            # the scale of the wear between its brackets
 
 # The place, its node, the scale of its wear, the light over it, its cover, the sign while it is empty.
 PLACES = {
-    'grenade': ('dragdrop_grenade', None, 'grenade_slot_highlight', None, 'grenade'),
-    'binocular': ('dragdrop_binocular', None, 'binocular_slot_highlight', None, 'binocular'),
+    'grenade': ('dragdrop_binocular', None, 'binocular_slot_highlight', None, 'grenade'),   # grenades and binoculars lie in one place
     'first': ('dragdrop_pistol', 'progess_bar_weapon1', 'inv_slot2_highlight', None, 'rifle'),
     'second': ('dragdrop_automatic', 'progess_bar_weapon2', 'inv_slot3_highlight', None, 'rifle'),
     'sidearm': ('dragdrop_sidearm', 'progess_bar_sidearm', 'sidearm_highlight', None, 'pistol'),
@@ -29,7 +32,7 @@ PLACES = {
     'backpack': ('dragdrop_backpack', 'progess_bar_backpack', 'backpack_slot_highlight', 'backpack_over', 'pack'),
     'detector': ('dragdrop_detector', None, 'detector_slot_highlight', None, 'gauge'),
 }
-CELLS = {'grenade': (1, 1), 'first': (2, 6), 'second': (2, 6), 'helmet': (2, 2), 'outfit': (2, 3), 'backpack': (2, 2)}   # the others: two in a row
+CELLS = {'first': (2, 6), 'second': (2, 6), 'helmet': (2, 2), 'outfit': (2, 3), 'backpack': (2, 2)}   # the others: two in a row
 UPRIGHT = ('first', 'second')
 GUARDS = (('radia_sensor', 'trefoil', 'st_da_state_radiation'), ('acid_sensor', 'biohazard', 'st_da_state_chemical'),
           ('shock_sensor', 'bolt', 'st_da_state_shock'), ('fire_sensor', 'flame', 'st_da_state_burn'),
@@ -43,12 +46,12 @@ SOUNDS = (('snd_open', 'inv_open'), ('snd_close', 'inv_close'), ('snd_item_to_sl
 class Window:
     def __init__(self, p):
         self.p = p
-        self.own = 692 if p.wide else 462       # the widths of the panes: the bag, what is worn, the other side
+        self.own = 650 if p.wide else 420       # the widths of the panes: the bag, what is worn, the other side
         self.worn = 494 if p.wide else 462
         self.x1, self.x2 = POST, 2 * POST + self.own
         self.x3 = self.x2 + self.worn + POST
         self.other = p.W - POST - self.x3
-        self.shelf = 692 if p.wide else 212     # the bag before a technician
+        self.shelf = 650 if p.wide else 212     # the bag before a technician
         self.face = round(HEAD * 1.16)
 
     # ---- pieces
@@ -61,16 +64,8 @@ class Window:
         return units / U / (self.p.kx if across else 1)
 
     def case(self, w):
-        """The body of the window: the glass, the steel round it and the strip along the lower edge."""
-        p = self.p
-        p.plain(-11, -8, w + 22, p.H + 22, 'shadow')
-        p.plain(0, 0, w, p.H, 'case')
-        p.plain(POST, p.H - POST - STRIP, w - 2 * POST, STRIP, 'strip')
-        p.bar(0, POST + IH, w)
-        p.plain(0, 0, w, POST, 'post')
-        p.plain(0, p.H - POST, w, POST, 'post')
-        p.post(0, 0, p.H)
-        p.post(w - POST, 0, p.H)
+        """The body of the window."""
+        self.p.pane(POST, POST, w - 2 * POST, IH)
 
     def head(self, x, w):
         """What the money or the name lies on, and the frame of the face."""
@@ -196,8 +191,8 @@ class Window:
             p.leaf('upgrade', 2 * POST + self.shelf + 12, POST + 8, 432, IH - 8)
             for mode in ('search', 'trade'):
                 with p.node(mode, self.x2, POST, self.worn, IH):
-                    for top in (388, QUICK, BELT, STATE):
-                        p.raw('<top y="%s"/>' % layout.num((POST + top) * U))
+                    for top in (SUIT_END + BAR, QUICK, BELT, STATE):
+                        p.raw('<top y="%s"/>' % layout.num((p.off[1] + POST + top) * U))
         with p.node('info_back', self.x2, POST, self.worn, IH):
             p.leaf('shape', kind='glass', fill='$panel')
 
@@ -207,18 +202,16 @@ class Window:
         self.head(self.x1, self.own)
         p.sign('auto_static', self.x1 + 16, POST + IH - 47, 24, 'weight', 'text_dim')
         p.post(x - POST, POST, IH)
-        p.post(self.x3 - POST, POST, IH)
         right = x + w - SIDE
         for at in (x + SIDE, right - BAR):
             p.plain(at, POST, BAR, SLOTS, 'post')
         for at in (x, right):
             p.bar(at, POST + 88, SIDE)
-            p.bar(at, POST + 442, SIDE)
-        p.plain(x + POCKET, POST, BAR, 88, 'post')
+            p.bar(at, POST + LONG, SIDE)
         middle = x + SIDE + BAR
-        for y in (150, 380):
+        for y in (HEAD_END, SUIT_END):
             p.bar(middle, POST + y, w - 2 * (SIDE + BAR))
-        for y in (SLOTS, 642, 726):
+        for y in (SLOTS, BELT - BAR, STATE - BAR):
             p.bar(x, POST + y, w)
         step = self.quick_step()
         for i in range(1, 4):
@@ -228,11 +221,11 @@ class Window:
         p, x, w = self.p, self.x1, self.shelf
         if p.wide:
             self.head(x, w)
-            p.sign('auto_static', x + 16, POST + 579, 24, 'weight', 'text_dim')
+            p.sign('auto_static', x + 16, POST + RACK - 49, 24, 'weight', 'text_dim')
         else:
             p.plain(x, POST, w, 118, 'net')
             p.bar(x, POST + 118, w)
-            p.sign('auto_static', x + 12, POST + 971, 24, 'weight', 'text_dim')
+            p.sign('auto_static', x + 12, POST + IH - 47, 24, 'weight', 'text_dim')
         p.post(x + w, POST, IH)
         for bx, by, bw, bh in self.rack()[1]:
             p.plain(x + bx, POST + by, bw, bh, 'post' if bh > bw else 'bar')
@@ -241,26 +234,26 @@ class Window:
     def worn_places(self):
         p, x, w = self.p, self.x2, self.worn
         middle, inner, right = x + SIDE + BAR, w - 2 * (SIDE + BAR), x + w - SIDE
-        self.place('grenade', x, 0, POCKET, 88, 50)
-        self.place('binocular', x + POCKET + BAR, 0, SIDE - POCKET - BAR, 88, 34)
-        self.place('first', x, 96, SIDE, 346, 52)
-        self.place('sidearm', x, 450, SIDE, 100)
-        self.place('helmet', middle, 0, inner, 150)
-        self.place('outfit', middle, 158, inner, 222)
-        self.place('backpack', middle, 388, inner, 162)
+        self.place('grenade', x, 0, SIDE, 88)
+        low = LONG + BAR
+        self.place('first', x, 96, SIDE, LONG - 96, 50)
+        self.place('sidearm', x, low, SIDE, SLOTS - low)
+        self.place('helmet', middle, 0, inner, HEAD_END)
+        self.place('outfit', middle, HEAD_END + BAR, inner, SUIT_END - HEAD_END - BAR)
+        self.place('backpack', middle, SUIT_END + BAR, inner, SLOTS - SUIT_END - BAR)
         self.place('detector', right, 0, SIDE, 88)
-        self.place('second', right, 96, SIDE, 346, 52)
-        self.place('knife', right, 450, SIDE, 100)
+        self.place('second', right, 96, SIDE, LONG - 96, 50)
+        self.place('knife', right, low, SIDE, SLOTS - low)
 
     def rack(self):
         """Before a technician: the places of what he can work on and the bars between them."""
-        top, bars = (628 if self.p.wide else 562), []
+        top, bars = (RACK if self.p.wide else 484), []
         bars.append((0, top - BAR, self.shelf, BAR))
         if self.p.wide:
             h, x, places = IH - top, 0, []
             half = (h - BAR) / 2
-            for w, column in ((128, (('first', 54),)), (128, (('second', 54),)), (120, (('sidearm', 53), ('knife', 53))),
-                              (136, (('helmet', 58), ('backpack', 58))), (148, (('outfit', 66),))):
+            for w, column in ((120, (('first', 48),)), (120, (('second', 48),)), (112, (('sidearm', 46), ('knife', 46))),
+                              (126, (('helmet', 52), ('backpack', 52))), (140, (('outfit', 60),))):
                 each = half if len(column) == 2 else h
                 for i, (name, cell) in enumerate(column):
                     places.append((name, x, top + i * (each + BAR), w, each, cell))
@@ -271,12 +264,12 @@ class Window:
                     bars.append((x - BAR, top, BAR, h))
             return places, bars
         w = (self.shelf - BAR) / 2
-        places = [('first', 0, top, self.shelf, 78, 32), ('second', 0, top + 86, self.shelf, 78, 32),
-                  ('sidearm', 0, top + 172, w, 62, 38), ('knife', 0, top + 242, w, 62, 38),
-                  ('outfit', w + BAR, top + 172, w, 132, 38), ('helmet', 0, top + 312, w, 80, 31),
-                  ('backpack', w + BAR, top + 312, w, 80, 31)]
-        bars += [(0, top + 78, self.shelf, BAR), (0, top + 164, self.shelf, BAR), (0, top + 234, w, BAR),
-                 (0, top + 304, self.shelf, BAR), (w, top + 172, BAR, 132), (w, top + 312, BAR, 80), (0, top + 392, self.shelf, BAR)]
+        places = [('first', 0, top, self.shelf, 72, 32), ('second', 0, top + 80, self.shelf, 72, 32),
+                  ('sidearm', 0, top + 160, w, 62, 38), ('knife', 0, top + 230, w, 62, 38),
+                  ('outfit', w + BAR, top + 160, w, 132, 38), ('helmet', 0, top + 300, w, 76, 31),
+                  ('backpack', w + BAR, top + 300, w, 76, 31)]
+        bars += [(0, top + 72, self.shelf, BAR), (0, top + 152, self.shelf, BAR), (0, top + 222, w, BAR),
+                 (0, top + 292, self.shelf, BAR), (w, top + 160, BAR, 132), (w, top + 300, BAR, 76), (0, top + 376, self.shelf, BAR)]
         return places, bars
 
     def quick_step(self):
@@ -313,22 +306,38 @@ class Window:
         p, w = self.p, self.worn
         with p.node('actor_state_info', self.x2, POST + STATE, w, IH - STATE):
             self.hint()
-            p.sign('auto_static', 16, 18, 28, 'heart', 'text')
-            self.scale('health_state', 58, 18, w - 116, 28, 'st_da_state_health', '$health')
-            p.sign('auto_static', 16, 62, 28, 'cutlery', 'text')
+            p.sign('auto_static', 16, 14, 28, 'heart', 'text')
+            self.scale('health_state', 58, 14, w - 116, 28, 'st_da_state_health', '$health')
+            p.sign('auto_static', 16, 54, 28, 'cutlery', 'text')
             p.comment('satiety, whatever its name')
-            self.scale('stamina_state', 58, 67, w - 116, 18, 'st_da_state_satiety', '$satiety', 0)
-            self.degrees('bleeding_state', w - 44, 18, 'drop', 'st_da_state_bleeding', light_anim='ui_slow_blinking', la_cyclic=1,
+            self.scale('stamina_state', 58, 59, w - 116, 18, 'st_da_state_satiety', '$satiety', 0)
+            self.degrees('bleeding_state', w - 44, 14, 'drop', 'st_da_state_bleeding', light_anim='ui_slow_blinking', la_cyclic=1,
                          la_texture=1, la_text=0, la_alpha=1)
             p.comment('the dose that was measured last, dim before the first measurement')
-            p.sign('auto_static', w - 44, 62, 28, 'trefoil', 'text_muted')
-            self.degrees('radiation_state', w - 44, 62, 'trefoil', 'st_da_measured_dose_hint')
+            p.sign('auto_static', w - 44, 54, 28, 'trefoil', 'text_muted')
+            self.degrees('radiation_state', w - 44, 54, 'trefoil', 'st_da_measured_dose_hint')
             each = (w - 56) / 2
             for i, (node, kind, hint) in enumerate(GUARDS):
-                with p.node(node, 16 + i // 4 * (each + 24), 118 + i % 4 * 37, each, 24):
+                with p.node(node, 16 + i // 4 * (each + 24), 100 + i % 4 * 31, each, 24):
                     p.leaf('hint_text', text=hint, delay=800)
                     p.sign('icon', 0, 0, 24, kind)
                     self.bar(34, 3, each - 34, 18, '$protection')
+            self.effects(self.x3 - self.x2 + POST, -STATE)
+
+    def effects(self, x, y):
+        p, w, h = self.p, 212, 68
+        p.comment('the medicines that work now, beside the window while nothing else stands there: the sign in the ring '
+                  'of the time that is left and how strongly each works; the name is in the hint')
+        with p.node('effects', x, y, w, 60, shape='case'):
+            with p.node('rows', 16, 10, w - 32, h):
+                for name, kind, magnitude, unit, more in EFFECT:
+                    if name not in WORKING:
+                        continue
+                    with p.node(name, 0, 0, w - 32, h):
+                        with p.node('caption', 19, (h - 60) / 2 + 10, 22, 22):
+                            p.leaf('shape', kind=kind, fill='$text')
+                        p.dial('time', 0, (h - 60) / 2, 60, low=13)
+                        p.text('value', 74, 0, w - 106, h, size=20, valign='c', magnitude=magnitude, unit_str=unit, **more)
 
     def scale(self, node, x, y, w, h, hint, color, every=5):
         with self.p.node(node, x, y, w, h):
@@ -362,20 +371,21 @@ class Window:
                 p.leaf('item', shape='menu_row')
 
         p.comment('The case with one side in it; the frame of its panes lies over the wider one, too.')
-        with p.node('main', 0, 0, p.W, p.H):
+        with p.whole('main'):
             self.case(self.x3)
         p.comment('The case with both sides, for a trade and a search, and before a technician.')
         with p.node('left_background', 0, 0, p.W, p.H):
             self.case(p.W)
         with p.node('frame', 0, 0, p.W, p.H):
             self.frame()
-        p.comment('Over the head of the other side: the bench of a technician has its own.')
+        p.comment('Beside the other side and over its head: the bench of a technician has its own.')
         with p.node('other_frame', 0, 0, p.W, p.H):
             self.head(self.x3, self.other)
+            p.post(self.x3 - POST, POST, IH)
 
         self.person('actor_ch_info', self.x1, self.own, False)
         purse = self.own - self.face - BAR
-        p.text('actor_money_static', self.x1 + 26, POST, purse - 32, HEAD, size=40, stencil=True)
+        p.text('actor_money_static', self.x1 + 26, POST, purse - 32, HEAD, size=40 if p.wide else 34, stencil=True)
         self.load('actor', self.x1 + 16, POST + IH - 50, self.own - 32)
 
         x, w, name = self.x3, self.other, self.other - self.face - BAR
@@ -391,8 +401,8 @@ class Window:
             p.sign('auto_static', w - 16 - 142, 15, 24, 'weight', 'button_text')
             p.text('partner_weight', w - 16 - 110, 0, 104, SLAB_H, size=24, color='button_text', stencil=True)
 
-        self.grid('dragdrop_bag', self.x1, GRID, self.own, 12)
-        self.grid('dragdrop_deadbody_bag', x, GRID, w, 12)
+        self.grid('dragdrop_bag', self.x1, GRID, self.own, 11)
+        self.grid('dragdrop_deadbody_bag', x, GRID, w, 10)
 
         self.slab('trade_barter_button', self.x1, self.own, 'ui_st_barter', 'ui_st_barter_hint')
         self.slab('trade_sell_button', self.x1, self.own, 'ui_st_sell', 'ui_st_sell_hint')
@@ -401,12 +411,14 @@ class Window:
         self.deal('left_delimiter', x, w)
         self.grid('dragdrop_actor_trade', self.x1, TABLE + 6, self.own, 4, margin=8)
         self.grid('dragdrop_partner_trade', x, TABLE + 6, w, 4, margin=8)
-        self.grid('dragdrop_actor_trade_bag', self.x1, REST, self.own, 6)
-        self.grid('dragdrop_partner_bag', x, REST, w, 7)
+        self.grid('dragdrop_actor_trade_bag', self.x1, REST, self.own, 5)
+        self.grid('dragdrop_partner_bag', x, REST, w, 6)
 
         p.comment('The world beside the bag: a thing let go over it falls to the ground, the sign goes with it.')
-        cw = round((p.W - self.x3) * U * p.kx)
-        p.leaf('dragdrop_trash', self.x3, 0, p.W - self.x3, p.H, cell_width=cw, cell_height=768, rows_num=1, cols_num=1, a=0)
+        left, top, across, high = p.screen
+        beside = left + across - self.x3
+        cw = round(beside * U * p.kx)
+        p.leaf('dragdrop_trash', self.x3, top, beside, high, cell_width=cw, cell_height=768, rows_num=1, cols_num=1, a=0)
         p.sign('trash_sign', 0, 0, 44, 'bin')
 
         self.worn_places()
@@ -424,14 +436,16 @@ class Window:
             with p.node('frame', 0, 0, p.W, p.H):
                 self.bench_frame()
             if p.wide:
-                self.load('actor', self.x1 + 16, POST + 576, self.shelf - 32)
-                self.bench_grid(84, 8, 4, GRID)
+                self.load('actor', self.x1 + 16, POST + RACK - 52, self.shelf - 32)
+                self.bench_grid(68, 9, 4, GRID)
+                p.comment('the row of tools over the grid: here it is narrower than over the bag')
+                p.leaf('inventory_tools', self.x1 + (self.shelf - 612) / 2, POST + GRID - 54, 614, 44)
             else:
                 p.text('actor_money_static', self.x1, POST, self.shelf, 118, size=30, align='c', stencil=True)
-                self.load('actor', self.x1 + 12, POST + 968, self.shelf - 24)
+                self.load('actor', self.x1 + 12, POST + IH - 50, self.shelf - 24)
                 p.comment('the row of tools has no room over so narrow a grid: it folds into this place')
                 p.leaf('inventory_tools', self.x1 + (self.shelf - 174) / 2, POST + 132, 176, 132)
-                self.bench_grid(32, 6, 8, 276)
+                self.bench_grid(32, 6, 6, 276)
             for name, bx, by, bw, bh, cell in self.rack()[0]:
                 self.place(name, self.x1 + bx, by, bw, bh, cell, upright=p.wide and name in UPRIGHT, bench=True)
 
@@ -448,7 +462,8 @@ class Window:
 
 
 def window(p):
-    Window(p).write()
+    with p.aired():
+        Window(p).write()
 
 
 if __name__ == '__main__':

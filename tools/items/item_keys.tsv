@@ -297,6 +297,7 @@ item	lights_enabled	bool	G_FAKE,G_RPG7	false	artefact,other	0	0		xrGame/base/art
 item	magazined	bool	0	false	device,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
 item	magnetic_beam_shot	bool	0		ammo	0	0		xrGame/base/ammo_def.cpp
 item	material	string	0		knife	0	0		xrGame/base/weapon_def.cpp
+item	max_stack	int	0	0	*	0	0		xrGame/base/item_def.cpp
 item	max_uses	int	0	1	eatable,medicine	0	0		xrGame/item/eatable_item.cpp
 item	max_zoom_factor	float	WP_RPG7,W_RPG7		launcher	0	0		xrGame/item/WeaponRPG7.cpp
 item	misfire_chance	float	0	0	ammo	0	0		xrGame/base/ammo_def.cpp

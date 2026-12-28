@@ -111,25 +111,28 @@ try {
         '{0}  {1}' -f (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash, (Split-Path $file -Leaf)
     }
 
-    # The overlay: shaders, top-level configs, UI, strings, the option pages.
+    # The overlay: shaders, effects, all the configs, textures, the option pages.
     $rigData = Join-Path $Rig 'gamedata'
     Copy-Item (Join-Path $overlayDir 'shaders\*') (Join-Path $rigData 'shaders\') -Recurse -Force
     New-Item -ItemType Directory -Force -Path (Join-Path $rigData 'effects') | Out-Null
     Copy-Item (Join-Path $overlayDir 'effects\*') (Join-Path $rigData 'effects\') -Recurse -Force
     # The effects of the scenarios themselves.
     Copy-Item (Join-Path $repo 'tools\qa\water\effects\*') (Join-Path $rigData 'effects\') -Recurse -Force
-    Copy-Item (Join-Path $overlayDir 'configs\*.ltx') (Join-Path $rigData 'configs\') -Force
-    Copy-Item (Join-Path $overlayDir 'configs\ui\*') (Join-Path $rigData 'configs\ui\') -Recurse -Force
-    # The textures those ui configs name.
+    Copy-Item (Join-Path $overlayDir 'configs\*') (Join-Path $rigData 'configs\') -Recurse -Force
+    # The textures the ui configs name.
     Copy-Item (Join-Path $overlayDir 'textures\*') (Join-Path $rigData 'textures\') -Recurse -Force
-    foreach ($lang in 'rus', 'eng') {
-        Copy-Item (Join-Path $overlayDir "configs\text\$lang\*") (Join-Path $rigData "configs\text\$lang\") -Recurse -Force
-    }
     # A script that lies loose in the rig is kept as the overlay has it. The others stay in the archive, whose place among the
     # mods decides whether they are read.
     Get-ChildItem (Join-Path $overlayDir 'scripts') -File | Where-Object {
         (Test-Path -LiteralPath (Join-Path $rigData "scripts\$($_.Name)")) -or $_.Name -like 'ui_mm_opt*.script' -or $_.Name -like 'dead_air_x64_option_*.script' -or $_.Name -eq 'atmosfear_options.script'
     } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $rigData 'scripts\') -Force }
+
+    # The report of a crash of an earlier run is kept beside the runs: in the rig the game would ask about it over its menu.
+    $reports = Get-ChildItem (Join-Path $Rig 'appdata\session_reports') -Filter '*.zip' -File -ErrorAction SilentlyContinue
+    if ($reports) {
+        $kept = New-Item -ItemType Directory -Force -Path (Join-Path $Out 'crash_reports')
+        $reports | Move-Item -Destination $kept.FullName -Force
+    }
 
     $dest = Join-Path $Out $Name
     $watch = $null

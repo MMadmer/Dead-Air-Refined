@@ -5,7 +5,7 @@
 import os
 
 import layout
-from layout import BAR, CHECK, FIELD, HEAD, POST, SCROLL, TOOL, U, num
+from layout import BAR, CHECK, FIELD, HEAD, POST, SCROLL, STRIP, TOOL, U, num
 
 NET = 62           # the sheet behind the head of the window of the mods
 SIDE = POST + 22   # from the edge of a question to its text
@@ -164,11 +164,7 @@ def report(p):
 def message(p, kind):
     w, h = 700, 236
     ask = kind == 'yes_no'
-    with p.node('message_box_sys_' + kind, (p.W - w) / 2, (p.H - h) / 2, w, h, type=kind, shape='case', grows=1):
-        p.plain(0, 0, w, POST, 'post')
-        p.plain(0, h - POST, w, POST, 'post')
-        p.post(0, 0, h)
-        p.post(w - POST, 0, h)
+    with p.node('message_box_sys_' + kind, (p.W - w) / 2, (p.H - h) / 2, w, h, type=kind, shape='case_box', grows=1):
         middle(p, 'message_text', SIDE, POST + 12, w - 2 * SIDE, h - 2 * POST - BIG - 44, 22, words='a')
         y = h - POST - 20 - BIG
         half = (w - 2 * POST - 40 - GAP) / 2
@@ -329,12 +325,21 @@ def review(p):
 
 
 def mods(p):
-    list_w = 1164 if p.wide else 694
+    """Over the menu, in the middle of it: the air at the sides is the menu's."""
+    with p.aired(160 if p.wide else 54):
+        shelf(p)
+
+
+def shelf(p):
+    list_w = 934 if p.wide else 694
     page_x = 2 * POST + list_w
     page_w = p.W - POST - page_x
     top = POST + NET + POST
-    with p.window('main', p.W, p.H, None, hints=True, whole=True) as room:
-        foot = room.bottom
+    with p.whole('main'):
+        p.plain(*p.screen, 'sys_shade')
+        foot = p.H - POST - STRIP - BAR
+        p.pane(POST, POST, p.W - 2 * POST, foot - POST)
+        p.leaf('hint_strip', POST, foot + BAR, p.W - 2 * POST, STRIP)
         deep = foot - top
         p.plain(POST, POST, p.W - 2 * POST, NET, 'net')
         p.rail(POST, POST + NET, p.W - 2 * POST)

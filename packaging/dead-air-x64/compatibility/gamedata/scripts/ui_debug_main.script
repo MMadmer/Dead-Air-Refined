@@ -238,8 +238,7 @@ function debug_ui:InitControls()
 	self.xml = xml
 	xml:ParseFile				("ui_debug_main.xml")
 
-	xml:InitStatic				("background", self)
-	xml:InitHintStrip			("background:hint_strip", self)
+	xml:InitHintStrip			("background:hint_strip", self, xml:InitStatic("background", self))
 	self.dialog					= xml:InitStatic("main_dialog:dialog", self)
 
 	self:Register(xml:Init3tButton("main_dialog:btn_quit", self.dialog), "btn_quit")
@@ -1502,8 +1501,7 @@ function anim_ui:InitControls()
 	local xml					= CScriptXmlInit()
 	xml:ParseFile				("ui_debug_main.xml")
 
-	xml:InitStatic("anim_frame",self)
-	xml:InitHintStrip("anim_frame:hint_strip", self)
+	xml:InitHintStrip("anim_frame:hint_strip", self, xml:InitStatic("anim_frame", self))
 	self.anims_list = xml:InitListBox("anim_list",self)
 	self.anims_list:ShowSelectedItem(true)
 	self:Register(self.anims_list, "list")

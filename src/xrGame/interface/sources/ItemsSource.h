@@ -4,6 +4,8 @@
 // Things and people of the game as windows show them.
 #pragma once
 
+#include "object/condition/Vitals.h"
+#include "xrInterface/Model/ItemDetails.h"
 #include "xrInterface/Model/Items.h"
 #include "xrInterface/Model/Person.h"
 
@@ -18,6 +20,10 @@ ui::PersonView person_view(u16 id);
 
 namespace sources
 {
+// What a medicine of the kind does with the value of the configs; none: the player is not told of the kind.
+std::optional<ui::ItemFact> boost_fact(EBoostParams type, float value);
 // Which sections are shown by their models, read anew from the configs: when a level begins.
 void read_item_pictures();
+// Parts the stacks larger than their sections allow (max_stack): the things of the lower numbers fill the first cells.
+void limit_stacks(xr_vector<ui::ItemView>& things);
 } // namespace sources

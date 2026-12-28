@@ -26,13 +26,19 @@ It stands over everything a screen may hold:
 The look is new, the places are not. A player of the original finds every part where it was:
 
 - **The menus keep their ground**: the gradient shade under the lines (`screens\menu_shade.dds` of the module, black at
-  80 % which falls to nothing in the middle of the screen), the blur and the shade of the scene behind a window of the
-  menu (`da_menu_blur.h`, `sys_shade`), and the same blur in the pause (`game_frame_blur`). No solid strip lies under
-  the lines. The windows themselves have the steel frame and the plates of the kit.
+  80 % which falls to nothing in the middle of the screen), the blur and the shade of the scene behind every window of
+  the menu (`da_menu_blur.h`, `sys_shade`), and the same blur in the pause (`game_frame_blur`). No solid strip lies under
+  the lines.
+- **A window of the menu is a part of the menu.** The options, the weather, the saves and a new game keep the lines of the
+  menu where they are and in the same look; what the window holds floats at the right of them. No window covers the menu
+  whole.
 - **The PDA keeps its layout**: the same six pages in the same order, the chosen task over the map, the button of the
   list and the four choices under it, the map to the edges, the nine buttons in its corner, the list of tasks as a sheet
   at the left. The marks of the map are the pictures of `map_spots(_16).xml` in their colours, without a plate under
   them; the map has its own colours. The hour and the date stand in the upper line of every page.
+- **A medicine that works tells what it is.** Its sign stands on the HUD in a hatched ring that runs out, with the time left
+  under it: seconds, minutes or hours, whichever says it shorter. Beside the inventory all of them stand in a list: the
+  same ring and how strong it is, in the numbers of the card of the thing.
 - **A task shows its steps** (`SGameTaskObjective`) wherever the task itself is listed: done, failed, going on, ahead,
   and whether the step has a place on the map. A hidden step and a step without a title are not shown.
 
@@ -130,6 +136,17 @@ then, compares it with what is shown and names the window that differs.
 `interface_screens` holds the zeros for every window it can open.
 
 ## 6. The look
+
+**A window floats over what is already on the screen.** This rule has no exception among the windows:
+
+- 54 pixels of a screen of 1080 lines stay free at every edge (`AIR` of `tools/ui/layout.py`). Nothing of a window touches
+  an edge of the screen: no frame, no strip, no sheet from side to side. A shade over the whole screen is not a part of a
+  window and may lie under it.
+- A window is one pane (`case`), a little see-through, with a soft shadow. It has no steel round it: rails stand only between
+  its compartments.
+- The hints of the buttons stand under the window on nothing, in the free edge. What the main menu keeps there, its links, is
+  not shown while a window lies over the menu.
+- A control stays in its compartment: a row of tools is no wider than the cells it belongs to.
 
 **Everything is drawn by one shader**, `xms_ui_shape.ps`: boxes, frames, scales, signs of buttons, pictograms and the
 materials of `xms_ui_materials.h` (worn slab, glass with soot, punched sheet, rail, ticks, stencil frame, torn edge, scan
@@ -232,6 +249,9 @@ an English one.
 - **No window counts its parts.** Rows, check boxes, buttons, tabs, lines of a menu and pages are as many as the layout, the
   script and the modules give: a column scrolls, a line of tabs shares its width.
 - A text that does not fit is cut with dots and shown whole by the hint.
+- **Places are counted from the pane.** `p.aired()` of the generator moves the corner of a description into the free edge and
+  makes `p.W` and `p.H` those of the window; `p.whole(tag)` is a node over the whole screen for what the code hangs its own
+  windows on, `p.screen` the place of the screen from the moved corner.
 - **Nothing is measured in pixels of the screen.** Places, borders, the wear of the steel and the letters take the same share
   of a screen of 720, 1080 or 2160 lines, and nothing is a stretched picture: shapes are drawn by the shader, letters from
   their outlines (`FONTS.md`, "The size of a text"). Every text of a layout names its size, `font_size`.
@@ -275,7 +295,7 @@ What a mod or a script adds, in any number:
 | Options | rows by `[rows]` of `dead_air_x64_<page>_options.ltx` and its `.ltxp`; rows of the game by `menu.gameplay_options` in `opt_menu_on_init`, with a group of their own; keys by `ui_keybinding.xml`; levels and weathers of the climate |
 | Debug menu, developer's window | tabs by `add_tab(id, caption, provider)` and by a class `debug_ui_<id>` |
 | Questions | templates of `message_box.xml` or a file of their own, with a text of any length and fields `edit_*` |
-| HUD | custom statics of `ui_custom_msgs.xml`; quick slots `quick_slot<N>`; marks of `map_spots*.xml` on both maps |
+| HUD | the signs of medicines: `boosters_right` and `boosters_step` of `main`, with a node `time` in a sign; custom statics of `ui_custom_msgs.xml`; quick slots `quick_slot<N>`; marks of `map_spots*.xml` on both maps |
 | PDA | pages by `.pdaasset` and by the script of `xms_pda`; marks, contacts and articles |
 
 - The new pages of the options keep the ids of today's groups. A table says on which page each group stands; a group
@@ -308,6 +328,7 @@ Nothing of the interface is written into a save, but what the player set is in `
 
 ## 11. How it is checked
 
+- `tools/check/interface.py` refuses a layout with a pane, a rail or a strip at an edge of the screen.
 - `interface_screens` opens every window of the table without a game, in both formats: nothing lies outside the screen, and
   what does not change is not drawn again.
 - `interface_model`, `interface_theme`, `interface_pad`: the binder, the palettes with their contrast, the steps of the focus.

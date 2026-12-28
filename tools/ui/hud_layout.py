@@ -9,8 +9,9 @@ EDGE_X, EDGE_Y = 44, 40    # from the edge of the screen
 MAP = 172                  # across the round map
 VITAL = 176                # a sign and its scale
 NEWS_X, NEWS_STEP = 90, 50 # where the line of a piece of news begins; from one to the next
-MEDICINES = (('psy', 'psi'), ('radia', 'trefoil'), ('chem', 'biohazard'), ('wound', 'drop'), ('weight', 'weight'),
-             ('health', 'heart'), ('power', 'runner'), ('rad', 'flask'))
+MEDICINES = (('psy', 'head'), ('radia', 'trefoil'), ('chem', 'biohazard'), ('wound', 'healed_drop'), ('weight', 'arm'),
+             ('health', 'plus'), ('power', 'runner'), ('rad', 'dose_out'))
+DIAL, SIGN = 60, 22        # the ring of the time that is left and the sign of the medicine in it, over the number
 AWAY = 1200                # below the screen: a node a mod may bring back
 
 
@@ -48,9 +49,9 @@ def weapon(p, right, bottom):
 
 def maingame(p):
     right, bottom, middle = p.W - EDGE_X, p.H - EDGE_Y, p.W / 2
-    p.comment('CUIMainIngameWnd. boosters_right, boosters_step of main: the signs of medicines that work stand together at this edge; '
+    p.comment('CUIMainIngameWnd. The signs of medicines that work stand together at the edge boosters_right of main, boosters_step apart; '
               'without them each has its own place')
-    p.leaf('main', 0, 0, p.W, p.H, boosters_right=layout.num(right * U * p.kx), boosters_step=layout.num(34 * U * p.kx))
+    p.leaf('main', 0, 0, p.W, p.H, boosters_right=layout.num((right - (DIAL - SIGN) / 2) * U * p.kx), boosters_step=layout.num((DIAL + 12) * U * p.kx))
 
     p.comment('what can be done with the thing under the crosshair: its picture, the button and the sign of the act. quick_action: its '
               'middle and the size of a sign; key: of a key, gap: between them, apart: between two acts. quick_info: the words of a '
@@ -72,9 +73,12 @@ def maingame(p):
     for i, name in enumerate(('starvation', 'helmet_broken', 'outfit_broken', 'weapon_broken', 'overweight', 'radiation')):
         p.leaf('indicator_' + name, right - 40, AWAY + i * 50, 40, 40, stretch=1)
 
-    p.comment('what a medicine does while it does it; it blinks before the end')
-    for i, (name, kind) in enumerate(MEDICINES):
-        mark(p, 'indicator_booster_' + name, right - 22 - (len(MEDICINES) - 1 - i) * 34, bottom - 78, 22, kind, '$text#CC')
+    p.comment('what a medicine does while it does it, and the time that is left; the sign blinks before the end')
+    for name, kind in MEDICINES:
+        with p.node('indicator_booster_' + name, right - (DIAL + SIGN) / 2, bottom - 58 - DIAL, SIGN, SIGN):
+            p.leaf('shape', style='hud_sign', kind=kind, fill='#FFFFFFFF')
+            p.leaf('texture', color='$text#E6')
+            p.dial('time', (SIGN - DIAL) / 2, -10, DIAL, low=13)
 
     p.comment('nothing lights it any more')
     with p.node('flashing_icons'):

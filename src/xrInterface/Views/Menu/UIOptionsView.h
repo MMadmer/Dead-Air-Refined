@@ -7,15 +7,14 @@
 
 class CUIShape;
 
-// The pane beside the rows of the options: what the row under the cursor does. Mostly it is a hole with the level behind it
-// (ui::Options::level_seen), else a thing drawn with the values the rows show now. Which one a row has is said by the data
-// of the pages (dead_air_x64_option_pages.ltx).
+// The pane beside the rows of the options: a thing drawn with the values the rows show now, for the row under the cursor.
+// Which one a row has is said by the data of the pages (dead_air_x64_option_pages.ltx); most have none.
 class CUIOptionsView final : public CUIWindow
 {
 public:
     CUIOptionsView();
 
-    // world, crosshair, stick, pad, scale, safe, subtitle; any other is world.
+    // crosshair, stick, pad, scale, safe, subtitle; any other is none.
     void Look(pcstr kind);
     // A value of the row, by the name the kind knows it by.
     void Set(pcstr name, float value);
@@ -27,17 +26,16 @@ public:
 private:
     enum class Kind : u8
     {
-        World,
-        Crosshair, // over the level
+        None,
+        Crosshair,
         Stick,
         Pad,
         Scale,
         Safe,
         Subtitle,
     };
-    static constexpr pcstr Names[] = { "world", "crosshair", "stick", "pad", "scale", "safe", "subtitle" };
+    static constexpr pcstr Names[] = { "none", "crosshair", "stick", "pad", "scale", "safe", "subtitle" };
 
-    [[nodiscard]] bool SeesLevel() const;
     [[nodiscard]] float Value(pcstr name, float otherwise) const;
     // A box of `size` points of the interface's height round the middle of the pane, moved by `off`.
     [[nodiscard]] Frect Round(const Fvector2& off, const Fvector2& size) const;

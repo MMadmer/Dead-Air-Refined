@@ -4,15 +4,15 @@
 
     python tools/ui/debug_menu_layout.py
 
-The window stands at the left edge, as the bag does: the game goes on beside it. Three panes under the tabs: the categories,
+The window stands at the left, as the bag does: the game goes on beside it. Three panes under the tabs: the categories,
 the list, the card of the chosen row. The nodes under main:list are one row, taller and lower; those under main:card are
 laid one under another by the source, each as high as it is here, and what a tab does not give takes no room.
 """
 import layout
-from layout import CELL, POST, U, num
+from layout import AIR, CELL, POST, U, num
 
 WIDE = 1300
-TOP, DEEP = 90, 928                          # the panes under the head
+TOP, DEEP = 90, 848                          # the panes under the head
 CATS, CATS_W = POST, 240
 LIST, LIST_W = CATS + CATS_W + POST, 576
 CARD, CARD_W = LIST + LIST_W + POST, 428
@@ -83,7 +83,7 @@ def card(p):
 
 
 def menu(p):
-    with p.window('main', WIDE, p.H, x=0, y=0):
+    with p.window('main', WIDE, p.H - 2 * (AIR - POST), x=AIR - POST, y=AIR - POST):
         p.plain(POST, POST, WIDE - 2 * POST, 62, 'net')
         p.rail(POST, 76, WIDE - 2 * POST)
         p.post(LIST - POST, TOP, DEEP)

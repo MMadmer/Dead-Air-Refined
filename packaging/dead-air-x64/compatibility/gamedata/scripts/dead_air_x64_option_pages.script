@@ -9,10 +9,9 @@
 --   [page_<id>] groups     the sections of a page.
 --   [group_<id>] rows      the rows of a section, of whichever source. The header is the string ui_mm_grp_<id>.
 --                          One written @<row> is a guest: it has its place elsewhere and comes here while the page is shown.
---   [advanced] rows, groups  what a page shows only once "More" at its end is pressed.
 --   [joined]               <old section> = <the one it is part of now>: rows of modules that name the old one find it.
 --   [views]                <row> or <section> = what the pane shows: crosshair, stick, pad, scale, safe, subtitle. Others
---                          have the level behind the window.
+--                          have none.
 -- A row finds its section: a field `group` of its own, then the lists of the sections, then the prefix of its name,
 -- "Prefix: Name", which makes a section of its own. What belongs nowhere, and every section no page names, stands on the
 -- last page.
@@ -33,14 +32,7 @@ local function read_layout()
 		return layout
 	end
 	local ini = ini_file(LAYOUT)
-	local function set_of(key)
-		local set = {}
-		for _, id in ipairs(list.ini_list(ini, "advanced", key)) do
-			set[id] = true
-		end
-		return set
-	end
-	layout = { pages = {}, sections = {}, rare_rows = set_of("rows"), rare_groups = set_of("groups"), joined = list.ini_map(ini, "joined"), views = list.ini_map(ini, "views") }
+	layout = { pages = {}, sections = {}, joined = list.ini_map(ini, "joined"), views = list.ini_map(ini, "views") }
 	for _, page_id in ipairs(list.ini_list(ini, "pages", "order")) do
 		local page = { id = page_id, groups = list.ini_list(ini, "page_" .. page_id, "groups") }
 		layout.pages[#layout.pages + 1] = page
@@ -331,10 +323,7 @@ local function lies_behind(row)
 	return row.spec.behind ~= nil
 end
 
--- Which pages the player has opened whole: the window is made anew by some of the changes applied.
-local opened = {}
-
--- A line is a window of a page's list: a header, a row, the button of the rare rows. line.at is the page it stands on now;
+-- A line is a window of a page's list: a header or a row. line.at is the page it stands on now;
 -- what stands nowhere waits in the store.
 function Pages:store_line(line)
 	if (line.at) then
@@ -363,14 +352,8 @@ end
 -- Every line of the page in its order. A guest is taken from the page it is at home on, and goes back when that one is shown.
 function Pages:fill(page, without_guests)
 	local wanted = {}
-	for _, line in ipairs(page.common) do
+	for _, line in ipairs(page.lines) do
 		if not (without_guests and line.home ~= page.id) then
-			wanted[#wanted + 1] = line
-		end
-	end
-	wanted[#wanted + 1] = page.more_line
-	if (page.opened) then
-		for _, line in ipairs(page.rest) do
 			wanted[#wanted + 1] = line
 		end
 	end
@@ -392,22 +375,19 @@ function Pages:fill(page, without_guests)
 	end
 end
 
--- The rows of a section, either those everybody meets or the rare ones. A guest is never rare.
-function Pages:lay_section(page, known, rare)
-	local xml, described = self.dialog.xml, read_layout()
+function Pages:lay_section(page, known)
+	local xml = self.dialog.xml
 	local entries = {}
 	for _, row in ipairs(known.rows) do
-		if ((described.rare_groups[known.id] or described.rare_rows[row.id] or false) == rare) then
-			row.page, row.line.home = page.id, page.id
-			if (lies_behind(row)) then
-				self.store:AttachChild(row.wnd)
-				page.behind[#page.behind + 1] = row
-			else
-				entries[#entries + 1] = { row = row, place = row.place }
-			end
+		row.page, row.line.home = page.id, page.id
+		if (lies_behind(row)) then
+			self.store:AttachChild(row.wnd)
+			page.behind[#page.behind + 1] = row
+		else
+			entries[#entries + 1] = { row = row, place = row.place }
 		end
 	end
-	for _, guest in ipairs(not rare and known.guests or {}) do
+	for _, guest in ipairs(known.guests or {}) do
 		local row = self.rows[guest.id]
 		if (row and not lies_behind(row)) then
 			entries[#entries + 1] = { row = row, place = guest.order }
@@ -423,7 +403,7 @@ function Pages:lay_section(page, known, rare)
 	for _, node in ipairs(#known.rows > 0 and columns_of(known.rows) or {}) do
 		xml:InitStatic(node, header)
 	end
-	local lines = rare and page.rest or page.common
+	local lines = page.lines
 	lines[#lines + 1] = { wnd = header, home = page.id }
 	for _, entry in ipairs(entries) do
 		lines[#lines + 1] = entry.row.line
@@ -432,30 +412,6 @@ function Pages:lay_section(page, known, rare)
 			entry.row.readout:Show(false)
 		end
 	end
-end
-
--- The button at the end of a page. It is pressed in the middle of a walk over the list, so the rows come in update().
-function Pages:lay_more(page)
-	local dialog = self.dialog
-	local line = dialog.xml:InitStatic("option_list:templ_more", nil)
-	page.more = dialog.xml:Init3tButton("option_list:more", line)
-	page.more_line = { wnd = line, home = page.id }
-	dialog:Register(page.more, "btn_more_" .. page.id)
-	dialog:AddCallback("btn_more_" .. page.id, ui_events.BUTTON_CLICKED, function()
-		self.turned = page
-	end, dialog)
-	page.opened = opened[page.id]
-	self:name_more(page)
-end
-
-function Pages:name_more(page)
-	page.more:TextControl():SetText(game.translate_string(page.opened and "ui_mm_options_less" or "ui_mm_options_more"))
-end
-
-function Pages:show_rest(page, shown)
-	page.opened, opened[page.id] = shown, shown
-	self:name_more(page)
-	self:fill(page)
 end
 
 function Pages:lay()
@@ -486,7 +442,7 @@ function Pages:lay()
 
 	local windows = { video = dialog.dlg_video, sound = dialog.dlg_sound, gameplay = dialog.dlg_gameplay, controls = dialog.dlg_controls }
 	for _, about in ipairs(described.pages) do
-		local page = { id = about.id, rows = {}, behind = {}, common = {}, rest = {}, placed = {}, window = windows[about.id] }
+		local page = { id = about.id, rows = {}, behind = {}, lines = {}, placed = {}, window = windows[about.id] }
 		if not (page.window) then
 			page.window = CUIWindow()
 			page.window:SetAutoDelete(true)
@@ -513,22 +469,12 @@ function Pages:lay()
 			for _, other in ipairs(others) do
 				ids[#ids + 1] = other
 			end
-			for _, rare in ipairs({ false, true }) do
-				for _, id in ipairs(ids) do
-					if (self.sections[id]) then
-						self:lay_section(page, self.sections[id], rare)
-					end
+			for _, id in ipairs(ids) do
+				if (self.sections[id]) then
+					self:lay_section(page, self.sections[id])
 				end
-			end
-			if (#page.rest > 0) then
-				self:lay_more(page)
 			end
 			self:fill(page, true)
-			if not (page.opened) then
-				for _, line in ipairs(page.rest) do
-					self:store_line(line)
-				end
-			end
 		end
 		if (page.whole or #page.rows > 0) then
 			self.pages[page.id] = page
@@ -815,13 +761,15 @@ local VIEWS = {
 	end,
 }
 
--- A picture, and a sentence under it where the name of the row does not say all. A closed row has the reason there.
+-- A picture, and a sentence where the name of the row does not say all: under the picture, or in its place. A closed row has the reason there.
 function Pages:show_beside(row)
 	local views = read_layout().views
-	local kind = row and (views[row.id] or views[row.section]) or "world"
-	if (kind ~= self.view_kind) then
+	local kind = row and (views[row.id] or views[row.section]) or "none"
+	local other = kind ~= self.view_kind
+	if (other) then
 		self.view_kind = kind
 		self.view:Look(kind)
+		self.view:Show(kind ~= "none")
 	end
 	if (VIEWS[kind]) then
 		for name, number in pairs(VIEWS[kind](self, row)) do
@@ -830,7 +778,7 @@ function Pages:show_beside(row)
 	end
 
 	local hint = row and row.shown_hint or ""
-	if (hint == self.said) then
+	if (hint == self.said) and not (other) then
 		return
 	end
 	self.said = hint
@@ -839,7 +787,7 @@ function Pages:show_beside(row)
 		self.text:TextControl():SetText(game.translate_string(hint))
 		self.text:AdjustHeightToText()
 		height = self.text:GetHeight() + 2 * self.text:GetWndPos().y
-		self.words:SetWndPos(vector2():set(self.words:GetWndPos().x, self.bottom - height))
+		self.words:SetWndPos(vector2():set(self.words:GetWndPos().x, kind == "none" and place.y or self.bottom - height))
 		self.words:SetHeight(height)
 	end
 	self.words:Show(hint ~= "")
@@ -848,11 +796,6 @@ end
 
 -- Once a frame. Whether there is something to apply is counted a few times a second: Pages.is_changed.
 function Pages:update()
-	local turned = self.turned
-	if (turned) then
-		self.turned = nil
-		self:show_rest(turned, not turned.opened)
-	end
 	local page = self.pages[self.shown]
 	if not (page) or page.whole then
 		self:show_beside(nil)

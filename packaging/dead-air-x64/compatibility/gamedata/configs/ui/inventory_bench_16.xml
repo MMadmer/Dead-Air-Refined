@@ -1,37 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\inventory_bench_layout.py: change it there. -->
 <w under_mods="whole">
-    <bench x="384" y="9.96" width="632.53" height="713.96">
+    <bench x="382.93" y="38.4" width="612.27" height="657.07">
         <!-- An empty bench: what may be laid on it, only just seen. -->
-        <open x="0" y="0" width="632.53" height="713.96">
+        <open x="0" y="0" width="612.27" height="657.07">
             <thing x="21.33" y="42.67" width="330.67" height="184.89" section="wpn_ak74" color="#FFFFFF21"/>
             <thing x="32" y="320" width="565.33" height="327.11" section="stalker_outfit" color="#FFFFFF21"/>
         </open>
         <!-- A thing without upgrades: the thing and its wear. -->
-        <plain x="0" y="0" width="632.53" height="713.96">
-            <picture x="12.8" y="230.4" width="606.93" height="392.53" cell="167.82"/>
+        <plain x="0" y="0" width="612.27" height="657.07">
+            <picture x="12.8" y="230.4" width="586.67" height="335.64" cell="167.82"/>
             <name x="11.73" y="8.53" width="341.33" height="32">
                 <text font="graffiti32" font_size="28.44" align="l" vert_align="c" color="$text"></text>
             </name>
-            <work x="0" y="630.04" width="632.53" height="83.91">
-                <auto_static x="0" y="0" width="632.53" height="9.96" shape="rail"/>
+            <work x="0" y="573.16" width="612.27" height="83.91">
+                <auto_static x="0" y="0" width="612.27" height="9.96" shape="rail"/>
                 <wrench x="11.73" y="32.71" width="21.33" height="28.44" kind="wrench" fill="$text_dim" broken="$warn"/>
-                <scale x="44.8" y="33.42" width="427.73" height="27.02" kind="ticks" fill="$good" line="$tick_off" every="5" segment="4.98" gap="2.13"/>
-                <btn_repair x="491.73" y="27.02" width="132.27" height="39.82" accel="ui_action_1">
+                <scale x="44.8" y="33.42" width="407.47" height="27.02" kind="ticks" fill="$good" line="$tick_off" every="5" segment="4.98" gap="2.13"/>
+                <btn_repair x="471.47" y="27.02" width="132.27" height="39.82" accel="ui_action_1">
                     <shape style="button"/>
                     <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_inv_repair</text>
                 </btn_repair>
             </work>
         </plain>
         <!-- The thing above its tree. `least`, `most` and `room` are heights of the pane of the picture. -->
-        <thing x="0" y="0" width="361.6" height="713.96">
-            <picture x="10.13" y="8.53" width="341.33" height="173.51" cell="86.76" head="42.67" low="8.53" least="140.8" room="190.58" most="327.11"/>
-            <name x="11.73" y="8.53" width="341.33" height="32">
+        <thing x="0" y="0" width="341.33" height="657.07">
+            <picture x="10.13" y="8.53" width="321.07" height="173.51" cell="86.76" head="42.67" low="8.53" least="140.8" room="190.58" most="327.11"/>
+            <name x="11.73" y="8.53" width="321.07" height="32">
                 <text font="graffiti32" font_size="28.44" align="l" vert_align="c" color="$text"></text>
             </name>
-            <rail x="0" y="190.58" width="361.6" height="9.96" shape="rail"/>
+            <rail x="0" y="190.58" width="341.33" height="9.96" shape="rail"/>
             <lamp fill="$good" looked="$accent" line="#000000" border="1.42" radius="6.4" size="12.8"/>
-            <tree x="0" y="200.53" width="361.6" height="513.42" side="14.22" margin="11.38" pair="5.69" gap_least="4.27" gap="9.24" gap_most="78.22" link_room="28.44" scroll_step="64.71">
+            <tree x="0" y="200.53" width="341.33" height="456.53" side="14.22" margin="11.38" pair="5.69" gap_least="4.27" gap="9.24" gap_most="78.22" link_room="28.44" scroll_step="64.71">
                 <link shape="post" thickness="5.69"/>
                 <thread thickness="1.42">
                     <shape fill="$accent"/>
@@ -62,7 +62,7 @@
                 </node>
             </tree>
         </thing>
-        <technician x="369.07" y="0" width="263.47" height="213.33">
+        <technician x="348.8" y="0" width="263.47" height="213.33">
             <portrait x="0" y="0" width="263.47" height="213.33" stretch="1"/>
             <glass x="0" y="0" width="263.47" height="213.33" shape="portrait_frame"/>
             <name x="10.67" y="172.09" width="202.67" height="32">
@@ -71,7 +71,7 @@
             <attitude x="224" y="182.04" width="9.6" height="12.8" kind="box" fill="$warn" none="$text_dim" friend="$good" neutral="$warn" enemy="$negative" worst="$bad" radius="6.4"/>
             <faction x="215.47" y="149.33" width="40.53" height="54.04" stretch="1"/>
         </technician>
-        <work x="369.07" y="213.33" width="263.47" height="128">
+        <work x="348.8" y="213.33" width="263.47" height="128">
             <auto_static x="0" y="0" width="263.47" height="9.96" shape="rail"/>
             <wrench x="9.6" y="22.76" width="21.33" height="28.44" kind="wrench" fill="$text_dim" broken="$warn"/>
             <scale x="39.47" y="24.18" width="214.4" height="25.6" kind="ticks" fill="$good" line="$tick_off" every="5" segment="4.98" gap="2.13"/>
@@ -81,8 +81,8 @@
             </btn_repair>
             <auto_static x="0" y="122.31" width="263.47" height="5.69" shape="bar"/>
         </work>
-        <card x="369.07" y="352.71" width="263.47" height="290.13" gap_name="5.69" gap_words="9.96">
-            <rows x="9.6" y="0" width="248.53" height="290.13" bar_width="4.27" vert_interval="0" right_ident="0" left_ident="0">
+        <card x="348.8" y="352.71" width="263.47" height="233.24" gap_name="5.69" gap_words="9.96">
+            <rows x="9.6" y="0" width="248.53" height="233.24" bar_width="4.27" vert_interval="0" right_ident="0" left_ident="0">
                 <track fill="$panel_edge#66"/>
                 <thumb fill="$accent_dim"/>
             </rows>
@@ -295,7 +295,7 @@
                 </prop_artefact>
             </signs>
         </card>
-        <foot x="369.07" y="648.53" width="263.47" height="65.42">
+        <foot x="348.8" y="591.64" width="263.47" height="65.42">
             <auto_static x="0" y="0" width="263.47" height="9.96" shape="rail"/>
             <price x="9.6" y="9.96" width="108.8" height="55.47" enough="$text" short="$negative">
                 <text font="graffiti32" font_size="28.44" align="l" vert_align="c" color="$text"></text>
@@ -305,23 +305,19 @@
                 <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_pad_upgrade</text>
             </btn_install>
         </foot>
-        <steel_whole x="0" y="0" width="632.53" height="713.96">
-            <auto_static x="361.6" y="0" width="7.47" height="713.96" shape="post"/>
+        <steel_whole x="0" y="0" width="612.27" height="657.07">
+            <auto_static x="341.33" y="0" width="7.47" height="657.07" shape="post"/>
         </steel_whole>
-        <steel_joined x="0" y="0" width="632.53" height="713.96">
-            <auto_static x="361.6" y="0" width="7.47" height="223.29" shape="post"/>
-            <auto_static x="369.07" y="213.33" width="263.47" height="9.96" shape="rail"/>
+        <steel_joined x="0" y="0" width="612.27" height="657.07">
+            <auto_static x="341.33" y="0" width="7.47" height="223.29" shape="post"/>
+            <auto_static x="348.8" y="213.33" width="263.47" height="9.96" shape="rail"/>
         </steel_joined>
     </bench>
-    <question x="0" y="0" width="1024" height="768">
-        <auto_static x="0" y="0" width="1024" height="768" shape="blocker"/>
-        <install x="346.67" y="234.67" width="330.67" height="298.67" gap="7.11" foot_room="73.96">
+    <question x="21.33" y="28.44" width="981.33" height="711.11">
+        <auto_static x="7.47" y="9.96" width="966.4" height="657.07" shape="blocker"/>
+        <install x="325.33" y="206.22" width="330.67" height="298.67" gap="7.11" foot_room="73.96">
             <shadow x="-5.87" y="-5.69" width="342.4" height="314.31" shape="shadow"/>
-            <case x="0" y="0" width="330.67" height="298.67" shape="case"/>
-            <head x="0" y="0" width="330.67" height="9.96" shape="post"/>
-            <foot x="0" y="288.71" width="330.67" height="9.96" shape="post"/>
-            <left x="0" y="0" width="7.47" height="298.67" shape="post"/>
-            <right x="323.2" y="0" width="7.47" height="298.67" shape="post"/>
+            <case x="0" y="0" width="330.67" height="298.67" shape="case_box"/>
             <picture x="90.13" y="25.6" width="150.4" height="106.67" stretch="1"/>
             <words x="17.07" y="145.07" width="296.53" height="21.33">
                 <text font="letterica18" font_size="15.64" align="c" vert_align="t" color="$text_dim" complex_mode="1" line_height="19.91"></text>
@@ -348,13 +344,9 @@
                 <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_OK</text>
             </btn_ok>
         </install>
-        <repair x="373.33" y="234.67" width="277.33" height="298.67" gap="7.11" foot_room="73.96">
+        <repair x="352" y="206.22" width="277.33" height="298.67" gap="7.11" foot_room="73.96">
             <shadow x="-5.87" y="-5.69" width="289.07" height="314.31" shape="shadow"/>
-            <case x="0" y="0" width="277.33" height="298.67" shape="case"/>
-            <head x="0" y="0" width="277.33" height="9.96" shape="post"/>
-            <foot x="0" y="288.71" width="277.33" height="9.96" shape="post"/>
-            <left x="0" y="0" width="7.47" height="298.67" shape="post"/>
-            <right x="269.87" y="0" width="7.47" height="298.67" shape="post"/>
+            <case x="0" y="0" width="277.33" height="298.67" shape="case_box"/>
             <thing x="17.07" y="22.76" width="243.2" height="116.62"/>
             <words x="17.07" y="152.18" width="243.2" height="29.87">
                 <text font="graffiti22" font_size="21.33" align="c" vert_align="t" color="$text" complex_mode="1" line_height="27.02"></text>

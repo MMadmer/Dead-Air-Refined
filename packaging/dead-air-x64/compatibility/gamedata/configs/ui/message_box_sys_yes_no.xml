@@ -1,11 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\system_windows_layout.py: change it there. -->
 <w under_mods="whole">
-    <message_box_sys_yes_no x="263.11" y="300.09" width="497.78" height="167.82" type="yes_no" shape="case" grows="1">
-        <auto_static x="0" y="0" width="497.78" height="9.96" shape="post"/>
-        <auto_static x="0" y="157.87" width="497.78" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="9.96" height="167.82" shape="post"/>
-        <auto_static x="487.82" y="0" width="9.96" height="167.82" shape="post"/>
+    <message_box_sys_yes_no x="263.11" y="300.09" width="497.78" height="167.82" type="yes_no" shape="case_box" grows="1">
         <message_text x="25.6" y="18.49" width="446.58" height="82.49">
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">a</text>
         </message_text>

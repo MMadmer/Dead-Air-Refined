@@ -110,6 +110,10 @@ void add_attachments(CWeapon& weapon, xr_vector<ui::ItemView::Layer>& layers)
         add(weapon.GetGrenadeLauncherName(), weapon.GetGrenadeLauncherX(), weapon.GetGrenadeLauncherY());
 }
 
+u64 mixed(const u64 key, const u64 value) { return key ^ (value + 0x9E3779B97F4A7C15ull + (key << 12) + (key >> 4)); }
+
+u32 stack_number(const u64 key) { return g_stacks.try_emplace(key, u32(g_stacks.size()) + 1).first->second; }
+
 // Two things of one number lie in one cell: of one section, equally worn, with the same upgrades and attachments.
 u32 stack_of(CInventoryItem& item, const ui::ItemView& view)
 {
@@ -117,7 +121,7 @@ u32 stack_of(CInventoryItem& item, const ui::ItemView& view)
         return 0;
 
     u64 key = std::hash<std::string_view>{}(view.section.c_str());
-    const auto mix = [&key](u64 value) { key ^= value + 0x9E3779B97F4A7C15ull + (key << 12) + (key >> 4); };
+    const auto mix = [&key](const u64 value) { key = mixed(key, value); };
     mix(u64(iFloor(item.GetCondition() * 100.f + 0.5f)));
     if (!view.rounds)
         mix(u64(view.uses + 1));
@@ -129,7 +133,7 @@ u32 stack_of(CInventoryItem& item, const ui::ItemView& view)
         if (weapon->ScopeAttachable() && weapon->IsScopeAttached() && weapon->GetScopeName().size())
             mix(std::hash<std::string_view>{}(weapon->GetScopeName().c_str()));
     }
-    return g_stacks.try_emplace(key, u32(g_stacks.size()) + 1).first->second;
+    return stack_number(key);
 }
 
 ui::ItemView of_section(const shared_str& section, const SectionLook& look)
@@ -334,4 +338,22 @@ void sources::detach_items()
     ui::items().of_section.Set({});
     ui::person().Set({});
     ui::war().Set({});
+}
+
+void sources::limit_stacks(xr_vector<ui::ItemView>& things)
+{
+    xr_unordered_map<u32, xr_vector<ui::ItemView*>> limited;
+    for (ui::ItemView& thing : things)
+        if (thing.stack && item_defs()[thing.section].max_stack)
+            limited[thing.stack].push_back(&thing);
+
+    for (auto& [stack, same] : limited)
+    {
+        const size_t most = item_defs()[same.front()->section].max_stack;
+        if (same.size() <= most)
+            continue;
+        std::ranges::sort(same, {}, &ui::ItemView::id);
+        for (size_t i = most; i < same.size(); ++i)
+            same[i]->stack = items_source::stack_number(items_source::mixed(stack, i / most));
+    }
 }

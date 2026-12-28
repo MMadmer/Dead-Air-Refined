@@ -37,6 +37,7 @@ enum EBoostParams
 struct SBooster
 {
     float fBoostTime{-1.f};
+    float fBoostWhole{}; // what fBoostTime was when it was taken; a save keeps only what is left
     float fBoostValue{};
     EBoostParams m_type{eBoostHpRestore};
 

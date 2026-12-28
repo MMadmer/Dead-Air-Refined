@@ -76,7 +76,7 @@ TOP = 266
 DEEDS = (('clock', 0), ('burst', 1), ('check', 3), ('claw', 4), ('crosshair', 5), ('impact', 10), ('stash', 9),
          ('psi', 2), ('scales', 12), ('bolt', 13), ('gem', 8), ('medkit', 6), ('exit', 15), ('lock', 7), ('paw', 11),
          ('pistol', 16), None, ('pin', 14))
-LONG = {0: 140, 15: 185}    # the room for the name where the value may be long
+LONG = {0: 140, 15: 0}    # the room for the name where the value may be long; none: the sign alone names it
 
 
 def ranked(p, w, h):
@@ -121,7 +121,8 @@ def ranking(p):
             with p.node('stat', x + 44, y, across, step):
                 if deed:
                     p.sign('auto_static', -44, (step - 26) / 2, 26, deed[0], DIM)
-                    p.words('st_pda_deed_%d' % (i + 1), 20, DIM)
+                    if LONG.get(i, across):
+                        p.words('st_pda_deed_%d' % (i + 1), 20, DIM)
         for i, (deed, (x, y, across)) in enumerate(zip(DEEDS, places)):
             name = min(LONG.get(i, across - 130), across - 1)
             p.text('stat_value', x + name, y, across - name, step, size=21, align='r', color=INK)

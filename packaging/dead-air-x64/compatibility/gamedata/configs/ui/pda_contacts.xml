@@ -1,38 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\pda_pages_layout.py: change it there. -->
 <w under_mods="whole" script="ui_pda_contacts_tab">
-    <main_wnd x="0" y="49.78" width="961.42" height="630.04"/>
-    <frame1 x="0" y="0" width="961.42" height="36.98" shape="net"/>
-    <frame2 x="0" y="36.98" width="961.42" height="593.07">
-        <auto_static x="0" y="0" width="961.42" height="5.69" shape="bar"/>
+    <main_wnd x="0" y="49.78" width="918.76" height="598.76"/>
+    <frame1 x="0" y="0" width="918.76" height="36.98" shape="net"/>
+    <frame2 x="0" y="36.98" width="918.76" height="561.78">
+        <auto_static x="0" y="0" width="918.76" height="5.69" shape="bar"/>
     </frame2>
     <show_all x="17.07" y="8.53" width="241.78" height="19.91">
         <shape style="check"/>
         <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text">pda_show_known_contacts</text>
     </show_all>
-    <auto_check x="797.87" y="8.53" width="149.33" height="19.91">
+    <auto_check x="755.2" y="8.53" width="149.33" height="19.91">
         <shape style="check"/>
         <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text">pda_companions_auto</text>
     </auto_check>
-    <listbox x="2.84" y="44.8" width="955.73" height="583.11" columns="3" row_height="116.62" gap="0" margin="9.96" bar_width="7.11">
+    <listbox x="2.84" y="44.8" width="913.07" height="551.82" columns="3" row_height="110.36" gap="0" margin="9.96" bar_width="7.11">
         <track shape="scroll_track"/>
         <thumb shape="scroll_thumb"/>
     </listbox>
-    <contact_item x="0" y="0" width="315.26" height="116.62" shape="list_row_marks">
-        <portrait x="8.53" y="8.53" width="140.8" height="99.56" stretch="1">
-            <auto_static x="0" y="0" width="140.8" height="99.56" shape="portrait_frame"/>
+    <contact_item x="0" y="0" width="301.04" height="110.36" shape="list_row_marks">
+        <portrait x="8.53" y="8.53" width="131.56" height="93.3" stretch="1">
+            <auto_static x="0" y="0" width="131.56" height="93.3" shape="portrait_frame"/>
         </portrait>
-        <name x="160.71" y="5.69" width="148.86" height="21.33">
+        <name x="151.47" y="5.69" width="143.88" height="21.33">
             <text font="letterica18" font_size="16.36" align="l" vert_align="c" color="$screen_ink"></text>
         </name>
-        <rank x="160.71" y="27.02" width="148.86" height="19.91">
+        <rank x="151.47" y="27.02" width="143.88" height="19.91">
             <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$screen_dim"></text>
         </rank>
-        <faction x="160.71" y="64" width="41.24" height="41.24" stretch="1">
+        <faction x="151.47" y="57.74" width="41.24" height="41.24" stretch="1">
         </faction>
-        <attitude x="190.58" y="93.87" width="12.8" height="12.8"/>
-        <trader x="164.84" y="68.12" width="33" height="33" kind="scales" fill="$screen_dim"/>
-        <hand x="214.76" y="72.53" width="24.18" height="24.18" kind="hand" fill="$screen_dim"/>
+        <attitude x="181.33" y="87.61" width="12.8" height="12.8"/>
+        <trader x="155.59" y="61.87" width="33" height="33" kind="scales" fill="$screen_dim"/>
+        <hand x="205.51" y="66.28" width="24.18" height="24.18" kind="hand" fill="$screen_dim"/>
     </contact_item>
     <hint_wnd x="0" y="0" width="234.67" height="71.11">
         <background x="0" y="0" width="234.67" height="71.11" shape="tooltip"/>

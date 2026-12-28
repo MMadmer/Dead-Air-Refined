@@ -335,6 +335,13 @@ protected:
     bool LetUseGo();
     float m_use_held{-1.f}; // seconds; less than 0: it is not held on a body
 
+    // The key of the reload, held, puts away what is in the hands. A tap reloads, and it is known by its release.
+    void HoldReload();
+    void LetReloadGo();
+    [[nodiscard]] bool HandsHoldItem() const;
+    void PutHeldItemAway();
+    float m_reload_held{-1.f}; // seconds; less than 0: nothing waits for its release
+
     enum class LookTurns : u8
     {
         Torso, // the spine and the head share the turn away from the legs
@@ -717,6 +724,7 @@ protected:
 
 private: // IPhysicsShellHolder
     void HideAllWeapons(bool hide) override;
+    bool ObjectHands(Fvector& at, float& reach) override;
 
 public:
     void SetCantRunState(bool bSet);

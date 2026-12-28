@@ -1,20 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\debug_menu_layout.py: change it there. -->
 <w under_mods="whole">
-    <main x="0" y="0" width="693.33" height="768">
-        <auto_static x="-5.87" y="-5.69" width="705.07" height="783.64" shape="shadow"/>
-        <auto_static x="0" y="0" width="693.33" height="768" shape="case"/>
-        <auto_static x="7.47" y="729.6" width="678.4" height="28.44" shape="strip"/>
-        <hint_strip x="7.47" y="729.6" width="678.4" height="28.44"/>
-        <auto_static x="0" y="723.91" width="693.33" height="5.69" shape="bar"/>
-        <auto_static x="0" y="0" width="693.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="758.04" width="693.33" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="768" shape="post"/>
-        <auto_static x="685.87" y="0" width="7.47" height="768" shape="post"/>
+    <main x="21.33" y="28.44" width="693.33" height="711.11">
+        <auto_static x="1.6" y="4.27" width="690.13" height="672.71" shape="shadow"/>
+        <auto_static x="7.47" y="9.96" width="678.4" height="657.07" shape="case"/>
+        <hint_strip x="7.47" y="672.71" width="678.4" height="28.44"/>
         <auto_static x="7.47" y="9.96" width="678.4" height="44.09" shape="net"/>
         <auto_static x="7.47" y="54.04" width="678.4" height="9.96" shape="rail"/>
-        <auto_static x="135.47" y="64" width="7.47" height="659.91" shape="post"/>
-        <auto_static x="450.13" y="64" width="7.47" height="659.91" shape="post"/>
+        <auto_static x="135.47" y="64" width="7.47" height="603.02" shape="post"/>
+        <auto_static x="450.13" y="64" width="7.47" height="603.02" shape="post"/>
         <tabs x="34.13" y="19.91" width="597.33" height="34.13" accelerators="1" gap="1.07" least="51.2" inset="7.47">
             <tab x="0" y="0" width="71.47" height="34.13">
                 <shape style="tab"/>
@@ -27,7 +21,7 @@
                 <shape kind="cross" fill="$text" border="2"/>
             </auto_static>
         </close>
-        <cats x="7.47" y="72.53" width="128" height="642.84" always_show_scroll="0">
+        <cats x="7.47" y="72.53" width="128" height="585.96" always_show_scroll="0">
             <cat x="0" y="0" width="128" height="28.44" shape="row">
                 <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text" x="10.67"></text>
             </cat>
@@ -43,7 +37,7 @@
                 <shape kind="cross" fill="$text_dim" border="2"/>
             </auto_static>
         </search_clear>
-        <list x="142.93" y="110.93" width="307.2" height="603.02" row_height="42.67" low_height="31.29">
+        <list x="142.93" y="110.93" width="307.2" height="546.13" row_height="42.67" low_height="31.29">
             <row x="0" y="0" width="297.6" height="41.24" shape="row" bare="9.6">
                 <picture x="7.47" y="2.84" width="46.93" height="35.56"/>
                 <face x="7.47" y="2.84" width="46.93" height="35.56"/>
@@ -103,13 +97,13 @@
                 </dead>
                 <rule x="8.53" y="29.87" width="280.53" height="1.07" shape="rule"/>
             </row_low>
-            <track x="300.27" y="0" width="5.33" height="603.02" shape="scroll_track"/>
+            <track x="300.27" y="0" width="5.33" height="546.13" shape="scroll_track"/>
             <thumb x="300.27" y="0" width="5.33" height="28.44" shape="scroll_thumb"/>
         </list>
         <list_status x="164.27" y="277.33" width="264.53" height="56.89">
             <text font="letterica18" font_size="14.22" align="c" vert_align="t" color="$text_muted" complex_mode="1" line_height="18.49"></text>
         </list_status>
-        <card x="457.6" y="64" width="228.27" height="659.91" gap="5.69">
+        <card x="457.6" y="64" width="228.27" height="603.02" gap="5.69">
             <picture x="6.4" y="8.53" width="215.47" height="177.78" largest="163.56"/>
             <face x="6.4" y="8.53" width="215.47" height="341.33"/>
             <place x="6.4" y="8.53" width="215.47" height="493.51" shape="inset" across="260">

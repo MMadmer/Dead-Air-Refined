@@ -3,6 +3,7 @@
 #pragma once
 
 #include "xrInterface/Model/Hud.h"
+#include "xrInterface/Views/Items/UIItemFacts.h"
 #include "xrUICore/Windows/UIWindow.h"
 
 class CUIXml;
@@ -22,6 +23,8 @@ public:
     void Update() override;
     void Draw() override;
     void Show(bool status) override;
+    // Whether there is room beside the window for the list of the medicines that work.
+    void RoomForEffects(bool room);
 
     pcstr GetDebugType() override { return "ui_actor_state_wnd"; }
 
@@ -36,6 +39,7 @@ private:
     };
 
     void ShowDose(const ui::BodyDose& dose);
+    void ShowEffects(const xr_vector<ui::ItemFact>& effects);
     void ShowShields(const std::array<float, size_t(ui::BodyShield::Count)>& shields);
 
     ui_actor_state_item* m_satiety{};
@@ -47,5 +51,9 @@ private:
     std::array<ui_actor_state_item*, size_t(ui::BodyShield::Count)> m_shields{};
     UIHint* m_hint_wnd{};
     HintSeen m_hint_seen;
+    CUIStatic* m_effects{}; // the pane they stand in; a layout may have none
+    CUIItemFacts* m_effects_rows{};
+    float m_effects_low{}; // under the last of them
+    bool m_effects_room{};
     ui::Binder m_binder;
 };

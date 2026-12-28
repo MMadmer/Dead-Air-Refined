@@ -115,11 +115,7 @@ void CUISequencer::HintWayBack()
 {
     constexpr float shown = 3.f, height = 28.4f, edge = 24.f;
     if (!m_hint)
-    {
         m_hint = std::make_unique<CUIHintStrip>();
-        if (const SUIShapeSkin* const skin = UITheme::Skin("hint_free"))
-            m_hint->SetShapeSkin(std::make_unique<SUIShapeSkin>(*skin));
-    }
     SHint hint;
     hint.key = UIPadGlyph::InUse() ? GetActionDik(kUI_BACK, 2) : GetActionDik(kQUIT, 0);
     hint.words = StringTable().translate("st_tutorial_skip");

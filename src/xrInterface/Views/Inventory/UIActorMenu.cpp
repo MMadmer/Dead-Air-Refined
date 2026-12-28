@@ -202,7 +202,10 @@ xr_vector<ui::ItemView> CUIActorMenu::PaneItems(EInventoryPane pane)
     {
         const ui::SlotView& place = row.value;
         if (place.item.id != ui::ItemView::NoObject && GetListType(GetSlotList(place.slot)) != iActorSlot)
+        {
             add(place.item);
+            std::ranges::for_each(place.with, add);
+        }
     }
     return items;
 }

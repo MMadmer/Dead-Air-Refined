@@ -15,6 +15,7 @@
 #include "item/inventory_item.h"
 #include "level/Actor_Flags.h"
 #include "object/CharacterPhysicsSupport.h"
+#include "object/Interaction.h"
 #include "object/Level.h"
 #include "object/PHMovementControl.h"
 #include "object/PhysicsShellHolder.h"
@@ -40,7 +41,6 @@ namespace
 constexpr float quiet_after_fight = 20.f; // seconds
 constexpr float held_long = 0.4f;
 constexpr float falls_fast = 4.5f; // metres a second
-constexpr float hands_reach = 2.f; // metres
 constexpr float too_dark = 0.06f;
 constexpr pcstr dosimeter = "geiger";
 
@@ -153,7 +153,7 @@ ui::LessonFact looks_at_burden(CActor& actor)
         return {};
     const collide::rq_result pointed = actor.focus().Ray();
     const auto* const object = smart_cast<CPhysicsShellHolder*>(pointed.O);
-    return {object && pointed.range < hands_reach && object->CanBeCarried()};
+    return {object && pointed.range <= Interaction::arm_reach && object->CanBeCarried()};
 }
 
 ui::LessonFact is_sneaking(CActor& actor)

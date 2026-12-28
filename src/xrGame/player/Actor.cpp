@@ -1394,13 +1394,17 @@ void CActor::OnItemDrop(CInventoryItem* inventory_item, bool just_before_destroy
             weapon->EnableActorNVisnAfterZoom();
     }
 
-    if (!just_before_destroy && inventory_item->BaseSlot() == GRENADE_SLOT &&
-        !inventory().ItemFromSlot(GRENADE_SLOT))
+    // The next one of the kind takes the place of a grenade; the place of grenades alone is filled with any other as well.
+    const u16 slot = inventory_item->BaseSlot();
+    if (!just_before_destroy && (slot == GRENADE_SLOT || smart_cast<CGrenade*>(inventory_item)) &&
+        !inventory().ItemFromSlot(slot))
     {
-        PIItem grenade = inventory().SameSlot(GRENADE_SLOT, inventory_item, true);
+        PIItem grenade = inventory().Same(inventory_item, true);
+        if (!grenade && slot == GRENADE_SLOT)
+            grenade = inventory().SameSlot(slot, inventory_item, true);
 
         if (grenade)
-            inventory().Slot(GRENADE_SLOT, grenade, true, true);
+            inventory().Slot(slot, grenade, true, true);
     }
 
     CArtefact* artefact = smart_cast<CArtefact*>(inventory_item);

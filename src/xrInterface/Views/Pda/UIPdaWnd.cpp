@@ -124,6 +124,8 @@ void CUIPdaWnd::Build()
     xml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, pda_layout_file);
     CUIXmlInit::InitWindow(xml, "main", 0, this);
 
+    if (xml.NavigateToNode("under_glass"))
+        CUIXmlInit::InitAutoStaticGroup(xml, "under_glass", 0, this);
     m_glass = UIHelper::CreateStatic(xml, "background_static", this);
     CUIXmlInit::InitAutoStaticGroup(xml, "", 0, this);
     m_caption = UIHelper::CreateStatic(xml, "caption_static", this, false);

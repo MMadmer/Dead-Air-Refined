@@ -42,15 +42,10 @@ void CUIBenchQuestion::Read(CUIXml& xml, pcstr path, Pane& pane)
         strconcat(node, path, ":", name);
         return xml.NavigateToNode(node, 0) != nullptr;
     };
-    for (const pcstr name : {"shadow", "case", "left", "right"})
+    for (const pcstr name : {"shadow", "case"})
     {
         if (has(name))
             pane.tall.push_back(UIHelper::CreateStatic(xml, node, pane.window, false));
-    }
-    for (const pcstr name : {"head", "foot"})
-    {
-        if (has(name))
-            pane.foot = UIHelper::CreateStatic(xml, node, pane.window, false);
     }
     if (has("thing"))
     {
@@ -136,7 +131,7 @@ void CUIBenchQuestion::Arrange(Pane& pane)
     pane.window->SetWndPos({pane.window->GetWndPos().x, (GetHeight() - pane.window->GetHeight()) * .5f});
     for (CUIStatic* side : pane.tall)
         side->SetHeight(side->GetHeight() + grown);
-    for (CUIWindow* low : std::initializer_list<CUIWindow*>{pane.foot, pane.yes, pane.no, pane.ok})
+    for (CUIWindow* low : std::initializer_list<CUIWindow*>{pane.yes, pane.no, pane.ok})
     {
         if (low)
             low->SetWndPos({low->GetWndPos().x, low->GetWndPos().y + grown});

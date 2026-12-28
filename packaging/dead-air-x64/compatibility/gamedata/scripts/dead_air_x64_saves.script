@@ -1,13 +1,19 @@
--- What the lists of saves have in common, for loading and for saving.
+-- What the windows of the menu have in common: the lists of saves, for loading and for saving, and the title beside a window.
 
--- Asks beside the list: what the question is about stays in view.
-function ask_beside(form, box, template)
+-- Asks beside the list, under the picture of the save: what the question is about stays in view.
+function ask_beside(shot, box, template)
 	box:InitMessageBox(template)
-	local left = form:GetWndPos().x + form:GetWidth()
-	if left + box:GetWidth() <= 1024 then
-		box:SetWndPos(vector2():set((left + 1024 - box:GetWidth()) / 2, box:GetWndPos().y))
+	if (shot) then
+		box:SetWndPos(vector2():set(shot:GetWndPos().x + shot:GetWidth() - box:GetWidth(), box:GetWndPos().y))
 	end
 	box:ShowDialog(true)
+end
+
+-- The name of the game over the lines at the left, where the main menu has it. A game that waits has none over its menu.
+function show_title(xml, node, window)
+	if not (level.present()) and xml:NodeExist(node) then
+		xml:InitStatic(node, window)
+	end
 end
 
 -- One row up or down, kept in view.

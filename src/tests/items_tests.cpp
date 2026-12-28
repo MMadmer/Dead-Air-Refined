@@ -159,6 +159,7 @@ TEST(items, the_catalog_says_the_same_defaults)
         {"quest_item", text(def.quest_item)},
         {"system_item", text(def.system_item)},
         {"dont_stack", text(def.no_stack)},
+        {"max_stack", "0"},
         {"ignore_slots_blocked", text(def.ignores_slots_blocked)},
         {"highlight_equipped", text(def.highlight_equipped)},
         {"default_to_ruck", text(def.default_to_ruck)},

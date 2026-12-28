@@ -2,51 +2,44 @@
 <!-- Written by tools\ui\options_layout.py: change it there. -->
 <w under_mods="whole">
     <background x="0" y="0" width="1024" height="768">
-        <auto_static x="0" y="0" width="726.76" height="768" shape="case"/>
-        <auto_static x="726.76" y="723.91" width="297.24" height="44.09" shape="case"/>
-        <auto_static x="9.96" y="729.6" width="1004.09" height="28.44" shape="strip"/>
-        <auto_static x="0" y="723.91" width="1024" height="5.69" shape="bar"/>
-        <auto_static x="180.62" y="9.96" width="9.96" height="713.96" shape="post"/>
-        <auto_static x="716.8" y="9.96" width="9.96" height="713.96" shape="post"/>
-        <auto_static x="0" y="0" width="1024" height="9.96" shape="post"/>
-        <auto_static x="0" y="758.04" width="1024" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="9.96" height="768" shape="post"/>
-        <auto_static x="1014.04" y="0" width="9.96" height="768" shape="post"/>
+        <auto_static x="0" y="0" width="1024" height="768" shape="sys_shade"/>
+        <auto_static x="208.36" y="32.71" width="541.87" height="672.71" shape="shadow"/>
+        <auto_static x="216.18" y="38.4" width="526.22" height="657.07" shape="case"/>
     </background>
     <main_dialog>
         <dialog x="0" y="0" width="1024" height="768"/>
-        <btn_weather_options x="19.91" y="49.78" width="150.76" height="56.89">
+        <btn_weather_options x="38.4" y="192.71" width="163.56" height="39.82">
             <shape style="option_page"/>
-            <text x="14.22" font="graffiti19" font_size="18.49" align="l" vert_align="c">st_cap_af_weather_options</text>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_cap_af_weather_options</text>
         </btn_weather_options>
-        <btn_event_options x="19.91" y="112.36" width="150.76" height="56.89">
+        <btn_event_options x="38.4" y="243.2" width="163.56" height="39.82">
             <shape style="option_page"/>
-            <text x="14.22" font="graffiti19" font_size="18.49" align="l" vert_align="c">st_cap_af_event_options</text>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_cap_af_event_options</text>
         </btn_event_options>
-        <btn_season_options x="19.91" y="174.93" width="150.76" height="56.89">
+        <btn_season_options x="38.4" y="293.69" width="163.56" height="39.82">
             <shape style="option_page"/>
-            <text x="14.22" font="graffiti19" font_size="18.49" align="l" vert_align="c">st_cap_af_season_options</text>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_cap_af_season_options</text>
         </btn_season_options>
-        <btn_moon_options x="19.91" y="237.51" width="150.76" height="56.89">
+        <btn_moon_options x="38.4" y="344.18" width="163.56" height="39.82">
             <shape style="option_page"/>
-            <text x="14.22" font="graffiti19" font_size="18.49" align="l" vert_align="c">st_cap_af_moon_options</text>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_cap_af_moon_options</text>
         </btn_moon_options>
-        <btn_default_options x="19.91" y="300.09" width="150.76" height="56.89">
+        <btn_default_options x="38.4" y="394.67" width="163.56" height="39.82">
             <shape style="option_page"/>
-            <text x="14.22" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_default</text>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_mm_default</text>
         </btn_default_options>
-        <btn_accept x="709.69" y="731.02" width="149.33" height="25.6" accel="gpSTART">
+        <btn_accept x="448" y="702.58" width="145.07" height="25.6" accel="gpSTART">
             <shape style="button"/>
             <text font="graffiti19" font_size="15.64" align="c" vert_align="c">ui_mm_apply</text>
         </btn_accept>
-        <btn_cancel x="863.29" y="731.02" width="145.07" height="25.6" accel="ui_back">
+        <btn_cancel x="597.33" y="702.58" width="145.07" height="25.6" accel="ui_back">
             <shape style="button"/>
             <text font="graffiti19" font_size="15.64" align="c" vert_align="c">ui_mm_cancel</text>
         </btn_cancel>
     </main_dialog>
-    <tab_size x="190.58" y="9.96" width="526.22" height="713.96"/>
+    <tab_size x="216.18" y="38.4" width="526.22" height="657.07"/>
     <option_list>
-        <scroll_v x="9.96" y="7.11" width="506.31" height="704" always_show_scroll="0" vert_interval="0"/>
+        <scroll_v x="9.96" y="7.11" width="506.31" height="647.11" always_show_scroll="0" vert_interval="0"/>
         <templ_header width="487.82" height="38.4"/>
         <cap_header x="21.33" y="8.53" width="298.67" height="24.18">
             <text font="graffiti19" font_size="17.07" align="l" vert_align="c" color="$text"></text>
@@ -54,11 +47,6 @@
         <rule_header x="0" y="21.33" width="487.82" height="1.07" shape="rule"/>
         <templ_item width="487.82" height="31.29" shape="option_row"/>
         <templ_item_many width="487.82" height="31.29" shape="option_row_many"/>
-        <templ_more width="487.82" height="54.04"/>
-        <more x="21.33" y="11.38" width="445.16" height="27.02">
-            <shape style="button"/>
-            <text font="graffiti19" font_size="15.64" align="c" vert_align="c"></text>
-        </more>
         <cap_item x="21.33" y="0" width="203.38" height="31.29">
             <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text" complex_mode="1" line_height="19.2"></text>
         </cap_item>
@@ -183,7 +171,7 @@
         </list_fallout_task>
     </event_dialog>
     <weather_dialog>
-        <scroll_v x="9.96" y="7.11" width="506.31" height="704" always_show_scroll="1" vert_interval="0"/>
+        <scroll_v x="9.96" y="7.11" width="506.31" height="647.11" always_show_scroll="1" vert_interval="0"/>
         <templ_item width="487.82" height="31.29"/>
         <cap_name x="21.33" y="0" width="203.38" height="31.29">
             <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text"></text>

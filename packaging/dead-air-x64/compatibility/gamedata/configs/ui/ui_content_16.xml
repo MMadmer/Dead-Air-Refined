@@ -3,17 +3,13 @@
 <w under_mods="whole">
     <main x="282.67" y="134.4" width="458.67" height="499.2">
         <auto_static x="-282.67" y="-134.4" width="1024" height="768" shape="sys_shade"/>
-        <auto_static x="-5.87" y="-5.69" width="470.4" height="514.84" shape="shadow"/>
-        <auto_static x="0" y="0" width="458.67" height="499.2" shape="case"/>
+        <auto_static x="1.6" y="4.27" width="455.47" height="494.93" shape="shadow"/>
+        <auto_static x="7.47" y="9.96" width="443.73" height="479.29" shape="case"/>
         <auto_static x="7.47" y="9.96" width="443.73" height="41.24" shape="net"/>
         <caption x="19.2" y="9.96" width="420.27" height="41.24">
             <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text">st_content_caption</text>
         </caption>
         <auto_static x="7.47" y="51.2" width="443.73" height="5.69" shape="bar"/>
-        <auto_static x="0" y="0" width="458.67" height="9.96" shape="post"/>
-        <auto_static x="0" y="489.24" width="458.67" height="9.96" shape="post"/>
-        <auto_static x="0" y="0" width="7.47" height="499.2" shape="post"/>
-        <auto_static x="451.2" y="0" width="7.47" height="499.2" shape="post"/>
         <picture x="19.2" y="72.53" width="420.27" height="295.82">
             <auto_static x="0" y="0" width="420.27" height="284.44" stretch="1">
                 <texture>ui\ui_sys_content</texture>

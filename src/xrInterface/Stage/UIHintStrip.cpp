@@ -7,6 +7,7 @@
 #include "xrInterface/Stage/UIDialogHolder.h"
 #include "xrInterface/Stage/UIDialogWnd.h"
 #include "xrUICore/Static/UIPadGlyph.h"
+#include "xrUICore/Static/UIShape.h"
 
 namespace
 {
@@ -73,6 +74,26 @@ void CUIHintStrip::Draw()
 
     Frect rect;
     GetAbsoluteRect(rect);
+
+    // The words lie on nothing; a soft shade under each end of the strip keeps them readable over a bright scene.
+    if (const SUIShapeSkin* const shade = UITheme::Skin("hint_shade"))
+    {
+        constexpr float around = 6.f;
+        const float kx = UI().get_current_kx();
+        for (const bool left : {true, false})
+        {
+            Fvector2 span{flt_max, -flt_max};
+            Each([&](const SHint& hint, float at, float width)
+            {
+                if (hint.left == left)
+                    span.set(std::min(span.x, at), std::max(span.y, at + width));
+            });
+            const float middle = (rect.lt.y + rect.rb.y) * 0.5f, half = Sign * 0.5f + around;
+            if (span.x < span.y)
+                UIShape::Draw(Frect().set(rect.lt.x + span.x - around * kx, middle - half, rect.lt.x + span.y + around * kx, middle + half),
+                    shade->looks[SUIShapeSkin::Normal]);
+        }
+    }
     Each([&](const SHint& hint, float at, float) { draw(hint, {rect.lt.x + at, (rect.lt.y + rect.rb.y) * 0.5f}); });
 }
 
