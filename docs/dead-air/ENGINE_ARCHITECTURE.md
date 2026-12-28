@@ -1104,7 +1104,7 @@ from the engine as released under `src/tests/golden`. What must not change - byt
 commands, resolved configs - is a golden; what must stay within a tolerance - speeds, jump heights, reload times - is a
 corpus with tolerances. A run of the game proves a picture, a feel or a whole; everything else is proven here.
 
-`python tools/check.py` runs the suites with every other check of the repository, on this machine and on the runners alike:
+`python tools/check.py --level full` runs the suites with every other check of the repository, on this machine and on the runners alike:
 what there is stands in `TEST_MATRIX.md`, how to add to it in `TESTING.md`.
 
 The physics has such a corpus (`physics`, `src/tests/physics_tests.cpp` over `physics_stage.h`): a scene builds its ground,

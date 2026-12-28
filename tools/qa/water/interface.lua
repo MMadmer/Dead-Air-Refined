@@ -2,7 +2,8 @@
 -- fit, nodes off the screen, controls over one another.
 --
 --   tools\qa\stand\Invoke-Stand.ps1 -Name interface -Scenario interface -Save <any> -WindowShots -Seconds 240
---       -Globals 'qa_part = "items"'         (hud, items, workshop, pda, services, menu, options; all of them without it)
+--       -Globals 'qa_part = "items"'         (hud, items, workshop, pda, services, menu, options, monkey; all without it but
+--       menu and monkey)
 --
 -- qa_pad = "xbox" plays the same with a gamepad in the hands: the frame of the choice, the hints of its buttons.
 -- qa_theme = "rust" takes another palette.
@@ -172,6 +173,59 @@ if part("workshop") then
 	kit("cooking", "ui_itm_cooking", "cooking_ui", "wood_stove", "FillList")
 	kit("container", "ui_itm_container", "arty_ui", "lead_box", "FillPartsList")
 	kit("stash_name", "ui_itm_backpack", "backpack_ui")
+end
+
+-- Hands of no sense: windows opened over one another, buttons and clicks at random, some twenty of them a second. Nothing
+-- but a fault is to be found, best under AddressSanitizer. qa_seed tells one such minute from another, qa_minutes is how long.
+if qa_part == "monkey" then
+	local seed = qa_seed or 1
+	local function any(n)
+		seed = (seed * 48271) % 2147483647
+		return seed % n + 1
+	end
+	local WINDOWS = { "inventory", "trade", "upgrade", "loot", "stash", "talk" }
+	local PAGES = { "eptTasks", "eptRanking", "eptRelations", "eptContacts", "eptEncyclopedia", "eptLogs" }
+	local BUTTONS = { "dpup", "dpdown", "dpleft", "dpright", "dpup", "dpdown", "dpleft", "dpright", "a", "x", "y", "b",
+		"leftshoulder", "rightshoulder" }
+	local STICKS = { "leftx", "lefty", "rightx", "righty" }
+	local till, opened, held
+
+	local function act()
+		local now, what = time_global_async(), any(100)
+		till = till or now + 60000 * (qa_minutes or 1)
+		if held then
+			cmd("dar_pad " .. held .. " 0")
+			held = nil
+		elseif what <= 12 then
+			get_hud():HidePdaMenu()
+			cmd("dar_ui_open " .. WINDOWS[any(#WINDOWS)])
+			opened = (opened or 0) + 1
+		elseif what <= 16 then
+			get_hud():HideActorMenu()
+			ActorMenu.get_pda_menu():ShowDialog(true)
+			ActorMenu.get_pda_menu():SetActiveSubdialog(PAGES[any(#PAGES)])
+			opened = (opened or 0) + 1
+		elseif what <= 20 then
+			get_hud():HideActorMenu()
+			get_hud():HidePdaMenu()
+		elseif what <= 40 then
+			cmd(string.format("dar_ui_click %s %d %d", any(4) == 1 and "right" or "left", any(1024) - 1, any(768) - 1))
+		elseif what <= 55 then
+			cmd(string.format("dar_ui_cursor %d %d", any(1024) - 1, any(768) - 1))
+		elseif qa_pad and what <= 62 then
+			held = STICKS[any(#STICKS)]
+			cmd(string.format("dar_pad %s %d", held, any(2) * 2 - 3))
+		elseif qa_pad then
+			held = BUTTONS[any(#BUTTONS)]
+			cmd("dar_pad " .. held .. " 1")
+		end
+		if now < till then
+			step(20 + any(60), act)
+		else
+			printf(string.format("[qa] monkey: %d windows opened, seed %d", opened or 0, qa_seed or 1))
+		end
+	end
+	step(500, act)
 end
 
 if part("pda") then

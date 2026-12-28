@@ -11,6 +11,9 @@ python tools/check.py --level game     # those too that start the real game
 python tools/check.py --list           # what there is, and what stands in its way on this machine
 ```
 
+A commit takes the quick checks and the suites of what it changed, by name (`GrizzlyTests files ui`), once. All the suites
+together are a check of `--level full`: they are for the runners and for a publication.
+
 [`TEST_MATRIX.md`](TEST_MATRIX.md) lists every check with what it holds, the suites of `GrizzlyTests`, the instruments that measure
 and show, and the last pass on record. It is written by the command, never by hand.
 

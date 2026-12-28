@@ -252,7 +252,8 @@ const CLocatorAPI::file* CLocatorAPI::Register(
     {
         xr_split_folder(temp, path, folder);
         xr_strcat(path, folder);
-        if (!exist(path))
+        // (Above the root there is nothing: no file is known by an empty name.)
+        if (path[0] && !exist(path))
         {
             desc.name = path;
             desc.vfs = VFS_STANDARD_FILE;

@@ -333,9 +333,12 @@ void Conversation::Voice(const pcstr text)
 {
     Silence();
 
-    constexpr pcstr record = "characters_voice" DELIMITER "dialogs" DELIMITER "%.*s.ogg";
+    // A recording is called by the identifier of the line. A script may give the words themselves: no file has a name so long.
+    constexpr size_t LONGEST_NAME = 250;
+    if (xr_strlen(text) > LONGEST_NAME)
+        return;
     string_path file;
-    xr_sprintf(file, record, int(sizeof(file) - sizeof("characters_voice" DELIMITER "dialogs" DELIMITER ".ogg")), text);
+    xr_sprintf(file, "characters_voice" DELIMITER "dialogs" DELIMITER "%s.ogg", text);
     if (!FS.exist("$game_sounds$", file) || m_partner->say(file))
         return;
     m_voice.create(file, st_Effect, sg_SourceType);

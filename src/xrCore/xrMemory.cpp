@@ -21,8 +21,8 @@
     #define xr_internal_free_size_aligned(ptr, size, alignment) mi_free_size_aligned(ptr, size, alignment)
 #elif defined(USE_PURE_ALLOC)
     // Additional bytes of memory to hide memory problems on Release
-    // But for Debug we don't need this if we want to find these problems
-    #ifdef NDEBUG
+    // But for Debug and under a sanitizer we don't need this: there we want to find these problems
+    #if defined(NDEBUG) && !defined(__SANITIZE_ADDRESS__)
         constexpr size_t xr_reserved_tail = 8;
     #else
         constexpr size_t xr_reserved_tail = 0;
@@ -50,6 +50,22 @@ bool shared_str_initialized = false;
 
 extern void out_of_memory_handler(size_t size);
 
+#if defined(USE_MIMALLOC)
+// What the allocator finds wrong with a block goes to the log together with the one who gave it.
+static void allocator_fault(const char* message, void*)
+{
+    static thread_local bool telling = false;
+    if (telling || !message[strspn(message, " \r\n")])
+        return;
+    telling = true;
+    if (strstr(message, "error"))
+        xrDebug::LogStackTrace(message);
+    else
+        Msg("* mimalloc: %s", message);
+    telling = false;
+}
+#endif
+
 void xrMemory::_initialize()
 {
     m_emergencyReserve = Platform::reserve_pages(EMERGENCY_RESERVE_SIZE);
@@ -59,10 +75,16 @@ void xrMemory::_initialize()
     g_pStringContainer = xr_new<str_container>();
     shared_str_initialized = true;
     g_pSharedMemoryContainer = xr_new<smem_container>();
+#if defined(USE_MIMALLOC)
+    mi_register_output(allocator_fault, nullptr);
+#endif
 }
 
 void xrMemory::_destroy()
 {
+#if defined(USE_MIMALLOC)
+    mi_register_output(nullptr, nullptr);
+#endif
     xr_delete(g_pSharedMemoryContainer);
     xr_delete(g_pStringContainer);
     release_emergency_reserve();

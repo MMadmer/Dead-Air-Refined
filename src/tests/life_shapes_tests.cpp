@@ -174,6 +174,24 @@ size_t add_scripts(Library& library, const std::filesystem::path& folder)
     return scripts;
 }
 
+// Ours are read over those of the game, but for the ones that give way to a mod's: `yielding` is a game where a mod has
+// every one of them.
+size_t add_own_scripts(Library& library, const std::filesystem::path& folder, const bool yielding)
+{
+    size_t scripts = 0;
+    for (const auto& entry : std::filesystem::directory_iterator(folder))
+    {
+        if (entry.path().extension() != ".script")
+            continue;
+        const std::string text = read_file(entry.path());
+        if (yielding && text.starts_with("-- Gives way to the script of a mod."))
+            continue;
+        library.add(entry.path().stem().string().c_str(), text);
+        ++scripts;
+    }
+    return scripts;
+}
+
 int write_digests(const int argc, char** argv)
 {
     if (argc < 2)
@@ -192,12 +210,15 @@ int write_digests(const int argc, char** argv)
     std::vector<Library> editions;
     for (int i = 1; i < argc; ++i)
     {
-        Library& edition = editions.emplace_back();
-        const size_t scripts = add_scripts(edition, argv[i]);
-        const size_t ours = add_scripts(edition, file.parent_path().parent_path() / "scripts");
-        printf("%s: %zu scripts and %zu beside the data\n", argv[i], scripts, ours);
-        if (!scripts || !ours)
-            return 1;
+        for (const bool yielding : {false, true})
+        {
+            Library& edition = editions.emplace_back();
+            const size_t scripts = add_scripts(edition, argv[i]);
+            const size_t ours = add_own_scripts(edition, file.parent_path().parent_path() / "scripts", yielding);
+            printf("%s: %zu scripts and %zu beside the data\n", argv[i], scripts, ours);
+            if (!scripts || !ours)
+                return 1;
+        }
     }
 
     std::vector<std::string> faults;
@@ -491,30 +512,33 @@ void nobody_holds(const bool original)
     if (data.texts.empty())
         return tests::skip("the digests are not written yet: --as life_digests");
 
-    Library library;
     const char* const game = tests::game_folder();
-    if (!game || !add_scripts(library, std::filesystem::path(game) / "scripts"))
+    for (const bool yielding : {false, true})
     {
-        if (!tests::mount_game(original))
-            return;
-        std::set<std::string> scripts;
-        for (const auto& [name, known] : data.texts)
-            scripts.insert(name.substr(0, name.find('.')));
-        add_mounted_scripts(library, scripts);
-    }
-    add_scripts(library, own / "scripts");
-
-    for (const Judged& judged : data.functions)
-    {
-        xr_vector<xr_string> reached;
-        const u64 digest = library.digest(judged.function.c_str(), &reached, judged.asked);
-        CHECK(digest != 0, "%s: %s because of %s", judged.row.c_str(), judged.function.c_str(),
-            reached.empty() ? "nothing" : reached.back().c_str());
-        for (const xr_string& name : reached)
+        Library library;
+        if (!game || !add_scripts(library, std::filesystem::path(game) / "scripts"))
         {
-            const auto known = data.texts.find(ScriptText::Plain(name).c_str());
-            CHECK(known != data.texts.end() && known->second.contains(library.function(name.c_str())->own),
-                "%s: %s because of %s", judged.row.c_str(), judged.function.c_str(), name.c_str());
+            if (!tests::mount_game(original))
+                return;
+            std::set<std::string> scripts;
+            for (const auto& [name, known] : data.texts)
+                scripts.insert(name.substr(0, name.find('.')));
+            add_mounted_scripts(library, scripts);
+        }
+        add_own_scripts(library, own / "scripts", yielding);
+
+        for (const Judged& judged : data.functions)
+        {
+            xr_vector<xr_string> reached;
+            const u64 digest = library.digest(judged.function.c_str(), &reached, judged.asked);
+            CHECK(digest != 0, "%s: %s because of %s", judged.row.c_str(), judged.function.c_str(),
+                reached.empty() ? "nothing" : reached.back().c_str());
+            for (const xr_string& name : reached)
+            {
+                const auto known = data.texts.find(ScriptText::Plain(name).c_str());
+                CHECK(known != data.texts.end() && known->second.contains(library.function(name.c_str())->own),
+                    "%s: %s because of %s", judged.row.c_str(), judged.function.c_str(), name.c_str());
+            }
         }
     }
 }

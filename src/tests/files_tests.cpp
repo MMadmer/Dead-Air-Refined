@@ -242,6 +242,13 @@ TEST(files, a_file_is_there_whatever_it_lies_in)
     CHECK(!FS.exist(packed.c_str(), FSType::External) && FS.exist(later.c_str(), FSType::External));
 }
 
+TEST(files, a_name_that_fits_nowhere_is_no_file)
+{
+    const Disk disk;
+    CHECK(!FS.exist(""));
+    CHECK(!FS.exist("$game_data$", xr_string(sizeof(string_path) - 1, 'a').c_str()));
+}
+
 TEST(files, a_file_goes_without_its_neighbours)
 {
     const Disk disk;
