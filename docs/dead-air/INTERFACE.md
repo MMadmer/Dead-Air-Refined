@@ -171,7 +171,7 @@ The windows are made for it as much as for the mouse.
 | A, B | choose, back |
 | LT in the bag, a search, a trade and at the bench | the other side of the window, and back to the place left there |
 | the right stick pressed in the bag, a search and a trade | sorts the side it is on (T on the keyboard) |
-| the rest | the rows of the window |
+| the triggers otherwise, the rest | the rows of the window; a trigger without a row does nothing, only A presses |
 
 The keyboard does the same where the player does not walk: the arrows and WASD step, Enter and F choose, Shift applies,
 Esc goes back.
@@ -185,6 +185,8 @@ Esc goes back.
 - **The sign on a button is what the button does.** In a question A stands on the answer under the focus, B on the refusal.
 - **A step is offered to the window first** (`OnControllerAction` with `kUI_MOVE_LEFT` and its like), so a slider, a scale or
   a choice takes left and right itself.
+- **A script from before the gamepad answers "taken" to any key.** Its answer to a button counts only when a control of the
+  window took the button or the window on top changed; otherwise the pad does its usual (`UIScriptWnd_script.cpp`).
 - **A window says what its buttons do once**, by `AddInput(SInputRow)`: the button, the key, the words, whether it can be done
   now and what it does. The pad, the keyboard and the strip of hints read the same rows. The strip shows at most three of
   them and the way back.

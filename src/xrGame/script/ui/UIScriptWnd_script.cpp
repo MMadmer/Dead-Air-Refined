@@ -11,6 +11,8 @@
 #include "xrUICore/MessageBox/UIMessageBox.h"
 #include "xrUICore/PropertiesBox/UIPropertiesBox.h"
 #include "object/script_game_object.h"
+#include "xrInterface/Stage/PadStage.h"
+#include "xrInterface/Stage/UIDialogHolder.h"
 #include "xrInterface/Stage/UIDialogWnd.h"
 #include "xrScriptEngine/script_method.hpp"
 #include "xrUICore/Buttons/UIButton.h"
@@ -23,6 +25,8 @@
 #include "xrUICore/Windows/UIFrameLineWnd.h"
 #include "xrUICore/Windows/UIFrameWindow.h"
 #include "xrUICore/Windows/UIWindow.h"
+
+#include <optional>
 
 #if LUA_VERSION_NUM < 502
 #   define lua_getuservalue lua_getfenv
@@ -60,12 +64,34 @@ struct CUIDialogWndExWrapperBase final : public CUIDialogWndEx, public luabind::
     {
         if (script_method<"OnKeyboard", 2, true>.ends_native(*this, typeid(inherited)))
             return inherited::OnKeyboardAction(dik, keyboard_action);
-        return call_script_method<"OnKeyboard", bool>(*this, dik, keyboard_action);
+
+        CDialogHolder* const holder = GetHolder();
+        const bool on_top = holder && holder->TopInputReceiver() == this;
+        m_control_took = false;
+        const bool took = call_script_method<"OnKeyboard", bool>(*this, dik, keyboard_action);
+        if (!on_top || !CPadStage::IsButton(dik))
+            return took;
+        // The script closed the window or opened another one over it.
+        if (holder->TopInputReceiver() != this)
+            return true;
+        return m_control_took || (took && !TakesAnything());
     }
 
     static bool OnKeyboard_static(inherited* ptr, int dik, EUIMessages keyboard_action)
     {
-        return ptr->self_type::inherited::OnKeyboardAction(dik, keyboard_action);
+        const bool took = ptr->self_type::inherited::OnKeyboardAction(dik, keyboard_action);
+        if (auto* const window = smart_cast<self_type*>(ptr); window && took)
+            window->m_control_took = true;
+        return took;
+    }
+
+    // The scripts from before the gamepad answer that they took any key, whatever they did with it. Such a script says so of
+    // no key at all too, and its word keeps no button of the gamepad from the interface.
+    bool TakesAnything()
+    {
+        if (!m_takes_anything)
+            m_takes_anything = call_script_method<"OnKeyboard", bool>(*this, int(SDL_SCANCODE_UNKNOWN), WINDOW_KEY_RELEASED);
+        return *m_takes_anything;
     }
 
     void Update() override
@@ -222,6 +248,10 @@ struct CUIDialogWndExWrapperBase final : public CUIDialogWndEx, public luabind::
         }
         R_ASSERT(lua_gettop(ls) == prev);
     }
+
+private:
+    std::optional<bool> m_takes_anything;
+    bool m_control_took{}; // the key the script has now went to a control of the window
 };
 
 void CUIDialogWndEx::script_register(lua_State* luaState)

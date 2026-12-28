@@ -28,6 +28,13 @@ Fvector2 step_way(EGameActions action)
     }
 }
 
+// The sticks and the triggers of an open window never reach the game under it. A trigger does what a row of the window
+// says and nothing else: only the button of the choice presses.
+bool of_interface(EGameActions action)
+{
+    return action == kUI_MOVE || action == kUI_MOVE_SECONDARY || action == kUI_CLICK_1 || action == kUI_CLICK_2;
+}
+
 FocusDirection direction_of(const Fvector2& way)
 {
     return way.x < 0.f ? FocusDirection::Left : way.x > 0.f ? FocusDirection::Right : way.y < 0.f ? FocusDirection::Up : FocusDirection::Down;
@@ -257,17 +264,7 @@ bool CPadStage::AxisPress(CUIDialogWnd& window, int axis, const ControllerAxisSt
     if (run_row(window, action))
         return true;
 
-    if (!GetUICursor().IsVisible())
-        return false;
-    const Fvector2 at = GetUICursor().GetCursorPosition();
-    switch (action)
-    {
-    case kUI_MOVE:
-    case kUI_MOVE_SECONDARY: return true;
-    case kUI_CLICK_1: window.OnMouseAction(at.x, at.y, WINDOW_LBUTTON_DOWN); return true;
-    case kUI_CLICK_2: window.OnMouseAction(at.x, at.y, WINDOW_RBUTTON_DOWN); return true;
-    default: return false;
-    }
+    return GetUICursor().IsVisible() && of_interface(action);
 }
 
 bool CPadStage::AxisRelease(CUIDialogWnd& window, int axis, const ControllerAxisState& state)
@@ -288,17 +285,7 @@ bool CPadStage::AxisRelease(CUIDialogWnd& window, int axis, const ControllerAxis
     if (window.OnControllerAction(axis, state, WINDOW_KEY_RELEASED))
         return true;
 
-    if (!GetUICursor().IsVisible())
-        return false;
-    const Fvector2 at = GetUICursor().GetCursorPosition();
-    switch (action)
-    {
-    case kUI_MOVE:
-    case kUI_MOVE_SECONDARY: return true;
-    case kUI_CLICK_1: window.OnMouseAction(at.x, at.y, WINDOW_LBUTTON_UP); return true;
-    case kUI_CLICK_2: window.OnMouseAction(at.x, at.y, WINDOW_RBUTTON_UP); return true;
-    default: return false;
-    }
+    return GetUICursor().IsVisible() && of_interface(action);
 }
 
 bool CPadStage::AxisHold(CUIDialogWnd& window, int axis, const ControllerAxisState& state)

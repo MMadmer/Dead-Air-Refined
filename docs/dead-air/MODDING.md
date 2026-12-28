@@ -5352,6 +5352,10 @@ every frame costs a comparison.
 | `CConsole:get_default(command)` | the value a command has in a new `user.ltx` |
 | `FS:file_checksum(path, name, from)` | the checksum of a text file from the first place of `from` on, without its spaces and lines; 0 when there is no such file or place |
 
+`OnKeyboard` of a `CUIScriptWnd` gets the buttons of the gamepad as well, `DIK_keys.GAMEPAD_...`, and says `true` only of what
+it took: the interface does nothing more with that button. A script that answers `true` to everything, as those of the game
+do, is known by it, and the gamepad walks its window all the same.
+
 The scripts of the menus have places for a mod: `ui_mm_faction_select.modes` and `.options` are the two columns of the new
 game's switches (`{ field, node }`), and `ui_load_dialog.ask_beside(form, box, template)` puts a question beside the list it is
 about instead of over it.
