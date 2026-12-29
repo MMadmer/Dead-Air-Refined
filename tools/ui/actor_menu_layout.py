@@ -322,12 +322,13 @@ class Window:
                     p.leaf('hint_text', text=hint, delay=800)
                     p.sign('icon', 0, 0, 24, kind)
                     self.bar(34, 3, each - 34, 18, '$protection')
-            self.effects(self.x3 - self.x2 + POST, -STATE)
+            self.effects(self.x3 - self.x2 + POST, IH - STATE - 60)
 
     def effects(self, x, y):
         p, w, h = self.p, 212, 68
         p.comment('the medicines that work now, beside the window while nothing else stands there: the sign in the ring '
-                  'of the time that is left and how strongly each works; the name is in the hint')
+                  'of the time that is left and how strongly each works; the name is in the hint. It is as wide and as high as '
+                  'they are, its lower edge stays')
         with p.node('effects', x, y, w, 60, shape='case'):
             with p.node('rows', 16, 10, w - 32, h):
                 for name, kind, magnitude, unit, more in EFFECT:

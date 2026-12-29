@@ -16,6 +16,8 @@ PATCH, PATCH_RIGHT = 132, 39
 NAME_X = 380
 SIDE = 40            # of the history, from the pane's edge
 MINE = 132           # the player's own words stand in from the partner's
+NAME = 32            # the line of who speaks, over his words
+HISTORY = POST + CARD + POST + 16  # its top
 REPLY = 54           # a reply of one line
 FEW, MANY = 4, 9     # so many replies always have their place; from so many on the list scrolls
 DOOR = 60            # the button of the trade
@@ -25,15 +27,19 @@ FOOT = 76            # from the replies to the steel below: the button and the a
 def talk(p):
     with p.moved(0, AIR - POST, p.W, p.H - 2 * (AIR - POST)):
         pane(p)
+    lists(p, p.H - 2 * (AIR - POST))
+    items(p)
+
+
+def room_of_history(high):
+    return high - POST - FOOT - FEW * REPLY - 10 - POST - 12 - HISTORY
 
 
 def pane(p):
     x = (p.W - WIDTH) / 2
     inside, across = x + POST, WIDTH - 2 * POST
-    low = p.H - POST - FOOT
-    top = low - FEW * REPLY
-    history = POST + CARD + POST + 16
-    history_h = top - 10 - POST - 12 - history
+    top = p.H - POST - FOOT - FEW * REPLY
+    history_h = room_of_history(p.H)
 
     p.comment('dar_dialog_position moves the whole to the left or the right edge of the screen, edge: so far off it')
     p.leaf('main', *p.screen)
@@ -45,18 +51,24 @@ def pane(p):
         p.plain(FACE + BAR, 0, across - FACE - BAR, CARD, 'talk_card')
     p.leaf('rail_head', inside, POST + CARD, across, POST, shape='rail')
 
-    p.leaf('frame_top', x + SIDE, history, WIDTH - 68, history_h)
-    p.leaf('answers_list', 0, 0, WIDTH - 68, history_h, always_show_scroll=0, scroll_profile='thin',
-           vert_interval=num(20 * U))
+    p.leaf('frame_top', x + SIDE, HISTORY, WIDTH - 68, history_h)
     p.leaf('rail_replies', inside, top - 10 - POST, across, POST, shape='rail')
 
-    row = WIDTH - 56
-    p.comment('the replies grow upwards from min_height to max_height, then scroll; scroll_room is what the bar takes')
-    p.leaf('frame_bottom', inside + POST, top, row, FEW * REPLY)
-    p.leaf('questions_list', 0, 0, row, FEW * REPLY, always_show_scroll=0, scroll_profile='thin', vert_interval=0,
-           min_height=num(FEW * REPLY * U), max_height=num(MANY * REPLY * U), scroll_room=num(22 * U * p.kx))
+    p.leaf('frame_bottom', inside + POST, top, WIDTH - 56, FEW * REPLY)
     p.button('button', inside + 8, p.H - POST - 8 - DOOR, across - 16, 'ui_st_trade', h=DOOR, key_sign=1)
 
+
+def lists(p, high):
+    """Both lie in their frames, from the corner."""
+    p.leaf('answers_list', 0, 0, WIDTH - 68, room_of_history(high), always_show_scroll=0, scroll_profile='thin',
+           vert_interval=num(20 * U))
+    p.comment('the replies grow upwards from min_height to max_height, then scroll; scroll_room is what the bar takes')
+    p.leaf('questions_list', 0, 0, WIDTH - 56, FEW * REPLY, always_show_scroll=0, scroll_profile='thin', vert_interval=0,
+           min_height=num(FEW * REPLY * U), max_height=num(MANY * REPLY * U), scroll_room=num(22 * U * p.kx))
+
+
+def items(p):
+    row = WIDTH - 56
     p.comment('a reply: the whole row is the button; text_keys: how far its words give way to its key')
     with p.node('question_item', 0, 0, row, REPLY, min_height=num(REPLY * U)):
         with p.node('content_text', 0, 0, row, REPLY, shape='talk_answer', text_air=num(12 * U),
@@ -66,9 +78,12 @@ def pane(p):
             p.words('', 20, 'text', 'c')
 
     line = WIDTH - 68 - 28
-    for node, left, color in (('other_answer_item', 0, 'text'), ('actor_answer_item', MINE, 'text_dim')):
-        with p.node(node, 0, 0, line, 30, min_height=num(30 * U)):
-            with p.node('content_text', left, 0, line - left, 30):
+    p.comment('who says it, and his words under it')
+    for node, left, color, name in (('other_answer_item', 0, 'text', 'accent'), ('actor_answer_item', MINE, 'text_dim', 'text_muted')):
+        with p.node(node, 0, 0, line, NAME + 30, min_height=num((NAME + 30) * U)):
+            with p.node('name_caption', left, 0, line - left, 26):
+                p.words('', 22, name, stencil=True)
+            with p.node('content_text', left, NAME, line - left, 30):
                 p.words('', 24, color, valign='t', line=34, complex_mode=1)
     # A thing says by its picture whether it was given or received.
     for node in ('iconed_answer_item', 'iconed_trade_info'):
@@ -182,7 +197,8 @@ if __name__ == '__main__':
     layout.write('talk.xml', talk, keeps=[
         'main', 'pane', 'left_character_icon', 'rail_head', 'rail_replies', 'frame_top', 'frame_bottom', 'answers_list',
         'questions_list', 'button', 'question_item:content_text', 'question_item:num_text',
-        'other_answer_item:content_text', 'actor_answer_item:content_text', 'iconed_answer_item:content_text',
+        'other_answer_item:content_text', 'other_answer_item:name_caption', 'actor_answer_item:content_text',
+        'actor_answer_item:name_caption', 'iconed_answer_item:content_text',
         'iconed_answer_item:msg_icon', 'iconed_trade_info:content_text', 'iconed_trade_info:msg_icon',
         'simple_answer_item:content_text'])
     layout.write('talk_character.xml', character, keeps=[

@@ -167,6 +167,7 @@ void ui_actor_state_wnd::init_from_xml(CUIXml& xml, pcstr path)
         m_effects->AttachChild(m_effects_rows);
         m_effects_rows->InitFacts(xml, "effects:rows");
         m_effects_low = m_effects_rows->GetWndPos().y;
+        m_effects_bottom = m_effects->GetWndPos().y + m_effects->GetHeight();
         m_effects->Show(false);
     }
     xml.SetLocalRoot(stored_root);
@@ -192,7 +193,10 @@ void ui_actor_state_wnd::init_from_xml(CUIXml& xml, pcstr path)
 void ui_actor_state_wnd::ShowEffects(const xr_vector<ui::ItemFact>& effects)
 {
     const bool any = m_effects_rows->ShowFacts(effects);
-    m_effects->SetHeight(m_effects_rows->GetHeight() + 2.f * m_effects_low);
+    m_effects->SetWndSize({m_effects_rows->FitWidth() + 2.f * m_effects_rows->GetWndPos().x,
+        m_effects_rows->GetHeight() + 2.f * m_effects_low});
+    // It grows upwards: the card of a thing hangs from the upper edge.
+    m_effects->SetWndPos({m_effects->GetWndPos().x, m_effects_bottom - m_effects->GetHeight()});
     m_effects->Show(any && m_effects_room);
 }
 

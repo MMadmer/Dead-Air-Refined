@@ -177,6 +177,7 @@ void CGameUI::OnFrame()
         delete_data(CustomStatics);
         g_b_ClearGameCaptions = false;
     }
+    GatherScriptSigns();
     Window->Update();
     // update windows
     if (GameIndicatorsShown() && psHUD_Flags.is(HUD_DRAW | HUD_DRAW_RT))
@@ -253,6 +254,20 @@ void CGameUI::Render()
     DoRenderDialogs();
     // What hits him is told over an open window as well.
     m_dangers_surface.Show(*Dangers);
+}
+
+void CGameUI::GatherScriptSigns()
+{
+    ui::Hud& hud = ui::hud();
+    xr_vector<ui::HudScriptSign> signs;
+    for (StaticDrawableWrapper* const item : CustomStatics)
+    {
+        const auto sign = ui::script_sign(item->m_static->GetStaticItem()->GivenPicture().c_str());
+        item->m_among_effects = sign && std::ranges::find(hud.sign_looks, sign->name) != hud.sign_looks.end();
+        if (item->m_among_effects && sign->degree && item->m_static->IsShown())
+            signs.push_back(*sign);
+    }
+    hud.script_signs = std::move(signs);
 }
 
 StaticDrawableWrapper* CGameUI::AddCustomStatic(const char* id, bool singleInstance, float ttlDefault /*= -1.0f*/)
@@ -507,7 +522,7 @@ bool StaticDrawableWrapper::IsActual() const
 
 void StaticDrawableWrapper::Draw()
 {
-    if (m_static->IsShown())
+    if (m_static->IsShown() && !m_among_effects)
         m_surface.Show(*m_static);
 }
 

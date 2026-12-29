@@ -89,6 +89,89 @@
             <text y="9.24" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
         </time>
     </indicator_booster_rad>
+    <!-- What a script shows with a round sign of the game (ui_inGame2_circle_<name>_<green, yellow, orange, red>) by AddCustomStatic: it joins the row, the ring as full as it is bad. A sign without a node here stays as it was drawn -->
+    <script_signs>
+        <drink x="978.67" y="662.04" width="11.73" height="15.64">
+            <shape style="hud_sign" kind="flask" fill="#FFFFFFFF"/>
+            <texture color="$text"/>
+            <time x="-10.13" y="-13.51" width="32" height="42.67">
+                <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+                <text y="0" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+            </time>
+        </drink>
+        <thirst x="978.67" y="662.04" width="11.73" height="15.64">
+            <shape style="hud_sign" kind="flask" fill="#FFFFFFFF"/>
+            <texture color="$text"/>
+            <time x="-10.13" y="-13.51" width="32" height="42.67">
+                <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+                <text y="0" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+            </time>
+        </thirst>
+        <hunger x="978.67" y="662.04" width="11.73" height="15.64">
+            <shape style="hud_sign" kind="cutlery" fill="#FFFFFFFF"/>
+            <texture color="$text"/>
+            <time x="-10.13" y="-13.51" width="32" height="42.67">
+                <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+                <text y="0" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+            </time>
+        </hunger>
+        <sleep x="978.67" y="662.04" width="11.73" height="15.64">
+            <shape style="hud_sign" kind="moon" fill="#FFFFFFFF"/>
+            <texture color="$text"/>
+            <time x="-10.13" y="-13.51" width="32" height="42.67">
+                <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+                <text y="0" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+            </time>
+        </sleep>
+        <radiation x="978.67" y="662.04" width="11.73" height="15.64">
+            <shape style="hud_sign" kind="trefoil" fill="#FFFFFFFF"/>
+            <texture color="$text"/>
+            <time x="-10.13" y="-13.51" width="32" height="42.67">
+                <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+                <text y="0" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+            </time>
+        </radiation>
+        <bloodloose x="978.67" y="662.04" width="11.73" height="15.64">
+            <shape style="hud_sign" kind="drop" fill="#FFFFFFFF"/>
+            <texture color="$text"/>
+            <time x="-10.13" y="-13.51" width="32" height="42.67">
+                <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+                <text y="0" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+            </time>
+        </bloodloose>
+        <overweight x="978.67" y="662.04" width="11.73" height="15.64">
+            <shape style="hud_sign" kind="weight" fill="#FFFFFFFF"/>
+            <texture color="$text"/>
+            <time x="-10.13" y="-13.51" width="32" height="42.67">
+                <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+                <text y="0" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+            </time>
+        </overweight>
+        <gunbroken x="978.67" y="662.04" width="11.73" height="15.64">
+            <shape style="hud_sign" kind="pistol" fill="#FFFFFFFF"/>
+            <texture color="$text"/>
+            <time x="-10.13" y="-13.51" width="32" height="42.67">
+                <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+                <text y="0" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+            </time>
+        </gunbroken>
+        <helmetbroken x="978.67" y="662.04" width="11.73" height="15.64">
+            <shape style="hud_sign" kind="helmet" fill="#FFFFFFFF"/>
+            <texture color="$text"/>
+            <time x="-10.13" y="-13.51" width="32" height="42.67">
+                <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+                <text y="0" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+            </time>
+        </helmetbroken>
+        <armorbroken x="978.67" y="662.04" width="11.73" height="15.64">
+            <shape style="hud_sign" kind="shield" fill="#FFFFFFFF"/>
+            <texture color="$text"/>
+            <time x="-10.13" y="-13.51" width="32" height="42.67">
+                <shape kind="dial" fill="$text#CC" line="$text#2E" segment="3.13" border="4.27"/>
+                <text y="0" font="letterica18" font_size="12.09" align="c" vert_align="c" color="$text"></text>
+            </time>
+        </armorbroken>
+    </script_signs>
     <!-- nothing lights it any more -->
     <flashing_icons>
         <flashing_icon x="979.2" y="853.33" width="21.33" height="28.44" type="pda">

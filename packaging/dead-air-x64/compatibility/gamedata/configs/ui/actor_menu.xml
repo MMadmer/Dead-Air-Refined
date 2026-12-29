@@ -686,8 +686,8 @@
                 <background shape="bar_track"/>
             </state_progress>
         </power_sensor>
-        <!-- the medicines that work now, beside the window while nothing else stands there: the sign in the ring of the time that is left and how strongly each works; the name is in the hint -->
-        <effects x="348.44" y="-496.36" width="150.76" height="42.67" shape="case">
+        <!-- the medicines that work now, beside the window while nothing else stands there: the sign in the ring of the time that is left and how strongly each works; the name is in the hint. It is as wide and as high as they are, its lower edge stays -->
+        <effects x="348.44" y="118.04" width="150.76" height="42.67" shape="case">
             <rows x="11.38" y="7.11" width="128" height="48.36">
                 <boost_health_restore x="0" y="0" width="128" height="48.36">
                     <caption x="13.51" y="9.96" width="15.64" height="15.64">

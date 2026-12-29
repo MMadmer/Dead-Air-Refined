@@ -2,7 +2,7 @@
 -- fit, nodes off the screen, controls over one another.
 --
 --   tools\qa\stand\Invoke-Stand.ps1 -Name interface -Scenario interface -Save <any> -WindowShots -Seconds 240
---       -Globals 'qa_part = "items"'         (hud, effects, items, workshop, pda, services, menu, options, monkey; several by a space;
+--       -Globals 'qa_part = "items"'         (hud, effects, items, talk, workshop, pda, services, menu, options, monkey; several by a space;
 --       all without it but menu and monkey)
 --
 -- qa_pad = "xbox" plays the same with a gamepad in the hands: the frame of the choice, the hints of its buttons.
@@ -128,6 +128,13 @@ end
 
 if part("effects") then
 	medicines()
+	-- A message has its writer and the hour; a round sign of a script stands among the medicines.
+	step(0, function()
+		local said = game.translate_string("st_itm_stash")
+		db.actor:give_game_news(db.actor:character_name(), said, "ui_iconsTotal_grouping", 0, 9000, 0)
+		db.actor:give_game_news(db.actor:character_name(), said .. ". " .. said .. ". " .. said .. ". " .. said, "ui_iconsTotal_grouping", 0, 9000, 0)
+		get_hud():AddCustomStatic("can_use_weapon_now", true):wnd():InitTexture("ui_inGame2_circle_hunger_yellow")
+	end)
 	shot("effects_new", 500)
 	shot("effects", 7000)
 	-- What lies in one cell in number: the grenades of the slot, no more bolts than their section allows.
@@ -169,10 +176,25 @@ if part("items") then
 	window("mutant")
 	step(0, function() cmd("dar_ui_key kESCAPE") end)
 	hide()
+end
+
+if part("talk") then
 	-- Who has just been come to may not be ready to talk yet: he is asked once more.
 	step(0, function() cmd("dar_ui_open talk") end)
 	step(3000, function() if not db.actor:is_talking() then cmd("dar_ui_open talk") end end)
 	shot("talk", 1500)
+	if qa_pad then
+		-- The history is moved by the stick that scrolls.
+		for _ = 1, 4 do
+			step(0, function() cmd("dar_pad a 1") end)
+			step(100, function() cmd("dar_pad a 0") end)
+			step(900, function() end)
+		end
+		shot("talk_said", 500)
+		step(0, function() cmd("dar_pad righty -1") end)
+		step(500, function() cmd("dar_pad righty 0") end)
+		shot("talk_scrolled", 300)
+	end
 	step(0, function() cmd("dar_ui_key kESCAPE") end)
 	hide()
 end

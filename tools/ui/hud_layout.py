@@ -11,6 +11,9 @@ VITAL = 176                # a sign and its scale
 NEWS_X, NEWS_STEP = 90, 50 # where the line of a piece of news begins; from one to the next
 MEDICINES = (('psy', 'head'), ('radia', 'trefoil'), ('chem', 'biohazard'), ('wound', 'healed_drop'), ('weight', 'arm'),
              ('health', 'plus'), ('power', 'runner'), ('rad', 'dose_out'))
+SCRIPT_SIGNS = (('drink', 'flask'), ('thirst', 'flask'), ('hunger', 'cutlery'), ('sleep', 'moon'), ('radiation', 'trefoil'),
+                ('bloodloose', 'drop'), ('overweight', 'weight'), ('gunbroken', 'pistol'), ('helmetbroken', 'helmet'),
+                ('armorbroken', 'shield'))
 DIAL, SIGN = 60, 22        # the ring of the time that is left and the sign of the medicine in it, over the number
 AWAY = 1200                # below the screen: a node a mod may bring back
 
@@ -79,6 +82,15 @@ def maingame(p):
             p.leaf('shape', style='hud_sign', kind=kind, fill='#FFFFFFFF')
             p.leaf('texture', color='$text#E6')
             p.dial('time', (SIGN - DIAL) / 2, -10, DIAL, low=13)
+
+    p.comment('What a script shows with a round sign of the game (ui_inGame2_circle_<name>_<green, yellow, orange, red>) by '
+              'AddCustomStatic: it joins the row, the ring as full as it is bad. A sign without a node here stays as it was drawn')
+    with p.node('script_signs'):
+        for name, kind in SCRIPT_SIGNS:
+            with p.node(name, right - (DIAL + SIGN) / 2, bottom - 68 - DIAL + (DIAL - SIGN) / 2, SIGN, SIGN):
+                p.leaf('shape', style='hud_sign', kind=kind, fill='#FFFFFFFF')
+                p.leaf('texture', color='$text')
+                p.dial('time', (SIGN - DIAL) / 2, (SIGN - DIAL) / 2, DIAL)
 
     p.comment('nothing lights it any more')
     with p.node('flashing_icons'):
@@ -160,7 +172,8 @@ def messages(p):
 
 def news(p):
     p.comment('A piece of news. one_line of the words: a picture, a sign on it, one line, of a thing or money; all other words stand '
-              'whole in full_static. Without one_line it has time_static, caption_static and all the words. back_static: as wide as '
+              'whole in full_static, a message under when it came and who wrote it (time_static, caption_static). Without one_line '
+              'it has the time, the caption and all the words. back_static: as wide as '
               'it is here behind the end of the words; mark_static: a mark of the map in place of the sign')
     x = EDGE_X
     p.leaf('back_static', -30, -6, 90, 54, shape='hud_news')
@@ -168,6 +181,8 @@ def news(p):
     p.leaf('sign_static', x + 57, 25, 20, 20)
     p.leaf('mark_static', x + 51, 18, 30, 30, stretch=1)
     w = 600 if p.wide else 520
+    p.text('time_static', x + NEWS_X, 0, 60, 26, size=18, color='text_dim')
+    p.head('caption_static', x + NEWS_X, 0, w, 26, size=22, color='accent')
     p.text('msg_static', x + NEWS_X, 0, w, 42, size=20, one_line=1)
     p.text('full_static', x + NEWS_X, 0, w, 42, size=20, wrap=True)
 
@@ -198,13 +213,13 @@ if __name__ == '__main__':
         'flashing_icons:flashing_icon', 'artefact_panel', 'hud_states', *states,
         *('indicator_' + name for name in ('bleeding', 'radiation', 'starvation', 'weapon_broken', 'helmet_broken', 'outfit_broken',
                                            'overweight')),
-        *('indicator_booster_' + name for name, _ in MEDICINES),
+        *('indicator_booster_' + name for name, _ in MEDICINES), *('script_signs:' + name for name, _ in SCRIPT_SIGNS),
         *('quick_slot%d' % i for i in range(4)), *('quick_slot%d:counter' % i for i in range(4)),
         *('quick_slot%d_text' % i for i in range(4))])
     layout.write('zone_map.xml', zone_map, root='window', keeps=['minimap:' + n for n in (
         'level_frame', 'background', 'clock_wnd', 'compass', 'center', 'static_counter', 'static_counter:text_static')])
     layout.write('motion_icon.xml', motion_icon, root='window', keeps=['window'])
     layout.write('messages_window.xml', messages, root='window', keeps=['sp_log_list'])
-    layout.write('maingame_pda_msg.xml', news, keeps=['icon_static', 'msg_static'])
+    layout.write('maingame_pda_msg.xml', news, keeps=['icon_static', 'msg_static', 'full_static', 'time_static', 'caption_static'])
     layout.write('ui_hud_aim.xml', aim, keeps=['name', 'distance'])
     layout.write('ui_slot_hud.xml', slots, keeps=['static_slot_back'] + ['static_slot_back:slot_%d' % (i + 1) for i in range(5)])

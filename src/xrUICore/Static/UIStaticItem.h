@@ -66,6 +66,7 @@ public:
         return m_given.picture.size() && m_given.picture == picture && m_given.shader == shader;
     }
     bool OfSheet() const { return m_given.of_sheet; }
+    const shared_str& GivenPicture() const { return m_given.picture; }
     // The window that shows the item: it is stale when the item changes.
     void SetOwner(CUIWindow* owner) { m_owner = owner; }
     void Render();

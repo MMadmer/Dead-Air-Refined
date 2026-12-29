@@ -38,7 +38,11 @@ The look is new, the places are not. A player of the original finds every part w
   them; the map has its own colours. The hour and the date stand in the upper line of every page.
 - **A medicine that works tells what it is.** Its sign stands on the HUD in a hatched ring that runs out, with the time left
   under it: seconds, minutes or hours, whichever says it shorter. Beside the inventory all of them stand in a list: the
-  same ring and how strong it is, in the numbers of the card of the thing.
+  same ring and how strong it is, in the numbers of the card of the thing. The pane is as wide as the longest of them
+  and grows upwards, away from the card of a thing. A round sign of the old HUD that a script shows joins the row on the
+  HUD and is drawn as the rest of it.
+- **Words are told with who says them.** In a talk every line stands under the name of the one who says it, his own set in from
+  the partner's; a message on the screen stands under the time it came and the name of its writer.
 - **A task shows its steps** (`SGameTaskObjective`) wherever the task itself is listed: done, failed, going on, ahead,
   and whether the step has a place on the map. A hidden step and a step without a title are not shown.
 
@@ -184,7 +188,7 @@ The windows are made for it as much as for the mouse.
 |---|---|
 | directional pad | steps to the nearest thing that can be chosen; held, it repeats and goes faster |
 | left stick | the player's legs in a window he may walk with (the bag, the PDA), the same steps in any other |
-| right stick | scrolls what lies under the focus, changes no value |
+| right stick | scrolls what lies under the focus, changes no value; in a talk it moves what has been said |
 | A, B | choose, back |
 | LT in the bag, a search, a trade and at the bench | the other side of the window, and back to the place left there |
 | the right stick pressed in the bag, a search and a trade | sorts the side it is on (T on the keyboard) |

@@ -5,6 +5,7 @@
 // meanwhile, and the game's side is asked once a frame at the most.
 #include "ui_paper.h"
 
+#include "xrInterface/Model/Hud.h"
 #include "xrInterface/Model/ViewModel.h"
 
 namespace
@@ -137,4 +138,16 @@ TEST(interface_model, without_a_game_a_question_has_an_empty_answer)
 {
     const Shelf shelf;
     CHECK(!shelf.may(7) && !shelf.take(7) && !shelf.take);
+}
+
+TEST(interface_model, a_round_sign_of_a_script_is_known_by_the_name_of_its_picture)
+{
+    const auto worst = ui::script_sign("ui_inGame2_circle_Hunger_red");
+    CHECK(worst && worst->name == shared_str("hunger") && worst->degree == ui::HudScriptSign::Worst);
+    const auto nothing = ui::script_sign("ui_ingame2_circle_two_words_empty");
+    CHECK(nothing && nothing->name == shared_str("two_words") && nothing->degree == 0);
+
+    for (const pcstr other : {static_cast<pcstr>(nullptr), "", "ui_inGame2_circle_", "ui_inGame2_circle__red", "ui_inGame2_circle_hunger",
+             "ui_inGame2_PDA_icon_secret"})
+        CHECK(!ui::script_sign(other));
 }

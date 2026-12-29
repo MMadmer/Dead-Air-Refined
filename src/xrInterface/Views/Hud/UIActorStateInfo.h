@@ -53,7 +53,8 @@ private:
     HintSeen m_hint_seen;
     CUIStatic* m_effects{}; // the pane they stand in; a layout may have none
     CUIItemFacts* m_effects_rows{};
-    float m_effects_low{}; // under the last of them
+    float m_effects_low{};    // under the last of them
+    float m_effects_bottom{}; // of the pane
     bool m_effects_room{};
     ui::Binder m_binder;
 };

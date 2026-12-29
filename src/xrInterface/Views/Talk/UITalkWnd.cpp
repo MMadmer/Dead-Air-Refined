@@ -151,13 +151,17 @@ bool CUITalkWnd::OnControllerAction(
     if (inherited::OnControllerAction(axis, state, controller_action))
         return true;
 
-    // The stick of the history is not one of the interface: without a history it steps as anywhere else.
-    if (controller_action == WINDOW_KEY_HOLD && !m_talk.voice && IsBinded(kTALK_LOG_SCROLL, axis, EKeyContext::Talk))
+    // What is read is moved by the scrolling stick, as in every window; the other one steps through the replies.
+    const bool scrolls = IsBinded(kUI_MOVE, axis, EKeyContext::UI);
+    const bool of_history = scrolls || (IsBinded(kTALK_LOG_SCROLL, axis, EKeyContext::Talk) &&
+        !IsBinded(kUI_MOVE_SECONDARY, axis, EKeyContext::UI));
+    if (controller_action == WINDOW_KEY_HOLD && !m_talk.voice && of_history)
     {
         ScrollHistory(state.y * talk_stick_speed * Device.fTimeDeltaUnscaled);
         return true;
     }
-    if (controller_action == WINDOW_KEY_PRESSED && !fis_zero(state.y) && IsBinded(kUI_MOVE, axis, EKeyContext::UI))
+    // Under a voice alone there is no history.
+    if (controller_action == WINDOW_KEY_PRESSED && !fis_zero(state.y) && scrolls)
     {
         m_pane->StepReply(state.y > 0.f);
         return true;

@@ -54,6 +54,20 @@ struct HudBoostView
     bool operator==(const HudBoostView&) const = default;
 };
 
+// A round sign of the game's HUD that a script shows, by the name of its picture: "ui_inGame2_circle_hunger_red" is the hunger
+// at its worst.
+struct HudScriptSign
+{
+    static constexpr u8 Worst = 4;
+
+    shared_str name; // in small letters
+    u8 degree{};     // from 1, green, to Worst, red; 0: nothing is wrong
+
+    bool operator==(const HudScriptSign&) const = default;
+};
+// None: the picture is no such sign.
+std::optional<HudScriptSign> script_sign(pcstr picture);
+
 // What an anomaly does to him, by the numbers of the game.
 enum class HudHazard : u8
 {
@@ -263,6 +277,8 @@ struct Hud final : Model
     Field<float> health_blink{*this}; // a change larger than this is a jump
     Field<std::array<HudDegree, size_t(HudSign::Count)>> signs{*this};
     Field<std::array<HudBoostView, size_t(HudBoost::Count)>> boosts{*this};
+    Field<xr_vector<HudScriptSign>> script_signs{*this};
+    xr_vector<shared_str> sign_looks; // the names of those the layout can show; the others stay as the script drew them
     Field<std::array<HudHazardView, size_t(HudHazard::Count)>> hazards{*this};
     Field<bool> invincible{*this};
 

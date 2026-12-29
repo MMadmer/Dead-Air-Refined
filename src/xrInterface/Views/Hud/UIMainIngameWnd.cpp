@@ -158,6 +158,7 @@ void CUIMainIngameWnd::Init()
     m_disk = UIHelper::CreateStatic(xml, "disk_io", this, false);
 
     InitBoosts(xml);
+    InitScriptSigns(xml);
     InitFlashingIcons(xml);
 
     if (xml.NavigateToNode("artefact_panel", 0))
@@ -181,6 +182,7 @@ void CUIMainIngameWnd::Init()
     m_binder.Bind(hud.alive, [this](bool) { Stale(); });
     m_binder.Bind(hud.signs, this, &CUIMainIngameWnd::ShowSigns);
     m_binder.Bind(hud.boosts, this, &CUIMainIngameWnd::ShowBoosts);
+    m_binder.Bind(hud.script_signs, this, &CUIMainIngameWnd::ShowScriptSigns);
     m_binder.Bind(hud.invincible, this, &CUIMainIngameWnd::ShowInvincible);
     m_binder.Bind(hud.contact_came, [this](u32) { m_zone_map->AnimateContacts(); });
     m_binder.Watch(hud.quick, [this] { ShowQuickSlots(); });
@@ -218,6 +220,25 @@ void CUIMainIngameWnd::InitBoosts(CUIXml& xml)
         boost.time = UIHelper::CreateStatic(xml, strconcat(path, maingame_boosts[i], ":time"), boost.icon, false);
         boost.color = boost.icon->GetTextureColor();
         boost.icon->Show(false);
+    }
+}
+
+void CUIMainIngameWnd::InitScriptSigns(CUIXml& xml)
+{
+    constexpr pcstr root = "script_signs";
+    auto& looks = ui::hud().sign_looks;
+    looks.clear();
+    const CONST_XML_NODE signs = xml.NavigateToNode(root, 0);
+    for (CONST_XML_NODE child = signs ? signs->FirstElement() : nullptr; child; child = child->NextElement())
+    {
+        string256 path, part;
+        strconcat(path, root, ":", child->Value());
+        SScriptSign& sign = m_script_signs.emplace_back();
+        sign.name = child->Value();
+        sign.icon = UIHelper::CreateStatic(xml, path, this);
+        sign.ring = UIHelper::CreateStatic(xml, strconcat(part, path, ":time"), sign.icon, false);
+        sign.icon->Show(false);
+        looks.push_back(sign.name);
     }
 }
 
@@ -301,8 +322,7 @@ void CUIMainIngameWnd::ShowSigns(const std::array<ui::HudDegree, size_t(ui::HudS
 void CUIMainIngameWnd::ShowBoosts(const std::array<ui::HudBoostView, size_t(ui::HudBoost::Count)>& boosts)
 {
     constexpr int ends_in = 5; // seconds
-    float x = m_boosts_right;
-    for (size_t i = m_boosts.size(); i-- > 0;)
+    for (size_t i = 0; i < m_boosts.size(); ++i)
     {
         SBoost& boost = m_boosts[i];
         if (!boost.icon)
@@ -315,15 +335,52 @@ void CUIMainIngameWnd::ShowBoosts(const std::array<ui::HudBoostView, size_t(ui::
             if (!ends)
                 boost.icon->SetTextureColor(boost.color);
         }
-        if (left <= 0)
-            continue;
-        if (boost.time)
+        if (left > 0 && boost.time)
             UIHelper::TellTimeLeft(*boost.time, left, whole);
-        if (m_boosts_right <= 0.f)
-            continue;
-        boost.icon->SetWndPos({x - boost.icon->GetWidth(), boost.icon->GetWndPos().y});
-        x -= m_boosts_step;
     }
+    LayEffects();
+}
+
+void CUIMainIngameWnd::ShowScriptSigns(const xr_vector<ui::HudScriptSign>& signs)
+{
+    constexpr pcstr colors[] = {"text", "text", "warn", "warn", "bad"};
+    static_assert(std::size(colors) == ui::HudScriptSign::Worst + 1);
+    for (const SScriptSign& shown : m_script_signs)
+    {
+        const auto sign = std::ranges::find(signs, shown.name, &ui::HudScriptSign::name);
+        shown.icon->Show(sign != signs.end());
+        if (sign == signs.end())
+            continue;
+        const u32 color = ui::hud_look::Color(colors[sign->degree]);
+        shown.icon->SetTextureColor(color);
+        SUIShapeSkin* const skin = shown.ring ? shown.ring->GetShapeSkin() : nullptr;
+        if (!skin)
+            continue;
+        SUIShapeStyle& dial = skin->looks[SUIShapeSkin::Normal];
+        dial.fraction = float(sign->degree) / float(ui::HudScriptSign::Worst);
+        dial.fill = subst_alpha(color, color_get_A(dial.fill));
+        shown.ring->Stale();
+    }
+    LayEffects();
+}
+
+// One beside another from the right edge: the medicines, then what the scripts tell.
+void CUIMainIngameWnd::LayEffects()
+{
+    if (m_boosts_right <= 0.f)
+        return;
+    float x = m_boosts_right;
+    const auto lay = [this, &x](CUIStatic* icon)
+    {
+        if (!icon || !icon->IsShown())
+            return;
+        icon->SetWndPos({x - icon->GetWidth(), icon->GetWndPos().y});
+        x -= m_boosts_step;
+    };
+    for (size_t i = m_boosts.size(); i-- > 0;)
+        lay(m_boosts[i].icon);
+    for (const SScriptSign& sign : m_script_signs)
+        lay(sign.icon);
 }
 
 void CUIMainIngameWnd::ShowQuickSlots()
@@ -379,7 +436,7 @@ void CUIMainIngameWnd::Update()
     if (const float moved = ui::hud_look::KeepSafe(*this, m_kept); moved != 0.f && m_boosts_right > 0.f)
     {
         m_boosts_right -= moved * UI_BASE_WIDTH;
-        ShowBoosts(ui::hud().boosts);
+        LayEffects();
     }
     ShowDisk();
     m_zone_map->Show(psHUD_Flags.test(HUD_DRAW_MAP));
@@ -404,12 +461,16 @@ void CUIMainIngameWnd::DrawMainIndicatorsForInventory()
         slot.icon->Paint();
     for (const SQuickSlot& slot : m_quick)
         slot.key->Paint();
-    for (const SBoost& boost : m_boosts)
+    const auto paint = [](CUIStatic* icon)
     {
-        if (!boost.icon || !boost.icon->IsShown())
-            continue;
-        boost.icon->Update();
-        boost.icon->Paint();
-    }
+        if (!icon || !icon->IsShown())
+            return;
+        icon->Update();
+        icon->Paint();
+    };
+    for (const SBoost& boost : m_boosts)
+        paint(boost.icon);
+    for (const SScriptSign& sign : m_script_signs)
+        paint(sign.icon);
     m_states->PaintHazards();
 }

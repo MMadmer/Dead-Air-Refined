@@ -41,6 +41,7 @@ public:
     float m_endTime;
     shared_str m_name;
     UISurface m_surface;
+    bool m_among_effects{}; // the HUD shows it in its own row
 
     StaticDrawableWrapper();
     virtual void destroy();
@@ -117,6 +118,8 @@ public:
     void StartCarBody(CInventoryOwner* pActorInv, CInventoryBox* pBox);
     void ChangeLevel(GameGraph::_GRAPH_ID game_vert_id, u32 level_vert_id, Fvector pos, Fvector ang, Fvector pos2,
         Fvector ang2, bool b, const shared_str& message, bool b_allow_change_level);
+    // The round signs of the scripts go to the row of the effects.
+    void GatherScriptSigns();
     StaticDrawableWrapper* AddCustomStatic(const char* id, bool singleInstance, float ttlDefault = -1.0f);
     StaticDrawableWrapper* GetCustomStatic(const char* id);
     void RemoveCustomStatic(const char* id);

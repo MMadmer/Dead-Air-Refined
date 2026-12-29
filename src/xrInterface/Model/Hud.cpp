@@ -39,6 +39,28 @@ Body& body()
     return model;
 }
 
+std::optional<HudScriptSign> script_sign(const pcstr picture)
+{
+    constexpr std::string_view family = "ui_ingame2_circle_";
+    constexpr std::string_view degrees[] = {"_empty", "_green", "_yellow", "_orange", "_red"};
+    static_assert(std::size(degrees) == HudScriptSign::Worst + 1);
+
+    if (!picture || xr_strnicmp(picture, family.data(), family.size()) != 0)
+        return std::nullopt;
+    string128 low;
+    xr_strcpy(low, picture + family.size());
+    xr_strlwr(low);
+    for (size_t degree = 0; degree < std::size(degrees); ++degree)
+    {
+        const std::string_view name = low;
+        if (name.size() <= degrees[degree].size() || !name.ends_with(degrees[degree]))
+            continue;
+        low[name.size() - degrees[degree].size()] = 0;
+        return HudScriptSign{low, u8(degree)};
+    }
+    return std::nullopt;
+}
+
 void Hud::Tell(HudNews&& came)
 {
     const u32 now = Device.dwTimeContinual;

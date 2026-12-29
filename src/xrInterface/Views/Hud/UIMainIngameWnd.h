@@ -58,6 +58,13 @@ private:
         u32 color{};
         bool ends{};
     };
+    // A round sign that a script shows: the ring is as full as it is bad.
+    struct SScriptSign
+    {
+        shared_str name;
+        CUIStatic* icon{};
+        CUIStatic* ring{};
+    };
     struct SQuickSlot
     {
         CUIItemIcon* icon{};
@@ -67,11 +74,14 @@ private:
 
     void InitSigns(CUIXml& xml);
     void InitBoosts(CUIXml& xml);
+    void InitScriptSigns(CUIXml& xml);
     void InitQuickSlots(CUIXml& xml);
     void InitFlashingIcons(CUIXml& xml);
 
     void ShowSigns(const std::array<ui::HudDegree, size_t(ui::HudSign::Count)>& signs);
     void ShowBoosts(const std::array<ui::HudBoostView, size_t(ui::HudBoost::Count)>& boosts);
+    void ShowScriptSigns(const xr_vector<ui::HudScriptSign>& signs);
+    void LayEffects();
     void ShowQuickSlots();
     void ShowInvincible(bool invincible);
     void ShowDisk();
@@ -86,6 +96,7 @@ private:
 
     std::array<SSign, size_t(ui::HudSign::Count)> m_signs;
     std::array<SBoost, size_t(ui::HudBoost::Count)> m_boosts;
+    xr_vector<SScriptSign> m_script_signs;
     float m_boosts_right{}, m_boosts_step{}; // they stand together at this edge; 0: each has a place of its own
     xr_vector<SQuickSlot> m_quick;
     std::array<CUIStatic*, efiCount> m_flashing{};

@@ -25,6 +25,8 @@ public:
     // False: there is nothing to tell.
     bool ShowFacts(std::span<const ui::ItemFact> facts);
     bool ShowEffects(std::span<const ui::EffectView> effects);
+    // As wide as the longest of the rows that stand one under another is with its words. Returns the width.
+    float FitWidth();
 
     pcstr GetDebugType() override { return "CUIItemFacts"; }
 

@@ -151,8 +151,17 @@ pcstr take_last_weapon()
     if (!actor)
         return nullptr;
     CInventory& inventory = actor->inventory();
-    const u16 slot = inventory.ActiveItem() ? s_wheel_hands.before : s_wheel_hands.now;
-    if (slot == NO_ACTIVE_SLOT || !inventory.ItemFromSlot(slot))
+    const auto there = [&inventory](u16 slot) { return slot != NO_ACTIVE_SLOT && inventory.ItemFromSlot(slot); };
+    // What was put away, or is on its way there, comes back; from the hands it gives way to the one before it.
+    u16 slot = s_wheel_hands.before;
+    if (inventory.GetNextActiveSlot() == NO_ACTIVE_SLOT)
+    {
+        // A game just loaded remembers none of them.
+        const u16 choice[] = {s_wheel_hands.now, s_wheel_hands.before, INV_SLOT_2, INV_SLOT_3};
+        if (const auto first = std::ranges::find_if(choice, there); first != std::end(choice))
+            slot = *first;
+    }
+    if (!there(slot))
         return nullptr;
     da_pda3d::hide_window();
     inventory.Activate(slot);

@@ -191,6 +191,25 @@ bool CUIItemFacts::ShowFacts(const std::span<const ui::ItemFact> facts)
     return End();
 }
 
+float CUIItemFacts::FitWidth()
+{
+    float width = 0.f;
+    for (const SRow& row : m_rows)
+    {
+        if (!row.cell->IsShown())
+            continue;
+        if (row.value)
+            row.value->AdjustWidthToText();
+        for (const CUIStatic* const part : {row.sign, row.value, row.words, row.time})
+            if (part && part->IsShown())
+                width = std::max(width, part->GetWndPos().x + part->GetWidth());
+    }
+    for (const SRow& row : m_rows)
+        row.cell->SetWidth(width);
+    SetWidth(width);
+    return width;
+}
+
 CUIItemFacts::SRow& CUIItemFacts::EffectAt(const size_t index)
 {
     while (m_rows.size() <= index)

@@ -5124,6 +5124,7 @@ place for is simply not there. What is new is asked for by attributes and by nod
 |---|---|
 | `main` | the signs of medicines that work (`indicator_booster_*`) stand together. `boosters_right`: their right edge; `boosters_step`: the step of the row to the left |
 | `indicator_booster_*` | the node `time` inside a sign: the number of what is left, in seconds, minutes or hours; a look of the kind `dial` on it shows how much of the whole that is. Without it the sign stands alone |
+| `script_signs` | what a script shows by `AddCustomStatic` with a round sign of the game: a node for each `<name>` of the pictures `ui_inGame2_circle_<name>_<green, yellow, orange or red>`, in small letters, built as `indicator_booster_*`. The sign leaves its own place for the row of the medicines, the ring in `time` is as full as the colour is bad, `empty` shows nothing. A name without a node stays where and as the script drew it: add the node for a sign of your own, or name the picture otherwise to keep it |
 | `indicator_bleeding` | `clean`: the picture lies over the whole window, its middle is free of it up to this part of the way to an edge |
 | `static_health`, `static_stamina` of `hud_states` | `fade`: seen for so many seconds after a change and while less than a half is left; `faded`: what stays of it afterwards; `opacity`. The scale and the child `sign` belong to the group, the coordinates of the scale are counted from it |
 | `static_weapon` | `whole="1"`: everything about the weapon lies in this group and is counted from it |
@@ -5134,7 +5135,8 @@ place for is simply not there. What is new is asked for by attributes and by nod
 | `tasks_main`, `tasks_side` | The tasks while their key is held. Children `sign`, `about` (the words of a task without steps) and `step` with a `sign` of its own: a row is as high as `step`. Without them `main_task` and `secondary_task` of `ui_custom_msgs.xml` are used |
 
 `maingame_pda_msg.xml`: `one_line="1"` of `msg_static` makes a piece of news one line: a picture, the words, `sign_static` for
-what has become of a task, `mark_static` for the mark of the map. `zone_map.xml`: `rim` and `opacity` of `level_frame` melt the
+what has become of a task, `mark_static` for the mark of the map. Words that are no number stand whole in `full_static`, those of a
+message under `time_static` and `caption_static`: when it came and the caption it was sent with, the name of its writer. `zone_map.xml`: `rim` and `opacity` of `level_frame` melt the
 edge of a round map and make it lighter, `radius` of `compass` sends its letter round the map. `ui_hud_aim.xml`: the name and
 the distance under the crosshair.
 
