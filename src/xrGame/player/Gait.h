@@ -42,10 +42,10 @@ struct GaitSpeeds
     float sprint{4.f};
     std::optional<SprintGear> sprint_gear;
     float jump{}; // metres a second
-    // How far an ordinary man gets his feet off the ground from a stand and on the run, metres, with the `jump_speed` of Dead
-    // Air; another one makes it more or less. Without them the jump is the speed alone.
-    float jump_from_stand{0.35f};
-    float jump_on_run{0.6f};
+    // How far he gets his feet off the ground from a stand and on the run, metres, with the `jump_speed` of Dead Air; another
+    // one makes it more or less. Without them the jump is the speed alone.
+    float jump_from_stand{1.f};
+    float jump_on_run{1.1f};
     float jump_load{0.25f}; // the share of it who carries half his own weight, 40 kg, has lost
 
     float sprint_weight_divisor{10.f};

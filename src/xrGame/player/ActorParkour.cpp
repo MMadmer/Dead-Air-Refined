@@ -579,8 +579,9 @@ void CActor::ShowAct(const ActPose& act, const Fvector& seen_from)
     {
         BodyPose shown = act.pose;
         // The body he sees of himself ends at the neck. A back that is bent by what he holds would bring it before his eye:
-        // it goes behind him, as on a walk.
-        if (HUDview() && !shown.hands_are_free)
+        // it goes behind him, as on a walk. In a slide he lies back, and his chest is in view as it should be.
+        const bool slid = !m_act.move;
+        if (HUDview() && !slid && !shown.hands_are_free)
         {
             constexpr float behind = 0.28f, aside = 0.12f; // metres
             Fvector hips;

@@ -759,19 +759,19 @@ TEST(player, a_stick_paces_the_gait_it_makes)
 }
 
 // Knee-high from a stand and thigh-high on the run, less with a load; the jump_speed of a mod counts as it did.
-TEST(player, a_jump_is_that_of_an_ordinary_man)
+TEST(player, a_jump_gets_half_way_up_a_fence_and_less_with_a_load)
 {
     constexpr float gravity = 19.62f;
     GaitSpeeds gait;
     gait.jump = 6.85f;
     const auto height = [&](float pace, float carried) { return _sqr(gait.JumpSpeed(pace, carried, gravity)) / (2.f * gravity); };
-    CHECK_NEAR(height(0.f, 0.f), 0.35f, 1e-4f);
-    CHECK_NEAR(height(5.f, 0.f), 0.6f, 1e-4f);
-    CHECK_NEAR(height(0.f, 40.f), 0.2625f, 1e-4f);
-    CHECK_NEAR(height(0.f, 80.f), 0.1969f, 1e-4f);
+    CHECK_NEAR(height(0.f, 0.f), 1.f, 1e-4f);
+    CHECK_NEAR(height(5.f, 0.f), 1.1f, 1e-4f);
+    CHECK_NEAR(height(0.f, 40.f), 0.75f, 1e-4f);
+    CHECK_NEAR(height(0.f, 80.f), 0.5625f, 1e-4f);
     CHECK(height(2.f, 20.f) > height(1.f, 20.f) && height(2.f, 60.f) < height(2.f, 40.f));
     gait.jump *= std::sqrt(2.f);
-    CHECK_NEAR(height(0.f, 0.f), 0.7f, 1e-4f);
+    CHECK_NEAR(height(0.f, 0.f), 2.f, 1e-4f);
     gait.jump_from_stand = gait.jump_on_run = 0.f;
     CHECK_NEAR(gait.JumpSpeed(3.f, 40.f, gravity), gait.jump, 1e-6f);
 }

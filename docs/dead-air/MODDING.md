@@ -3525,18 +3525,20 @@ overweight_speed_min     = 0.3
 A man off the street gets 30-35 cm off the ground: 32-35 cm at the age of 21-35 and 27-30 cm at 36-50 over some thirty
 thousand people (Koivunen et al. 2026), 32 cm with a swing of the arms among students who do no sport (PMC9987144).
 Equipment of 10.6 kg took 20 % of it from soldiers (Sensors 2026, 10.3390/s26072217), a bar of a quarter, a half and all of
-the own weight 26, 41 and 71 % (Lake et al. 2018, 10.1519/JSC.0000000000002554).
+the own weight 26, 41 and 71 % (Lake et al. 2018, 10.1519/JSC.0000000000002554). A jump of that height feels like none in the
+game, whose gravity is twice the real one: it goes half way up a village fence of 1.95 m instead, and only the weight counts
+by the studies.
 
 ```ini
 [actor]
-jump_height_stand     = 0.35   ; metres the boots leave the ground from a stand,
-jump_height_run       = 0.6    ; and from 4 m/s on; between them by the speed. The legs are pulled up on the run
+jump_height_stand     = 1.0    ; metres the boots leave the ground from a stand,
+jump_height_run       = 1.1    ; and from 4 m/s on; between them by the speed
 jump_height_load_loss = 0.25   ; the share of it every 40 kg takes, a little over a half of what is measured
 ```
 
 - 20 kg take 13 %, 40 kg 25 %, 60 kg 35 %, 80 kg 44 %.
 - The heights are those of `jump_speed = 6.85`, Dead Air's own. A mod that has another one, in its config or by
-  `set_actor_jump_speed`, makes the jump higher or lower by the square of the share: 8 gives 0.48 and 0.82 m. `jump_speed` of
+  `set_actor_jump_speed`, makes the jump higher or lower by the square of the share: 8 gives 1.36 and 1.5 m. `jump_speed` of
   a backpack is a factor of the speed as before.
 - A mod may write the heights themselves too. With both at 0 the jump is `jump_speed` alone, whatever is carried: 1.2 m with
   6.85, as in the original.
@@ -4588,7 +4590,7 @@ short for its place and a boot is inside the obstacle, and draws each motion wit
 `slide_friction` metres a second each second, less down a slope and more up one, until `slide_ends`, `slide_longest` seconds, a
 wall, water or the edge of the ground. He is as low as he gets, 1.2 m. A jump ends it early. With the key let go of he stands up
 where there is room, and a sprint that is switched on goes on, however long the key was held. `look` of its section is the
-limit of the view.
+limit of the view. He lies back in it, so his chest and his legs are in view: nothing moves the body from under the eye.
 
 `enabled = false` in `[parkour]` turns all of it off, `slide =` with nothing after it only the slide; a module changes a key
 like any other. The console command `parkour_dbg 1` writes at every press of the key what was found, or why nothing was, and which
