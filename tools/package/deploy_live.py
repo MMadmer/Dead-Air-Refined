@@ -1,4 +1,5 @@
-"""Put this checkout's build and its gamedata overlay into the installed game (tools/places.py), or the install given.
+"""Put this checkout's build and its gamedata overlay, loose and as the archive of a release, into the installed game
+(tools/places.py), or the install given.
 
 Every file goes in by rename from a temp copy next to it, so a hardlink shared with the live game is
 replaced, never written through. Content bundles are deployed separately by deploy_dead_air_x64_content.ps1.
@@ -17,6 +18,7 @@ from places import find  # noqa: E402
 
 DST = str(find('game'))
 RUNTIME_LIST = 'packaging/dead-air-x64/installer/runtime-files.txt'
+ARCHIVE = 'xtra_dead_air_x64.xdb0'
 
 
 def put(src, dst):
@@ -122,10 +124,25 @@ def main():
         out.write('\n'.join(sorted(deployed)) + '\n')
     os.replace(manifest + '.part', manifest)
     print(f'runtime files {n}, missing {missing}, retired {retired}, overlay files updated {m}, removed {removed}')
+    print(f'archive of the overlay: {overlay_archive()}')
     print(f'official modules: {official_modules()}')
     # verify
     bad = [nm for nm in names if os.path.isfile(os.path.join(rel_bin, nm)) and sha(os.path.join(rel_bin, nm)) != sha(os.path.join(DST, nm))]
     print('sha mismatches:', bad)
+
+
+def overlay_archive():
+    # A file the overlay no longer has would come back out of the archive of the installation. The QA rig has no such
+    # archive, only the loose files.
+    dst = os.path.join(DST, 'database', ARCHIVE)
+    if not os.path.isfile(dst):
+        return 'none here'
+    subprocess.run(['pwsh', '-NoProfile', '-File', os.path.join(REPO, 'tools', 'package', 'build_dead_air_x64_installer.ps1'),
+                    '-CompatibilityArchiveOnly'], check=True, stdout=subprocess.DEVNULL)
+    built = os.path.join(REPO, 'build', 'installer', ARCHIVE)
+    put(built, dst)
+    os.remove(built)
+    return f'{os.path.getsize(dst)} bytes'
 
 
 def official_modules():
