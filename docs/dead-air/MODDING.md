@@ -1541,6 +1541,7 @@ reads and acts on, the way it reads a character. The description says what a `.t
 | Texture | `gamedata\textures\**\<name>.texasset` | `tex = 1` | `<name>.dds` |
 | Sound | `gamedata\sounds\**\<name>.sndasset` | `snd = 1` | `<name>.ogg` |
 | Sound event | `gamedata\sounds\**\<name>.sndevent` | `sndevent = 1` | nothing: it names the sounds it is made of |
+| Sound mix | `gamedata\sounds\**\<name>.sndmix` | `sndmix = 1` | nothing: it goes over the game's own mix ("The mix of a module") |
 | Model | `gamedata\meshes\**\<name>.meshasset` | `mesh = 1` | `<name>.ogf` |
 
 ```lua
@@ -2689,7 +2690,7 @@ temporal filter a cut at half the coverage, which leaves no dots (Vulkan, `da_di
 masks keep every other channel (the per-target mask needs independent blending, which
 `CStateManager::SetColorWriteEnable(rt, mask)` turns on). Look constants: `r__wmark_gbuf` (1; 0
 the albedo alone, QA: 2 paints every mark whole), `r__wmark_bump` (3), `r__wmark_gloss_blood`
-(0.2), `r__wmark_gloss` (0).
+(0.03, wet and no mirror; none while the ground is wet, where the film of the rain is on it), `r__wmark_gloss` (0).
 
 ## Ambient occlusion over the frames
 
@@ -2703,6 +2704,47 @@ a moving occluder leaves no trail, dropped where the stored depth is not the dep
 tier; the temporal pass makes it whole), 2 on Default, 3 above - and GTAO now runs from Low up
 (Minimum keeps AO off): 0.37, 0.41-0.50 and 0.46-0.49 ms at 1440p.
 `r__gtao_slices`, `r__gtao_temporal` (1), `r__gtao_blend` (0.12), re-applied by the preset sync.
+
+## The mix of a module
+
+`gamedata\sounds\**\*.sndmix` says what a module changes in the mix of all sounds and adds to it: how loud the buses are, a
+bus of its own, what steps back for what, how many sounds of a kind there are at once, and the states the mix goes into -
+a dream, a drug, a drowned head. The names are those of the game's table, `configs\dead_air_x64_sound_mix.ltx`, which
+explains every word (SOUND.md, "The mix"); a row of a name the table has changes only the words it says, any other is
+new. A module may have several, and a later module goes over an earlier one.
+
+```lua
+return {
+  sndmix = 1,
+  buses = {
+    cave  = { parent = "world", volume = -3 },   -- decibels
+    radio = { volume = -2 },
+  },
+  ducking = {
+    thunder = { by = { "weapons" }, of = { "ambience" }, from = -40, full = -25, amount = 6 },
+  },
+  limits = {
+    debris = { at_once = 8 },
+  },
+  states = {
+    my_dream = {
+      enter = 1.5, leave = 3,                     -- seconds
+      others = { volume = 0.4, highs = 0.2 },     -- shares; the tones above 5 kHz
+      buses = { inner = { volume = 1, highs = 1 } },
+    },
+  },
+}
+```
+
+```lua
+level.set_sound_state("my_dream", 1, "my_mod")   -- from 0 to 1; the owner is optional
+level.set_sound_state("my_dream", 0, "my_mod")
+```
+
+The names `stunned`, `psi`, `pause` and `talk` are the engine's: a module that describes one of them has it turned on by
+the game itself. `level.set_snd_volume` and `level.get_snd_volume` are the volume of the effects, as before. `snd:set_bus("voices")` and
+`snd:set_rule("<section>")` put a `sound_object` on a bus or under a rule of the tables. An engine with the word
+`sound-states` among its abilities has all of it, `.sndmix` included.
 
 ## Sound: the room from the geometry, muffling through walls
 
@@ -2910,7 +2952,58 @@ What follows from it:
   through. A creature is looked at in its largest bones, any other thing in points of its box, and the mean is what it takes.
   `[explosion_marks]` is one section for all that explodes: within `dist` of it a blast scorches up to `max_count` places
   of the level and every thing it sees - a door, a crate, a car - once, creatures aside.
-- Blood (`[bloody_marks]`) lies on the level and on things whose material takes it (flBloodmark), never on creatures.
+- Blood (`[bloody_marks]`) lies on the level, on the grass over it and on things whose material takes it (flBloodmark);
+  on creatures only around the wounds of a body that comes apart.
+
+## Dismemberment
+
+The dead lose limbs to blasts, close shots and heavy weapons. It is the engine's, for people and mutants alike, for every
+model with a skeleton and bodies of the physics on it; a mod has nothing to do for its creatures. The player turns it off
+in Options, Gameplay (`g_gore`), and then bodies stay whole.
+
+**How it comes about.** A blow strains the joint next to the place it lands on by its raw power, before armour and
+immunities, times the share of its type. A limb that has borne more than its strength within a moment comes off when the
+creature is dead, at once if it dies of that blow; the living lose nothing. The strength follows from the model: from how
+thick the bodies of the physics are at the joint. A blast strains all limbs, by their distance from the place it struck and by chance; it replaces
+the skeleton of bones the game put in the place of a body torn by a strong blast, and what the dead carried stays on him.
+The hand that holds the weapon opens before it comes off.
+
+**Which parts.** Of a man the head, the upper arms, the forearms, the hands, every finger, the thighs, the calves and the
+feet, and the trunk comes in two at the waist. Of any creature:
+
+- whatever hangs on a joint of the physics. A branch heavier than `heaviest` of the whole body is a half of it: it has the
+  strength of a limb as thick times `halves`, and a piece of a body has no halves any more;
+- what has no joint of its own but a word of `ends` in the name of its bone, the first such bone of a chain: a hand, a
+  foot, a finger. Its body is made of the box of its bones;
+- of a bone with a word of `fingers` in its name every finger apart, when the mesh has them apart beyond the knuckle: the
+  skeleton of the game moves the last three by one bone.
+
+**What comes off** is an object of the class `ph_skeleton_object` with the model of the body, whose other bones are gone. It
+falls, bleeds, soaks the clothes around the wound, is shot, comes apart further, and is saved: where the cuts are is component 4 of the save
+(SAVE_COMPATIBILITY.md, "Components"), which an engine that does not know it leaves alone. A level keeps `pieces` of them,
+the farthest goes first.
+
+**The table** is `configs\dead_air_x64_gore.ltx`, section `[gore]`, which a module changes by a patch of the configuration
+like any section of the game; every key is explained there. In the section of a creature:
+
+| Key | |
+|---|---|
+| `gore_strength` | the strength of all its limbs is multiplied by it; 1 without a word, 0: nothing comes off it |
+
+The flesh of a cut is one of the nine slices of the texture `gore\gore_cut`, three in a row, each a round that reaches the
+edges of its square; the cut takes the shape of the limb. `[gore_slices]` of the same file says which slice a bone has, by
+a part of its name (the first line that fits; `any` is for the rest):
+
+```
+hand = 1, palm, -0.45 -0.2 0.25, 0.3 -0.1 0.38   ; the slice from 0, what is at its top, the bones
+```
+
+`front` or `palm` is what the top of the picture shows: the front of the body (the belly of a beast) or the side of the
+palm. The right of the picture is the outer side of the limb; for the other limb it is mirrored. Every bone is its place
+from the middle of the slice, to the right and up, and its radius (or two, across and up), in the radii of the slice: there
+the broken bone stands out of the meat.
+
+A script sees the cut bones as hidden ones (`bone_visible`), and the pieces as any other object that spawns.
 
 ## Colour grade and foliage saturation
 

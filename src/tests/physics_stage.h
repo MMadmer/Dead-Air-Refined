@@ -133,6 +133,12 @@ public:
     const BoneSet& LL_GetBonesVisible() const override { return m_visible; }
     void LL_SetBonesVisible(const BoneSet& shown) override { m_visible = shown, ++m_visible_stamp; }
     void LL_LoadBonesVisible(u64 saved) override { m_visible.set_word(0, saved), ++m_visible_stamp; }
+    const xr_vector<Strand>& LL_Strands(u16) override
+    {
+        static const xr_vector<Strand> none;
+        return none;
+    }
+    void LL_Tear(const BoneSet&, std::span<const std::pair<u16, u16>>) override {}
     u32 LL_GetBonesVisibleStamp() const override { return m_visible_stamp; }
     void CalculateBones(BOOL) override {}
     void CalculateBones_Invalidate() override {}

@@ -316,6 +316,12 @@ public:
     virtual void SetSmall() = 0;
     virtual void SetIgnoreSmall() = 0;
     virtual bool isFractured() = 0;
+    // The joint of that bone gives way now, whatever it bears, and what hangs on it goes with the next split. False for a
+    // bone without a joint of its own.
+    virtual bool BreakJoint(u16 bone) = 0;
+    // A part of the body of another bone, a hand of a forearm, gets a body of its own in that form, given in the space of
+    // its bone, and is handed out by the next split under that number. Nothing below it may have a joint.
+    virtual bool CutOff(u16 bone, const Fbox& form, u16 number) = 0;
     virtual void SplitProcess(PHSHELL_PAIR_VECTOR& out_shels) = 0;
     virtual void BlockBreaking() = 0;
     virtual void UnblockBreaking() = 0;

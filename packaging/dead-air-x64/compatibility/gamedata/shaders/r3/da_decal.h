@@ -19,9 +19,40 @@ struct v2p_decal
 	nointerpolation float4 y : TEXCOORD2;	// w: 1, the picture's colour fades to that one
 	nointerpolation float4 z : TEXCOORD3;	// w: 1, its alpha fades to nothing
 	nointerpolation float4 part : TEXCOORD4;	// of the picture: its corner and its size
-	nointerpolation float3 tint : TEXCOORD5;
+	nointerpolation float4 tint : TEXCOORD5;	// w: how high over the surface the grass takes the mark, in depths of the box; 0 on a surface
 	float4 hpos : SV_Position;
 };
+
+#ifdef DA_DECAL_BLOOD
+// Blood takes its share of what is seen through it and gives its own colour for it: laid over itself again and again it
+// comes to deep blood, where a picture multiplied into the surface would come to black.
+#define DA_DECAL_DEEP	float3( 0.065f, 0.010f, 0.012f )
+struct fo_decal
+{
+	[[vk::location(0), vk::index(0)]] float4 own : SV_Target0;
+	[[vk::location(0), vk::index(1)]] float4 through : SV_Target1;
+};
+
+fo_decal da_decal_out( float4 mark )
+{
+	fo_decal o;
+	o.through = float4( 2.0f * mark.rgb, 1.0f );	// the pictures of blood are multiplied twice over: a half changes nothing
+	o.own = float4( DA_DECAL_DEEP * saturate( 1.0f - o.through.rgb ), 0.0f );
+	return o;
+}
+#else
+struct fo_decal
+{
+	float4 mark : SV_Target0;
+};
+
+fo_decal da_decal_out( float4 mark )
+{
+	fo_decal o;
+	o.mark = mark;
+	return o;
+}
+#endif
 
 struct DaDecal
 {
@@ -71,7 +102,7 @@ DaDecal da_decal_at( v2p_decal I, float3 P, float3 N, float strength )
 	d.N = N;
 
 	float4 t = da_decal_sample( d, 0.0f );
-	t.rgb *= I.tint;
+	t.rgb *= I.tint.rgb;
 	d.cover = da_decal_cover( t, I ) * strength;
 	d.mark = float4( lerp( t.rgb, I.x.www, ( 1.0f - strength ) * I.y.w ), t.a * lerp( 1.0f, strength, I.z.w ) );
 	return d;
@@ -99,8 +130,15 @@ bool da_decal( v2p_decal I, out DaDecal d )
 		return false;
 	const float3 P = da_decal_scene( I.hpos.xy, depth );
 	const float3 b = da_decal_in_box( I, P );
-	if ( any( abs( b ) > 1.0f ) )
+	const float high = I.tint.w;
+	if ( any( abs( b.xy ) > 1.0f ) || b.z > 1.0f || b.z < -max( high, 1.0f ) )
 		return false;
+	// A blade has no side of its own the mark could lie on: it takes what fell past it, the more the lower.
+	[branch] if ( high > 0.0f )
+	{
+		d = da_decal_at( I, P, -normalize( I.z.xyz ), I.c.w * smoothstep( 0.0f, 0.7f, 1.0f + b.z / high ) );
+		return true;
+	}
 
 	// Along each axis the neighbour nearer in depth: the other may lie on another surface.
 	const float4 beside = float4( s_depth_copy.Load( int3( pixel - int2( 1, 0 ), 0 ) ).x, s_depth_copy.Load( int3( pixel + int2( 1, 0 ), 0 ) ).x,

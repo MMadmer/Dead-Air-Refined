@@ -35,7 +35,7 @@ public:
     void play(std::shared_ptr<SoundFeed>&& feed);
 
     // Once a tick.
-    void update(const SoundFrame& frame, const SoundVoice::Tick& tick, const SoundMix::Gains& buses, double now);
+    void update(const SoundFrame& frame, const SoundVoice::Tick& tick, const SoundMix::Buses& buses, double now);
 
     template <typename Function>
     void each_voice(Function&& function)
@@ -61,5 +61,5 @@ private:
 
     // False when it is over.
     [[nodiscard]] bool go_on(
-        Film& film, const SoundFrame& frame, const SoundVoice::Tick& tick, const SoundMix::Gains& buses, double now);
+        Film& film, const SoundFrame& frame, const SoundVoice::Tick& tick, const SoundMix::Buses& buses, double now);
 };

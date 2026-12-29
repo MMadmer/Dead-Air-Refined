@@ -5,7 +5,9 @@
 #include "xrPhysics/PHSynchronize.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrEngine/xr_collide_form.h"
+#include "base/Hit.h"
 #include "object/GameObject.h"
+#include "object/gore.h"
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects.h"
 
@@ -18,6 +20,7 @@ bool CPhysicsSkeletonObject::net_Spawn(CSE_Abstract* DC)
     inherited::net_Spawn(DC);
     xr_delete(CForm);
     CForm = xr_new<CCF_Skeleton>(this);
+    m_gore = xr_make_unique<gore::Body>(*this, false);
     CPHSkeleton::Spawn(e);
     setVisible(TRUE);
     setEnabled(TRUE);
@@ -81,7 +84,27 @@ bool CPhysicsSkeletonObject::UsedAI_Locations() { return (FALSE); }
 void CPhysicsSkeletonObject::UpdateCL()
 {
     inherited::UpdateCL();
+    if (m_gore->flesh() && m_pPhysicsShell)
+    {
+        if (m_gore->gives() && m_gore->tear(*m_pPhysicsShell))
+            PHSplit();
+        m_gore->bleed();
+    }
     PHObjectPositionUpdate();
+}
+
+void CPhysicsSkeletonObject::TakeHit(SHit& hit)
+{
+    m_gore->strike(hit);
+    inherited::TakeHit(hit);
+}
+
+void CPhysicsSkeletonObject::PHHit(SHit& hit)
+{
+    // A blow is meant for a whole body: of its force a limb takes what throws it.
+    if (m_gore->flesh() && m_pPhysicsShell)
+        hit.impulse = std::min(hit.impulse, m_pPhysicsShell->getMass() * gore::THROWN);
+    inherited::PHHit(hit);
 }
 
 void CPhysicsSkeletonObject::PHObjectPositionUpdate()

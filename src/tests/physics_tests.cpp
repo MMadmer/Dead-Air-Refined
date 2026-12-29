@@ -722,6 +722,113 @@ TEST(physics, rope)
 }
 
 // What breaks and what does not: a joint and a rigid part, each with the strength of the game's breakable things.
+// A joint that nothing breaks gives by order: a limb comes off a body with all that hangs on it, then the hand off the limb.
+TEST(physics, joints_broken_by_order)
+{
+    Stage stage("by_order", plain());
+    Body body;
+    Skeleton& s = body.skeleton;
+    Skeleton::box(s.add("trunk", -1, vec(0.f, 0.f, 0.f), 40.f, mWoodBox), vec(0.2f, 0.2f, 0.3f));
+    const auto limb = [&](const char* name, const int parent, const Fvector& at, const Fvector& middle) {
+        CBoneData& bone = s.add(name, parent, at, 4.f, mWoodBox);
+        Skeleton::box(bone, vec(0.14f, 0.05f, 0.05f), middle);
+        Skeleton::joint(bone, jtJoint);
+        Skeleton::limit(bone, 2, -20.f, 20.f);
+    };
+    limb("arm", 0, vec(0.22f, 0.f, 0.f), vec(0.15f, 0.f, 0.f));
+    limb("hand", 1, vec(0.32f, 0.f, 0.f), vec(0.15f, 0.f, 0.f));
+    limb("other", 0, vec(-0.22f, 0.f, 0.f), vec(-0.15f, 0.f, 0.f));
+    body.build(vec(0.f, 1.5f, 0.f));
+    stage.watch(*body.shell);
+    for (int i = 0; i < 10; ++i)
+        stage.frame();
+    CHECK(!body.shell->isFractured());
+    CHECK(!body.shell->BreakJoint(0)); // the trunk hangs on nothing
+    CHECK(body.shell->BreakJoint(1));
+    CHECK(body.shell->isFractured());
+    stage.forget();
+
+    PHSHELL_PAIR_VECTOR parts;
+    body.shell->SplitProcess(parts);
+    CHECK(parts.size() == 1);
+    CHECK(parts[0].second == 1);
+    CPhysicsShell* const arm = parts[0].first;
+    CHECK(arm->get_ElementsNumber() == 2 && body.shell->get_ElementsNumber() == 2);
+    CHECK(arm->get_JointsNumber() == 1 && body.shell->get_JointsNumber() == 1);
+    CHECK(!body.shell->isFractured());
+    arm->set_PhysicsRefObject(&body);
+    arm->Enable();
+    stage.run(0.5f);
+
+    // What has come off comes apart in its turn.
+    CHECK(!arm->BreakJoint(3));
+    CHECK(arm->BreakJoint(2));
+    PHSHELL_PAIR_VECTOR hands;
+    arm->SplitProcess(hands);
+    CHECK(hands.size() == 1 && hands[0].second == 2);
+    CHECK(arm->get_ElementsNumber() == 1 && hands[0].first->get_ElementsNumber() == 1);
+    hands[0].first->set_PhysicsRefObject(&body);
+    hands[0].first->Enable();
+    stage.run(1.f);
+    CHECK(std::isfinite(body.position().y));
+    destroy_physics_shell(hands[0].first);
+    destroy_physics_shell(parts[0].first);
+}
+
+// A hand is a part of the body of its forearm, and a finger has no form at all.
+TEST(physics, ends_cut_off)
+{
+    Stage stage("cut_off", plain());
+    Body body;
+    Skeleton& s = body.skeleton;
+    Skeleton::box(s.add("trunk", -1, vec(0.f, 0.f, 0.f), 40.f, mWoodBox), vec(0.2f, 0.2f, 0.3f));
+    CBoneData& arm = s.add("arm", 0, vec(0.22f, 0.f, 0.f), 4.f, mWoodBox);
+    Skeleton::box(arm, vec(0.14f, 0.05f, 0.05f), vec(0.15f, 0.f, 0.f));
+    Skeleton::joint(arm, jtJoint);
+    const auto end = [&](const char* name, const int parent, const Fvector& at, const Fvector& half) -> CBoneData& {
+        CBoneData& bone = s.add(name, parent, at, 1.f, mWoodBox);
+        bone.obb.m_rotate.identity();
+        bone.obb.m_translate = vec(half.x, 0.f, 0.f);
+        bone.obb.m_halfsize = half;
+        return bone;
+    };
+    Skeleton::box(end("hand", 1, vec(0.3f, 0.f, 0.f), vec(0.05f, 0.02f, 0.04f)), vec(0.05f, 0.03f, 0.04f), vec(0.05f, 0.f, 0.f));
+    end("finger", 2, vec(0.1f, 0.f, 0.f), vec(0.04f, 0.01f, 0.01f));
+    body.build(vec(0.f, 1.5f, 0.f));
+    stage.watch(*body.shell);
+    for (int i = 0; i < 10; ++i)
+        stage.frame();
+
+    const u16 forms = body.shell->get_ElementByStoreOrder(1)->numberOfGeoms();
+    CHECK(forms == 2);
+    const auto box_of = [&](const u16 bone) { return branch_box(s.LL_GetData(bone)); };
+    CHECK(!body.shell->CutOff(0, box_of(2), 0) && !body.shell->CutOff(1, box_of(2), 1)); // they have bodies of their own
+    CHECK(body.shell->CutOff(3, box_of(3), 0x103) && body.shell->CutOff(2, box_of(2), 2));
+    CHECK(body.shell->isFractured());
+    CHECK(body.shell->BreakJoint(1));
+    stage.forget();
+    PHSHELL_PAIR_VECTOR parts;
+    body.shell->SplitProcess(parts);
+    CHECK(!body.shell->isFractured());
+    CHECK(parts.size() == 3 && parts[0].second == 0x103 && parts[1].second == 2 && parts[2].second == 1);
+    CHECK(parts[2].first->get_ElementByStoreOrder(0)->numberOfGeoms() == 1);
+    for (const auto& [part, number] : parts)
+    {
+        CHECK(part->get_ElementsNumber() == 1 && part->get_ElementByStoreOrder(0)->numberOfGeoms() == 1);
+        CHECK(part->getMass() >= 0.049f);
+        part->set_PhysicsRefObject(&body);
+        part->Enable();
+    }
+    stage.run(1.5f);
+    for (const auto& [part, number] : parts)
+    {
+        Fvector at;
+        part->get_ElementByStoreOrder(0)->GetGlobalPositionDynamic(&at);
+        CHECK(std::isfinite(at.y) && at.y > -0.05f && at.y < 1.f, "%u is at %g", number, at.y);
+        destroy_physics_shell(const_cast<CPhysicsShell*&>(part));
+    }
+}
+
 TEST(physics, breakable_parts)
 {
     for (const float height : {0.3f, 6.f})

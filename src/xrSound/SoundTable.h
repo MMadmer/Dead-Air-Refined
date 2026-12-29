@@ -8,6 +8,8 @@
 #include "xrCore/xr_ini.h"
 
 #include <algorithm>
+#include <cmath>
+#include <optional>
 
 // How the tables of the sound engine are read. What a line does not say stays as it is.
 namespace SoundTable
@@ -18,7 +20,7 @@ void each_listed(const CInifile& ini, pcstr section, pcstr key, Function&& funct
     if (!ini.line_exist(section, key))
         return;
     pcstr list = ini.r_string(section, key);
-    for (int i = 0, count = _GetItemCount(list); i < count; ++i)
+    for (int i = 0, count = list ? _GetItemCount(list) : 0; i < count; ++i)
     {
         string_path item;
         _GetItem(list, i, item);
@@ -45,10 +47,18 @@ void each_line(const CInifile& ini, pcstr section, Function&& function)
     return word ? word : "";
 }
 
+// Nothing without a line, or when it says no number.
+[[nodiscard]] inline std::optional<float> read_number(const CInifile& ini, pcstr section, pcstr key)
+{
+    const xr_string word = read_word(ini, section, key);
+    const float number = float(atof(word.c_str()));
+    return word.empty() || !std::isfinite(number) ? std::nullopt : std::optional(number);
+}
+
 inline void read_bounded(const CInifile& ini, pcstr section, pcstr key, float& value, float least, float most)
 {
-    if (ini.line_exist(section, key))
-        value = std::clamp(ini.r_float(section, key), least, most);
+    if (const auto number = read_number(ini, section, key))
+        value = std::clamp(*number, least, most);
 }
 
 // "1.5, 3"; what is not there is as `otherwise` has it.
@@ -56,16 +66,17 @@ inline void read_bounded(const CInifile& ini, pcstr section, pcstr key, float& v
 {
     string64 number;
     for (int i = 0, count = std::min(_GetItemCount(text), 2); i < count; ++i)
-        if (*_GetItem(text, i, number))
-            (i ? otherwise.y : otherwise.x) = float(atof(number));
+        if (const float told = *_GetItem(text, i, number) ? float(atof(number)) : NAN; std::isfinite(told))
+            (i ? otherwise.y : otherwise.x) = told;
     return otherwise;
 }
 
 inline void read_two(const CInifile& ini, pcstr section, pcstr key, float& first, float& second)
 {
-    if (!ini.line_exist(section, key))
+    const xr_string word = read_word(ini, section, key);
+    if (word.empty())
         return;
-    const Fvector2 numbers = two_numbers(ini.r_string(section, key), { first, second });
+    const Fvector2 numbers = two_numbers(word.c_str(), { first, second });
     first = numbers.x;
     second = numbers.y;
 }

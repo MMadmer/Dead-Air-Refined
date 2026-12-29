@@ -2,6 +2,8 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
+#include "xrCore/BoneSet.h"
+
 namespace CDB
 {
 class TRI;
@@ -23,6 +25,8 @@ void da_decals_add(const ref_shader& look, CKinematics& body, const Fmatrix& tra
     const Fvector& direction, float size);
 // The marks of a visual that goes.
 void da_decals_remove(CKinematics& body);
+// Those that hang on what the body has lost.
+void da_decals_remove(CKinematics& body, const BoneSet& gone);
 // The level changed inside the box: the marks there with nothing under them any more.
 void da_decals_remove(const Fbox& changed);
 void da_decals_clear();

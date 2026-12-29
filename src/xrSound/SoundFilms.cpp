@@ -26,7 +26,7 @@ void SoundFilms::play(std::shared_ptr<SoundFeed>&& feed)
         film->feed = std::move(feed);
 }
 
-void SoundFilms::update(const SoundFrame& frame, const SoundVoice::Tick& tick, const SoundMix::Gains& buses, double now)
+void SoundFilms::update(const SoundFrame& frame, const SoundVoice::Tick& tick, const SoundMix::Buses& buses, double now)
 {
     for (Film& film : m_films)
         if (film.feed && !go_on(film, frame, tick, buses, now))
@@ -34,7 +34,7 @@ void SoundFilms::update(const SoundFrame& frame, const SoundVoice::Tick& tick, c
 }
 
 bool SoundFilms::go_on(
-    Film& film, const SoundFrame& frame, const SoundVoice::Tick& tick, const SoundMix::Gains& buses, double now)
+    Film& film, const SoundFrame& frame, const SoundVoice::Tick& tick, const SoundMix::Buses& buses, double now)
 {
     SoundFeed& feed = *film.feed;
     SoundVoice& voice = film.voice;

@@ -44,6 +44,8 @@ using Fbox = Fbox3;
 extern float psSoundVEffects;
 extern float psSoundVFactor;
 extern float psSoundVMusic;
+// The music of the main menu, of the menu over a game and of the loading screens.
+extern float psSoundVMenu;
 // Of what belongs to the effects, beside their own volume: voices, ambience, the interface and the radio.
 extern float psSoundVVoices, psSoundVAmbience, psSoundVInterface, psSoundVRadio;
 // How far apart the loudest and the quietest may be: 0 as the output is, 1 headphones, 2 speakers, 3 night.
@@ -207,7 +209,13 @@ public:
         float loudness{}; // LUFS
         float ducked{};   // decibels it steps back by
     };
-    std::array<Bus, 16> _buses{};
+    std::array<Bus, 32> _buses{};
+    struct State
+    {
+        pcstr name{}; // none after the last one
+        float share{};
+    };
+    std::array<State, 16> _states{};
     float _held_back{}; // decibels, by the ceiling
 };
 
@@ -285,6 +293,12 @@ struct SoundOwners
     bool (*there)(ObjectHandle){};
 };
 
+// The states of the mix the game itself goes into, where the table has them.
+namespace SoundStates
+{
+constexpr pcstr STUNNED = "stunned", PSI = "psi", PAUSE = "pause", TALK = "talk";
+}
+
 class XR_NOVTABLE ISoundManager
 {
 protected:
@@ -326,6 +340,16 @@ public:
 
     // Of everything but the music.
     virtual void set_master_volume(float f = 1.f) = 0;
+
+    // The states of the mix, from any thread (docs/dead-air/SOUND.md, "The states"). Whether the table has one of that
+    // name: without it the game does what it did before there were any.
+    [[nodiscard]] virtual bool has_state(pcstr state) const = 0;
+    // How much of the state its owner wants from now on, 0 to 1; nothing is not to want it any more. The most any owner
+    // wants counts, and it comes and goes over the seconds the table gives it.
+    virtual void set_state(pcstr state, pcstr owner, float share) = 0;
+    [[nodiscard]] virtual float state(pcstr state) const = 0;
+    // Nobody wants any.
+    virtual void drop_states() = 0;
     // Degrees Celsius and the share of the water the air could hold: how fast sound goes in it, and what is left of it
     // far away; and the wind over open country in metres a second, SoundWind::HEIGHT over the ground: what comes with it
     // carries farther than what comes against it.
@@ -529,21 +553,24 @@ struct resptrcode_sound : public resptr_base<CSound>
         p_->bus = from->bus;
     }
 
-    // By the rule's name in the table of the rules: what kind of a sound it is here. From the next playing on.
-    void set_rule(pcstr name) const
+    // By the rule's name in the table of the rules: what kind of a sound it is here. From the next playing on. False when
+    // there is no such rule.
+    bool set_rule(pcstr name) const
     {
         if (p_)
             p_->rule = GEnv.Sound->rule(name);
+        return p_ && p_->rule != u8(-1);
     }
 
     // What its rule has it heard with: a section of the game's layers (configs\dead_air_x64_sounds.ltx), "" for none.
     [[nodiscard]] pcstr layers() const { return p_ ? GEnv.Sound->layers(*p_) : ""; }
 
-    // By the bus's name in the table of the mix; from the next playing on.
-    void set_bus(pcstr name) const
+    // By the bus's name in the table of the mix; from the next playing on. False when there is no such bus.
+    bool set_bus(pcstr name) const
     {
         if (p_)
             p_->bus = GEnv.Sound->bus(name);
+        return p_ && p_->bus != u8(-1);
     }
 
     ICF void play(IGameObject* O, u32 flags = 0, float delay = 0.f)

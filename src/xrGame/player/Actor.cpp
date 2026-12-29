@@ -945,6 +945,11 @@ void CActor::UpdateCL()
 
     spatial.type |= STYPE_REACTTOSOUND;
 
+    if (this == Level().CurrentViewEntity())
+    {
+        GEnv.Sound->set_state(SoundStates::TALK, "player", g_Alive() && IsTalking() ? 1.f : 0.f);
+        GEnv.Sound->set_state(SoundStates::PSI, "player", g_Alive() ? conditions().GetPsy() : 0.f);
+    }
     if (m_sndShockEffector)
     {
         if (this == Level().CurrentViewEntity())

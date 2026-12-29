@@ -104,6 +104,8 @@ void detach(State& state)
     if (found == spawned.end() || found->second != &state)
         return;
     refresh(found->first, state);
+    if (records.at(found->first).bytes.empty())
+        records.erase(found->first);
     spawned.erase(found);
     state.m_key = 0;
 }
@@ -123,7 +125,8 @@ void capture(const CALifeObjectRegistry& world, SaveExtensionGameplay::ChunkMuta
         for (auto record = records.lower_bound(key_of(component, 0)); record != end; ++record)
         {
             const u16 object = u16(record->first);
-            if (!world.object(object, true))
+            const bool nothing = record->second.bytes.empty() && spawned.contains(record->first);
+            if (nothing || !world.object(object, true))
                 continue;
             writer.write(object);
             writer.write(record->second.section);

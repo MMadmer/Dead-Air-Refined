@@ -27,6 +27,8 @@ public:
     void setup(const MotionID& m, CPhysicsShell* s, float angle);
 
     void update();
+    // The body falls on from where it is.
+    void give_up();
     IC bool is_enabled() { return !!flags.test(fl_use_death_motion); }
     void play();
 

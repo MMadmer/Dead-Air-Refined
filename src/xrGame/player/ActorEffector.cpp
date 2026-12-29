@@ -234,7 +234,7 @@ SndShockEffector::SndShockEffector() : m_end_time(0), m_life_time(0)
 
 SndShockEffector::~SndShockEffector()
 {
-    psSoundVFactor = m_stored_volume;
+    set_share(0.f);
     if (m_actor && (m_ce || m_pe))
         RemoveEffector(m_actor->Cameras(), effHit);
 
@@ -261,7 +261,7 @@ void SndShockEffector::Start(CActor* A, float snd_length, float power)
         m_stored_volume = psSoundVFactor;
 
     m_cur_length = 0;
-    psSoundVFactor = m_stored_volume * SND_MIN_VOLUME_FACTOR;
+    set_share(1.f);
 
     static float xxx = 6.0f / 1.50f; // 6sec on max power(1.5)
 
@@ -277,10 +277,16 @@ void SndShockEffector::Update()
     float x = float(m_cur_length) / m_snd_length;
     float y = 2.f * x - 1;
     if (y > 0.f)
-    {
-        psSoundVFactor =
-            y * (m_stored_volume - m_stored_volume * SND_MIN_VOLUME_FACTOR) + m_stored_volume * SND_MIN_VOLUME_FACTOR;
-    }
+        set_share(1.f - y);
+}
+
+void SndShockEffector::set_share(float share)
+{
+    if (GEnv.Sound->has_state(SoundStates::STUNNED))
+        GEnv.Sound->set_state(SoundStates::STUNNED, "shock", share);
+    // A mix that says nothing of it is as quiet all through.
+    else if (m_stored_volume >= 0.f)
+        psSoundVFactor = m_stored_volume * (1.f - share * (1.f - SND_MIN_VOLUME_FACTOR));
 }
 
 //////////////////////////////////////////////////////////////////////////

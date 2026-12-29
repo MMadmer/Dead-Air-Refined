@@ -12,20 +12,54 @@ constexpr float VOLUME_SETTLES = .1f; // seconds to 63 % of a change of a volume
 constexpr float VOLUME_THERE = 1e-3f;
 constexpr float LET_GO = .5f;    // seconds to 63 % of the way back from under the ceiling
 constexpr float MOMENT = .4f;    // seconds a meter looks back over (EBU R 128, momentary)
+constexpr float FAINTEST = 1e-3f; // what a state that takes a bus away altogether goes through on its way there
 
 [[nodiscard]] float settled(float dt, float seconds) { return 1.f - std::exp(-dt / seconds); }
+
+// Even steps for the ear: decibels, not shares of the wave.
+[[nodiscard]] float part_of(float change, float share)
+{
+    return share >= 1.f ? change : std::pow(std::max(change, FAINTEST), share);
+}
 } // namespace
 
 const SoundRange& SoundMix::range(SoundRanges which, u8 bus) const
 {
     // Music has been given its range where it was made.
     static constexpr SoundRange whole{};
-    while (bus > SoundMixTable::MUSIC)
-        bus = m_table.buses()[bus].parent;
-    return bus == SoundMixTable::MUSIC ? whole : m_table.range(which);
+    return m_table.root(bus) != SoundMixTable::EFFECTS ? whole : m_table.range(which);
 }
 
-void SoundMix::begin(const Gains& volumes, float dt)
+void SoundMix::follow_states(const Shares& wanted)
+{
+    const xr_vector<SoundState>& states = m_table.states();
+    m_levels.fill(1.f);
+    m_out.highs.fill(1.f);
+    for (size_t i = 0; i < states.size(); ++i)
+    {
+        const SoundState& state = states[i];
+        float& now = m_states[i];
+        const float seconds = wanted[i] > now ? state.enter : state.leave;
+        const float step = seconds > 0.f ? m_dt / seconds : 1.f;
+        now += std::clamp(wanted[i] - now, -step, step);
+        m_gliding = m_gliding || now != wanted[i];
+        if (now <= 0.f)
+            continue;
+        for (const SoundState::Change& change : state.changes)
+        {
+            m_levels[change.bus] *= part_of(change.volume, now);
+            m_out.highs[change.bus] *= part_of(change.highs, now);
+        }
+    }
+    const xr_vector<SoundBus>& buses = m_table.buses();
+    for (size_t i = SoundMixTable::ROOTS; i < buses.size(); ++i)
+    {
+        m_levels[i] *= m_levels[buses[i].parent];
+        m_out.highs[i] *= m_out.highs[buses[i].parent];
+    }
+}
+
+void SoundMix::begin(const Gains& volumes, const Shares& states, float dt)
 {
     m_dt = dt;
     const float share = std::exchange(m_begun, true) ? settled(dt, VOLUME_SETTLES) : 1.f;
@@ -37,13 +71,14 @@ void SoundMix::begin(const Gains& volumes, float dt)
         m_volumes[i] = there ? volumes[i] : m_volumes[i] + left * share;
         m_gliding = m_gliding || m_volumes[i] != volumes[i];
     }
+    follow_states(states);
     m_energy = {};
     m_highest = m_others = 0.f;
 }
 
 void SoundMix::add(u8 bus, const SoundLevel& level, float gain)
 {
-    gain *= m_volumes[bus];
+    gain *= m_volumes[bus] * m_levels[bus];
     m_energy[bus] += level.energy * gain * gain;
     // It steps back as far as it did in the last tick at least; a duck is never as fast as a peak.
     const float peak = level.peak * gain * m_steps_back[bus];
@@ -54,7 +89,7 @@ void SoundMix::add(u8 bus, const SoundLevel& level, float gain)
 void SoundMix::finish(const SoundRange& range)
 {
     const xr_vector<SoundBus>& buses = m_table.buses();
-    for (size_t i = buses.size(); --i > SoundMixTable::MUSIC;)
+    for (size_t i = buses.size(); --i >= SoundMixTable::ROOTS;)
         m_energy[buses[i].parent] += m_energy[i];
     for (size_t i = 0; i < buses.size(); ++i)
         m_heard[i] += (m_energy[i] - m_heard[i]) * settled(m_dt, MOMENT);
@@ -82,10 +117,10 @@ void SoundMix::finish(const SoundRange& range)
 
     for (size_t i = 0; i < buses.size(); ++i)
     {
-        if (i > SoundMixTable::MUSIC)
+        if (i >= SoundMixTable::ROOTS)
             lower[i] += lower[buses[i].parent];
         m_steps_back[i] = decibels_to_gain(lower[i]);
-        m_gains[i] = m_volumes[i] * m_steps_back[i] * m_held_back;
+        m_out.gains[i] = m_volumes[i] * m_levels[i] * m_steps_back[i] * m_held_back;
     }
 }
 
@@ -94,6 +129,7 @@ SoundMix::Meters SoundMix::meters() const
     Meters meters;
     for (size_t i = 0; i < m_table.buses().size(); ++i)
         meters.buses[i] = { energy_to_loudness(m_heard[i]), gain_to_decibels(m_steps_back[i]) };
+    meters.states = m_states;
     meters.held_back = gain_to_decibels(m_held_back);
     return meters;
 }

@@ -3,10 +3,14 @@
 ; (dead_air_x64_sound_rules.ltx). docs/dead-air/SOUND.md, "The mix". Read once, when the game starts.
 
 [mix]
-; A bus after the one it belongs to. "effects" and "music" are always there: the player's volume of sounds and of music.
+; A bus after the one it belongs to. "effects", "music" and "menu" are always there: the player's volume of sounds, of
+; music in the game, and of the music of the menu and the loading screens.
 buses   = voices, radio, interface, weapons, body, inner, creatures, surfaces, ambience, score, vehicles, world
 ducking = speech, talk, shots
 places  = hands, feet
+limits  = debris, steps
+; What the game may be in for a while, below. Without a state of its name each of them sounds as it always has.
+states  =
 
 ; A bus says:
 ;   parent     = the bus it belongs to (left out: effects)
@@ -21,6 +25,10 @@ places  = hands, feet
 ; A sound asset of a module may name its bus itself: bus = "<name>". A sound that is told no bus is on effects.
 
 [bus_music]
+crossfade = 0.8
+fade_out  = 0.8
+
+[bus_menu]
 crossfade = 0.8
 fade_out  = 0.8
 
@@ -94,6 +102,27 @@ full    = -18
 amount  = 6
 attack  = 0.02
 release = 1.2
+
+; Of some sounds there are only so many at once, the loudest of them, whatever room there is: a shower of casings leaves
+; the voices alone. Whose sounds they are:
+;   types = the types they play with, unless their rule names a limit itself (limit = <name>)
+
+[limit_debris]
+at_once = 12
+types   = world_object_colliding
+
+[limit_steps]
+at_once = 16
+types   = monster_step
+
+; A state is a mix the game goes into and out of. The game itself knows four: "stunned" (a blast close by), "psi" (as deep
+; as it has got), "pause" and "talk" (with somebody); scripts go into any: level.set_sound_state("<name>", 0 to 1).
+; [state_<name>] says:
+;   enter      = seconds from nothing to the whole of it,
+;   leave      = and back
+;   bus_<name> = a bus and all that belongs to it: how loud, as a share, and how much is left of its tones above 5 kHz
+;   others     = the same for every bus of the effects the state says nothing of
+; Several states at once are multiplied.
 
 ; How far apart the loudest and the quietest may be (Options, Sound, Dynamic range). A sound louder than "loud" (LUFS) is
 ; brought nearer to it "loud_ratio" times, one quieter than "quiet" likewise by "quiet_ratio", but raised by no more than

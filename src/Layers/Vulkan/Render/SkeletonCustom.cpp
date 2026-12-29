@@ -87,6 +87,7 @@ void CKinematics::delete_impostor_card()
 CKinematics::~CKinematics()
 {
     poses::phase().forget(*this);
+    make_whole();
     IBoneInstances_Destroy();
     da_decals_remove(*this);
     delete_impostor_card();
@@ -425,6 +426,7 @@ void CKinematics::Copy(dxRender_Visual* P)
     bones = pFrom->bones;
     m_tree = pFrom->m_tree;
     m_strewn = pFrom->m_strewn;
+    m_fingers = pFrom->m_fingers;
     iRoot = pFrom->iRoot;
     bone_map_N = pFrom->bone_map_N;
     bone_map_P = pFrom->bone_map_P;
@@ -476,6 +478,7 @@ void CKinematics::Depart()
     poses::phase().forget(*this);
     da_decals_remove(*this);
 
+    make_whole();
     // unmask all bones
     for (u32 b = 0; b < bones->size(); b++)
         m_visible_bones.set(b);
@@ -612,9 +615,10 @@ std::shared_ptr<const xr_vector<IKinematics::SkinPoint>> CKinematics::SkinPoints
         constexpr u32 count = 4096;
         SurfaceSampler sampler;
         xr_vector<SkinVertex> corners;
-        for (const auto* const parts : {&children, &children_invisible})
+        // Whole, whoever asks first: the points are the model's.
+        for (const auto* const parts : {&children, &children_invisible, &m_whole_parts})
             for (dxRender_Visual* const part : *parts)
-                if (CSkeletonX* const skin = smart_cast<CSkeletonX*>(part))
+                if (CSkeletonX* const skin = skeleton_part(part); skin && !std::ranges::contains(m_torn_parts, part))
                     skin->TakeFaces(corners);
         for (size_t i = 0; i < corners.size(); i += 3)
             sampler.add(corners[i].P, corners[i + 1].P, corners[i + 2].P);

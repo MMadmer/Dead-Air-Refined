@@ -60,6 +60,8 @@ public:
         return *this;
     }
 
+    friend BoneSet operator|(BoneSet a, const BoneSet& b) { return a |= b; }
+
     // What both have.
     friend BoneSet operator&(BoneSet a, const BoneSet& b)
     {

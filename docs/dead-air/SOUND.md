@@ -313,13 +313,16 @@ and the scripts of mods rest, and no wind changes it.
 
 ## The mix
 
-`configs\dead_air_x64_sound_mix.ltx` is the one table of it, read once as the game starts, before the sound engine; a
-module adds to it by a patch (`#file dead_air_x64_sound_mix.ltx`). The words of every section are explained in the file.
+`configs\dead_air_x64_sound_mix.ltx` is the one table of it, read once as the game starts, before the sound engine. A
+module changes it and adds to it by a mix of its own, `gamedata\sounds\**\*.sndmix` (MODDING.md, "The mix of a module"),
+whose rows go over the table in the order of the modules, or by a patch (`#file dead_air_x64_sound_mix.ltx`). The words
+of every section are explained in the file.
 
 **Buses.** Every sound is on one: `voices`, `radio`, `interface`, `weapons`, `body` (what the player wears, handles and
 walks on), `inner` (what is in his head), `creatures`, `surfaces`, `ambience`, `score` (music the scripts play as a
-sound), `vehicles`, `world` for the rest, or `music`. All but the last belong to `effects`. Sixteen at most, each after
-the one it belongs to. Which one a sound is on is said, the first that says anything winning, by
+sound), `vehicles`, `world` for the rest, `music`, or `menu` for the music of the main menu, the menu over the game and
+the loading screens. All but the last two belong to `effects`. Sixteen at most, each after the one it belongs to. Which
+one a sound is on is said, the first that says anything winning, by
 
 1. whoever plays it (`ref_sound::set_bus`),
 2. the module's description of the sound (`bus = "voices"` in its `.sndasset`),
@@ -329,8 +332,9 @@ A sound of type `st_Music` is always on a bus of the music, any other never; wit
 `effects`. What stands in for a copyrighted sound is on that sound's bus.
 
 **A volume** is the product of the table's (`volume`, decibels), the player's for this bus (`slider`) and those of the
-bus it belongs to. `snd_volume_eff` and `snd_volume_music` stand at the two roots, so with the new volumes at their full,
-where they are at first, everything is as loud as it was. A change is a glide of a tenth of a second. A bus says besides
+bus it belongs to. `snd_volume_eff`, `snd_volume_music` and `snd_volume_menu` stand at the three roots, so with the new
+volumes at their full, where they are at first, everything is as loud as it was; the volume of the menu is that of the
+music for a player who has not set it yet. A change is a glide of a tenth of a second. A bus says besides
 how much of the rooms is heard on its sounds, in the world (`room`) and without a place in it (`flat_room`), and how much
 one playing may differ from the next in pitch and level (`vary_pitch`, `vary_level`): what is drawn goes by the number of
 the playing and is the same at every run of a scene. A looped sound does not vary.
@@ -363,6 +367,22 @@ sound is.
 **No recording twice in a row.** Wherever the engine has several recordings of one sound - shots, hits, collisions,
 ricochets, replies, the weather's random sounds, the music of a level - the next one is any but the last (`AnyButLast`).
 
+**The states.** What the game is in for a while changes the mix as a whole: `[state_<name>]` says how loud a bus is in it
+and how much is left of its tones above 5 kHz (`bus_<name> = share, highs`, `others` for the rest of the effects), and how
+long it comes and goes (`enter`, `leave`). `[mix] states` lists them, sixteen at most. The game goes into four by itself:
+`stunned` for as long as a blast close by has a hold of the player, `psi` as deep as the psi effect has got, `pause`, and
+`talk`. The table of the game has none of them, so the standard mode sounds as it always has; the official module of the
+new mode brings all four (`sounds\dead_air_refined.sndmix`). Whoever turns a state on is its owner
+(`ISoundManager::set_state(state, owner, share)`): of several owners the one who wants the most of it has it, and several
+states at once are multiplied. A level takes its states with it when it is left. The filter of a bus is the filter of
+each of its voices, on top of what the walls and the air took, so it costs what one voice's costs, once each, and nothing
+where a state has none.
+
+**The limits.** `[limit_<name>]` says how many sounds of a kind there are at once (`at_once`), the loudest of them, and
+whose they are: `types`, or the word `limit` of a rule. Of two for one type the later one holds, so a module's goes over
+the game's. A shower of casings or of splinters takes no voices from speech.
+What is over the limit goes on in time and comes in when there is room, as anything that has no voice does.
+
 **Sound events.** What changes while it sounds - an engine by its turns and load, an aircraft, a machine of a script - is
 a `SoundEvent`: loops that all play, each as loud and as fast as the thing's numbers say, and sounds of its moments. The
 description is a module's `.sndevent` (the words are in MODDING.md, *A sound event*), found by the name the thing gives
@@ -376,7 +396,13 @@ event's own volume, whatever the player hears it made of (`CSound_emitter::set_a
 `crossfade` a sound takes over from one of the same owner that was stopped in the same frame: the two together are as
 loud as either (radio, music of a level, music of the scripts).
 
-`rs_stats` shows the loudness of every bus, how far it steps back and what the ceiling holds back.
+**From scripts.** `sound_object:set_bus("<name>")` and `:set_rule("<section>")` say it of one sound, `false` when the
+tables have no such name. `level.has_sound_state("<name>")`, `level.get_sound_state("<name>")` and
+`level.set_sound_state("<name>", share[, owner])` ask and turn a state: the share is from 0 to 1, and an owner keeps two
+scripts from turning off each other's.
+
+`rs_stats` shows the loudness of every bus, how far it steps back, the states the mix is in and what the ceiling holds
+back.
 
 ## The rules
 
@@ -410,7 +436,7 @@ nothing for it.
 | `priority` | against others as loud when there are more than there are voices |
 | `shared` | a steady noise that is played many times at once: up to two minutes long it is decoded whole, once for all |
 | `layers` | the section of `dead_air_x64_sounds.ltx` that is heard beside it |
-| `bus`, `place` | in the mix |
+| `bus`, `place`, `limit` | in the mix |
 
 **How loud a recording is** (`SoundFindings`): the energy of every 400 ms of it as the ear takes it (ITU-R BS.1770), the
 pauses left out, and of these the one that 95 of a hundred do not exceed. A recording is heard with silence before and
@@ -496,7 +522,7 @@ past it), the volume, the type for the NPCs, how far they hear it. All but the l
 | `snd_geom_reverb` | 1; 0: no room but the authored ones, 2: the log tells what is measured. Session only |
 | `snd_occlusion_hf` | 2000: the highs a wall takes at most, beside the volume. Session only |
 | `snd_targets`, `snd_cache_size` | the voices, the memory for decoded sounds |
-| `snd_volume_eff`, `snd_volume_music` | of everything that is no music, and of music |
+| `snd_volume_eff`, `snd_volume_music`, `snd_volume_menu` | of everything that is no music, of music in the game, and of the music of the menus and the loading screens |
 | `snd_volume_voices`, `snd_volume_ambience`, `snd_volume_radio`, `snd_volume_interface` | of buses that belong to the effects, on top of `snd_volume_eff`: Options, Sound, Volume |
 | `snd_dynamic_range` | `range_auto`, `range_headphones`, `range_speakers`, `range_night`: Options, Sound, Dynamic range |
 | `snd_acceleration`, `snd_use_float32`, `snd_precache_all` | taken from older configurations, change nothing |
@@ -553,7 +579,7 @@ The rules, the layers and the limits are held by results: `check` over the scene
 | `[listener]` | `position`, `velocity`, `direction`, `turn` in degrees a second to the right |
 | `[sound]`, `[sound.<name>]` | `file`, `tail`, `after` = when, file, when, file, ...: sounds that are added to it as it plays; `start`, `again` when it is played once more, `stop`, `fades`; `delay` the engine is to begin it after; `position` (without one the sound is flat), `velocity`; `flat`, `looped`, `music`, `open_air`, `point`; `part` = from, seconds: a piece of it; `volume`, `speed`, `from` seconds into the sound; `range` the least and the greatest distance, `size`; `count` and `radius` of a circle of them; `owned` on: somebody plays it; `bus`, `rule` that whoever plays it gives it |
 | `[event.<name>]` | a sound event: `file`, a `.sndevent` among the test sounds; `position`, `velocity`, `size`, `volume`; `start`, `stop`, `fades`; `number.<name>` = when, how much, when, how much, ..., straight in between; `moment.<name>` = when, when, ... |
-| `[mix]`, `[bus_*]`, `[duck_*]`, `[range_*]`, `[place_*]` | the table of the mix, as in the game's file; without them everything is on the effects or the music |
+| `[mix]`, `[bus_*]`, `[duck_*]`, `[range_*]`, `[place_*]`, `[state_*]`, `[limit_*]` | the table of the mix, as in the game's file; without them everything is on the effects or the music |
 | `[limits]`, `[rule_*]`, `[names]`, `[types]`, `[otherwise]`, `[cuts]`, `[instead]` | the table of the rules, the same way; without them every sound is as it was recorded |
 | `[music]` | `tracks`, `next_track`, `start`, `stop` |
 | `[wall]`, `[wall.<name>]` | `from`, `to`: two corners of a solid box; `material` |

@@ -72,8 +72,13 @@
 // - life: the life of the world - people, factions, beasts and the Zone go on by rows a module adds to and changes, and
 //   scripts and quests ask and order it through xms.life (MODDING.md, "The life of the world"). What its people write
 //   over the air is a file for each story, which a module adds, changes and removes (STORIES.md).
+// - sound-states: the mix of the sounds has states that scripts and modules turn on and off, filters on its buses and
+//   limits on the kinds of sounds; a module's .sndmix describes them, a script puts a sound on a bus or under a rule
+//   (SOUND.md, "The mix").
+// - gore: the dead come apart by [gore] of the configuration, and a creature's gore_strength says how easily
+//   (MODDING.md, "Dismemberment").
 #define DAR_ENGINE_ABILITIES \
-    "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists voxel-terrain level-models screen-rules menu-worlds pause-frame font-faces level-links sound-events object-parts seats chassis turrets module-cursor life"
+    "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists voxel-terrain level-models screen-rules menu-worlds pause-frame font-faces level-links sound-events object-parts seats chassis turrets module-cursor life sound-states gore"
 
 #ifndef RC_INVOKED
 namespace DeadAirRefined

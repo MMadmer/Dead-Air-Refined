@@ -6,10 +6,10 @@
 
 #include "da_decal.h"
 
-float4 main( v2p_decal I ) : SV_Target0
+fo_decal main( v2p_decal I )
 {
 	DaDecal d;
 	if ( !da_decal( I, d ) )
 		discard;
-	return d.mark;
+	return da_decal_out( d.mark );
 }

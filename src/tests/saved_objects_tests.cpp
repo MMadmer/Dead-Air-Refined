@@ -203,6 +203,20 @@ TEST(saved_objects, a_component_belongs_to_its_object)
     older.fuel = 5.f;
     CHECK(save().front().payload == later.front().payload);
 
+    // One with nothing to say has no record, there or away, and takes none of an earlier one with it.
+    struct Silent final : State
+    {
+        void save_state(Writer&) const override {}
+        void load_state(Reader& record, u16) override { record.read<float>(); }
+    };
+    clear();
+    stage(chunks);
+    Silent silent;
+    attach(Vehicle, 7, "vehicle_niva", silent);
+    CHECK(save().front().payload.front() == 1);
+    detach(silent);
+    CHECK(save().front().payload.front() == 1);
+
     for (size_t size = 0; size < chunks.front().payload.size(); ++size)
     {
         SaveExtensionContainer::ChunkList cut = chunks;

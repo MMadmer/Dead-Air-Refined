@@ -62,6 +62,7 @@ private:
     float m_level{ 1.f }; // what the rule makes of the recording,
     bool m_levelled{};    // once that is known
     u8 m_bus{};
+    u8 m_limit{ SoundMixTable::NONE };
     const SoundPlace* m_on_body{}; // of the player's own, while it is flat
     ObjectHandle m_whose;          // whoever it plays or played for: a name, nothing more
     float m_detuned{ 1.f };        // this playing against the recording

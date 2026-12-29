@@ -53,6 +53,7 @@ shell_root CPHShellSplitterHolder::SplitJoint(u16 aspl)
     new_shell_desc->set_PhysicsRefObject(nullptr);
     new_shell_desc->PureActivate();
     m_pShell->DeleteJoint(start_joint);
+    new_shell_desc->let_go(); // no muscle moves what came off
     new_shell_desc->forget_contact_rules();
     new_shell->set_PhysicsRefObject(nullptr);
     return ret;

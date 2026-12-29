@@ -1,0 +1,18 @@
+-- A mix as an author writes it, in whatever case.
+return {
+    sndmix = 1,
+    buses = {
+        cave = { parent = "World", volume = -6, room = 0.5, flat_room = true, fade_out = {} },
+        radio = { volume = -2 },
+    },
+    ducking = { thunder = { by = { "weapons" }, of = { "ambience", "cave" }, from = -40, full = -25, amount = 6 } },
+    states = {
+        Dream = {
+            enter = 1.5, leave = 3,
+            others = { volume = 0.4, highs = 0.2 },
+            buses = { inner = { volume = 1 }, cave = { highs = 0.5 } },
+        },
+    },
+    limits = { debris = { at_once = 4 }, flies = { at_once = 2, types = { "monster_step" } } },
+    later_words = { are = "kept by the editor and left alone by the game" },
+}

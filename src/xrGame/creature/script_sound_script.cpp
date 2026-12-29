@@ -54,5 +54,7 @@ void CScriptSound::script_register(lua_State* luaState)
             .def("playing", &CScriptSound::IsPlaying)
             .def("length", &CScriptSound::Length)
             .def("attach_tail", &CScriptSound::AttachTail)
+            .def("set_bus", &CScriptSound::SetBus)
+            .def("set_rule", &CScriptSound::SetRule)
     ];
 }

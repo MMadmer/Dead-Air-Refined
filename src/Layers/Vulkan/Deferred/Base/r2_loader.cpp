@@ -23,6 +23,7 @@
 #include "Layers/Vulkan/Render/FHierrarhyVisual.h"
 #include "Layers/Vulkan/Render/FProgressive.h"
 #include "Layers/Vulkan/Render/FTreeVisual.h"
+#include "Layers/Vulkan/Render/SkeletonCustom.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/env/WindVegSound.h"
 #include "Layers/Vulkan/Render/da_smap_cache.h"
@@ -275,6 +276,8 @@ void CRender::FinishLevel()
         static constexpr pcstr torch_spot_texture = "internal" DELIMITER "torch1";
         // What light::set_texture makes on these renderers (light.cpp).
         m_torch_projector_warm.create(torch_spot_texture);
+        CKinematics::flesh_surface(m_flesh_warm);
+        m_flesh_slices.load(*pSettings);
     }
 
     // The ray tracing scene may walk the finished level from now on; then the shader compiler's statistics.
@@ -286,6 +289,7 @@ void CRender::level_Unload()
 {
     // the warmup held the projector shader and its texture - released with the level
     m_torch_projector_warm.destroy();
+    m_flesh_warm.destroy();
 
     // the published tree list points into this level's visuals - gone with them
     if (g_pGamePersistent)

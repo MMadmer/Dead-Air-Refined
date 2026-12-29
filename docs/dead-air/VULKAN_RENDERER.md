@@ -924,6 +924,15 @@ shadow maps, the forward passes, the motion vectors and the rays (`Render/Skinni
   `skinning_0`); `SKIN_NONE` is a model without a skeleton. A mod's own shader with branches for `SKIN_1..4` works
   through its `SKIN_0` branch. A mod's `skin.h` that unpacks quantised positions (`ResourceManager::CompatibilityCheck`)
   gets the position and the texture coordinates quantised as it expects.
+- **A torn body** (`IKinematics::LL_Tear`, MODDING.md, "Dismemberment"). The bones that are gone are named once; the
+  skeleton then draws parts of its own in place of the model's until it goes back to the pool (`SkeletonTear.cpp`). They
+  are cut in the bind pose (`Render/SkinCut.h`): a vertex goes with a limb when more of its weight is on the bones that
+  are gone, the faces between the two are cut along a ragged line, and what is left forgets the bones that are gone. The
+  rim of the hole is closed by a funnel of flesh with a texture of its own (`models\model`, `gore\gore_cut`), one part for
+  all the holes; which slice of the texture a cut shows, how it lies on the limb and where the bones stand out of it is
+  `Render/SkinSlices.h`. Fingers that one bone moves together are told apart by the mesh (`Render/SkinStrands.h`): beyond
+  the knuckle they are separate pieces of it, and for the cut each gets bones of its own. The piece that has come off is the same model with the other set gone, so the two edges are one line.
+  Such a skeleton has no card of a distant view and no simplified model.
 - **Crowds.** The models of effects (`EFFECTS.md`, "What is drawn") have no skeleton of their own each: `MeshPoses` keeps
   the poses of a motion, sixty a second, each worked out once, and all who stand in one in a frame are instances of the
   same skinned vertices (`Render/MeshPoses.h`, `Render/EffectMeshes.cpp`).
@@ -1044,8 +1053,10 @@ the copy of its depth, before the wet and the snow passes.
 - **What takes it.** The stencil says what a pixel shows (`uber_deffer.h`): 1 the level, 3 a model, 5 grass, the lights'
   markers from 7. While people and things are shown in colours of their own (`acc_marks`), bits 4 to 6 hold who an object is
   (`RenderData::mark`) during the G-buffer; `phase_marks` moves them into `$user$marks`, which `combine_1.ps` reads, and
-  clears them before anything else is drawn. The level's marks are drawn on 1, a body's on 3, grass takes none, the first-person hands none by their
-  slice of the depth. A mark never climbs from the ground onto the body lying on it.
+  clears them before anything else is drawn. The level's marks are drawn on 1, a body's on 3, the first-person hands take none by their
+  slice of the depth. Grass (5) takes blood alone, a mark whose picture has `blood` in its name: the box is drawn once
+  more, grown over the ground as high as the mark is wide (0.3 m at most), and reddens the blades in it, the lower the more. A mark never climbs from the ground onto the body lying on it.
+- **A body that comes apart** drops the marks whose bones are gone (`da_decals_remove`).
 - **Panes.** The glass of a window is drawn in the forward pass and is not in the G-buffer. A mark made on one is drawn a
   second time, as the middle plane of its box (`da_decal_pane.ps`): against the scene's depth, into the albedo of what is
   seen through the pane, wherever the G-buffer holds nothing in the box, and seen from the side it was made on. Over the
@@ -1053,6 +1064,9 @@ the copy of its depth, before the wet and the snow passes.
   pane, by its shader (`iPriority` of the forward pass). The level keeps no geometry on the processor, so there it is the
   bounds of the forward pass's visuals that hold the point, asked when the mark is first drawn. The plane is not drawn when
   a corner of the picture would hang over an open edge (`decal_rests`); beside a frame, which hides that corner, it is.
+- **Blood over blood.** A picture of blood multiplied into the surface has two sources of one target (`da_decal_blood.ps`,
+  `da_decal_pane_blood.ps`): what is seen through it times the picture, and its own colour for the rest. However many marks
+  lie on one another, they come to the colour of deep blood (`DA_DECAL_DEEP`) and never to black.
 - **The pixel** (`da_decal.h`). The place comes from the depth buffer, the normal from the nearer neighbour along each
   axis, the picture's footprint from the plane of the two, so no edge of the geometry shows in the mark and the picture is
   filtered at a grazing angle. A surface turned more than 70 degrees from the mark's begins to lose it and at 81 has

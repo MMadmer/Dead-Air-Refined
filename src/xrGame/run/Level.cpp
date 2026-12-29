@@ -21,6 +21,7 @@
 #include "object/script_game_object.h"
 #include "level/da_shells.h"
 #include "object/debris.h"
+#include "object/gore.h"
 #include "item/da_gamepad_feedback.h"
 #include "interface/HUDManager.h"
 #include "alife/xrServer.h"
@@ -72,6 +73,7 @@ CLevel::CLevel()
     eDemoPlay = Engine.Event.Handler_Attach("LEVEL:PlayDEMO", this);
     eEntitySpawn = Engine.Event.Handler_Attach("LEVEL:spawn", this);
     m_pBulletManager = xr_new<CBulletManager>();
+    m_gore = xr_make_unique<gore::Scene>();
     m_map_manager = xr_new<CMapManager>();
     m_map_spots = xr_new<MapSpotsFile>(*m_map_manager);
     m_game_task_manager = xr_new<CGameTaskManager>();
@@ -89,6 +91,7 @@ CLevel::CLevel()
 
 CLevel::~CLevel()
 {
+    GEnv.Sound->drop_states();
     AiTrace::on_level_unload();
     VoxelGame::OnLevelUnload();
     LevelAir::unload();

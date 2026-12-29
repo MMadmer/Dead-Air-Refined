@@ -5,16 +5,23 @@
 
 #include "SoundAcoustics.h"
 #include "SoundMixTable.h"
+#include "SoundNames.h"
 #include "SoundTable.h"
+
+#include "xrCore/XMS/xms_assets.h"
 
 float psSoundVVoices = 1.f;
 float psSoundVAmbience = 1.f;
 float psSoundVInterface = 1.f;
 float psSoundVRadio = 1.f;
+float psSoundVMenu = 1.f;
 
 namespace
 {
 constexpr pcstr MIX_SECTION = "mix";
+constexpr pcstr ROOT_NAMES[] = { "effects", "music", "menu" };
+static_assert(std::size(ROOT_NAMES) == SoundMixTable::ROOTS);
+constexpr std::string_view OF_BUS = "bus_"; // a line of a state: bus_<name> = volume, highs
 
 // The player's volumes a bus may have, by the last word of their console commands (snd_volume_<word>).
 constexpr std::pair<pcstr, const float*> SLIDERS[] = {
@@ -23,6 +30,14 @@ constexpr std::pair<pcstr, const float*> SLIDERS[] = {
     { "interface", &psSoundVInterface },
     { "radio", &psSoundVRadio },
 };
+
+// Whatever case a script or a file writes it in.
+template <typename Row>
+u8 named(const xr_vector<Row>& rows, const xr_string& name)
+{
+    const auto it = std::ranges::find_if(rows, [&name](const Row& row) { return !xr_stricmp(row.name.c_str(), name.c_str()); });
+    return it != rows.end() ? u8(it - rows.begin()) : SoundMixTable::NONE;
+}
 } // namespace
 
 float SoundRange::change(float loudness) const
@@ -36,10 +51,9 @@ float SoundRange::change(float loudness) const
 
 SoundMixTable::SoundMixTable()
 {
-    SoundBus& effects = m_buses.emplace_back();
-    effects.name = "effects";
-    effects.flat_room = 1.f;
-    m_buses.emplace_back().name = "music";
+    for (const pcstr name : ROOT_NAMES)
+        m_buses.emplace_back().name = name;
+    m_buses[EFFECTS].flat_room = 1.f;
 }
 
 SoundMixTable::SoundMixTable(const CInifile& ini) : SoundMixTable()
@@ -48,29 +62,52 @@ SoundMixTable::SoundMixTable(const CInifile& ini) : SoundMixTable()
         SoundTable::each_listed(
             ini, MIX_SECTION, key, [this, &ini, read](const xr_string& name) { (this->*read)(ini, name); });
     };
-    // The two that are always there may have a row too.
-    for (const pcstr root : { "effects", "music" })
+    // Those that are always there may have a row too.
+    for (const pcstr root : ROOT_NAMES)
         if (ini.section_exist((xr_string("bus_") + root).c_str()))
             read_bus(ini, root);
     each("buses", &SoundMixTable::read_bus);
     each("ducking", &SoundMixTable::read_duck);
     each("places", &SoundMixTable::read_place);
+    each("states", &SoundMixTable::read_state);
+    each("limits", &SoundMixTable::read_limit);
     read_range(ini, SoundRanges::Headphones, "range_headphones");
     read_range(ini, SoundRanges::Speakers, "range_speakers");
     read_range(ini, SoundRanges::Night, "range_night");
 }
 
-u8 SoundMixTable::find(const xr_string& bus) const
+void SoundMixTable::lay_over(CInifile& ini, const XMS::Assets::SoundMix& mix)
 {
-    const auto it = std::ranges::find(m_buses, bus, &SoundBus::name);
-    return it != m_buses.end() ? u8(it - m_buses.begin()) : NONE;
+    for (const XMS::Assets::SoundMix::Row& row : mix.rows)
+    {
+        const pcstr section = row.section.c_str();
+        if (!ini.section_exist(section))
+            ini.xms_create_section(section, nullptr);
+        for (const auto& [key, value] : row.lines)
+            ini.xms_set_line(section, key.c_str(), value.c_str());
+
+        bool listed = false;
+        xr_string all;
+        SoundTable::each_listed(ini, MIX_SECTION, row.list.c_str(), [&](const xr_string& name) {
+            listed |= !xr_stricmp(name.c_str(), row.name.c_str());
+            all += name + ", ";
+        });
+        if (!listed)
+            ini.xms_set_line(MIX_SECTION, row.list.c_str(), (all + row.name).c_str());
+    }
 }
 
-bool SoundMixTable::musical(u8 bus) const
+u8 SoundMixTable::find(const xr_string& bus) const { return named(m_buses, bus); }
+
+u8 SoundMixTable::find_state(const xr_string& state) const { return named(m_states, state); }
+
+u8 SoundMixTable::find_limit(const xr_string& limit) const { return named(m_limits, limit); }
+
+u8 SoundMixTable::root(u8 bus) const
 {
-    while (bus > MUSIC)
+    while (bus >= ROOTS)
         bus = m_buses[bus].parent;
-    return bus == MUSIC;
+    return bus;
 }
 
 void SoundMixTable::read_bus(const CInifile& ini, const xr_string& name)
@@ -94,7 +131,7 @@ void SoundMixTable::read_bus(const CInifile& ini, const xr_string& name)
         m_buses.emplace_back().name = name;
     }
     SoundBus& bus = m_buses[index];
-    if (const xr_string word = SoundTable::read_word(ini, s, "parent"); index > MUSIC && !word.empty())
+    if (const xr_string word = SoundTable::read_word(ini, s, "parent"); index >= ROOTS && !word.empty())
     {
         const u8 parent = find(word);
         if (parent < index)
@@ -102,8 +139,8 @@ void SoundMixTable::read_bus(const CInifile& ini, const xr_string& name)
         else
             Msg("! [sound mix] [%s]: its parent is not listed before it - it belongs to the effects", s);
     }
-    if (ini.line_exist(s, "volume"))
-        bus.volume = decibels_to_gain(std::clamp(ini.r_float(s, "volume"), -60.f, 12.f));
+    if (const auto decibels = SoundTable::read_number(ini, s, "volume"))
+        bus.volume = decibels_to_gain(std::clamp(*decibels, -60.f, 12.f));
     if (const xr_string word = SoundTable::read_word(ini, s, "slider"); !word.empty())
     {
         const auto slider = std::ranges::find_if(SLIDERS, [&word](const auto& one) { return word == one.first; });
@@ -151,6 +188,84 @@ void SoundMixTable::read_duck(const CInifile& ini, const xr_string& name)
         m_ducks.push_back(std::move(duck));
 }
 
+void SoundMixTable::read_state(const CInifile& ini, const xr_string& name)
+{
+    const xr_string section = "state_" + name;
+    pcstr s = section.c_str();
+    if (!ini.section_exist(s))
+    {
+        Msg("! [sound mix] there is no [%s]", s);
+        return;
+    }
+    if (m_states.size() == STATES)
+    {
+        Msg("! [sound mix] there are %u states at most, '%s' is left out", STATES, name.c_str());
+        return;
+    }
+    SoundState state;
+    state.name = name;
+    SoundTable::read_bounded(ini, s, "enter", state.enter, 0.f, 60.f);
+    SoundTable::read_bounded(ini, s, "leave", state.leave, 0.f, 60.f);
+    const auto read_change = [&](pcstr key, SoundState::Change& change) {
+        SoundTable::read_two(ini, s, key, change.volume, change.highs);
+        change.volume = std::clamp(change.volume, 0.f, 4.f);
+        change.highs = std::clamp(change.highs, 0.f, 1.f);
+    };
+    SoundTable::each_line(ini, s, [&](pcstr key, pcstr) {
+        if (!std::string_view(key).starts_with(OF_BUS))
+            return;
+        SoundState::Change change;
+        change.bus = find(key + OF_BUS.size());
+        if (change.bus == NONE)
+        {
+            Msg("! [sound mix] [%s]: there is no bus '%s'", s, key + OF_BUS.size());
+            return;
+        }
+        read_change(key, change);
+        state.changes.push_back(change);
+    });
+    // Whatever sounds in the world and is not spoken of, the buses of modules too.
+    if (ini.line_exist(s, "others"))
+    {
+        SoundState::Change others;
+        read_change("others", others);
+        for (others.bus = ROOTS; others.bus < m_buses.size(); ++others.bus)
+            if (m_buses[others.bus].parent == EFFECTS && !std::ranges::contains(state.changes, others.bus, &SoundState::Change::bus))
+                state.changes.push_back(others);
+    }
+    m_states.push_back(std::move(state));
+}
+
+void SoundMixTable::read_limit(const CInifile& ini, const xr_string& name)
+{
+    const xr_string section = "limit_" + name;
+    pcstr s = section.c_str();
+    const auto at_once = SoundTable::read_number(ini, s, "at_once");
+    if (!at_once)
+    {
+        Msg("! [sound mix] there is no at_once of [%s]", s);
+        return;
+    }
+    SoundLimit& limit = m_limits.emplace_back();
+    limit.name = name;
+    limit.at_once = u32(std::clamp(*at_once, 1.f, 1024.f));
+    SoundTable::each_listed(ini, s, "types", [&](const xr_string& word) {
+        if (u32 type; SoundNames::type_of(word.c_str(), type) && type)
+            limit.types.push_back(type);
+        else
+            Msg("! [sound mix] [%s]: there is no type '%s'", s, word.c_str());
+    });
+}
+
+u8 SoundMixTable::limit_of(u32 type) const
+{
+    // A module's stands after the game's, and goes over it.
+    for (size_t i = m_limits.size(); i--;)
+        if (std::ranges::any_of(m_limits[i].types, [type](u32 one) { return (type & one) == one; }))
+            return u8(i);
+    return NONE;
+}
+
 void SoundMixTable::read_place(const CInifile& ini, const xr_string& name)
 {
     const xr_string section = "place_" + name;
@@ -185,16 +300,12 @@ void SoundMixTable::read_range(const CInifile& ini, SoundRanges which, pcstr sec
 u8 SoundMixTable::route(std::initializer_list<u8> asked, bool music) const
 {
     for (const u8 bus : asked)
-        if (bus != NONE && musical(bus) == music)
+        if (bus != NONE && (root(bus) != EFFECTS) == music)
             return bus;
     return music ? MUSIC : EFFECTS;
 }
 
-u8 SoundMixTable::find_place(const xr_string& place) const
-{
-    const auto it = std::ranges::find(m_places, place, &SoundPlace::name);
-    return it != m_places.end() ? u8(it - m_places.begin()) : NONE;
-}
+u8 SoundMixTable::find_place(const xr_string& place) const { return named(m_places, place); }
 
 SoundMixTable::Gains SoundMixTable::volumes() const
 {
@@ -204,6 +315,7 @@ SoundMixTable::Gains SoundMixTable::volumes() const
         const SoundBus& bus = m_buses[i];
         const float parents = i == EFFECTS ? psSoundVEffects * psSoundVFactor :
             i == MUSIC                     ? psSoundVMusic :
+            i == MENU                      ? psSoundVMenu :
                                              gains[bus.parent];
         gains[i] = std::max(parents, 0.f) * bus.volume * (bus.slider ? *bus.slider : 1.f);
     }

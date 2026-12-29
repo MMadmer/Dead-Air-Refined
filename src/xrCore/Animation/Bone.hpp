@@ -2,6 +2,7 @@
 #ifndef BoneH
 #define BoneH
 
+#include "xrCore/_fbox.h"
 #include "xrCore/_obb.h"
 #include "xrCore/_sphere.h"
 #include "xrCore/_cylinder.h"
@@ -420,5 +421,8 @@ public:
         return sz;
     }
 };
+
+// What the bone and those below it take up, in the space of the bone. Invalid where nothing hangs on them.
+Fbox branch_box(const IBoneData& bone);
 
 #endif

@@ -211,7 +211,7 @@ void SoundVoice::measure(SoundMix& mix, SoundRanges range, const Tick& tick)
     mix.add(m_state.bus, level, gain * m_range * fade() * tick.volume);
 }
 
-bool SoundVoice::update(const Tick& tick, const SoundMix::Gains& buses)
+bool SoundVoice::update(const Tick& tick, const SoundMix::Buses& buses)
 {
     m_lag = std::max(m_lag - tick.dt, 0.f);
     const bool quiet = (m_leaving && m_lag <= 0.f) || m_state.held;
@@ -286,7 +286,7 @@ bool SoundVoice::update(const Tick& tick, const SoundMix::Gains& buses)
     return true;
 }
 
-void SoundVoice::set_parameters(const Tick& tick, const SoundMix::Gains& buses)
+void SoundVoice::set_parameters(const Tick& tick, const SoundMix::Buses& buses)
 {
     const SoundVoiceState& s = m_state;
     const bool all = !m_sounding;
@@ -308,7 +308,7 @@ void SoundVoice::set_parameters(const Tick& tick, const SoundMix::Gains& buses)
         to.pan = pan.pan;
         to.gain *= pan.nearer;
     }
-    to.gain *= m_level * m_range * tick.volume * buses[s.bus] * fade();
+    to.gain *= m_level * m_range * tick.volume * buses.gains[s.bus] * fade();
     if (m_sample == SoundSample::Ready)
         to.gain *= m_sampled->sample.scale;
     to.turn = s.turn;
@@ -318,6 +318,11 @@ void SoundVoice::set_parameters(const Tick& tick, const SoundMix::Gains& buses)
         to.sends = s.sends;
     else
         to.direct.highs = 1.f;
+    // The same filter on every voice of a bus is one filter on the bus.
+    const float highs = buses.highs[s.bus];
+    to.direct.highs *= highs;
+    for (SoundEffects::Send& send : to.sends)
+        send.tone.highs *= highs;
 
     // Relative, or what is quiet changes in audible steps.
     const auto changed = [all](float a, float b) { return all || std::abs(a - b) > .01f * std::max(a, b); };

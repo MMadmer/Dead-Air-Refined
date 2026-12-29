@@ -125,7 +125,11 @@ void apply_player_settings()
     XMS::Protect::OriginScope scope(XMS::Protect::Origin::Player);
     Console->Execute("default_controls");
     Console->KeepDefaults();
+    // Settings of a version that had one volume for all music: the menu stays as loud as it was.
+    psSoundVMenu = -1.f;
     Console->ExecuteScript(Console->ConfigFile);
+    if (psSoundVMenu < 0.f)
+        psSoundVMenu = psSoundVMusic;
 }
 
 void start_game()

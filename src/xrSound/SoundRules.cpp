@@ -104,6 +104,7 @@ void SoundRules::read_rule(const CInifile& ini, pcstr section, const SoundMixTab
     };
     listed("bus", rule.bus, [&mix](const xr_string& word) { return mix.find(word); });
     listed("place", rule.place, [&mix](const xr_string& word) { return mix.find_place(word); });
+    listed("limit", rule.limit, [&mix](const xr_string& word) { return mix.find_limit(word); });
 }
 
 void SoundRules::read_names(const CInifile& ini, pcstr section, ByName<u8>& list)

@@ -941,6 +941,7 @@ void CCC_Register()
     // Sound
     CMD2(CCC_Float, "snd_volume_eff", &psSoundVEffects);
     CMD2(CCC_Float, "snd_volume_music", &psSoundVMusic);
+    CMD2(CCC_Float, "snd_volume_menu", &psSoundVMenu);
     CMD2(CCC_Float, "snd_volume_voices", &psSoundVVoices);
     CMD2(CCC_Float, "snd_volume_ambience", &psSoundVAmbience);
     CMD2(CCC_Float, "snd_volume_interface", &psSoundVInterface);

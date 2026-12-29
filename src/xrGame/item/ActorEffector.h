@@ -127,6 +127,9 @@ public:
     BOOL Valid() override;
     BOOL InWork();
     float GetFactor() override;
+
+private:
+    void set_share(float share); // of the deafness: 1 is the whole of it
 };
 
 //////////////////////////////////////////////////////////////////////////

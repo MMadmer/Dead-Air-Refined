@@ -22,6 +22,9 @@
 	<string id="ui_mm_da_volume_music">
 		<text>Музыка</text>
 	</string>
+	<string id="ui_mm_da_volume_menu">
+		<text>Музыка в меню</text>
+	</string>
 	<string id="ui_mm_da_eax">
 		<text>Эхо и отражения</text>
 	</string>
@@ -45,7 +48,10 @@
 		<text>Громкость всех звуков игры, кроме музыки.</text>
 	</string>
 	<string id="st_da_x64_sound_hint_music_volume">
-		<text>Громкость музыки в меню и в игре.</text>
+		<text>Громкость музыки в самой игре. У меню громкость своя.</text>
+	</string>
+	<string id="st_da_x64_sound_hint_menu_volume">
+		<text>Громкость музыки в главном меню, в меню паузы и на экранах загрузки.</text>
 	</string>
 	<string id="st_opt_system_default">
 		<text>Системное</text>

@@ -10,6 +10,10 @@ class CSE_ALifePHSkeletonObject;
 class CSE_Abstract;
 class CSE_PHSkeleton;
 class NET_Packet;
+namespace gore
+{
+class Body;
+}
 class CPHSkeleton : public CPHDestroyableNotificate
 {
     bool b_removing;
@@ -28,15 +32,17 @@ private:
     void ClearUnsplited();
     // Splitting
 
-    void PHSplit();
-
     void SpawnCopy();
     // Autoremove
     bool ReadyForRemove();
     void RecursiveBonesCheck(u16 id);
 
 protected:
+    void PHSplit();
     void UnsplitSingle(CPHSkeleton* SO);
+
+    // What may come apart as flesh does has it from its spawn on (gore.h).
+    xr_unique_ptr<gore::Body> m_gore;
 
 protected:
     virtual CPhysicsShellHolder* PPhysicsShellHolder() = 0;

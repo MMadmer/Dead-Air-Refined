@@ -17,6 +17,7 @@
 
 #include "Common/Noncopyable.hpp"
 #include "Include/xrRender/Kinematics.h"
+#include "xrCDB/xr_area.h"
 #include "xrCore/Animation/Bone.hpp"
 #include "xrCore/Memory/Scratch.h"
 
@@ -38,6 +39,11 @@ CPHShell::~CPHShell()
 
     if (m_spliter_holder)
         xr_delete(m_spliter_holder);
+    for (auto& [shell, number] : m_cut_off)
+    {
+        shell->Deactivate();
+        xr_delete(shell);
+    }
 }
 CPHShell::CPHShell() { m_pKinematics = nullptr; }
 
@@ -470,6 +476,43 @@ ICF bool no_physics_shape(const SBoneShape& shape)
     return shape.type == SBoneShape::stNone || shape.flags.test(SBoneShape::sfNoPhysics);
 }
 
+static bool all_rigid(const IBoneData& bone)
+{
+    if (bone.get_IK_data().type != jtRigid)
+        return false;
+    for (u16 i = 0; i < bone.GetNumChildren(); ++i)
+        if (!all_rigid(bone.GetChild(i)))
+            return false;
+    return true;
+}
+
+// The skeleton begins with a hand or the like: only one that has been cut off does.
+static bool is_end(const IBoneData& bone)
+{
+    return bone.GetParentID() != BI_NONE && !bone.get_IK_data().ik_flags.test(SJointIKData::flBreakable) &&
+        all_rigid(bone) && branch_box(bone).is_valid();
+}
+
+CPHElement* CPHShell::add_end(const IBoneData& bone, const Fbox& form)
+{
+    constexpr float thinnest = 0.015f, density = 700.f, lightest = 0.05f;
+    auto* const element = static_cast<CPHElement*>(P_create_Element());
+    element->m_SelfID = bone.GetSelfID();
+    const u16 material = bone.get_game_mtl_idx();
+    element->SetMaterial(material != u16(-1) ? material : GMLib.GetMaterialIdx(bone.GetMaterialName().c_str()));
+    Fobb box;
+    box.m_rotate.identity();
+    form.get_CD(box.m_translate, box.m_halfsize);
+    box.m_halfsize.max(Fvector{thinnest, thinnest, thinnest});
+    element->add_Box(box);
+    element->last_shape()->set_bone(element->m_SelfID);
+    element->setMass(std::max(density * element->getVolume(), lightest));
+    // What is so light would be pressed through the ground by a body that lies on it.
+    element->set_contact_rules({.alone = true});
+    add_Element(element);
+    return element;
+}
+
 void CPHShell::AddElementRecursive(
     CPhysicsElement* root_e, u16 id, Fmatrix global_parent, u16 element_number, bool* vis_check)
 {
@@ -490,6 +533,12 @@ void CPHShell::AddElementRecursive(
         for (u16 i = 0; i < num_children; ++i)
             AddElementRecursive(root_e, bone_data.GetChild(i).GetSelfID(), fm_position, element_number, &lvis_check);
 
+        return;
+    }
+
+    if (!root_e && id == m_pKinematics->LL_GetBoneRoot() && is_end(bone_data))
+    {
+        add_end(bone_data, branch_box(bone_data))->mXFORM.set(fm_position);
         return;
     }
 
@@ -653,20 +702,14 @@ void CPHShell::ResetCallbacksRecursive(u16 id, u16 element)
 {
     CBoneInstance& B = m_pKinematics->LL_GetBoneInstance(u16(id));
     const IBoneData& bone_data = m_pKinematics->GetBoneData(u16(id));
-    const SJointIKData& joint_data = bone_data.get_IK_data();
 
     if (m_pKinematics->LL_GetBoneVisible(id))
     {
-        if ((no_physics_shape(bone_data.get_shape()) || joint_data.type == jtRigid) && element != u16(-1))
-        {
-            B.link_body(elements[element], BodyLink::Carried);
-        }
-        else
-        {
-            element++;
-            R_ASSERT2(element < elements.size(), "Out of elements!!");
-            B.link_body(elements[element], BodyLink::Driving);
-        }
+        const auto own = std::ranges::find(elements, id, [](const CPHElement* body) { return body->m_SelfID; });
+        if (own != elements.end())
+            element = u16(own - elements.begin());
+        R_ASSERT2(element < elements.size(), "Out of elements!!");
+        B.link_body(elements[element], own != elements.end() ? BodyLink::Driving : BodyLink::Carried);
     }
 
     u16 num_children = bone_data.GetNumChildren();
@@ -945,9 +988,114 @@ void CPHShell::setEndJointSplitter()
 }
 
 bool CPHShell::isBreakable() { return (m_spliter_holder && !m_spliter_holder->IsUnbreakable()); }
-bool CPHShell::isFractured() { return (m_spliter_holder && m_spliter_holder->Breaked()); }
+bool CPHShell::isFractured()
+{
+    return !m_cut_off.empty() || (m_spliter_holder && m_spliter_holder->Breaked());
+}
+
+bool CPHShell::BreakJoint(u16 bone)
+{
+    const auto found = std::ranges::find(joints, bone, [](CPHJoint* joint) { return joint->BoneID(); });
+    if (found == joints.end())
+        return false;
+    CPHJoint* const joint = *found;
+    const auto index_of = [this](CPhysicsElement* element) {
+        return u16(std::ranges::find(elements, cast_PHElement(element)) - elements.begin());
+    };
+    const u16 number = u16(found - joints.begin()), element = index_of(joint->PSecond_element());
+
+    if (!joint->JointDestroyInfo())
+    {
+        joint->SetBreakable(flt_max);
+        // The parts stand in the order of the skeleton, a parent before what hangs on it: a branch is one row of them, and
+        // so are its joints. A part of the kind jtNone has no joint.
+        u16 end_element = element + 1, end_joint = number + 1;
+        const auto within = [&](CPhysicsElement* part) {
+            const u16 at = index_of(part);
+            return at >= element && at < end_element;
+        };
+        while (end_element < elements.size() && within(elements[end_element]->ParentElement()))
+            ++end_element;
+        while (end_joint < joints.size() && within(joints[end_joint]->PSecond_element()))
+            ++end_joint;
+        joint->JointDestroyInfo()->m_end_element = end_element;
+        joint->JointDestroyInfo()->m_end_joint = end_joint;
+
+        if (!m_spliter_holder)
+            m_spliter_holder = xr_new<CPHShellSplitterHolder>(this);
+        SPLITTER_STORAGE& splitters = m_spliter_holder->m_splitters;
+        const auto after = std::ranges::find_if(splitters, [&](const CPHShellSplitter& other) { return other.m_element >= element; });
+        splitters.insert(after, CPHShellSplitter(CPHShellSplitter::splJoint, element, number));
+    }
+    const auto splitter = std::ranges::find_if(m_spliter_holder->m_splitters, [&](const CPHShellSplitter& other) {
+        return other.m_type == CPHShellSplitter::splJoint && other.m_joint == number;
+    });
+    joint->JointDestroyInfo()->m_breaked = splitter->m_breaked = m_spliter_holder->m_has_breaks = true;
+    return true;
+}
+
+bool CPHShell::CutOff(const u16 bone, const Fbox& form, const u16 number)
+{
+    const IBoneData& data = m_pKinematics->GetBoneData(bone);
+    CPHElement* const of = cast_PHElement(get_PhysicsParrentElement(bone));
+    if (!of || of->m_SelfID == bone || !all_rigid(data) || !form.is_valid())
+        return false;
+
+    CPhysicsShell* const cut = P_create_Shell();
+    CPHShell& shell = *smart_cast<CPHShell*>(cut);
+    shell.mXFORM.set(mXFORM);
+    if (IsGroupObject())
+        shell.RegisterToCLGroup(GetCLGroup());
+    CPHElement* const element = shell.add_end(data, form);
+
+    // What it is made of goes with it. A form larger than that is of the whole hand and not of its finger.
+    BoneSet branch;
+    const auto collect = [&](const auto& self, const IBoneData& one) -> void {
+        branch.set(one.GetSelfID());
+        for (u16 i = 0; i < one.GetNumChildren(); ++i)
+            self(self, one.GetChild(i));
+    };
+    collect(collect, data);
+    const float most = 2.f * element->getVolume();
+    xr_vector<IPhysicsGeometry*> gone;
+    for (u16 i = 0; i < of->numberOfGeoms(); ++i)
+        if (CPHElementShape* const shape = of->Shape(i);
+            shape->bone() < BoneSet::capacity && branch.test(shape->bone()) && shape->volume() < most)
+            gone.push_back(shape);
+    of->drop_geometry(gone);
+
+    const Fmatrix from_body = Fmatrix().mul_43(
+        Fmatrix().invert(m_pKinematics->LL_GetTransform(of->m_SelfID)), m_pKinematics->LL_GetTransform(bone));
+    Fmatrix place = Fmatrix().mul_43(of->stands_at(), from_body);
+    // An end has no form of its own on a body, and may be in the ground.
+    Fvector middle, thick, down;
+    form.get_CD(middle, thick);
+    place.transform_tiny(middle);
+    const Fvector from = of->mass_Center();
+    const float way = down.sub(middle, from).magnitude();
+    collide::rq_result ground;
+    if (way > EPS_L && ph_world->ObjectSpace().RayPick(from, down.div(way), way, collide::rqtStatic, ground, nullptr))
+        place.c.mad(down, ground.range - way - std::min({thick.x, thick.y, thick.z}));
+    Fvector velocity, spin;
+    of->GetPointVel(velocity, place.c);
+    of->get_AngularVel(spin);
+
+    // It takes its place from the skeleton it is still a part of.
+    shell.set_Kinematics(m_pKinematics);
+    shell.AfterSetActive();
+    shell.set_Kinematics(nullptr);
+    element->SetTransform(place);
+    element->set_LinearVel(velocity);
+    element->set_AngularVel(spin);
+    m_cut_off.emplace_back(cut, number);
+    return true;
+}
+
 void CPHShell::SplitProcess(PHSHELL_PAIR_VECTOR& out_shels)
 {
+    // Before the limbs they are on: those take along only what has not come off by itself.
+    out_shels.insert(out_shels.end(), m_cut_off.begin(), m_cut_off.end());
+    m_cut_off.clear();
     if (!m_spliter_holder)
         return;
     m_spliter_holder->SplitProcess(out_shels);

@@ -213,7 +213,7 @@ float ps_r__light_falloff = 1.f;
 // of the rest.
 int ps_r__wmark_gbuf = 1;
 float ps_r__wmark_bump = 3.f;
-float ps_r__wmark_gloss_blood = 0.2f;
+float ps_r__wmark_gloss_blood = 0.03f;
 float ps_r__wmark_gloss = 0.f;
 float ps_r__light_falloff_core = 4.f;
 float ps_r__light_falloff_gain = 1.7f;
@@ -1369,7 +1369,7 @@ void xrRender_sync_preset_derived()
     ps_r__light_falloff = 1.f;
     ps_r__wmark_gbuf = 1;
     ps_r__wmark_bump = 3.f;
-    ps_r__wmark_gloss_blood = 0.2f;
+    ps_r__wmark_gloss_blood = 0.03f;
     ps_r__wmark_gloss = 0.f;
     ps_r__light_falloff_core = 4.f;
     ps_r__light_falloff_gain = 1.7f;

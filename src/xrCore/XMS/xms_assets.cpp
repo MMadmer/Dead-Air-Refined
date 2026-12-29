@@ -9,16 +9,19 @@
 #include "xrCore/DiskFiles.h"
 #include "xrCore/MotionFlags.h"
 
+#include <charconv>
+
 namespace XMS::Assets
 {
 namespace
 {
 // Version 1 is the only one of each kind so far: the chains are empty, and a step for version v
 // goes at index v - 1 when version v + 1 comes.
-constexpr int kTextureVersion = 1, kSoundVersion = 1, kSoundEventVersion = 1, kModelVersion = 1;
+constexpr int kTextureVersion = 1, kSoundVersion = 1, kSoundEventVersion = 1, kSoundMixVersion = 1, kModelVersion = 1;
 const LuaDataStep* const kTextureSteps = nullptr;
 const LuaDataStep* const kSoundSteps = nullptr;
 const LuaDataStep* const kSoundEventSteps = nullptr;
+const LuaDataStep* const kSoundMixSteps = nullptr;
 const LuaDataStep* const kModelSteps = nullptr;
 
 struct Registry
@@ -26,6 +29,7 @@ struct Registry
     xr_map<xr_string, Texture> textures;
     xr_map<xr_string, Sound> sounds;
     xr_map<xr_string, SoundEvent> sound_events;
+    xr_vector<SoundMix> sound_mixes;
     xr_map<xr_string, Model> models;
 };
 
@@ -269,6 +273,68 @@ void parse_sound_event(const LuaValue& v, SoundEvent& e)
         }
 }
 
+// A number, a word, a list of words, or how a state changes a bus: { volume = 0.4, highs = 0.2 }.
+xr_string mix_text(const LuaValue& v)
+{
+    const auto number = [](const double n) {
+        char text[32];
+        const auto [end, fault] = std::to_chars(text, text + sizeof(text), float(n));
+        return xr_string(text, fault == std::errc() ? end : text);
+    };
+    switch (v.type)
+    {
+    case LuaValue::Number: return std::isfinite(float(v.n)) ? number(v.n) : xr_string();
+    case LuaValue::String: return normal(v.s);
+    case LuaValue::Table: break;
+    default: return {};
+    }
+    if (v.get("volume") || v.get("highs"))
+        return number(finite_number(v, "volume", 1.f)) + ", " + number(finite_number(v, "highs", 1.f));
+    xr_string list;
+    for (const LuaValue& one : v.arr)
+        list += (list.empty() ? "" : ", ") + mix_text(one);
+    return list;
+}
+
+void parse_sound_mix(const LuaValue& v, SoundMix& mix)
+{
+    static constexpr std::pair<pcstr, pcstr> kinds[] = {
+        {"buses", "bus_"}, {"ducking", "duck_"}, {"states", "state_"}, {"limits", "limit_"}};
+    for (const auto& [list, prefix] : kinds)
+    {
+        const LuaValue* const rows = v.get(list);
+        for (size_t i = 0; rows && i < rows->keys.size(); ++i)
+        {
+            const LuaValue& told = rows->vals[i];
+            const xr_string name = normal(rows->keys[i]);
+            if (told.type != LuaValue::Table || name.empty())
+            {
+                Msg("! %s: '%s' of its %s is no table", mix.file.c_str(), name.c_str(), list);
+                continue;
+            }
+            SoundMix::Row row{list, name, prefix + name};
+            const auto say = [&](xr_string key, const LuaValue& value) {
+                xr_string text = mix_text(value);
+                // An empty table is a list of nothing.
+                if (text.empty() && value.type != LuaValue::Table)
+                    Msg("! %s: '%s' of '%s' says nothing", mix.file.c_str(), key.c_str(), name.c_str());
+                else
+                    row.lines.emplace_back(std::move(key), std::move(text));
+            };
+            for (size_t k = 0; k < told.keys.size(); ++k)
+            {
+                const LuaValue& value = told.vals[k];
+                if (told.keys[k] != "buses")
+                    say(normal(told.keys[k]), value);
+                else
+                    for (size_t bus = 0; bus < value.keys.size(); ++bus)
+                        say("bus_" + normal(value.keys[bus]), value.vals[bus]);
+            }
+            mix.rows.push_back(std::move(row));
+        }
+    }
+}
+
 void parse_model(const LuaValue& v, Model& m)
 {
     if (const LuaValue* surfaces = v.get("surfaces"))
@@ -392,17 +458,21 @@ void Build()
     {
         if (m.disabled)
             continue;
+        xr_map<xr_string, SoundMix> mixes;
         const u32 count = read_kind(m, "textures", "*.texasset", "tex", kTextureVersion, kTextureSteps, r.textures,
                               parse_texture) +
             read_kind(m, "sounds", "*.sndasset", "snd", kSoundVersion, kSoundSteps, r.sounds, parse_sound) +
             read_kind(m, "sounds", "*.sndevent", "sndevent", kSoundEventVersion, kSoundEventSteps, r.sound_events,
                 parse_sound_event) +
+            read_kind(m, "sounds", "*.sndmix", "sndmix", kSoundMixVersion, kSoundMixSteps, mixes, parse_sound_mix) +
             read_kind(m, "meshes", "*.meshasset", "mesh", kModelVersion, kModelSteps, r.models, parse_model);
+        for (auto& [name, mix] : mixes)
+            r.sound_mixes.push_back(std::move(mix));
         described_by += count ? 1 : 0;
     }
     if (described_by)
-        Msg("* [assets] %zu texture(s), %zu sound(s), %zu sound event(s), %zu model(s) described by %u module(s)",
-            r.textures.size(), r.sounds.size(), r.sound_events.size(), r.models.size(), described_by);
+        Msg("* [assets] %zu texture(s), %zu sound(s), %zu sound event(s), %zu sound mix(es), %zu model(s) described by %u module(s)",
+            r.textures.size(), r.sounds.size(), r.sound_events.size(), r.sound_mixes.size(), r.models.size(), described_by);
 }
 
 bool ReadSoundEvent(pcstr path, SoundEvent& event)
@@ -416,6 +486,18 @@ bool ReadSoundEvent(pcstr path, SoundEvent& event)
     return true;
 }
 
+bool ReadSoundMix(pcstr path, SoundMix& mix)
+{
+    LuaValue value;
+    if (!read_description(path, path, "sndmix", kSoundMixVersion, kSoundMixSteps, value))
+        return false;
+    mix = {};
+    mix.file = path;
+    parse_sound_mix(value, mix);
+    return true;
+}
+
+const xr_vector<SoundMix>& SoundMixes() { return registry().sound_mixes; }
 const Sound* FindSound(pcstr name) { return find(registry().sounds, name); }
 const SoundEvent* FindSoundEvent(pcstr name) { return find(registry().sound_events, name); }
 const Model* FindModel(pcstr name) { return find(registry().models, name); }

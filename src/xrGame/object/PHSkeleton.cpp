@@ -2,6 +2,8 @@
 #include "object/PHSkeleton.h"
 #include "object/PhysicsShellHolder.h"
 #include "alife/xrServer_Objects_ALife.h"
+#include "object/CharacterPhysicsSupport.h"
+#include "object/gore.h"
 #include "object/Level.h"
 #include "xrPhysics/PHDefs.h"
 #include "xrPhysics/PhysicsShell.h"
@@ -44,6 +46,7 @@ CPHSkeleton::CPHSkeleton() { Init(); }
 CPHSkeleton::~CPHSkeleton() { ClearUnsplited(); }
 void CPHSkeleton::RespawnInit()
 {
+    m_gore.reset();
     IKinematics* K = smart_cast<IKinematics*>(PPhysicsShellHolder()->Visual());
     if (K)
     {
@@ -75,7 +78,11 @@ bool CPHSkeleton::Spawn(CSE_Abstract* D)
     CPHSkeleton* source = nullptr;
     if (po->_flags.test(CSE_PHSkeleton::flSpawnCopy))
     {
-        source = smart_cast<CPHSkeleton*>(Level().Objects.net_Find(po->source_id));
+        IGameObject* const whole = Level().Objects.net_Find(po->source_id);
+        source = smart_cast<CPHSkeleton*>(whole);
+        // The skeleton of a creature is a part of its physics, not the creature itself.
+        if (CPhysicsShellHolder* const creature = source ? nullptr : smart_cast<CPhysicsShellHolder*>(whole))
+            source = creature->character_physics_support();
         VERIFY(source);
     }
     if (source)
@@ -98,6 +105,8 @@ bool CPHSkeleton::Spawn(CSE_Abstract* D)
             {
                 K->LL_SetBoneRoot(po->saved_bones.root_bone);
                 obj->LoadBonesVisible(*K, po->saved_bones.bones_mask);
+                if (m_gore)
+                    m_gore->show();
             }
         }
         SpawnInitPhysics(D);
@@ -290,15 +299,23 @@ void CPHSkeleton::UnsplitSingle(CPHSkeleton* SO)
     IKinematics* newKinematics = smart_cast<IKinematics*>(O->Visual());
     IKinematics* pKinematics = smart_cast<IKinematics*>(obj->Visual());
 
-    u16 split_bone = m_unsplited_shels.front().second;
+    const gore::Cut cut = gore::Cut::of(m_unsplited_shels.front().second);
+    const u16 split_bone = cut.bone;
     const BoneSet whole = pKinematics->LL_GetBonesVisible();
-    pKinematics->LL_SetBoneVisible(split_bone, FALSE, TRUE);
+    // The bone of a finger goes on moving those that are left on it.
+    if (!cut.finger)
+        pKinematics->LL_SetBoneVisible(split_bone, FALSE, TRUE);
 
     pKinematics->CalculateBones_Invalidate();
     pKinematics->CalculateBones(TRUE);
 
-    const BoneSet kept = pKinematics->LL_GetBonesVisible(), parted = whole - kept;
+    const BoneSet kept = pKinematics->LL_GetBonesVisible(),
+                  parted = cut.finger ? gore::branch(*pKinematics, split_bone) : whole - kept;
     VERIFY(!kept.empty() && !parted.empty());
+
+    // Their bodies are the piece's from now on and may be gone before this one is.
+    if (!cut.finger)
+        parted.for_each([&](const u16 bone) { pKinematics->LL_GetBoneInstance(bone).unlink_body(); });
 
     newKinematics->LL_SetBoneRoot(split_bone);
     newKinematics->LL_SetBonesVisible(parted);
@@ -321,6 +338,14 @@ void CPHSkeleton::UnsplitSingle(CPHSkeleton* SO)
     O->setVisible(TRUE);
     O->setEnabled(TRUE);
 
+    if (m_gore && m_gore->flesh() && SO->m_gore)
+    {
+        newPhysicsShell->InterpolateGlobalTransform(&O->XFORM());
+        newKinematics->CalculateBones_Invalidate();
+        newKinematics->CalculateBones(TRUE);
+        m_gore->part(cut, *SO->m_gore);
+        return;
+    }
     SO->CopySpawnInit();
     CopySpawnInit();
     VERIFY3(CheckObjectSize(pKinematics), O->cNameVisual().c_str(), "Object unsplit whith no size");

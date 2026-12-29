@@ -32,7 +32,7 @@ void SoundMusic::Deck::cut()
             voice.cut();
 }
 
-void SoundMusic::Deck::update(const SoundFrame& frame, const SoundVoice::Tick& tick, const SoundMix::Gains& buses)
+void SoundMusic::Deck::update(const SoundFrame& frame, const SoundVoice::Tick& tick, const SoundMix::Buses& buses)
 {
     for (u32 i = 0; i < voices.size(); ++i)
     {
@@ -102,7 +102,7 @@ SoundMusic::Deck* SoundMusic::free_deck()
     return deck != m_decks.end() ? &*deck : nullptr;
 }
 
-void SoundMusic::update(const SoundFrame& frame, const SoundVoice::Tick& tick, const SoundMix::Gains& buses, double now)
+void SoundMusic::update(const SoundFrame& frame, const SoundVoice::Tick& tick, const SoundMix::Buses& buses, double now)
 {
     // When the next track begins is known anew once the current one goes on.
     if (m_next && frame.music_held && tick.clock < m_next->voices[0].due())
@@ -171,7 +171,7 @@ void SoundMusic::begin(Deck& deck, const SoundMusicQueue::Track& track, double n
             .begins = now,
             .looped = looped,
             .streamed = true,
-            .bus = SoundMixTable::MUSIC,
+            .bus = SoundMixTable::MENU,
             .flat = true };
         state.chain.add(track.sounds[i]);
         state.rule = &SoundRender->rules().rules()[track.sounds[i]->rule(SoundRules::NONE, SOUND_TYPE_NO_SOUND)];

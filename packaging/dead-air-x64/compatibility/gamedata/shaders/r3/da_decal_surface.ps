@@ -8,6 +8,7 @@
 
 #include "da_decal.h"
 #include "da_dither.h"
+#include "da_wetness.h"
 
 // x: bump strength (0 = the face normal), y: the gloss of blood, z: the gloss of everything else, w: the frame's turn of
 // the dither (0..63).
@@ -54,5 +55,8 @@ fo main( v2p_decal I )
 
 	// Blood (a red mark) is wet; holes, scorch and dirt are matte.
 	const bool blood = d.mark.r > d.mark.g * 1.6f && d.mark.r > d.mark.b * 1.6f;
-	return surface( blood ? da_wmark.y : da_wmark.z, normalize( T * n.x + B * n.y + d.N * n.z ) );
+	// A surface with no gloss of its own takes none from the rain's film (da_film_holds): the two together would make a
+	// mirror of a pool.
+	const float shine = da_wmark.y * saturate( 1.0f - 2.0f * da_wetness.x );
+	return surface( blood ? shine : da_wmark.z, normalize( T * n.x + B * n.y + d.N * n.z ) );
 }

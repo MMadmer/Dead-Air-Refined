@@ -1,0 +1,648 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#include "StdAfx.h"
+
+#include "object/gore.h"
+
+#include "base/alife_space.h"
+#include "base/Hit.h"
+#include "object/entity_alive.h"
+#include "object/Level.h"
+#include "object/ParticlesObject.h"
+#include "object/PhysicsShellHolder.h"
+#include "Include/xrRender/KinematicsAnimated.h"
+#include "xrCore/Animation/Bone.hpp"
+#include "xrEngine/device.h"
+#include "xrEngine/IGame_Persistent.h"
+#include "xrPhysics/PhysicsShell.h"
+
+#include <algorithm>
+#include <numbers>
+#include <ranges>
+
+int g_gore = 1;
+
+namespace gore
+{
+namespace
+{
+constexpr pcstr SECTION = "gore";
+
+float sq(const float value) { return value * value; }
+
+void read_list(const CInifile& settings, pcstr key, xr_vector<shared_str>& list)
+{
+    if (!settings.line_exist(SECTION, key))
+        return;
+    list.clear();
+    const pcstr text = settings.r_string(SECTION, key);
+    string256 item;
+    for (int i = 0, count = text ? _GetItemCount(text) : 0; i < count; ++i)
+        if (*_GetItem(text, i, item))
+            list.emplace_back(item);
+}
+
+constexpr float cm2 = 1.0e4f * std::numbers::pi_v<float>;
+
+// Across the box at its thinnest, cm2.
+float across(Fvector half)
+{
+    if (half.x > half.y)
+        std::swap(half.x, half.y);
+    if (half.y > half.z)
+        std::swap(half.y, half.z);
+    return cm2 * half.x * half.y;
+}
+
+float across(const Fbox& box) { return box.is_valid() ? across(Fvector().sub(box.vMax, box.vMin).mul(0.5f)) : 0.f; }
+
+float across(const SBoneShape& shape)
+{
+    switch (shape.type)
+    {
+    case SBoneShape::stBox: return across(shape.box.m_halfsize);
+    case SBoneShape::stSphere: return cm2 * sq(shape.sphere.R);
+    case SBoneShape::stCylinder: return cm2 * sq(shape.cylinder.m_radius);
+    default: return 0.f;
+    }
+}
+
+bool has_body(const IBoneData& bone)
+{
+    const SBoneShape& shape = bone.get_shape();
+    return shape.type != SBoneShape::stNone && !shape.flags.is(SBoneShape::sfNoPhysics);
+}
+
+bool has_joint(const IBoneData& bone) { return has_body(bone) && bone.get_IK_data().type != jtRigid; }
+
+template <typename Visit>
+void each_of_branch(const IBoneData& bone, const Visit& visit)
+{
+    visit(bone);
+    for (u16 i = 0; i < bone.GetNumChildren(); ++i)
+        each_of_branch(bone.GetChild(i), visit);
+}
+
+const Rules& rules() { return Level().m_gore->rules(); }
+
+bool named(const pcstr name, const xr_vector<shared_str>& words)
+{
+    return std::ranges::any_of(words, [name](const shared_str& word) { return strstr(name, word.c_str()); });
+}
+
+// A limb as its skeleton and its mesh have it, whoever it is on now.
+Limbs::Limb limb_of(IKinematics& model, const Cut& cut)
+{
+    const IBoneData& bone = model.GetBoneData(cut.bone);
+    float under = 0.f;
+    for (u16 up = bone.GetParentID(); up != BI_NONE && under <= 0.f; up = model.GetBoneData(up).GetParentID())
+        if (has_body(model.GetBoneData(up)))
+            under = across(model.GetBoneData(up).get_shape());
+
+    Limbs::Limb limb{.cut = cut, .area = 0.f};
+    if (has_joint(bone))
+    {
+        // It breaks where it is thinner, a head at the neck; but the body of a pelvis may be as thin as a finger.
+        const float own = across(bone.get_shape());
+        limb.area = std::clamp(under, 0.5f * own, own);
+        return limb;
+    }
+    if (cut.finger)
+    {
+        const xr_vector<IKinematics::Strand>& strands = model.LL_Strands(cut.bone);
+        if (cut.finger > strands.size())
+            return limb;
+        const IKinematics::Strand& strand = strands[cut.finger - 1];
+        limb.root = strand.root;
+        limb.form = Fbox().set(strand.least, strand.most);
+    }
+    else
+        limb.form = branch_box(bone);
+    const float own = across(*limb.form);
+    limb.area = under > 0.f ? std::min(own, under) : own;
+    return limb;
+}
+
+Fvector scattered(const Fvector& way, const float by)
+{
+    Fvector aside;
+    aside.random_dir();
+    return Fvector().mad(way, aside, by).normalize_safe();
+}
+} // namespace
+
+Rules::Rules(const CInifile& settings)
+{
+    for (u32 type = 0; type < ALife::eHitTypeMax; ++type)
+        share[type] = 0.f;
+    if (!settings.section_exist(SECTION))
+        return;
+    const auto number = [&](const pcstr key, float& value, const float least) {
+        if (settings.line_exist(SECTION, key))
+            value = std::max(settings.r_float(SECTION, key), least);
+    };
+    number("strength", strength, 0.01f);
+    number("heaviest", heaviest, 0.f);
+    number("halves", halves, 0.f);
+    number("memory", memory, 0.01f);
+    number("volley", volley, 0.f);
+    number("blast_reach", blast_reach, 0.01f);
+    number("bleeds", bleeds, 0.f);
+    for (u32 type = 0; type < ALife::eHitTypeMax; ++type)
+        number(ALife::g_cafHitType2String(ALife::EHitType(type)), share[type], 0.f);
+    if (settings.line_exist(SECTION, "pieces"))
+        pieces = settings.r_u32(SECTION, "pieces");
+    read_list(settings, "ends", ends);
+    read_list(settings, "fingers", fingers);
+    read_list(settings, "bursts", bursts);
+    read_list(settings, "spurts", spurts);
+    read_list(settings, "sounds", sounds);
+}
+
+BoneSet branch(const IKinematics& model, const u16 bone)
+{
+    BoneSet all;
+    each_of_branch(model.GetBoneData(bone), [&](const IBoneData& one) { all.set(one.GetSelfID()); });
+    return all;
+}
+
+void Limbs::find(IKinematics& model, const Rules& rules, const float toughness, const bool halves)
+{
+    m_limbs.clear();
+    const u16 bones = model.LL_BoneCount();
+    const auto weighs = [&](const IBoneData& bone) {
+        return model.LL_GetBoneVisible(bone.GetSelfID()) && has_body(bone) ? bone.get_mass() : 0.f;
+    };
+    float whole = 0.f;
+    for (u16 bone = 0; bone < bones; ++bone)
+        whole += weighs(model.GetBoneData(bone));
+
+    const auto add = [&](Limb limb, const float share = 1.f) {
+        constexpr float least = 0.5f; // cm2, less than any finger
+        if (limb.area < least)
+            return;
+        limb.strength = rules.strength * toughness * share * limb.area / 100.f;
+        m_limbs.push_back(std::move(limb));
+    };
+    for (u16 bone = 0; bone < bones; ++bone)
+    {
+        const IBoneData& data = model.GetBoneData(bone);
+        const u16 parent = data.GetParentID();
+        if (parent == BI_NONE || !model.LL_GetBoneVisible(bone) || !model.LL_GetBoneVisible(parent))
+            continue;
+        if (has_joint(data))
+        {
+            float hangs = 0.f;
+            each_of_branch(data, [&](const IBoneData& one) { hangs += weighs(one); });
+            const bool half = halves && hangs > whole * rules.heaviest;
+            if (!half || rules.halves > 0.f)
+                add(limb_of(model, {bone}), half ? rules.halves : 1.f);
+            continue;
+        }
+        // The first bone of a finger, not each of its joints.
+        const pcstr name = model.LL_BoneName_dbg(bone);
+        const auto ends_here = [&](const xr_vector<shared_str>& words) {
+            return std::ranges::any_of(words, [&](const shared_str& word) {
+                return strstr(name, word.c_str()) && !strstr(model.LL_BoneName_dbg(parent), word.c_str());
+            });
+        };
+        bool jointed = false;
+        each_of_branch(data, [&](const IBoneData& one) { jointed |= one.get_IK_data().type != jtRigid; });
+        if (jointed || !ends_here(rules.ends))
+            continue;
+        const u16 strands = named(name, rules.fingers) ? u16(model.LL_Strands(bone).size()) : 0;
+        for (u16 finger = strands ? 1 : 0; finger <= strands; ++finger)
+            add(limb_of(model, {bone, finger}));
+    }
+    for (Limb& limb : m_limbs)
+    {
+        u16 under = model.GetBoneData(limb.cut.bone).GetParentID();
+        while (under != BI_NONE && !std::ranges::contains(m_limbs, Cut{under}, &Limb::cut))
+            under = model.GetBoneData(under).GetParentID();
+        limb.on = under;
+    }
+}
+
+void Limbs::settle(const Rules& rules, const float now)
+{
+    const float left = std::exp2((m_at - now) / rules.memory);
+    m_at = now;
+    for (Limb& limb : m_limbs)
+    {
+        if (limb.gives || limb.just_gave(now))
+            continue;
+        limb.borne *= left;
+        limb.push.mul(left);
+    }
+}
+
+void Limbs::strike(const IKinematics& model, const Rules& rules, const SHit& hit, const Fvector& at, const float now,
+    const std::function<float()>& luck)
+{
+    settle(rules, now);
+    const float force = hit.power * rules.share[hit.hit_type];
+    const auto bear = [&](Limb& limb, const float share) {
+        limb.borne += force * share;
+        limb.push.mad(hit.dir, force * share);
+        if (limb.borne >= limb.strength)
+            limb.gave_at = now;
+    };
+    const auto distance = [&](const Limb& limb) {
+        Fvector root;
+        model.LL_GetTransform(limb.cut.bone).transform_tiny(root, limb.root);
+        return root.distance_to(at);
+    };
+
+    if (hit.hit_type == ALife::eHitTypeExplosion || hit.boneID == BI_NONE)
+    {
+        // The thinner a limb is, the less of the blast it catches.
+        constexpr float catches_all = 75.f; // cm2, a forearm
+        for (Limb& limb : m_limbs)
+        {
+            const float caught = std::min(limb.area / catches_all, 1.f);
+            bear(limb, caught * (0.4f + 0.9f * luck()) / (1.f + sq(distance(limb) / rules.blast_reach)));
+        }
+        return;
+    }
+
+    // The joints the struck part hangs on and holds with; the nearest of them takes the blow.
+    u16 part = hit.boneID;
+    while (part != BI_NONE && !std::ranges::contains(m_limbs, part, [](const Limb& limb) { return limb.cut.bone; }))
+        part = model.GetBoneData(part).GetParentID();
+    Limb* nearest = nullptr;
+    float range = flt_max;
+    for (Limb& limb : m_limbs)
+    {
+        const bool struck = limb.cut.bone == part;
+        if (!struck && limb.on != part)
+            continue;
+        const float to = distance(limb);
+        // A blow to the palm is one to a finger only at its very root.
+        if (!struck && limb.form && to > 3.f * std::sqrt(limb.area / cm2))
+            continue;
+        if (to < range)
+        {
+            range = to;
+            nearest = &limb;
+        }
+    }
+    if (!nearest)
+        return;
+    // A blow to what a limb hangs on, a neck, strains it as well; one to the rest of the trunk only right beside it.
+    const bool beside = model.GetBoneData(nearest->cut.bone).GetParentID() == hit.boneID;
+    const float reach = part != BI_NONE ? 0.35f : beside ? 0.2f : 0.08f;
+    // The pellets of one shot leave no whole skin between them to hold.
+    const bool together = nearest->struck_at == now;
+    nearest->struck_at = now;
+    bear(*nearest, (together ? rules.volley : 1.f) / (1.f + sq(range / reach)));
+}
+
+bool Limbs::any_gives(const float now)
+{
+    bool any = false;
+    for (Limb& limb : m_limbs)
+        any |= limb.gives |= limb.just_gave(now);
+    return any;
+}
+
+void Limbs::forget(const IKinematics& model, const Cut& cut)
+{
+    const BoneSet gone = branch(model, cut.bone);
+    std::erase_if(m_limbs, [&](const Limb& limb) { return cut.finger ? limb.cut == cut : gone.test(limb.cut.bone); });
+}
+
+Body::Body(CPhysicsShellHolder& object, const bool creature) : m_object(object), m_creature(creature)
+{
+    const pcstr section = object.cNameSect().c_str();
+    m_toughness = pSettings->read_if_exists<float>(section, "gore_strength", 1.f);
+    SaveComponents::attach(SaveComponents::Torn, object.ID(), section, *this);
+}
+
+Body::~Body()
+{
+    Level().m_gore->remove(m_object.ID());
+    SaveComponents::detach(*this);
+}
+
+IKinematics* Body::model() const { return PKinematics(m_object.Visual()); }
+
+bool Body::comes_apart()
+{
+    if (!g_gore || !flesh() || m_toughness <= 0.f || !model())
+        return false;
+    if (m_limbs.empty())
+    {
+        m_limbs.find(*model(), rules(), m_toughness, m_creature);
+        for (const Cut& cut : m_cuts)
+            m_limbs.forget(*model(), cut);
+    }
+    return !m_limbs.empty();
+}
+
+void Body::strike(const SHit& hit)
+{
+    if (hit.power * rules().share[hit.hit_type] <= 0.f || !comes_apart())
+        return;
+    const IKinematics& body = *model();
+    Fvector at{};
+    if (hit.boneID < body.LL_BoneCount())
+        body.LL_GetTransform(hit.boneID).transform_tiny(at, hit.p_in_bone_space);
+    else
+        at = body.LL_GetTransform(model()->LL_GetBoneRoot()).c;
+    m_limbs.strike(body, rules(), hit, at, Device.fTimeGlobal, [] { return ::Random.randF(); });
+}
+
+bool Body::gives() { return g_gore && !m_limbs.empty() && m_limbs.any_gives(Device.fTimeGlobal); }
+
+bool Body::tear(CPhysicsShell& shell, const std::function<bool(u16)>& waits)
+{
+    xr_vector<Limbs::Limb> going;
+    for (const Limbs::Limb& limb : m_limbs.all())
+        if (limb.gives && !(waits && waits(limb.cut.bone)))
+            going.push_back(limb);
+    // A finger goes before the hand it is on.
+    const auto depth = [&](const Limbs::Limb& limb) {
+        u32 steps = 0;
+        for (u16 up = limb.cut.bone; up != BI_NONE; up = model()->GetBoneData(up).GetParentID())
+            ++steps;
+        return steps;
+    };
+    std::ranges::stable_sort(going, std::greater(), depth);
+    bool any = false;
+    for (const Limbs::Limb& limb : going)
+    {
+        const u16 bone = limb.cut.bone;
+        if (limb.form ? shell.CutOff(bone, *limb.form, limb.cut.number()) : shell.BreakJoint(bone))
+        {
+            any = true;
+            m_partings.push_back({limb.cut, limb.push});
+        }
+        m_limbs.forget(*model(), limb.cut);
+    }
+    return any;
+}
+
+void Body::part(const Cut& cut, Body& piece)
+{
+    const BoneSet off = branch(*model(), cut.bone);
+    const auto goes = [&](const Cut& other) { return !cut.finger && off.test(other.bone); };
+    piece.m_cuts = {cut};
+    piece.m_toughness = m_toughness;
+    std::ranges::copy_if(m_cuts, std::back_inserter(piece.m_cuts), goes);
+    std::erase_if(m_cuts, goes);
+    m_cuts.push_back(cut);
+    m_limbs.forget(*model(), cut);
+    show();
+    piece.show();
+
+    Fvector push{};
+    if (const auto parting = std::ranges::find(m_partings, cut, &Parting::cut); parting != m_partings.end())
+    {
+        push = parting->push;
+        m_partings.erase(parting);
+    }
+    const Stump kept = stump_of(cut);
+    CPhysicsShell& shell = *piece.m_object.PPhysicsShell();
+    Fvector velocity, spin;
+    // The blow has given a light limb the speed of what weighs as much as the whole body.
+    shell.get_LinearVel(velocity);
+    if (const float speed = velocity.magnitude(); speed > THROWN)
+        velocity.mul(THROWN / speed);
+    velocity.mad(kept.out, ::Random.randF(1.f, 2.5f));
+    if (const float force = push.magnitude(); force > EPS)
+        velocity.mad(push, std::min(force * 0.6f, 5.f) / force);
+    shell.set_LinearVel(velocity);
+    spin.random_dir().mul(::Random.randF(2.f, 9.f));
+    shell.set_AngularVel(spin);
+
+    open_wound();
+    piece.open_wound();
+    burst(kept, true);
+    const Stump torn = piece.stump_of(cut);
+    piece.burst(torn, false);
+    piece.stain(torn);
+}
+
+void Body::show()
+{
+    IKinematics* const body = model();
+    if (!body || m_cuts.empty())
+        return;
+    const u16 root = body->LL_GetBoneRoot();
+    BoneSet gone;
+    xr_vector<std::pair<u16, u16>> strands;
+    for (const Cut& cut : m_cuts)
+    {
+        const BoneSet off = branch(*body, cut.bone);
+        const bool itself = cut.bone == root;
+        if (itself)
+            gone |= BoneSet::all() - off;
+        else if (!cut.finger)
+            gone |= off;
+        for (u16 finger = 1, fingers = cut.finger ? u16(body->LL_Strands(cut.bone).size()) : 0; finger <= fingers; ++finger)
+            if (itself != (finger == cut.finger))
+                strands.emplace_back(cut.bone, finger - 1);
+    }
+    body->LL_Tear(gone, strands);
+    if (m_creature)
+        return;
+    // The fingers of a hand and the like, which no body of the physics moves, stand as those of the dead do.
+    if (IKinematicsAnimated* const animated = body->dcast_PKinematicsAnimated())
+        if (const MotionID motion = animated->ID_Cycle_Safe("death_init"))
+            animated->PlayCycle(motion);
+    Level().m_gore->add(m_object.ID());
+}
+
+Body::Stump Body::stump_of(const Cut& cut) const
+{
+    IKinematics& body = *model();
+    const IBoneData& bone = body.GetBoneData(cut.bone);
+    const Limbs::Limb limb = limb_of(body, cut);
+    const bool own = cut.bone == body.LL_GetBoneRoot();
+    // The hidden bone of what has gone is not anywhere.
+    const Fmatrix place = cut.finger || own ?
+        body.LL_GetTransform(cut.bone) :
+        Fmatrix().mul_43(body.LL_GetTransform(bone.GetParentID()), bone.get_bind_transform());
+    Stump stump;
+    place.transform_tiny(stump.at, limb.root);
+    Fvector inside = bone.get_center_of_mass();
+    if (limb.form)
+        limb.form->getcenter(inside);
+    place.transform_tiny(inside);
+    if (own)
+        stump.out.sub(stump.at, inside);
+    else if (limb.form)
+        stump.out.sub(inside, stump.at);
+    else
+        stump.out.sub(stump.at, body.LL_GetTransform(bone.GetParentID()).c);
+    stump.out.normalize_safe();
+    if (stump.out.square_magnitude() < EPS)
+        stump.out.set(0.f, 1.f, 0.f);
+    m_object.XFORM().transform_tiny(stump.at);
+    m_object.XFORM().transform_dir(stump.out);
+    constexpr float arm = 75.f; // cm2
+    stump.size = std::clamp(std::sqrt(limb.area / arm), 0.15f, 1.6f);
+    return stump;
+}
+
+void Body::spurt(const Stump& stump, const xr_vector<shared_str>& effects)
+{
+    if (effects.empty())
+        return;
+    Fmatrix place;
+    place.k = stump.out;
+    Fvector::generate_orthonormal_basis(place.k, place.j, place.i);
+    place.c = stump.at;
+    CParticlesObject* const effect = CParticlesObject::Create(::Random.pick(effects).c_str(), TRUE);
+    effect->UpdateParent(place, Fvector{});
+    g_pGamePersistent->ps_schedule_play(effect);
+}
+
+void Body::burst(const Stump& stump, const bool loud)
+{
+    constexpr float finger = 0.45f;
+    const bool small = stump.size < finger;
+    spurt(stump, loud && !small ? rules().bursts : rules().spurts);
+    if (!loud)
+        return;
+
+    Fvector at = stump.at;
+    if (!small && !rules().sounds.empty())
+        Level().m_gore->sound().play_no_feedback(nullptr, 0, 0.f, &at);
+
+    const auto random = [&](const float from, const float to) { return stump.size * ::Random.randF(from, to); };
+    constexpr Fvector down{0.f, -1.f, 0.f};
+    if (Level().m_gore->pools(stump.at))
+        CEntityAlive::MarkBlood(&m_object, down, stump.at, random(0.45f, 0.65f));
+    for (u32 i = 0, count = small ? 1 : 6; i < count; ++i)
+        CEntityAlive::MarkBlood(&m_object, scattered(stump.out, 1.f), stump.at, random(0.15f, 0.45f));
+    // Drops farther off, wherever they fly.
+    for (u32 i = 0, count = small ? 2 : 8; i < count; ++i)
+        CEntityAlive::MarkBlood(&m_object, scattered(down, 2.f), stump.at, random(0.05f, 0.14f), true);
+    stain(stump);
+}
+
+// The clothes or the skin around the wound, soaked at the edge and splashed farther off.
+void Body::stain(const Stump& stump)
+{
+    constexpr float finger = 0.45f;
+    const u32 count = stump.size < finger ? 2 : 7;
+    for (u32 i = 0; i < count; ++i)
+    {
+        const float off = float(i) / float(count);
+        Fvector aside, from;
+        aside.random_dir();
+        aside.mad(stump.out, -aside.dotproduct(stump.out)).normalize_safe();
+        from.mad(stump.at, stump.out, -(0.03f + 0.25f * off) * stump.size).mad(aside, 0.3f * std::max(stump.size, 1.f));
+        CEntityAlive::StainWithBlood(
+            m_object, Fvector(aside).invert(), from, stump.size * (0.2f - 0.1f * off) * ::Random.randF(0.8f, 1.2f));
+    }
+}
+
+// It is kept from falling asleep for as long as it bleeds.
+void Body::open_wound()
+{
+    if (!m_bleeds_until)
+        m_object.processing_activate();
+    m_bleeds_until = Device.fTimeGlobal + rules().bleeds;
+}
+
+void Body::bleed()
+{
+    if (!m_bleeds_until)
+        return;
+    const float now = Device.fTimeGlobal;
+    if (now >= *m_bleeds_until || m_cuts.empty())
+    {
+        m_bleeds_until.reset();
+        m_object.processing_deactivate();
+        return;
+    }
+    if (now < m_drips_at)
+        return;
+    const float left = (*m_bleeds_until - now) / std::max(rules().bleeds, EPS);
+    m_drips_at = now + ::Random.randF(0.06f, 0.18f) / std::max(left, 0.15f);
+    const Stump stump = stump_of(::Random.pick(m_cuts));
+    // Where it has come to rest, a pool gathers under it.
+    constexpr float at_rest = 0.4f;
+    Fvector velocity{};
+    if (const CPhysicsShell* const shell = m_object.PPhysicsShell())
+        shell->get_LinearVel(velocity);
+    if (stump.size > 0.3f && velocity.square_magnitude() < _sqr(at_rest) && Level().m_gore->pools(stump.at))
+        CEntityAlive::MarkBlood(&m_object, {0.f, -1.f, 0.f}, stump.at, stump.size * ::Random.randF(0.4f, 0.55f));
+    // Marks darken each other: a few of them make a pool, many a black hole.
+    if (::Random.randF() < 0.2f)
+        CEntityAlive::MarkBlood(&m_object, scattered({0.f, -1.f, 0.f}, 0.5f), stump.at,
+            std::max(stump.size, 0.3f) * (::Random.randF(0.06f, 0.12f) + 0.1f * left));
+    if (::Random.randF() < left * std::min(stump.size, 1.f))
+        burst(stump, false);
+}
+
+void Body::forget()
+{
+    m_cuts.clear();
+    m_partings.clear();
+    m_limbs = {};
+}
+
+void Body::save_state(SaveComponents::Writer& record) const
+{
+    if (m_cuts.empty())
+        return;
+    record.write(m_toughness);
+    record.write(u16(m_cuts.size()));
+    for (const Cut& cut : m_cuts)
+        record.write(cut.number());
+}
+
+void Body::load_state(SaveComponents::Reader& record, u16 /*version*/)
+{
+    const IKinematics* const body = model();
+    const float toughness = record.read<float>();
+    xr_vector<Cut> cuts;
+    for (u16 left = record.read<u16>(); left && record.good(); --left)
+        cuts.push_back(Cut::of(record.read<u16>()));
+    if (!m_creature && record.good() && std::isfinite(toughness))
+        m_toughness = toughness;
+    // Another model than the one that was cut stays whole.
+    if (record.good() && body && std::ranges::all_of(cuts, [&](const Cut& cut) { return cut.bone < body->LL_BoneCount(); }))
+        m_cuts = std::move(cuts);
+}
+
+Scene::Scene() : m_rules(*pSettings)
+{
+    for (const shared_str& name : m_rules.sounds)
+        m_sounds.emplace_back().create(name.c_str(), st_Effect, sg_SourceType);
+}
+
+bool Scene::pools(const Fvector& at)
+{
+    constexpr float apart = 0.5f;
+    if (std::ranges::any_of(m_pools | std::views::take(std::min(m_pooled, m_pools.size())), [&](const Fvector& other) { return other.distance_to_sqr(at) < _sqr(apart); }))
+        return false;
+    m_pools[m_pooled++ % m_pools.size()] = at;
+    return true;
+}
+
+ref_sound& Scene::sound() { return ::Random.pick(m_sounds); }
+
+void Scene::add(const u16 piece)
+{
+    if (std::ranges::contains(m_pieces, piece))
+        return;
+    m_pieces.push_back(piece);
+    if (m_pieces.size() <= m_rules.pieces)
+        return;
+    // The one farthest from the eyes goes, never the one that has just come.
+    const auto far_off = [](const u16 id) {
+        const IGameObject* const object = Level().Objects.net_Find(id);
+        return object ? Device.vCameraPosition.distance_to_sqr(object->Position()) : flt_max;
+    };
+    const auto last = std::ranges::max_element(m_pieces.begin(), m_pieces.end() - 1, {}, far_off);
+    if (last == m_pieces.end() - 1)
+        return;
+    if (CGameObject* const object = smart_cast<CGameObject*>(Level().Objects.net_Find(*last)))
+        object->DestroyObject();
+    m_pieces.erase(last);
+}
+} // namespace gore

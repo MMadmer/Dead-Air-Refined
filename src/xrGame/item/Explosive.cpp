@@ -543,8 +543,12 @@ void CExplosive::StrikeByWave(CPhysicsShellHolder& object, const CBlastWave::Vic
 
     // The wave takes the whole object: the place of the hit is its middle, in the space of the root bone.
     Fmatrix root = object.XFORM();
+    u16 root_bone = 0; // not the first one of what has come off a body
     if (IKinematics* skeleton = object.Visual()->dcast_PKinematics())
-        root.mulB_43(skeleton->LL_GetTransform(0));
+    {
+        root_bone = skeleton->LL_GetBoneRoot();
+        root.mulB_43(skeleton->LL_GetTransform(root_bone));
+    }
     Fvector place;
     Fmatrix().invert(root).transform_tiny(place, middle);
     // The physics takes the origin of a bone for a place nobody has named (CPHShell::ExplosionHit).
@@ -559,7 +563,7 @@ void CExplosive::StrikeByWave(CPhysicsShellHolder& object, const CBlastWave::Vic
     hit.p_in_bone_space = place;
     hit.impulse = impulse;
     hit.hit_type = m_eHitTypeBlast;
-    hit.boneID = 0;
+    hit.boneID = root_bone;
     Level().Post(GameEvent::Hit(object.ID(), hit));
 }
 

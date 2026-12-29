@@ -25,8 +25,9 @@ struct Component
 inline constexpr Component Vehicle{1, 1};
 inline constexpr Component ShownBones{2, 1};
 inline constexpr Component Seats{3, 1};
+inline constexpr Component Torn{4, 1};
 
-inline constexpr std::array registered{Vehicle, ShownBones, Seats};
+inline constexpr std::array registered{Vehicle, ShownBones, Seats, Torn};
 
 using SaveBytes::Reader;
 using SaveBytes::Writer;
@@ -43,6 +44,7 @@ protected:
     ~State();
 
 public:
+    // One that writes nothing has nothing to keep, and the save has no record of it.
     virtual void save_state(Writer& record) const = 0;
     // Takes the state over only when the whole record is good().
     virtual void load_state(Reader& record, u16 version) = 0;

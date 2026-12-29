@@ -148,6 +148,8 @@ public:
     void destroy_imotion();
     void in_Load(LPCSTR section);
     void in_Hit(SHit& H, bool is_killing = false);
+    // The force of a blow, whether or not it hurts: what a dead body has borne tears it apart (gore.h).
+    void Strain(const SHit& hit);
     void in_NetSave(NET_Packet& P);
     void in_ChangeVisual();
     void in_Die();
@@ -184,6 +186,10 @@ private:
     void CreateShell(IGameObject* who, Fvector& dp, Fvector& velocity);
     void AddActiveWeaponCollision();
     void RemoveActiveWeaponCollision();
+    void ComeApart();
+    void FallOn(); // a motion of death is over or ran into something: the body falls on out of it
+    // Whether the weapon is in a hand that hangs on the bone; the hand opens.
+    bool LetsWeaponGo(u16 bone);
     void bone_chain_disable(u16 bone, u16 r_bone, IKinematics& K);
     void bone_fix_clear();
     void EndActivateFreeShell(

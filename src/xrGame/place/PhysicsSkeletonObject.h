@@ -24,6 +24,8 @@ public:
     void UpdateCL() override; // Called each frame, so no need for dt
     void shedule_Update(u32 dt) override; //
     void net_Save(NET_Packet& P) override;
+    void TakeHit(SHit& hit) override;
+    void PHHit(SHit& hit) override;
     bool net_SaveRelevant() override;
     bool UsedAI_Locations() override;
 

@@ -147,9 +147,12 @@ protected:
 public:
     static void UnloadBloodyWallmarks();
 
+    // The blood of a body flies that way: the first thing it meets is marked, no creature is. `size` is in metres.
+    static void MarkBlood(IGameObject* from, const Fvector& dir, const Fvector& start, float size, bool drop = false);
+    // The skin of the body itself, where a ray from outside meets it.
+    static void StainWithBlood(IGameObject& body, const Fvector& dir, const Fvector& start, float size);
+
 protected:
-    virtual void PlaceBloodWallmark(const Fvector& dir, const Fvector& start_pos, float trace_dist, float wallmark_size,
-        IWallMarkArray* pwallmarks_vector);
 
     //информация о кровавых отметках на стенах, общая для всех CEntityAlive
     static FactoryPtr<IWallMarkArray>* m_pBloodMarksVector;

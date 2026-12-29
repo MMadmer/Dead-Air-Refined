@@ -228,7 +228,7 @@ u32 SoundMixer::tick()
         .dt = dt, .clock = m_device.clock(), .volume = m_volume, .effects = frame.effects };
 
     mix_buses(step);
-    const SoundMix::Gains& buses = m_mix->gains();
+    const SoundMix::Buses& buses = m_mix->buses();
 
     m_device.begin_changes();
     if (fresh)
@@ -274,7 +274,7 @@ void SoundMixer::mix_buses(const SoundVoice::Tick& tick)
     const SoundRanges range = frame.range != SoundRanges::Auto ? frame.range :
         m_device.on_headphones()                               ? SoundRanges::Headphones :
                                                                  SoundRanges::Speakers;
-    m_mix->begin(frame.volumes, tick.dt);
+    m_mix->begin(frame.volumes, frame.states, tick.dt);
     for (SoundVoice* voice : m_playing)
         if (voice)
             voice->measure(*m_mix, range, tick);

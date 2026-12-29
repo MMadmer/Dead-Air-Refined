@@ -27,6 +27,10 @@ public:
     // Of a rigid part, in its bind pose, as it was loaded: its copies have none.
     const ImpostorHull& hull() const { return m_hull; }
 
+    // A part of that skeleton alone, with no coarser levels.
+    static CSkeletonX_ST* made_of(
+        const SkinMesh& mesh, const ref_shader& surface, const vis_data& bounds, CKinematics& parent);
+
 protected:
     Faces _Faces() override { return {*this, iBase - p_rm_Indices->First(), iCount}; }
 

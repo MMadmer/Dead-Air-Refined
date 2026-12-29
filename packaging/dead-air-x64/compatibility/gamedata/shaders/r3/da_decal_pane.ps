@@ -7,7 +7,7 @@
 
 #include "da_decal.h"
 
-float4 main( v2p_decal I ) : SV_Target0
+fo_decal main( v2p_decal I )
 {
 	const float depth = s_depth_copy.Load( int3( int2( I.hpos.xy ), 0 ) ).x;
 	if ( da_first_person_depth( depth ) )
@@ -16,5 +16,5 @@ float4 main( v2p_decal I ) : SV_Target0
 	if ( all( abs( da_decal_in_box( I, da_decal_scene( I.hpos.xy, depth ) ) ) <= 1.0f ) )
 		discard;
 	const float3 N = -normalize( I.z.xyz );
-	return da_decal_at( I, da_decal_on_plane( I.hpos.xy, N, dot( N, I.c.xyz ) ), N, I.c.w ).mark;
+	return da_decal_out( da_decal_at( I, da_decal_on_plane( I.hpos.xy, N, dot( N, I.c.xyz ) ), N, I.c.w ).mark );
 }

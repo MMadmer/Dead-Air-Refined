@@ -5,6 +5,7 @@
 #include "SoundRules.h"
 
 #include "xrCore/Text/CodePage.h"
+#include "xrCore/XMS/xms_assets.h"
 
 u32 snd_device_id = 0;
 u32 psSoundRange = 0;
@@ -72,7 +73,10 @@ void CSoundManager::ReadTables()
         // One that is not there is empty.
         return xr_make_unique<CInifile>(path, true, there);
     };
-    ReadTables(*config(MIX_CONFIG), *config(RULES_CONFIG));
+    const auto mixing = config(MIX_CONFIG);
+    for (const XMS::Assets::SoundMix& of_module : XMS::Assets::SoundMixes())
+        SoundMixTable::lay_over(*mixing, of_module);
+    ReadTables(*mixing, *config(RULES_CONFIG));
 }
 
 // (The sound engine holds on to the tables themselves, not to what is in them.)

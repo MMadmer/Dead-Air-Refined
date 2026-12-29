@@ -319,6 +319,9 @@ void CEntityAlive::TakeHit(SHit& hit)
 {
     if (const Seat* const seat = m_sitting.seat())
         hit.power *= seat->def().damage_share;
+    // Before the armour and the health have their say: what tears a body is the force itself.
+    if (CCharacterPhysicsSupport* const body = character_physics_support(); body && !IsGhost())
+        body->Strain(hit);
     inherited::TakeHit(hit);
 }
 
@@ -410,19 +413,19 @@ void CEntityAlive::BloodyWallmarks(float P, const Fvector& dir, s16 element, con
     wallmark_size *= small_entity;
     clamp(wallmark_size, m_fBloodMarkSizeMin, m_fBloodMarkSizeMax);
 
-    VERIFY(m_pBloodMarksVector);
-    PlaceBloodWallmark(dir, start_pos, m_fBloodMarkDistance, wallmark_size, &**m_pBloodMarksVector);
+    MarkBlood(this, dir, start_pos, wallmark_size);
 }
 
-void CEntityAlive::PlaceBloodWallmark(const Fvector& dir, const Fvector& start_pos, float trace_dist,
-    float wallmark_size, IWallMarkArray* pwallmarks_vector)
+void CEntityAlive::MarkBlood(
+    IGameObject* const from, const Fvector& dir, const Fvector& start, const float size, const bool drop)
 {
+    VERIFY(m_pBloodMarksVector && m_pBloodDropsVector);
     CObjectSpace& space = Level().ObjectSpace;
     collide::rq_result result;
-    if (!space.RayPick(start_pos, dir, trace_dist, collide::rqtBoth, result, this))
+    if (!space.RayPick(start, dir, m_fBloodMarkDistance, collide::rqtBoth, result, from))
         return;
 
-    VERIFY(!pwallmarks_vector->empty());
+    IWallMarkArray* const marks = &**(drop ? m_pBloodDropsVector : m_pBloodMarksVector);
     const auto takes_blood = [](u16 material)
     {
         const SGameMtl* mtl = GMLib.GetMaterialByIdx(material);
@@ -434,14 +437,20 @@ void CEntityAlive::PlaceBloodWallmark(const Fvector& dir, const Fvector& start_p
     {
         IKinematics* model = object->cast_entity_alive() ? nullptr : PKinematics(object->Visual());
         if (model && takes_blood(model->LL_GetData(u16(result.element)).game_mtl_idx))
-            GEnv.Render->add_SkeletonWallmark(&object->XFORM(), model, pwallmarks_vector, start_pos, dir, wallmark_size);
+            GEnv.Render->add_SkeletonWallmark(&object->XFORM(), model, marks, start, dir, size);
         return;
     }
 
     CDB::TRI* triangle = space.GetStaticTris() + result.element;
     if (takes_blood(u16(triangle->face.material)))
-        GEnv.Render->add_StaticWallmark(pwallmarks_vector, Fvector().mad(start_pos, dir, result.range), wallmark_size,
-            triangle, space.GetStaticVerts());
+        GEnv.Render->add_StaticWallmark(
+            marks, Fvector().mad(start, dir, result.range), size, triangle, space.GetStaticVerts());
+}
+
+void CEntityAlive::StainWithBlood(IGameObject& body, const Fvector& dir, const Fvector& start, const float size)
+{
+    if (IKinematics* const model = PKinematics(body.Visual()))
+        GEnv.Render->add_SkeletonWallmark(&body.XFORM(), model, &**m_pBloodMarksVector, start, dir, size);
 }
 
 void CEntityAlive::StartFireParticles(CWound& wound)
@@ -541,8 +550,7 @@ void CEntityAlive::UpdateBloodDrops()
                 pos_distort.mul(0.15f);
                 CParticlesPlayer::GetBonePos(this, bone, Fvector().set(0, 0, 0), pos);
                 pos.add(pos_distort);
-                PlaceBloodWallmark(
-                    Fvector().set(0.f, -1.f, 0.f), pos, m_fBloodMarkDistance, m_fBloodDropSize, &**m_pBloodDropsVector);
+                MarkBlood(this, Fvector().set(0.f, -1.f, 0.f), pos, m_fBloodDropSize, true);
             }
             return false;
         });

@@ -1,0 +1,53 @@
+-- What the player hears when he is not himself: his own breath, heart and head stay clear, and the world goes behind a
+-- wall.
+return {
+    sndmix = 1,
+    states = {
+        -- A blast close by: a dull hum, and the hearing comes back slowly.
+        stunned = {
+            enter = 0.04,
+            leave = 2.5,
+            others = { volume = 0.35, highs = 0.03 },
+            buses = {
+                inner = { volume = 1, highs = 1 },
+                interface = { volume = 1, highs = 1 },
+            },
+        },
+        psi = {
+            enter = 0.6,
+            leave = 2,
+            others = { volume = 0.55, highs = 0.15 },
+            buses = {
+                inner = { volume = 1.25, highs = 1 },
+                interface = { volume = 1, highs = 1 },
+            },
+        },
+        -- The world is not there at once after a pause, it swells.
+        pause = {
+            enter = 0,
+            leave = 0.9,
+            others = { volume = 0.2, highs = 0.1 },
+            buses = {
+                inner = { volume = 1, highs = 1 },
+                interface = { volume = 1, highs = 1 },
+            },
+        },
+        talk = {
+            enter = 0.8,
+            leave = 1.2,
+            buses = {
+                ambience = { volume = 0.7, highs = 0.6 },
+                creatures = { volume = 0.7, highs = 0.5 },
+                radio = { volume = 0.5, highs = 0.5 },
+                score = { volume = 0.6, highs = 0.7 },
+                weapons = { volume = 0.8, highs = 0.6 },
+                vehicles = { volume = 0.7, highs = 0.5 },
+                world = { volume = 0.7, highs = 0.5 },
+            },
+        },
+    },
+    -- Bullets that strike all round leave the voices and the shots alone.
+    limits = {
+        impacts = { at_once = 16, types = { "weapon_bullet_hit" } },
+    },
+}

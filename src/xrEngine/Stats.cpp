@@ -73,6 +73,9 @@ static void DumpSoundStatistics(IGameFont& font)
     for (const CSound_stats::Bus& bus : stats._buses)
         if (bus.name && bus.loudness > silent)
             font.OutNext("%12s: %3.1f LUFS, %2.1f dB", bus.name, bus.loudness, bus.ducked);
+    for (const CSound_stats::State& state : stats._states)
+        if (state.name && state.share > 0.f)
+            font.OutNext("%12s: %3.0f%%", state.name, state.share * 100.f);
 }
 
 void CStats::Show()

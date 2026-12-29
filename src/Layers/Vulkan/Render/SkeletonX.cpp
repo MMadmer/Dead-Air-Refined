@@ -151,8 +151,6 @@ SkeletonFileVertices CSkeletonX::_Load(const char* N, IReader* data, u32& vCount
     file.data = data->pointer();
 
     xr_vector<SkinVertex> vertices(vCount);
-    xr_vector<u16> bones;
-    const auto met = std::make_unique<std::bitset<size_t(1) << 16>>();
     for (u32 i = 0; i < vCount; ++i)
     {
         const SkeletonFileVertices::Vertex v = file[i];
@@ -161,7 +159,21 @@ SkeletonFileVertices CSkeletonX::_Load(const char* N, IReader* data, u32& vCount
         out.tc = v.tc;
         skin_pack_frame(v.frame, out.frame);
         skin_set_links(out, v.bone, v.weight, file.links);
-        for (const u16 bone : out.bone)
+    }
+    hold(vertices);
+
+    // The shaders see one kind of skeleton part: a vertex in the space of the world matrix.
+    ModelRest::skinned(true);
+    return file;
+}
+
+void CSkeletonX::hold(const std::span<const SkinVertex> vertices)
+{
+    xr_vector<u16> bones;
+    const auto met = std::make_unique<std::bitset<size_t(1) << 16>>();
+    for (const SkinVertex& vertex : vertices)
+    {
+        for (const u16 bone : vertex.bone)
         {
             if (!met->test(bone))
             {
@@ -173,11 +185,7 @@ SkeletonFileVertices CSkeletonX::_Load(const char* N, IReader* data, u32& vCount
     if (bones.size() == 1)
         m_rigid_bone = bones.front();
     BonesUsed.create(crc32(bones.data(), u32(bones.size() * sizeof(u16))), u32(bones.size()), bones.data());
-    Vertices.create(crc32(vertices.data(), u32(vertices.size() * sizeof(SkinVertex))), vCount, vertices.data());
-
-    // The shaders see one kind of skeleton part: a vertex in the space of the world matrix.
-    ModelRest::skinned(true);
-    return file;
+    Vertices.create(crc32(vertices.data(), u32(vertices.size_bytes())), u32(vertices.size()), vertices.data());
 }
 
 void CSkeletonX::_Load_hw(Fvisual& V)
@@ -246,25 +254,43 @@ void CSkeletonX::AfterLoad(CKinematics* parent, u16 child_idx)
         R_ASSERT2(BonesUsed[i] < bone_count, "A vertex of a model hangs on a bone its skeleton lacks");
 
     const Faces faces = _Faces();
-    const u16* indices = static_cast<const u16*>(faces.mesh.p_rm_Indices->Map(0, faces.mesh.dwPrimitives * 3, true));
-    indices += faces.first_index;
-    // A bone's faces in their order, each once: another corner or another link that names the bone finds the face last in its
-    // list. A face past what the lists number has no name in them.
-    const u32 face_count = std::min(faces.index_count / 3, u32(type_max<u16>) + 1);
-    for (u32 face = 0; face < face_count; ++face)
-    {
-        for (u32 corner = 0; corner < 3; ++corner)
-        {
-            for (const u16 bone : Vertices[indices[face * 3 + corner]].bone)
-            {
-                CBoneData& data = Parent->LL_GetData(bone);
-                const CBoneData::FacesVec& listed = data.child_faces[ChildIDX];
-                if (listed.empty() || listed.back() != face)
-                    data.AppendFace(ChildIDX, u16(face));
-            }
-        }
-    }
+    const u16* const indices =
+        static_cast<const u16*>(faces.mesh.p_rm_Indices->Map(0, faces.mesh.dwPrimitives * 3, true)) + faces.first_index;
+    each_bone_face({indices, faces.index_count}, [&](const u16 bone, const u16 face) {
+        CBoneData& data = Parent->LL_GetData(bone);
+        const CBoneData::FacesVec& listed = data.child_faces[ChildIDX];
+        if (listed.empty() || listed.back() != face)
+            data.AppendFace(ChildIDX, face);
+    });
     faces.mesh.p_rm_Indices->Unmap();
+}
+
+void CSkeletonX::list_own_faces(CKinematics& parent, const std::span<const u16> indices)
+{
+    SetParent(&parent);
+    m_own_faces.resize(parent.LL_BoneCount());
+    each_bone_face(indices, [&](const u16 bone, const u16 face) {
+        CBoneData::FacesVec& listed = m_own_faces[bone];
+        if (listed.empty() || listed.back() != face)
+            listed.push_back(face);
+    });
+}
+
+// Another corner or another link that names the bone finds the face last in its list. A face past what the lists number
+// has no name in them.
+template <typename List>
+void CSkeletonX::each_bone_face(const std::span<const u16> indices, const List& list) const
+{
+    const u32 face_count = std::min(u32(indices.size() / 3), u32(type_max<u16>) + 1);
+    for (u32 face = 0; face < face_count; ++face)
+        for (u32 corner = 0; corner < 3; ++corner)
+            for (const u16 bone : Vertices[indices[face * 3 + corner]].bone)
+                list(bone, u16(face));
+}
+
+const CBoneData::FacesVec& CSkeletonX::faces_of(const u16 bone) const
+{
+    return m_own_faces.empty() ? Parent->LL_GetData(bone).child_faces[ChildIDX] : m_own_faces[bone];
 }
 
 bool CSkeletonX::has_visible_bones() const
@@ -333,11 +359,11 @@ Fvector CSkeletonX::posed(const SkinVertex& v) const
 
 void CSkeletonX::EnumBoneVertices(SEnumVerticesCallback& C, u16 bone_id)
 {
-    VERIFY(Parent && ChildIDX != u16(-1));
+    VERIFY(Parent);
     const Faces faces = _Faces();
     const u16* indices =
         static_cast<const u16*>(faces.mesh.p_rm_Indices->Map(0, faces.mesh.dwPrimitives * 3, true)) + faces.first_index;
-    for (const u16 face : Parent->LL_GetData(bone_id).child_faces[ChildIDX])
+    for (const u16 face : faces_of(bone_id))
     {
         for (u32 k = 0; k < 3; ++k)
             C(Vertices[indices[u32(face) * 3 + k]].P);
@@ -358,12 +384,12 @@ void CSkeletonX::TakeFaces(xr_vector<SkinVertex>& corners)
 
 bool CSkeletonX::PickFace(PickedFace& nearest, const Fvector& start, const Fvector& dir, u16 bone_id)
 {
-    VERIFY(Parent && ChildIDX != u16(-1));
+    VERIFY(Parent);
     const Faces faces = _Faces();
     const u16* indices =
         static_cast<const u16*>(faces.mesh.p_rm_Indices->Map(0, faces.mesh.dwPrimitives * 3, true)) + faces.first_index;
     bool met = false;
-    for (const u16 face : Parent->LL_GetData(bone_id).child_faces[ChildIDX])
+    for (const u16 face : faces_of(bone_id))
     {
         Fvector tri[3];
         for (u32 k = 0; k < 3; ++k)

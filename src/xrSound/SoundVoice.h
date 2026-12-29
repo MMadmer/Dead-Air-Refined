@@ -55,7 +55,7 @@ public:
     // Once a tick, before the mix knows its gains: tells it what the voice is about to sound like.
     void measure(SoundMix& mix, SoundRanges range, const Tick& tick);
     // Once a tick; false when it is free again.
-    [[nodiscard]] bool update(const Tick& tick, const SoundMix::Gains& buses);
+    [[nodiscard]] bool update(const Tick& tick, const SoundMix::Buses& buses);
 
     [[nodiscard]] bool sounding() const { return m_sounding && !m_silent && !m_paused; }
     // Changes from tick to tick, or waits for its samples.
@@ -107,5 +107,5 @@ private:
     [[nodiscard]] u32 channels() const { return m_sampled ? m_sampled->header().channels : m_stream.channels(); }
     void find_level();
     void fade_over(float seconds);
-    void set_parameters(const Tick& tick, const SoundMix::Gains& buses);
+    void set_parameters(const Tick& tick, const SoundMix::Buses& buses);
 };

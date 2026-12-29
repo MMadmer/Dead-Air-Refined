@@ -56,6 +56,8 @@ xray_game_module(xrGameObject
     game_cl_base.h
     GameObject.cpp
     GameObject.h
+    gore.cpp
+    gore.h
     GlobalFeelTouch.cpp
     GlobalFeelTouch.hpp
     group_hierarchy_holder.h

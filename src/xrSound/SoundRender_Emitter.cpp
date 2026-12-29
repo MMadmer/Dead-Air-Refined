@@ -124,6 +124,7 @@ void CSoundRender_Emitter::start(const ref_sound& owner, const CSoundRender_Sour
 
     m_rule = &SoundRender->rules().rules()[named.rule(owner_data->rule, u32(owner_data->g_type))];
     m_known = named.known();
+    m_limit = m_rule->limit != SoundMixTable::NONE ? m_rule->limit : SoundRender->mix().limit_of(u32(owner_data->g_type));
     m_bus = SoundRender->mix().route({ owner_data->bus, named.bus(), m_rule->bus }, owner_data->s_type == st_Music);
 
     const SoundHeader& header = source()->header();
@@ -546,7 +547,7 @@ SoundSelection::Claim CSoundRender_Emitter::claim()
         importance *= 1.f - (1.f - FADING_IMPORTANCE) * float(std::clamp(m_place / m_length, 0., 1.));
     return { .importance = importance,
         .number = m_number,
-        .kind = SoundSelection::kind_of(u32(owner_data->g_type)),
+        .limit = m_limit,
         .voiced = has_voice(),
         .kept = has_voice() && m_voiced < HOLD && !m_paused,
         .owner = this };

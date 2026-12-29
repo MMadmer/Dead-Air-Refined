@@ -19,6 +19,7 @@
 #include "Layers/Vulkan/Render/Light_DB.h"
 #include "Layers/Vulkan/Render/Light_Render_Direct.h"
 #include "Layers/Vulkan/Render/LightTrack.h"
+#include "Layers/Vulkan/Render/SkinSlices.h"
 #include "Layers/Vulkan/Render/r_sun_cascades.h"
 
 #include "xrEngine/IRenderable.h"
@@ -349,6 +350,9 @@ public:
     // that. The reference is held for the whole level so the refcount cannot drop and
     // undo the warmup. No light parameters are touched - only the resource exists.
     ref_texture m_torch_projector_warm;
+    // The flesh of a torn body (SkeletonTear.cpp): the first limb to come off waits for no file and no shader.
+    ref_shader m_flesh_warm;
+    SkinSlices m_flesh_slices;
 
     // Global vertex-buffer container
     xr_vector<FSlideWindowItem> SWIs;

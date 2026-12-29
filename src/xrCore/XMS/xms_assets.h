@@ -6,7 +6,8 @@
 // XMS asset descriptions - what a module says about its own textures, sounds and models in plain
 // Lua data beside the game's containers: gamedata\textures\**\*.texasset beside <name>.dds,
 // gamedata\sounds\**\*.sndasset beside <name>.ogg, gamedata\meshes\**\*.meshasset beside
-// <name>.ogf, and what several sounds make together, gamedata\sounds\**\*.sndevent. Read once when
+// <name>.ogf, what several sounds make together, gamedata\sounds\**\*.sndevent, and what a module changes
+// in the mix of them all, gamedata\sounds\**\*.sndmix. Read once when
 // the modules are mounted; the texture descriptions, the sound sources and the model pool apply them
 // over what their own files say, and a thing of the game asks for the event of its sound's name.
 // Contract: docs/dead-air/MODDING.md, "A module's models, textures and sounds".
@@ -44,6 +45,21 @@ struct Sound
     xr_string streamer;        // the sound that plays in its place then, the game's name; empty for none
     xr_string rule;            // of the table of the rules; empty: as the table says by its name and type
     xr_string bus;             // of the table of the mix; empty: the rule's
+};
+
+// What a module changes in the mix and adds to it, as lines of the game's own table of the mix (xrSound/SoundMixTable.h),
+// which alone says what the words mean.
+struct SoundMix
+{
+    struct Row
+    {
+        xr_string list; // of [mix] that names it: buses, ducking, states, limits
+        xr_string name;
+        xr_string section;
+        xr_vector<std::pair<xr_string, xr_string>> lines;
+    };
+    xr_string file;
+    xr_vector<Row> rows;
 };
 
 // Recordings that follow what a thing does: loops laid over one another by its numbers - an engine's turns, its load -
@@ -134,10 +150,13 @@ void Build();
 // case, either slash). Null when no module describes it. An event has its name among the sounds.
 const Sound* FindSound(pcstr name);
 const SoundEvent* FindSoundEvent(pcstr name);
+// In the order of the modules, a later one over an earlier one.
+const xr_vector<SoundMix>& SoundMixes();
 const Model* FindModel(pcstr name);
 
 // The event of one file, whether a module has it or not.
 bool ReadSoundEvent(pcstr path, SoundEvent& event);
+bool ReadSoundMix(pcstr path, SoundMix& mix);
 
 // Keyed by the game's name, lower case with back slashes.
 const xr_map<xr_string, Texture>& Textures();

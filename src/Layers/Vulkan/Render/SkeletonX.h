@@ -7,12 +7,17 @@
 #include "SkinVertex.h"
 #include "Skinning.h"
 
+#include <span>
+
 struct SEnumVerticesCallback;
 
 namespace xray::render
 {
 class CKinematics;
 class Fvisual;
+class SkinCut;
+class StrandBones;
+struct SkinMesh;
 
 // The vertices of a model file (OGF_VERTICES) in whichever of its four link formats.
 struct SkeletonFileVertices
@@ -52,8 +57,12 @@ protected:
     ref_smem<SkinVertex> Vertices; // shared
     ref_smem<u16> BonesUsed; // shared: the bones the vertices hang on
     SkinPart m_skin;
+    // The faces of every bone when the part is not one of the model's, whose bones list them (CBoneData::child_faces).
+    CBoneData::ChildFacesVec m_own_faces;
 
     void _Copy(CSkeletonX* V);
+    void hold(std::span<const SkinVertex> vertices);
+    void list_own_faces(CKinematics& parent, std::span<const u16> indices);
     SkeletonFileVertices _Load(const char* N, IReader* data, u32& vCount);
     void _Load_hw(Fvisual& V);
     void _Render(CBackend& cmd_list, const VisualDraw& draw);
@@ -64,11 +73,19 @@ protected:
 private:
     // The vertex in the pose the skeleton stands in now.
     Fvector posed(const SkinVertex& v) const;
+    const CBoneData::FacesVec& faces_of(u16 bone) const;
+    // `list(bone, face)`: a bone's faces in their order, each once.
+    template <typename List>
+    void each_bone_face(std::span<const u16> indices, const List& list) const;
 
 public:
     virtual ~CSkeletonX() = default;
 
     bool has_visible_bones() const;
+    // Some of the bones it hangs on are of these, some are not.
+    bool partly_on(const BoneSet& gone) const;
+    bool on_any(const BoneSet& bones) const;
+    SkinMesh cut_by(SkinCut& cut, std::span<const StrandBones> strands);
     // The part rides one bone.
     bool rigid() const { return m_rigid_bone != BI_NONE; }
     u16 rigid_bone() const { return m_rigid_bone; }

@@ -168,6 +168,9 @@
     <string id="ui_mm_da_hand_animation">
         <text>Hand on doors and buttons</text>
     </string>
+    <string id="ui_mm_da_gore">
+        <text>Dismemberment</text>
+    </string>
     <string id="ui_mm_da_first_person_death">
         <text>First-person death</text>
     </string>
@@ -416,6 +419,9 @@
     </string>
     <string id="ui_mm_unload_ammo_hint">
         <text>Ammo from a picked up weapon goes to the backpack at once.</text>
+    </string>
+    <string id="ui_mm_gore_hint">
+        <text>The bodies of dead people and mutants lose limbs to explosions, close shots and powerful weapons. When off, bodies stay whole.</text>
     </string>
     <string id="ui_mm_first_person_death_hint">
         <text>The camera stays in the character's eyes.</text>

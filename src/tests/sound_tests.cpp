@@ -137,10 +137,11 @@ TEST(sound, scenes_sound_as_they_say_and_the_same_every_time)
 TEST(sound, voices_go_to_the_most_important_and_stay)
 {
     using namespace SoundSelection;
+    const xr_vector<SoundLimit> limits{ { .name = "debris", .at_once = 12 } };
     xr_vector<Claim> claims;
-    const auto chosen = [&claims](size_t voices) {
+    const auto chosen = [&claims, &limits](size_t voices) {
         std::vector<u32> numbers;
-        const size_t count = choose(claims, voices);
+        const size_t count = choose(claims, voices, limits);
         for (size_t i = 0; i < count; ++i)
             numbers.push_back(claims[i].number);
         std::ranges::sort(numbers);
@@ -167,11 +168,10 @@ TEST(sound, voices_go_to_the_most_important_and_stay)
     // A shower of casings leaves room for the rest, and the loudest of them are heard.
     claims.clear();
     for (u32 i = 0; i < 100; ++i)
-        claims.push_back({ .importance = 1.f + i, .number = i, .kind = Kind::Debris });
+        claims.push_back({ .importance = 1.f + i, .number = i, .limit = 0 });
     claims.push_back({ .importance = .1f, .number = 100 });
     const std::vector<u32> heard = chosen(64);
-    CHECK(heard.size() == MOST[u32(Kind::Debris)] + 1 && heard.front() == 100 - MOST[u32(Kind::Debris)] &&
-        heard.back() == 100);
+    CHECK(heard.size() == 13 && heard.front() == 88 && heard.back() == 100);
 }
 
 // Two sounds that change places in loudness sixty times a second do not change voices.
@@ -184,7 +184,7 @@ TEST(sound, voices_do_not_go_to_and_fro)
         xr_vector<Claim> claims;
         for (u32 number = 1; number <= 2; ++number)
             claims.push_back({ .importance = (frame + number) % 2 ? .5f : .4f, .number = number, .voiced = owner == number });
-        CHECK(choose(claims, 1) == 1, "frame %u", frame);
+        CHECK(choose(claims, 1, {}) == 1, "frame %u", frame);
         changes += std::exchange(owner, claims[0].number) != claims[0].number ? 1 : 0;
     }
     CHECK(changes == 1, "%u", changes);
@@ -206,6 +206,7 @@ TEST(sound, a_sound_is_on_the_first_bus_that_fits)
     CHECK(bus({ NONE, songs }) == "effects");
     CHECK(bus({ weapons, songs }, true) == "songs");
     CHECK(bus({ weapons, NONE }, true) == "music");
+    CHECK(bus({ SoundMixTable::MENU, weapons }) == "weapons");
     CHECK(table.buses()[spare].parent == SoundMixTable::EFFECTS);
     CHECK(table.find("none") == NONE && table.find_place("none") == NONE && table.find_place("hands") != NONE);
 }
@@ -305,6 +306,13 @@ TEST(sound, the_tables_of_the_game_are_whole)
         CHECK(rules.find(name) != SoundRules::NONE, "%s", name);
     for (const SoundRule& rule : std::span(rules.rules()).subspan(1))
         CHECK(rule.bus != SoundMixTable::NONE, "%s", rule.name.c_str());
+    const auto at_once = [&mix](u32 type) {
+        const u8 limit = mix.limit_of(type);
+        return limit != SoundMixTable::NONE ? mix.limits()[limit].at_once : 0;
+    };
+    CHECK(at_once(SOUND_TYPE_WORLD_OBJECT_COLLIDING) == 12 && at_once(SOUND_TYPE_MONSTER_STEP) == 16);
+    CHECK(!at_once(SOUND_TYPE_WEAPON_SHOOTING) && !at_once(SOUND_TYPE_MONSTER_TALKING) && !at_once(SOUND_TYPE_NO_SOUND));
+    CHECK(mix.states().empty());
 
     const auto kind = [&rules](pcstr sound, u32 type = SOUND_TYPE_NO_SOUND) {
         for (const u8 rule : { rules.own(sound), rules.named(sound), rules.typed(type) })
@@ -447,11 +455,11 @@ TEST(sound, the_mix_steps_back_and_stays_under_its_ceiling)
     SoundMix::Gains volumes;
     volumes.fill(1.f);
     const auto tick = [&](float voice, float shower) {
-        mix.begin(volumes, .01f);
+        mix.begin(volumes, {}, .01f);
         mix.add(speech, { voice * voice / 2.f, voice }, 1.f);
         mix.add(rain, { shower * shower / 2.f, shower }, 1.f);
         mix.finish(range);
-        return gain_to_decibels(mix.gains()[rain]);
+        return gain_to_decibels(mix.buses().gains[rain]);
     };
     CHECK_NEAR(tick(0.f, .1f), 0.f, 1e-3f);
     const float first = tick(.1f, .1f);
@@ -459,24 +467,72 @@ TEST(sound, the_mix_steps_back_and_stays_under_its_ceiling)
     for (int i = 0; i < 50; ++i)
         tick(.1f, .1f);
     CHECK_NEAR(tick(.1f, .1f), -10.f, .1f);
-    CHECK_NEAR(gain_to_decibels(mix.gains()[speech]), 0.f, 1e-3f);
+    CHECK_NEAR(gain_to_decibels(mix.buses().gains[speech]), 0.f, 1e-3f);
     for (int i = 0; i < 200; ++i)
         tick(0.f, .1f);
     CHECK_NEAR(tick(0.f, .1f), 0.f, .1f);
 
     // At once down, and back in its own time.
     tick(2.f, 0.f);
-    CHECK_NEAR(gain_to_decibels(mix.gains()[speech]), -12.04f, .05f);
+    CHECK_NEAR(gain_to_decibels(mix.buses().gains[speech]), -12.04f, .05f);
     tick(0.f, 0.f);
-    CHECK(gain_to_decibels(mix.gains()[speech]) < -10.f);
+    CHECK(gain_to_decibels(mix.buses().gains[speech]) < -10.f);
 
     // A change of the player's volume is a glide.
     volumes[rain] = 0.f;
     tick(0.f, .1f);
-    CHECK(mix.restless() && mix.gains()[rain] > 0.f);
+    CHECK(mix.restless() && mix.buses().gains[rain] > 0.f);
     for (int i = 0; i < 200; ++i)
         tick(0.f, .1f);
-    CHECK(!mix.restless() && mix.gains()[rain] == 0.f);
+    CHECK(!mix.restless() && mix.buses().gains[rain] == 0.f);
+}
+
+// A state comes over its seconds, muffles what it speaks of with all that belongs to it, and is gone without a trace.
+TEST(sound, a_state_of_the_mix_comes_and_goes)
+{
+    const SoundMixTable table = table_of("[mix]\nbuses = voices, inner, world, rain\nstates = stunned, talk\n[bus_voices]\n"
+                                         "[bus_inner]\n[bus_world]\n[bus_rain]\nparent = world\n"
+                                         "[state_stunned]\nenter = 0\nleave = 0.5\nbus_inner = 1.5\nothers = 0.25, 0.01\n"
+                                         "[state_talk]\nenter = 1\nbus_rain = 0.5, 0.5\nbus_nobody = 0\n");
+    SoundMix mix(table);
+    const u8 voices = table.find("voices"), inner = table.find("inner"), world = table.find("world"), rain = table.find("rain");
+    const u8 stunned = table.find_state("stunned"), talk = table.find_state("talk");
+    CHECK(table.find_state("none") == SoundMixTable::NONE && table.states()[talk].changes.size() == 1);
+    SoundMix::Gains volumes;
+    volumes.fill(1.f);
+    SoundMix::Shares wanted{};
+    const auto run = [&](u32 ticks) -> const SoundMix::Buses& {
+        while (ticks--)
+        {
+            mix.begin(volumes, wanted, .01f);
+            mix.finish({});
+        }
+        return mix.buses();
+    };
+    CHECK(run(1).gains[world] == 1.f && mix.buses().highs[rain] == 1.f && !mix.restless());
+
+    wanted[stunned] = 1.f;
+    const SoundMix::Buses& now = run(1);
+    CHECK_NEAR(now.gains[world], .25f, 1e-4f);
+    CHECK_NEAR(now.gains[rain], .25f, 1e-4f);
+    CHECK_NEAR(now.gains[voices], .25f, 1e-4f);
+    CHECK_NEAR(now.highs[rain], .01f, 1e-4f);
+    CHECK_NEAR(now.gains[inner], 1.5f, 1e-4f);
+    CHECK(now.highs[inner] == 1.f);
+    CHECK_NEAR(mix.meters().states[stunned], 1.f, 1e-6f);
+
+    // The other one on top of it: half way in half of its time, in decibels.
+    wanted[talk] = 1.f;
+    run(50);
+    CHECK(mix.restless());
+    CHECK_NEAR(now.gains[rain], .25f * std::sqrt(.5f), 1e-3f);
+    CHECK_NEAR(now.gains[world], .25f, 1e-4f);
+
+    wanted = {};
+    run(25);
+    CHECK_NEAR(now.gains[voices], .5f, 1e-3f);
+    run(100);
+    CHECK(!mix.restless() && now.gains[rain] == 1.f && now.highs[rain] == 1.f && now.gains[inner] == 1.f);
 }
 
 // Any recording may follow any other, but not itself.
@@ -523,6 +579,51 @@ TEST(sound, an_event_is_read_as_it_is_written)
     CHECK(gear.when == "gear" && gear.sounds.size() == 2 && gear.shape.gain == .5f);
     CHECK(gear.vary_pitch == .05f && gear.vary_level == 3.f);
     CHECK(!XMS::Assets::ReadSoundEvent((folder + "event.ltx").c_str(), event));
+}
+
+// What a module says of the mix goes over the game's own table of it, line by line.
+TEST(sound, a_mix_of_a_module_goes_over_the_games)
+{
+    std::ifstream file(std::string(TABLES) + "/dead_air_x64_sound_mix.ltx", std::ios::binary);
+    std::string text(std::istreambuf_iterator<char>(file), {});
+    IReader reader(text.data(), text.size());
+    CInifile ini(&reader);
+    const auto lay = [&ini](const std::string& path) {
+        XMS::Assets::SoundMix mix;
+        CHECK(XMS::Assets::ReadSoundMix(path.c_str(), mix), "%s", path.c_str());
+        SoundMixTable::lay_over(ini, mix);
+    };
+    const SoundMixTable before(ini);
+    lay(GRIZZLY_TESTS_FOLDER "/data/sound/dream.sndmix");
+    const SoundMixTable mix(ini);
+    CHECK(mix.buses().size() == before.buses().size() + 1 && mix.states().size() == 1);
+    CHECK(mix.limits().size() == before.limits().size() + 1);
+    const u8 cave = mix.find("cave"), radio = mix.find("radio"), inner = mix.find("inner");
+    CHECK(cave != SoundMixTable::NONE && mix.find_state("dream") == 0);
+    if (cave == SoundMixTable::NONE || mix.states().empty())
+        return;
+    CHECK(mix.buses()[cave].parent == mix.find("world") && mix.buses()[cave].room == .5f);
+    CHECK_NEAR(mix.buses()[cave].volume, decibels_to_gain(-6.f), 1e-4f);
+    CHECK_NEAR(mix.buses()[radio].volume, decibels_to_gain(-2.f), 1e-4f);
+    CHECK(mix.buses()[radio].slider == before.buses()[radio].slider && mix.buses()[radio].crossfade == .8f);
+    const SoundState& dream = mix.states()[0];
+    CHECK(dream.enter == 1.5f && dream.leave == 3.f);
+    const auto change = [&dream](const u8 bus) { return *std::ranges::find(dream.changes, bus, &SoundState::Change::bus); };
+    CHECK(change(inner).volume == 1.f && change(inner).highs == 1.f && change(cave).highs == .5f);
+    CHECK(change(mix.find("weapons")).volume == .4f && change(mix.find("weapons")).highs == .2f);
+    CHECK(mix.limits()[mix.find_limit("debris")].at_once == 4 && mix.limits()[mix.find_limit("flies")].at_once == 2);
+    CHECK(mix.limit_of(SOUND_TYPE_WORLD_OBJECT_COLLIDING) == mix.find_limit("debris"));
+    // A module's limit goes over the game's own of the same type; a name is one in any case of its letters.
+    CHECK(mix.limit_of(SOUND_TYPE_MONSTER_STEP) == mix.find_limit("flies"));
+    CHECK(mix.find_state("Dream") == 0 && mix.find("CAVE") == cave);
+    // What says nothing changes nothing.
+    CHECK(mix.buses()[cave].flat_room == 0.f && mix.buses()[cave].fade_out == 0.f);
+
+    // The official module's says the four states the game goes into by itself.
+    lay(GRIZZLY_TESTS_FOLDER "/../../addons/dead_air_refined/gamedata/sounds/dead_air_refined.sndmix");
+    const SoundMixTable official(ini);
+    for (const pcstr state : { SoundStates::STUNNED, SoundStates::PSI, SoundStates::PAUSE, SoundStates::TALK })
+        CHECK(official.find_state(state) != SoundMixTable::NONE, "%s", state);
 }
 
 // The two ways samples reach a voice, and the 16 bits a shared one is kept in, are told apart by nobody.

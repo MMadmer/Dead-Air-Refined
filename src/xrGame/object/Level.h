@@ -12,6 +12,10 @@
 #include "alife/IPlayedLevel.h"
 
 class SmallAnimals;
+namespace gore
+{
+class Scene;
+}
 class SceneMarks;
 class XmsLevelDress;
 struct GameEvent;
@@ -134,6 +138,7 @@ public:
     // What the modules dress the level with (levels\<level>\overlay.things): effects, lights, models.
     class XmsLevelDress* m_ModuleDress{};
     Carrion m_Carrion;
+    xr_unique_ptr<gore::Scene> m_gore; // what comes off the dead
     // Flocks of crows, rats and what the modules add; none before the level is loaded.
     xr_unique_ptr<SmallAnimals> m_SmallAnimals;
     xr_unique_ptr<SceneMarks> m_scene_marks;

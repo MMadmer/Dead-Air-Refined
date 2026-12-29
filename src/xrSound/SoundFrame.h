@@ -45,6 +45,7 @@ struct SoundFrame
     Fvector up{ 0.f, 1.f, 0.f };
     float volume{ 1.f }; // of the voices, not of the music
     SoundMixTable::Gains volumes{}; // of the buses
+    SoundMixTable::Shares states{}; // as far as the game wants each of them
     SoundRanges range{};
     bool music_held{};
     bool effects{};

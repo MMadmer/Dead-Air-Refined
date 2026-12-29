@@ -370,7 +370,7 @@ void ImpostorCard::Render(CBackend& cmd, float, bool)
 
 ImpostorCard* da_impostor_card(CKinematics& model, const Fmatrix& place, const Fvector& centre, bool main_view)
 {
-    if (!model.base || !model.base->impostor)
+    if (!model.base || !model.base->impostor || model.torn())
         return nullptr;
     Impostor& of = *model.base->impostor;
     Impostor::State state = of.state.load(std::memory_order_acquire);

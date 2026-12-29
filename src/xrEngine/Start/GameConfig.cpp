@@ -95,6 +95,7 @@ void ComposeGameConfig()
     lay_over(settings, "dead_air_x64_pda3d_items.ltx");
     lay_over(settings, "dead_air_x64_animations.ltx");
     lay_over(settings, "dead_air_x64_life.ltx");
+    lay_over(settings, "dead_air_x64_gore.ltx");
     set_keys(settings, "dead_air_x64_aim_zoom.ltx");
     set_keys(settings, "dead_air_x64_lamps.ltx");
     set_keys(settings, "dead_air_x64_carried.ltx");

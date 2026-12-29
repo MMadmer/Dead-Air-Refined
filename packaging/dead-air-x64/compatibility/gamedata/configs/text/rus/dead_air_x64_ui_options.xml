@@ -168,6 +168,9 @@
     <string id="ui_mm_da_hand_animation">
         <text>Рука на дверях и кнопках</text>
     </string>
+    <string id="ui_mm_da_gore">
+        <text>Расчленение</text>
+    </string>
     <string id="ui_mm_da_first_person_death">
         <text>Смерть от первого лица</text>
     </string>
@@ -416,6 +419,9 @@
     </string>
     <string id="ui_mm_unload_ammo_hint">
         <text>Патроны из подобранного оружия сразу попадают в рюкзак.</text>
+    </string>
+    <string id="ui_mm_gore_hint">
+        <text>Тела погибших людей и мутантов теряют конечности от взрывов, выстрелов в упор и мощного оружия. При отключении тела остаются целыми.</text>
     </string>
     <string id="ui_mm_first_person_death_hint">
         <text>Камера остаётся в глазах персонажа.</text>

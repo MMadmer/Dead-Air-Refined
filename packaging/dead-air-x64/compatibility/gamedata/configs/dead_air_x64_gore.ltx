@@ -1,0 +1,49 @@
+; What tears a dead body apart (docs/dead-air/MODDING.md, "Dismemberment").
+; A blow strains the joint next to the place it lands on by its power times the share below. A limb that has borne more
+; than its strength within a moment comes off once the creature is dead. The strength follows from the limb itself: from
+; how thick the bodies of the model's physics are at the joint. A section of a creature may have
+; gore_strength, by which the strength of all its limbs is multiplied; at 0 nothing comes off it.
+; What the physics has no joint for, a hand or a foot, comes off by the name of its bone, and the fingers that a skeleton
+; moves by one bone come off one by one where the mesh has them apart.
+
+[gore]
+strength      = 2.0   ; the force that tears off a limb of 100 cm2 across
+heaviest      = 0.35  ; what is heavier than this share of the body is not a limb but a half of it
+halves        = 0.35  ; the strength of the waist against that of a limb as thick; at 0 a body never comes in two
+ends          = foot, hand, finger ; limbs without a joint of their own, by a part of the name of the bone
+fingers       = finger             ; those of them whose bone may move several at once
+memory        = 0.15  ; seconds in which half of what a limb has borne is forgotten
+volley        = 1.8   ; times more tears what strikes a limb in the same instant as something else: the pellets of a shot
+blast_reach   = 1.2   ; metres from the place a blast struck to where half of it is left
+bleeds        = 6.0   ; seconds
+pieces        = 48    ; on a level; the farthest one goes when there are more
+
+; The share of the power of a hit that tears, by the type of the hit; one that is not here tears nothing.
+fire_wound    = 1.0
+explosion     = 0.75
+strike        = 0.15
+wound         = 0.06
+wound_2       = 0.06
+
+bursts        = hit_fx\hit_flesh_headshot ; where a limb comes off, one of them
+spurts        = hit_fx\hit_knife_flesh_00 ; from the wounds, while they bleed
+sounds        = anomaly\anomaly_gravy_hit1
+
+; What a cut shows, by a part of the name of the bone that came off: the slice of textures\gore\gore_cut, three in a row
+; from 0; what is at the top of it, the front of the body or the side of the palm; and every bone that stands out of the
+; meat: its place from the middle, to the outer side of the limb and up, and its radius, or two, across and up, all in the
+; radii of the slice.
+[gore_slices]
+finger   = 0, palm,  -0.03 -0.09 0.60 0.46
+hand     = 1, palm,  -0.49 -0.20 0.25, 0.29 -0.14 0.42 0.31
+forearm  = 2, palm,  -0.30 -0.21 0.20, 0.30 -0.03 0.23
+upperarm = 3, front, -0.01 0.03 0.30
+foot     = 4, front, -0.24 0.16 0.52 0.48, 0.53 -0.08 0.25
+toe      = 4, front, -0.24 0.16 0.52 0.48, 0.53 -0.08 0.25
+calf     = 5, front, -0.20 0.45 0.36 0.33, 0.52 -0.01 0.13
+horse    = 5, front, -0.20 0.45 0.36 0.33, 0.52 -0.01 0.13
+thigh    = 6, front, -0.01 0.14 0.27
+head     = 7, front, -0.01 0.10 0.28 0.18
+neck     = 7, front, -0.01 0.10 0.28 0.18
+spine    = 8, front, -0.01 -0.17 0.30 0.19
+any      = 6, front, -0.01 0.14 0.27

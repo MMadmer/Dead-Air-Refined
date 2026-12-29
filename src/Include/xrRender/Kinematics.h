@@ -91,6 +91,18 @@ public:
     virtual void LL_SetBonesVisible(const BoneSet& shown) = 0;
     // From a save, which holds the first word of the set: a bone past it is shown as its nearest parent in it is.
     virtual void LL_LoadBonesVisible(u64 saved) = 0;
+    // One of the fingers that a bone moves together with others: where it begins and what it takes up, in the space of the
+    // bone.
+    struct Strand
+    {
+        Fvector root;
+        Fvector least, most;
+    };
+    // Told apart by the mesh; none for a bone that moves a single thing.
+    virtual const xr_vector<Strand>& LL_Strands(u16 bone) = 0;
+    // The mesh is cut where these bones have come off, and these strands, each by its bone and its number there; the cuts
+    // are closed with flesh. With none of either it is whole again. What is hidden is said apart.
+    virtual void LL_Tear(const BoneSet& gone, std::span<const std::pair<u16, u16>> strands = {}) = 0;
     // Another number after every change of the shown bones, never one another model had.
     virtual u32 LL_GetBonesVisibleStamp() const = 0;
 

@@ -219,6 +219,7 @@ public:
     CPhysicsShell* PhysicsShell() override;
     CPHShell* PHShell() { return m_shell; }
     void set_ParentElement(CPhysicsElement* p) override { m_parent_element = static_cast<CPHElement*>(p); }
+    CPHElement* ParentElement() const { return m_parent_element; }
     void SetShell(CPHShell* p);
     // `none` while the solver does not hold it.
     Solver::BodyId body() const { return m_body; }

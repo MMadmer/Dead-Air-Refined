@@ -639,6 +639,16 @@ void set_snd_volume(float v)
     psSoundVFactor = v;
     clamp(psSoundVFactor, 0.0f, 1.0f);
 }
+// A script may give nil for a name.
+bool has_sound_state(pcstr state) { return state && GEnv.Sound->has_state(state); }
+float get_sound_state(pcstr state) { return state ? GEnv.Sound->state(state) : 0.f; }
+void set_sound_state_of(pcstr state, float share, pcstr owner)
+{
+    if (state && std::isfinite(share))
+        GEnv.Sound->set_state(state, owner ? owner : "scripts", share);
+}
+void set_sound_state(pcstr state, float share) { set_sound_state_of(state, share, nullptr); }
+
 #include "player/actor_statistic_mgr.h"
 void add_actor_points(LPCSTR sect, LPCSTR detail_key, int cnt, int pts)
 {
@@ -1322,6 +1332,10 @@ void CLevel::script_register(lua_State* luaState)
         def("iterate_sounds", &iterate_sounds2),
         def("get_snd_volume", &get_snd_volume),
         def("set_snd_volume", &set_snd_volume),
+        def("has_sound_state", &has_sound_state),
+        def("get_sound_state", &get_sound_state),
+        def("set_sound_state", &set_sound_state),
+        def("set_sound_state", &set_sound_state_of),
         def("set_ambient_volume", &set_ambient_volume),
 
         def("add_cam_effector", &add_cam_effector),

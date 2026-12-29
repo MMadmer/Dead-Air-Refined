@@ -45,8 +45,9 @@ class CBlender_da_decal final : public IBlender
 {
 public:
     gvk::LegacyBlend source, destination;
+    bool blood; // multiplied into the surface, but never down to black: da_decal.h, da_decal_out
 
-    CBlender_da_decal(gvk::LegacyBlend src, gvk::LegacyBlend dst) : source(src), destination(dst) {}
+    CBlender_da_decal(gvk::LegacyBlend src, gvk::LegacyBlend dst, bool of_blood) : source(src), destination(dst), blood(of_blood) {}
     LPCSTR getComment() override { return "INTERNAL: marks"; }
     BOOL canBeDetailed() override { return FALSE; }
     BOOL canBeLMAPped() override { return FALSE; }
@@ -58,7 +59,10 @@ public:
         const bool pane = C.iElement == int(kPaneElement);
         const bool inside = !pane && C.iElement % kSides == kFromInside;
         const bool albedo = pane || C.iElement / kSides == kAlbedo;
-        if (albedo)
+        if (albedo && blood)
+            C.r_Pass("da_decal", pane ? "da_decal_pane_blood" : "da_decal_blood", FALSE, TRUE, FALSE, TRUE, gvk::LEGACY_BLEND_ONE,
+                gvk::LEGACY_BLEND_SRCCOLOR2);
+        else if (albedo)
             C.r_Pass("da_decal", pane ? "da_decal_pane" : "da_decal", FALSE, TRUE, FALSE, TRUE, source, destination);
         else
             C.r_Pass("da_decal", "da_decal_surface", FALSE, TRUE, FALSE);
@@ -81,6 +85,7 @@ struct DecalLook
     ref_shader shader;
     R_constant* first[kElements]{}; // da_decal_first of each element
     DecalBlend blend{};
+    bool blood = false; // the grass over it takes it too
 };
 
 struct DecalState
@@ -191,7 +196,9 @@ DecalLook make_look(const ref_shader& mark)
     const auto source = target.BlendEnable ? gvk::LegacyBlend(target.SrcBlend) : gvk::LEGACY_BLEND_SRCALPHA;
     const auto destination = target.BlendEnable ? gvk::LegacyBlend(target.DestBlend) : gvk::LEGACY_BLEND_INVSRCALPHA;
     look.blend = decal_blend(source, destination);
-    CBlender_da_decal blender(source, destination);
+    look.blood = strstr(picture.c_str(), "blood");
+    const bool multiplied = source == gvk::LEGACY_BLEND_DESTCOLOR && destination == gvk::LEGACY_BLEND_SRCCOLOR;
+    CBlender_da_decal blender(source, destination, look.blood && multiplied);
     look.shader.create(&blender, "da_decal", picture.c_str());
     for (u32 e = 0; look.shader && e < kElements; ++e)
     {
@@ -415,6 +422,18 @@ void da_decals_remove(CKinematics& body)
     decals.marks.remove(&body);
 }
 
+void da_decals_remove(CKinematics& body, const BoneSet& gone)
+{
+    if (!body.marked)
+        return;
+    ScopeLock guard(&decals.lock);
+    decals.marks.remove_if([&](const DecalMark& mark, const Fvector&) {
+        const auto& share = mark.hold.share;
+        return mark.body == &body &&
+            gone.test(mark.hold.bone[std::max_element(std::begin(share), std::end(share)) - std::begin(share)]);
+    });
+}
+
 void da_decals_remove(const Fbox& changed)
 {
     ScopeLock guard(&decals.lock);
@@ -502,7 +521,7 @@ void da_decals_draw(CBackend& cmd_list)
             cmd_list.set_Element(look.shader->E[element]);
             if (pass == kSurface)
                 target.phase_decals_masks(cmd_list);
-            // The level's marks on the level, a body's on models alone; grass takes none. Through a pane anything is seen
+            // The level's marks on the level, a body's on models alone; grass takes blood. Through a pane anything is seen
             // but the sky, whose albedo nothing reads.
             const u32 surface = part >= kSides && !pane ? k_stencil_model : k_stencil_level;
             cmd_list.set_Stencil(TRUE, pane ? gvk::CMP_LESSEQUAL : gvk::CMP_EQUAL, surface, k_stencil_surface, 0x00);
@@ -510,6 +529,17 @@ void da_decals_draw(CBackend& cmd_list)
             cmd_list.set_c(look.first[element], float(first(group)), pane ? 0.f : 1.f, 0.f, 0.f);
             cmd_list.RenderInstanced(
                 gvk::PT_TRIANGLELIST, decals.vb.First(), 0, 8, decals.ib.First() + (pane ? kPaneIndex : 0), faces, count);
+
+            if (!look.blood || pass != kAlbedo || part >= kSides)
+                continue;
+            constexpr float high = .3f;
+            // The box that grows over the grass may hold the eye whatever the box of the mark does.
+            constexpr u32 over = kAlbedo * kSides + kFromInside;
+            cmd_list.set_Element(look.shader->E[over]);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, k_stencil_grass, k_stencil_surface, 0x00);
+            cmd_list.set_Geometry(decals.cube);
+            cmd_list.set_c(look.first[over], float(first(group)), 1.f, high, 0.f);
+            cmd_list.RenderInstanced(gvk::PT_TRIANGLELIST, decals.vb.First(), 0, 8, decals.ib.First(), kBoxFaces, count);
         }
     }
 }

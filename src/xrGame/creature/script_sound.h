@@ -48,6 +48,9 @@ public:
     IC float GetMaxDistance() const;
     IC float GetVolume() const;
     IC bool IsPlaying() const;
+    // From the next playing on, by the names of the tables (docs/dead-air/SOUND.md); false when they have no such name.
+    bool SetBus(pcstr bus) { return m_sound.set_bus(bus); }
+    bool SetRule(pcstr rule) { return m_sound.set_rule(rule); }
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();

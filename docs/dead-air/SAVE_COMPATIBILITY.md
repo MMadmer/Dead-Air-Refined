@@ -162,13 +162,17 @@ meanwhile a save asks the state itself, afterwards the record waits for the obje
 - a record of a later version, and the chunk of a component this build does not know, are kept and written back as they
   are;
 - a record belongs to an object id and the CRC-32 of its section, and goes with the object when it is unregistered;
+- a state that writes nothing leaves no record;
 - `.scop` holds a whole record of the same object for the base game, which knows nothing of the component.
+
+
 
 | `c` | Component | Version | Bytes |
 | ---: | --- | ---: | --- |
 | 1 | Vehicle | 1 | `f32` fuel, litres in the tank, of a car or of any object with a chassis that has an engine. Without a record the tank is full. |
 | 2 | Shown bones | 1 | 3 x `u64`: which of the bones 64-255 the model shows; the first 64 are in the base game's record. Only an object whose skeleton is longer than 64 bones has one; without it such a bone is shown as its nearest parent among the first 64 is. |
 | 3 | Seats | 1 | `u16` count, then as many pairs of `u16` seat and `u16` id of who sits in it, or sat in it as he left the level and has not been back since. Every object with seats has one; nobody sits: a count of 0. The base game's record of the player names the car he is in; which seat of it is his, this record says, and without it he is in the first one, the driver's before the others. |
+| 4 | Torn | 1 | `f32` how strong the creature is that it was (`gore_strength` of its section), read for a piece alone, then `u16` count and as many `u16`: the first bones of what has come off, in the high byte the number of the finger from 1 when several are on that bone and one has gone; a piece names its own first bone before them, for the body it came off is gone from it. Only a body that has lost something has one. Without it the body falls apart as the base game's record of its bones says, uncut. |
 
 ## What a module brings
 

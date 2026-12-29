@@ -34,6 +34,7 @@
 #include "object/Entity.h"
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
+#include "object/gore.h"
 #include "object/interactive_motion.h"
 #include "item/inventory_item.h"
 #include "object/ParticlesPlayer.h"
@@ -169,6 +170,8 @@ void CCharacterPhysicsSupport::in_NetSpawn(CSE_Abstract* e)
     pK->CalculateBones_Invalidate();
     pK->CalculateBones(TRUE);
 
+    if (m_eType != etActor)
+        m_gore = xr_make_unique<gore::Body>(m_EntityAlife, true);
     CPHSkeleton::Spawn(e);
     movement()->EnableCharacter();
     movement()->SetPosition(m_EntityAlife.Position());
@@ -391,7 +394,9 @@ void CCharacterPhysicsSupport::in_Hit(SHit& H, bool is_killing)
             return;
     }
 
-    if (m_EntityAlife.g_Alive() && is_killing && H.type() == ALife::eHitTypeExplosion && H.damage() > 70.f)
+    // A body that comes apart limb by limb is not replaced by bones.
+    if (m_EntityAlife.g_Alive() && is_killing && H.type() == ALife::eHitTypeExplosion && H.damage() > 70.f &&
+        !(m_gore && m_gore->comes_apart()))
         CPHDestroyable::Destroy();
 
     if ((!m_EntityAlife.g_Alive() || is_killing))
@@ -440,6 +445,49 @@ IC void CCharacterPhysicsSupport::UpdateDeathAnims()
     }
 }
 
+void CCharacterPhysicsSupport::FallOn()
+{
+    look_at_death(&m_sv_hit);
+    m_dying.hold(*m_pPhysicsShell);
+}
+
+void CCharacterPhysicsSupport::Strain(const SHit& hit)
+{
+    if (m_gore)
+        m_gore->strike(hit);
+}
+
+bool CCharacterPhysicsSupport::LetsWeaponGo(const u16 bone)
+{
+    const IKinematics& model = *smart_cast<IKinematics*>(m_EntityAlife.Visual());
+    int left = -1, right = -1, finger = -1;
+    m_EntityAlife.g_WeaponBones(left, right, finger);
+    if (!m_weapon_attach_bone || right < 0 || !gore::branch(model, bone).test(u16(right)))
+        return false;
+    if (CInventoryOwner* const owner = m_EntityAlife.cast_inventory_owner())
+        if (const PIItem weapon = owner->inventory().ActiveItem())
+            weapon->SetDropManual(TRUE);
+    return true;
+}
+
+void CCharacterPhysicsSupport::ComeApart()
+{
+    if (!m_gore)
+        return;
+    if (m_gore->gives())
+    {
+        // A motion of death moves whole bodies only.
+        if (is_imotion(m_interactive_motion))
+        {
+            m_interactive_motion->give_up();
+            FallOn();
+        }
+        else if (m_gore->tear(*m_pPhysicsShell, [this](const u16 bone) { return LetsWeaponGo(bone); }))
+            PHSplit();
+    }
+    m_gore->bleed();
+}
+
 void CCharacterPhysicsSupport::in_UpdateCL()
 {
     if (m_eState == esRemoved)
@@ -452,17 +500,15 @@ void CCharacterPhysicsSupport::in_UpdateCL()
         VERIFY(m_pPhysicsShell->isFullActive());
         m_pPhysicsShell->SetRagDoll(); //Теперь шела относиться к классу объектов cbClassRagDoll
 
+        ComeApart();
+
         if (!is_imotion(m_interactive_motion)) //! m_flags.test(fl_use_death_motion)
             m_pPhysicsShell->InterpolateGlobalTransform(&mXFORM);
         else
         {
             m_interactive_motion->update();
-            // The motion of death is over or ran into something: the body falls on out of it.
             if (!is_imotion(m_interactive_motion))
-            {
-                look_at_death(&m_sv_hit);
-                m_dying.hold(*m_pPhysicsShell);
-            }
+                FallOn();
         }
 
         UpdateDeathAnims();
@@ -872,6 +918,8 @@ void CCharacterPhysicsSupport::EndActivateFreeShell(
 void CCharacterPhysicsSupport::in_ChangeVisual()
 {
     m_dying.stop();
+    if (m_gore)
+        m_gore->forget();
     if (IKinematics* const model = smart_cast<IKinematics*>(m_EntityAlife.Visual()))
         m_hit_springs.stop(*model);
     IKinematicsAnimated* KA = smart_cast<IKinematicsAnimated*>(m_EntityAlife.Visual());

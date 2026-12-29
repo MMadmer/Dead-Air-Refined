@@ -99,6 +99,12 @@ void interactive_motion::update()
     }
 }
 
+void interactive_motion::give_up()
+{
+    if (flags.test(fl_started))
+        switch_to_free();
+}
+
 void interactive_motion::switch_to_free()
 {
     // set to normal state

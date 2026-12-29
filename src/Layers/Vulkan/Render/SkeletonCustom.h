@@ -3,6 +3,7 @@
 #include "FHierrarhyVisual.h"
 #include "RetroLight.h"
 #include "da_decal_marks.h"
+#include "SkinStrands.h"
 #include "SkinVertex.h"
 #include "Skinning.h"
 #include "xrCore/Animation/Bone.hpp"
@@ -45,6 +46,8 @@ public:
 
 protected:
     xr_vector<dxRender_Visual*> children_invisible;
+    // Of a torn model (SkeletonTear.cpp): the parts cut for it, which are among its children, and those they stand for.
+    xr_vector<dxRender_Visual*> m_torn_parts, m_whole_parts;
 
     // Globals
     CInifile* pUserData;
@@ -57,6 +60,13 @@ protected:
         xr_vector<SkinPoint> points;
     };
     std::shared_ptr<Strewn> m_strewn = std::make_shared<Strewn>(); // SkinPoints, made for the first who asks (shared)
+    // Of the bones somebody asked about: LL_Strands (shared).
+    struct Fingers
+    {
+        std::unique_ptr<SkinStrands> mesh;
+        xr_vector<Strand> told;
+    };
+    std::shared_ptr<xr_map<u16, Fingers>> m_fingers = std::make_shared<xr_map<u16, Fingers>>();
     u16 iRoot; // Root bone index
 
     // Fast search
@@ -95,6 +105,9 @@ protected:
     // to whoever keeps something made of the set.
     void Visibility_Invalidate();
     void Visibility_Update();
+    void make_whole();
+    xr_vector<SkinCut::Bone> bind_places() const; // of the bones in the model
+    const Fingers& fingers_of(u16 bone);
 
     void LL_Validate();
 
@@ -237,6 +250,11 @@ public:
     u32 LL_GetBonesVisibleStamp() const override { return m_visible_stamp; }
     void LL_SetBonesVisible(const BoneSet& shown) override;
     void LL_LoadBonesVisible(u64 saved) override;
+    const xr_vector<Strand>& LL_Strands(u16 bone) override { return fingers_of(bone).told; }
+    void LL_Tear(const BoneSet& gone, std::span<const std::pair<u16, u16>> strands = {}) override;
+    static void flesh_surface(ref_shader& into);
+    // It is not the mesh of its model any more.
+    bool torn() const { return !m_whole_parts.empty(); }
 
     // Main functionality
     void CalculateBones(BOOL bForceExact = FALSE) override; // Recalculate skeleton

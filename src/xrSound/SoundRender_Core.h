@@ -119,6 +119,17 @@ private:
     xr_vector<MusicClaim> m_music_beneath; // those it was taken over from and who still want theirs, the last one on top
     u32 m_music_asked{};                   // how many times
 
+    // Who wants how much of which state.
+    struct Wanted
+    {
+        u8 state{};
+        xr_string owner;
+        float share{};
+    };
+    mutable Lock m_states_lock;
+    xr_vector<Wanted> m_states;
+    [[nodiscard]] SoundMixTable::Shares wanted_states() const;
+
     SoundCost m_cost;
     CSound_stats m_counts;
     int m_streamer_mode{}; // the last update saw
@@ -178,6 +189,10 @@ public:
     void stop_emitters() override;
     int pause_emitters(bool pauseState) override;
     void set_master_volume(float f) override { m_world_volume = f; }
+    bool has_state(pcstr state) const override { return mix().find_state(state) != SoundMixTable::NONE; }
+    void set_state(pcstr state, pcstr owner, float share) override;
+    float state(pcstr state) const override;
+    void drop_states() override;
     void set_air(float temperature, float humidity, const Fvector& wind) override;
 
     void play_music(const void* owner, const SoundMusicList& list) override;

@@ -357,7 +357,7 @@ void R_dsgraph_structure::add_leafs_dynamic(const ScenePart& part, IRenderable* 
         // Add all children, doesn't perform any tests
         CKinematics* pV = (CKinematics*)pVisual;
         BOOL _use_lod = FALSE;
-        if (pV->m_lod)
+        if (pV->m_lod && !pV->torn())
         {
             Fvector Tpos;
             float D;

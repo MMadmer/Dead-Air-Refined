@@ -22,6 +22,9 @@
 	<string id="ui_mm_da_volume_music">
 		<text>Music</text>
 	</string>
+	<string id="ui_mm_da_volume_menu">
+		<text>Music in the menu</text>
+	</string>
 	<string id="ui_mm_da_eax">
 		<text>Echo and reverb</text>
 	</string>
@@ -45,7 +48,10 @@
 		<text>Volume of every game sound except the music.</text>
 	</string>
 	<string id="st_da_x64_sound_hint_music_volume">
-		<text>Volume of the music in the menu and in the game.</text>
+		<text>Volume of the music in the game itself. The menu has its own.</text>
+	</string>
+	<string id="st_da_x64_sound_hint_menu_volume">
+		<text>Volume of the music in the main menu, in the pause menu and while a level loads.</text>
 	</string>
 	<string id="st_opt_system_default">
 		<text>System default</text>

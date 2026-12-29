@@ -678,7 +678,10 @@ void CRenderDevice::Pause(bool bOn, bool bTimer, bool bSound, [[maybe_unused]] p
             g_pauseMngr().Pause(true);
         }
         if (bSound && GEnv.Sound)
+        {
             snd_emitters_ = GEnv.Sound->pause_emitters(true);
+            GEnv.Sound->set_state(SoundStates::PAUSE, "game", 1.f);
+        }
     }
     else
     {
@@ -687,13 +690,12 @@ void CRenderDevice::Pause(bool bOn, bool bTimer, bool bSound, [[maybe_unused]] p
             fTimeDelta = EPS_S + EPS_S;
             g_pauseMngr().Pause(false);
         }
-        if (bSound)
+        if (bSound && GEnv.Sound)
         {
-            if (snd_emitters_ > 0) // avoid crash
+            // Pauses are counted: one that ends within another leaves the world held.
+            if (snd_emitters_ > 0)
                 snd_emitters_ = GEnv.Sound->pause_emitters(false);
-            else
-            {
-            }
+            GEnv.Sound->set_state(SoundStates::PAUSE, "game", snd_emitters_ > 0 ? 1.f : 0.f);
         }
     }
 }

@@ -479,7 +479,8 @@ void CSoundRender_Core::hear(Moment& now)
 
 void CSoundRender_Core::select_voices()
 {
-    const size_t heard = SoundSelection::choose(m_claims, std::min(size_t(psSoundTargets), m_voices.size()));
+    const size_t heard = SoundSelection::choose(
+        m_claims, std::min(size_t(psSoundTargets), m_voices.size()), mix().limits());
     // Whoever loses a voice makes room for whoever gets one.
     for (size_t i = heard; i < m_claims.size(); ++i)
     {
@@ -556,6 +557,7 @@ void CSoundRender_Core::publish()
     frame.up = m_listener.up;
     frame.volume = m_world_volume;
     frame.volumes = mix().volumes();
+    frame.states = wanted_states();
     frame.range = SoundRanges(std::min(psSoundRange, u32(SoundRanges::Night)));
     frame.music_held = m_pauses > m_music.pauses;
     frame.effects = psSoundFlags.test(ss_EFX);
@@ -586,6 +588,47 @@ void CSoundRender_Core::follow_choice()
     m_device_choice = snd_device_id;
     m_headphones = chosen_headphones();
     m_mixer.choose_device(Parent.DeviceName(m_device_choice), SoundDevice::Headphones(m_headphones));
+}
+
+void CSoundRender_Core::set_state(pcstr state, pcstr owner, float share)
+{
+    const u8 index = mix().find_state(state);
+    if (index == SoundMixTable::NONE)
+        return;
+    share = std::clamp(share, 0.f, 1.f);
+    ScopeLock lock(&m_states_lock);
+    const auto it = std::ranges::find_if(
+        m_states, [&](const Wanted& wanted) { return wanted.state == index && wanted.owner == owner; });
+    if (it == m_states.end())
+    {
+        if (share > 0.f)
+            m_states.push_back({ index, owner, share });
+    }
+    else if (share > 0.f)
+        it->share = share;
+    else
+        m_states.erase(it);
+}
+
+SoundMixTable::Shares CSoundRender_Core::wanted_states() const
+{
+    SoundMixTable::Shares shares{};
+    ScopeLock lock(&m_states_lock);
+    for (const Wanted& wanted : m_states)
+        shares[wanted.state] = std::max(shares[wanted.state], wanted.share);
+    return shares;
+}
+
+float CSoundRender_Core::state(pcstr state) const
+{
+    const u8 index = mix().find_state(state);
+    return index != SoundMixTable::NONE ? wanted_states()[index] : 0.f;
+}
+
+void CSoundRender_Core::drop_states()
+{
+    ScopeLock lock(&m_states_lock);
+    m_states.clear();
 }
 
 void CSoundRender_Core::set_air(float temperature, float humidity, const Fvector& wind)
@@ -763,6 +806,9 @@ void CSoundRender_Core::statistic(CSound_stats* dest, CSound_stats_ext* ext)
         static_assert(SoundMixTable::BUSES == std::tuple_size_v<decltype(dest->_buses)>);
         for (size_t i = 0; i < mix().buses().size(); ++i)
             dest->_buses[i] = { mix().buses()[i].name.c_str(), mixer.mix.buses[i].loudness, mixer.mix.buses[i].ducked };
+        static_assert(SoundMixTable::STATES == std::tuple_size_v<decltype(dest->_states)>);
+        for (size_t i = 0; i < mix().states().size(); ++i)
+            dest->_states[i] = { mix().states()[i].name.c_str(), mixer.mix.states[i] };
     }
     if (!ext)
         return;

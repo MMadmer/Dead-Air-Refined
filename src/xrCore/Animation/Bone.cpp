@@ -22,6 +22,37 @@ static const Fobb dummy = Fobb().identity();
 
 const Fobb& CBone::get_obb() const { return dummy; }
 
+static void add_branch(Fbox& all, const IBoneData& bone, const Fmatrix& place)
+{
+    const Fobb& box = bone.get_obb();
+    if (box.m_halfsize.square_magnitude() > EPS_S)
+    {
+        const Fvector &half = box.m_halfsize, &at = box.m_translate;
+        for (u32 corner = 0; corner < 8; ++corner)
+        {
+            Fvector point = at;
+            point.mad(box.m_rotate.i, corner & 1 ? half.x : -half.x);
+            point.mad(box.m_rotate.j, corner & 2 ? half.y : -half.y);
+            point.mad(box.m_rotate.k, corner & 4 ? half.z : -half.z);
+            place.transform_tiny(point);
+            all.modify(point);
+        }
+    }
+    for (u16 i = 0; i < bone.GetNumChildren(); ++i)
+    {
+        const IBoneData& below = bone.GetChild(i);
+        add_branch(all, below, Fmatrix().mul_43(place, below.get_bind_transform()));
+    }
+}
+
+Fbox branch_box(const IBoneData& bone)
+{
+    Fbox all;
+    all.invalidate();
+    add_branch(all, bone, Fidentity);
+    return all;
+}
+
 bool SBoneShape::Valid() const
 {
     switch (type)

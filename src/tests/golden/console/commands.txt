@@ -130,6 +130,7 @@ g_finite_bolts	off	'on/off' or '1/0'
 g_first_person_death	0	integer value in range [0,1]
 g_game_difficulty	gd_stalker	game difficulty
 g_god	off	'on/off' or '1/0'
+g_gore	1	integer value in range [0,1]
 g_important_save	on	'on/off' or '1/0'
 g_infinite_bolts	1	integer value in range [0,1]
 g_inv_highlight_equipped	0	integer value in range [0,1]
@@ -687,7 +688,7 @@ r__wet_detail	2	integer value in range [0,2]
 r__wmark_bump	3.	float value in range [0.000,16.000]
 r__wmark_gbuf	1	integer value in range [0,2]
 r__wmark_gloss	0.	float value in range [0.000,1.000]
-r__wmark_gloss_blood	0.2	float value in range [0.000,1.000]
+r__wmark_gloss_blood	0.03	float value in range [0.000,1.000]
 r__xess	st_xess_off	st_xess_off/st_xess_native/st_xess_ultra_quality_plus/st_xess_ultra_quality/st_xess_quality/st_xess_balanced/st_xess_performance/st_xess_ultra_performance
 render_memory_stats		(no arguments)
 renderer	?	renderer_r6
@@ -743,6 +744,7 @@ snd_use_float32		has no effect
 snd_volume_ambience	1.	float value in range [0.000,1.000]
 snd_volume_eff	1.	float value in range [0.000,1.000]
 snd_volume_interface	1.	float value in range [0.000,1.000]
+snd_volume_menu	1.	float value in range [0.000,1.000]
 snd_volume_music	1.	float value in range [0.000,1.000]
 snd_volume_radio	1.	float value in range [0.000,1.000]
 snd_volume_voices	1.	float value in range [0.000,1.000]

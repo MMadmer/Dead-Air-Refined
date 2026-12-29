@@ -28,6 +28,7 @@ class CPHShell : public CPhysicsShell, public CPHUpdateObject
     ELEMENT_STORAGE elements;
     JOINT_STORAGE joints;
     CPHShellSplitterHolder* m_spliter_holder{};
+    PHSHELL_PAIR_VECTOR m_cut_off; // since the last split
     SPHCollideClasses m_classes;
 
     CPhysicsShellAnimator* m_pPhysicsShellAnimatorC{};
@@ -130,6 +131,8 @@ public:
     // breakbable interface
     bool isBreakable() override;
     bool isFractured() override;
+    bool BreakJoint(u16 bone) override;
+    bool CutOff(u16 bone, const Fbox& form, u16 number) override;
     void SplitProcess(PHSHELL_PAIR_VECTOR& out_shels) override;
     void BlockBreaking() override
     {
@@ -236,6 +239,7 @@ private:
         CPhysicsElement* root_e, u16 id, Fmatrix global_parent, u16 element_number, bool* vis_check);
     void ZeroCallbacksRecursive(u16 id);
     void ResetCallbacksRecursive(u16 id, u16 element);
+    CPHElement* add_end(const IBoneData& bone, const Fbox& form);
     void SetJointRootGeom(CPhysicsElement* root_e, CPhysicsJoint* J);
     void ExplosionHit(const Fvector& pos, const Fvector& dir, float val, const u16 id);
     void ClearBreakInfo();
