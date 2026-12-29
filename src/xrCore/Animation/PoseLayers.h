@@ -57,6 +57,7 @@ public:
     LayerId add(const Layer& layer, u16 bone_count);
     void set(LayerId id, const Fmatrix& value);
     void weigh(LayerId id, LayerWeight by, const BlendRef& motion);
+    void weigh(LayerId id, float weight);
     void remove(LayerId& id);
     void clear();
 

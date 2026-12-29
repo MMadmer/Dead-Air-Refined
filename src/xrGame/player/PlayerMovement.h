@@ -20,7 +20,8 @@ enum class MoveMode : u8
     Air,
     Ladder,
     Roll, // the landing roll
-    Climb, // over a ledge: a path carries the body
+    Slide, // down on the side, on what is left of a sprint
+    Climb, // over an obstacle: a path carries the body
     Seat, // of a vehicle or a turret
     Flight, // through walls
     Dead,
@@ -75,6 +76,7 @@ struct MoveFacts
     const MoveSense& sense;
     bool rolls;
     bool climbs;
+    bool slides;
 };
 
 struct MoveTransition
@@ -122,8 +124,12 @@ public:
 
     // False where it cannot begin.
     bool AskRoll(float time);
-    bool AskClimb();
+    // With `strides` it is but a step up, and he goes on as he went.
+    bool AskClimb(bool strides = false);
     bool MayClimb() const;
+    // It lasts until it is ended; the body is the lowest there is.
+    bool AskSlide();
+    void EndSlide() { m_slides = false; }
     // A path that places the body no more has let go of it.
     void KeepClimbing() { m_climb_left = climb_patience; }
     void EndClimb() { m_climbs = false; }
@@ -155,11 +161,14 @@ public:
     Stance Posture() const { return m_stance; }
     bool Rolls() const { return m_rolls; }
     bool Climbs() const { return m_climbs; }
+    bool Slides() const { return m_slides; }
     // Something other than the physics places the body.
     bool Carried() const { return m_climbs || m_mode == MoveMode::Climb || m_mode == MoveMode::Flight; }
     float RollShare() const;
     float Slowdown() const { return m_slowdown; }
     bool JumpKeySpent() const { return m_jump_spent; }
+    // It has done something else than a jump.
+    void SpendJumpKey() { m_jump_spent = true; }
 
     static std::span<const MoveTransition> Transitions();
 
@@ -191,6 +200,8 @@ private:
     float m_climb_left{};
     bool m_rolls{};
     bool m_climbs{};
+    bool m_strides{};
+    bool m_slides{};
 
     u32 m_ways{}; // of mcAnyMove
     u32 m_lean{}; // of mcLookout

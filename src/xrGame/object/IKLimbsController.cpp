@@ -618,6 +618,12 @@ void CIKLimbsController::hold_limbs(IKinematics& K, const Fmatrix& to_model)
             goal = K.LL_GetTransform(limb.bones[part_foot]);
             goal.c = there;
         }
+        if (m_holds.weight < 1.f)
+        {
+            const Fmatrix wanted = goal;
+            goal = K.LL_GetTransform(limb.bones[part_foot]);
+            poses::blend(goal, wanted, m_holds.weight);
+        }
         bend(K, limb, goal, {}, {});
     }
 }

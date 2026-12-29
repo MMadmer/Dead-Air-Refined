@@ -4,7 +4,13 @@
         <text>Parkour</text>
     </string>
     <string id="st_lesson_climb_words">
-        <text>Hold while jumping</text>
+        <text>At an obstacle</text>
+    </string>
+    <string id="st_lesson_slide">
+        <text>Slide</text>
+    </string>
+    <string id="st_lesson_slide_words">
+        <text>While sprinting</text>
     </string>
     <string id="st_lesson_roll">
         <text>Roll</text>

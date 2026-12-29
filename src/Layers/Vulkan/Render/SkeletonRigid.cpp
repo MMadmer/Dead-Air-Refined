@@ -255,6 +255,12 @@ void CKinematics::WeighLayer(poses::LayerId id, poses::LayerWeight by, const Ble
     m_layers.weigh(id, by, motion);
 }
 
+void CKinematics::WeighLayer(poses::LayerId id, float weight)
+{
+    ScopeLock lock(&m_pose_lock);
+    m_layers.weigh(id, weight);
+}
+
 void CKinematics::RemoveLayer(poses::LayerId& id)
 {
     if (!id)

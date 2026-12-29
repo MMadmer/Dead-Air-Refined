@@ -17,17 +17,26 @@ BoxSweep::Box eye_box(const CameraPose& eye);
 // What stands around a camera, and where the camera may be among it. Gathered for the place the camera may come to in this
 // frame: the triangles of the level, voxel terrain included, the shapes of the bones of things, and a pillar for every
 // creature on its feet. What a body walks through - leaves, nets - lets the camera through as well. Knows nothing of the
-// physics' world.
+// physics' world. The body of the player asks it as well, before it climbs over something.
 class CameraClearance
 {
 public:
     // `owner`, the player and what they carry are no obstacle. With `people` the camera is told to keep off them as well.
     void gather(const Fbox& region, const IGameObject* owner, bool people);
+    // For the body itself: what stops the player alone counts too.
+    void gather_for_body(const Fbox& region, const IGameObject* owner);
 
     // The box goes by `way` and slides along what it meets.
     void go(BoxSweep::Box& box, const Fvector& way) const;
     // The share of the way the box goes before it meets something.
     float free_share(const BoxSweep::Box& box, const Fvector& way) const;
+    struct Met
+    {
+        float share{1.f};
+        Fvector normal{0.f, 0.f, 0.f}; // from it to the box
+        bool bears{}; // the level, or a thing that stands still and does not give way: a man may lean on it
+    };
+    Met look(const BoxSweep::Box& box, const Fvector& way) const;
     // Out of what has come into the box by itself.
     void get_out(BoxSweep::Box& box) const;
     // Nothing stands in the box.
@@ -50,6 +59,7 @@ private:
         float radius;
         u32 point, direction;
         u8 points, faces, edges;
+        bool bears;
     };
     struct Person
     {
@@ -81,6 +91,7 @@ private:
     void add_object(CPhysicsShellHolder& object);
 
     void clear();
+    bool lets_through(u16 material) const;
     // What of the level is in the region, which becomes the one that is gathered.
     void add_level(const Fbox& region);
     // The things in the region that are obstacles come into the list of the found ones.
@@ -88,6 +99,8 @@ private:
     void add_things();
 
     Fbox m_region;
+    bool m_for_body{};
+    bool m_bears{}; // what is being added
     xr_vector<Fvector> m_points;
     xr_vector<Fvector> m_directions; // the faces' of a piece, then the edges'
     xr_vector<Piece> m_pieces;

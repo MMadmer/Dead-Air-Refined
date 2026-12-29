@@ -108,6 +108,7 @@ CActor::CActor() : CEntityAlive()
 {
     m_hazards = std::make_unique<HazardSense>();
     m_around_eye = std::make_unique<CameraClearance>();
+    m_around_body = std::make_unique<CameraClearance>();
 
     encyclopedia_registry = xr_new<CEncyclopediaRegistryWrapper>();
     game_news_registry = xr_new<CGameNewsRegistryWrapper>();
@@ -301,6 +302,7 @@ void CActor::Load(LPCSTR section)
     m_gait.Load(section);
     m_landing_roll.Load(section);
     m_roll_motion.Load(*pSettings, "landing_roll");
+    m_parkour.Load(*pSettings);
     // The tumble of the body and the gear, 2D like the heavy breath. Created on first use, see StartFallRoll.
     m_fall_roll_snd_name = READ_IF_EXISTS(pSettings, r_string, section, "fall_roll_snd", "actor\\fall_roll");
     m_fBreath = READ_IF_EXISTS(pSettings, r_float, section, "breath_koef", 0.2f);
@@ -710,6 +712,8 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
     if (m_movement.Mode() == MoveMode::Roll)
         accel.mul(WalkFrame().forward,
             _max(m_landing_roll.MeanSpeed() * m_roll_motion.Pace(m_movement.RollShare()), 0.f) * 10.f);
+    else if (m_movement.Mode() == MoveMode::Slide)
+        accel.mul(m_act.from.k, m_act.speed * 10.f);
 
     const bool carried = m_movement.Carried();
     if (g_Alive())
@@ -1166,7 +1170,9 @@ void CActor::shedule_Update(u32 DT)
             bobbing = xr_new<CEffectorBobbing>();
             Cameras().AddCamEffector(bobbing);
         }
-        bobbing->SetState(MovingState(), conditions().IsLimping(), IsZoomAimingMode());
+        // The body is led by a motion of its own there.
+        const u32 bobs = m_act.GoesOn() ? 0 : MovingState();
+        bobbing->SetState(bobs, conditions().IsLimping(), IsZoomAimingMode());
     }
 
     //звук тяжелого дыхания при уталости и хромании
@@ -1273,7 +1279,8 @@ bool CActor::StartFallRoll(bool debug)
     body.c = XFORM().c;
     IKinematics* const skeleton = smart_cast<IKinematics*>(Visual());
     m_roll_start = {-std::asin(clampr(eye.pose.forward().y, -1.f, 1.f)), CurrentHeight / StandingEyeHeight(),
-        skeleton ? RollingBody::Ahead(*skeleton, XFORM(), body) : 0.f};
+        skeleton ? PosedBody::Ahead(*skeleton, XFORM(), body) : 0.f};
+    m_act.left = m_act.eye_left = 0.f;
     m_roll_from = XFORM().c;
     m_roll_stands = 1.f;
     m_roll_hands.take({.owner = hands::Owner::Roll, .left_item = true, .at_once = true});
@@ -1292,7 +1299,7 @@ bool CActor::StartFallRoll(bool debug)
     return true;
 }
 
-RollPose CActor::RollNow() const
+BodyPose CActor::RollNow() const
 {
     // A body gathers speed later than the motion has it: palms and feet stay where they were put on the ground all the
     // same. What a wall keeps back is not followed further than that.
@@ -1301,17 +1308,17 @@ RollPose CActor::RollNow() const
     const auto& boxes = character_physics_support()->movement()->Boxes();
     const auto height = [&boxes](Stance stance) { return boxes[u32(stance)].vMax.y - boxes[u32(stance)].vMin.y; };
     const float crouched = height(Stance::Crouched) / height(Stance::Upright);
-    RollPose pose = m_roll_motion.At(
+    BodyPose pose = m_roll_motion.At(
         share, m_roll_start, crouched + (1.f - crouched) * m_roll_stands, g_hud_mirror < 0.f);
     const Fvector gone = Fvector().sub(XFORM().c, m_roll_from);
     const float way = gone.dotproduct(Fvector().setHP(r_torso.yaw, 0.f));
-    pose.MoveAhead(clampr(m_roll_motion.Way(share) - way, -behind_most, behind_most) * (1.f - share));
+    pose.Move({0.f, 0.f, clampr(m_roll_motion.Way(share) - way, -behind_most, behind_most) * (1.f - share)});
     return pose;
 }
 
 void CActor::EndFallRoll()
 {
-    m_rolling_body.Leave(smart_cast<IKinematics*>(Visual()), character_ik_controller());
+    m_posed_body.Leave(smart_cast<IKinematics*>(Visual()), character_ik_controller());
     if (g_player_hud)
         g_player_hud->body_stop();
     m_roll_hands.give_back();
@@ -1370,6 +1377,13 @@ void CActor::OnHUDDraw(SceneParts& hands)
 
 void CActor::ForceTransform(const Fmatrix& m)
 {
+    // What he was at has stayed where he was.
+    if (m_act.GoesOn())
+    {
+        DropAct();
+        m_movement.EndClimb();
+        m_movement.EndSlide();
+    }
     // The place is settled by a physics step of a box at the target; the body still stands at the old place and, being
     // near, would throw that box off.
     CPHMovementControl& movement = *character_physics_support()->movement();
@@ -1707,7 +1721,8 @@ float CActor::GetMass()
 
 bool CActor::is_on_ground()
 {
-    return character_physics_support()->movement()->Environment() != CPHMovementControl::peInAir;
+    // The steps of the parkour are heard by themselves.
+    return !m_act.GoesOn() && character_physics_support()->movement()->Environment() != CPHMovementControl::peInAir;
 }
 
 bool CActor::is_ai_obstacle() const

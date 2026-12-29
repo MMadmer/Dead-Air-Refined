@@ -4463,8 +4463,8 @@ roll from there, so nothing slides against the rest:
   ends level. It meets walls and ceilings as it always does.
 - **The hands.** The clip `landing_roll` of the hands (`meshes\anomaly_weapons\hud_hands_animation\landing_roll.omf`):
   both palms are put on the ground, the right forearm goes across, one hand and then the other helps up. The clip is made
-  from the same section by `tools/animation/landing_roll_hands.py`; after a change of the eye or of the hands run it again
-  (`--sheet picture.png` draws what comes out). While he rolls, the hands are drawn in the perspective of the world: a palm
+  from the same section by `tools/animation/body_motion_hands.py`; after a change of the eye or of the hands run it again
+  (`--sheet <folder>` draws what comes out). While he rolls, the hands are drawn in the perspective of the world: a palm
   on the ground stays on its spot. Another clip is set with `anm_roll` of `[item_anm_landing_roll]`; of any
   length, it is played from its first key to its last over the time of the roll.
 - **The body.** The hips are put where the section has them, the back bends by `curl`, the boots and the hands are held to
@@ -4492,6 +4492,74 @@ Keys in `[actor]`: `fall_roll_damage_reduction`, `fall_roll_threshold_raise`, `f
 cannot jump, with `time_factor 0.2` and `r__screenshot_every 1` to catch its phases. Nothing about
 the roll is saved.
 
+
+## Parkour
+
+The jump key at an obstacle takes the player over it or onto it, a crouch in a sprint sends him down in a slide, and what is
+higher than a stair he steps onto by himself. Every one of these is a motion of the whole body written down once, like the
+landing roll: the view, the hands, the first-person body, the body of the third person and the one that casts the shadow all
+follow it. The sections lie in `items\items\items_anm_parkour.ltx`.
+
+**What is an obstacle** (`player/ObstacleSearch`). Boxes of the width of a man are led through the level and the things
+before him: where the lowest edge with room over it is, how high and how thick the thing is, how far down the ground behind it
+lies, and as what (upright, crouched, low) he fits on it and behind it. A slope, a flight of stairs, a pole, a creature, what
+moves or weighs less than 60 kg, a window too small for a man and a wall are none. A pale or a ridge is held on to and gone
+over; to stay on it a top has to be no steeper than a man stands on. Leaves and water are none either, by their
+material.
+
+**Which motion** (`player/Parkour`). `[parkour]` lists the motions in `motions`; the first that fits is taken, and when none
+fits the key is an ordinary jump. A motion fits by:
+
+| Key | Meaning |
+|---|---|
+| `approach` | `stand`, `walk`, `run`, several of them; the bounds are `walk_from` and `run_from` of `[parkour]`, metres a second. Who runs falls back on the motions of a walk and of a stand |
+| `heights` | of the top above his feet, from and to, metres |
+| `deepest` | it goes over what is no thicker and comes down behind it, where the ground is no deeper than `down_most`; without the key he stays on the top |
+| `stamina` | what it takes, and what it takes more of who carries all he can. Who has not so much of it does not begin |
+| `speed` | of who comes to it that fast the motion lasts as long as its rows say; the pace follows the real speed, 0.8 to 1.25 of it |
+
+`top` and `depth` are the obstacle the rows were written for, at a distance of the first `travel`. The engine fits the motion
+to the one there is: palms and boots that lie on the obstacle stay on it, the rest of the body goes as much higher, farther and
+lower. A load slows him by up to `heavy_slower`, exhaustion by up to `tired_slower`.
+
+| Obstacle | From a stand and at a walk | On the run |
+|---|---|---|
+| Very low, up to 0.65 m | a step up | a step in the stride, a stride over it |
+| Low, up to 1.1 m | a high step onto it, over it on the hands | a vault over it on one hand, a vault onto it |
+| Medium, up to 1.45-1.6 m | a climb onto it on the hands, over it on the hands | the same two vaults |
+| High, up to 1.95 m | a pull-up | off the wall with a foot, over it or onto it |
+| Very high, up to 2.55 m, 3 m on the run | a hang and a pull-up, onto it or over it | the same, or a run up the wall |
+
+A jump asked for on the way waits up to `waits` seconds for the obstacle. In the air, with the key down, he takes hold of an
+edge `holds_on_from` metres above his feet or more, unless he falls faster than 6 m/s. On a ladder the key climbs onto what is
+before him. Without the key he steps by himself onto an edge between the two values of `steps_by_itself`; it costs
+`steps_stamina` of the motion's stamina.
+
+**The rows.** `moments` are seconds; every other row has a value for each of them. `travel` and `rise` are the way of the body,
+`stage` says what its places are told from (0 the ground before the obstacle, 1 its top, 2 the ground behind it). `eye_*`,
+`hips_*`, `left_foot_*`, `right_foot_*`, `left_hand_*`, `right_hand_*` take `height`, `way` and `aside` in metres, `turn`
+(forward) and, of the eye and the hips, `bank` (to the right) in degrees; `curl` bends the back. `way` goes from the near edge
+of the obstacle. `events` is a list of moment, sign, loudness: `left_foot`, `right_foot` (heard by what is under the boot),
+`left_palm`, `right_palm`, `cloth`, `effort_soft`, `effort_medium`, `effort_hard`, `breath`
+(`sounds\dead_air_x64\parkour`).
+
+**The hands.** A motion with `hands` puts the weapon and the detector away at once, plays the clip of that name of
+`[item_anm_parkour]` and gives everything back when it is over; meanwhile the player turns his view at `look_share` of the
+usual speed, and only the keys of the movement and what a roll leaves free work. A motion without `hands` is a step: the weapon
+stays in the hands and ready. The clips (`meshes\anomaly_weapons\hud_hands_animation\parkour.omf`) are made from the same
+sections by `tools/animation/body_motion_hands.py`; run it after a change of the rows. The eye has to stay where the head of
+the body is, within 0.13 m, or the player looks out of his own chest: `GrizzlyTests parkour` says where it does not. It says where a leg or an arm is too
+short for its place and a boot is inside the obstacle, and draws each motion with `--sheet <folder>`.
+
+**The slide.** A crouch in a sprint, from `slide_from` metres a second on: he goes on at `slide_push` of his speed and loses
+`slide_friction` metres a second each second, less down a slope and more up one, until `slide_ends`, `slide_longest` seconds, a
+wall, water or the edge of the ground. He is as low as he gets, 1.2 m. A jump ends it early. With the key let go of he stands up
+where there is room, and a sprint that is switched on goes on.
+
+`enabled = false` in `[parkour]` turns all of it off, `slide =` with nothing after it only the slide; a module changes a key
+like any other. The console command `parkour_dbg 1` writes at every press of the key what was found, or why nothing was, and which
+motion was taken. The game saved in the middle of a motion begins where the motion began. A script asks
+`db.actor:is_climbing()`; the climb of a script (`begin_climb`) works as before and is refused while the engine has the body.
 
 ## A sleep that would kill
 

@@ -219,15 +219,16 @@ struct EveryFact
     MoveSense sense;
     bool rolls{};
     bool climbs{};
+    bool slides{};
 
-    MoveFacts Facts() const { return {sense, rolls, climbs}; }
+    MoveFacts Facts() const { return {sense, rolls, climbs, slides}; }
 };
 
 xr_vector<EveryFact> every_fact()
 {
     xr_vector<EveryFact> all;
     for (const SupportKind support : { SupportKind::Ground, SupportKind::Surface, SupportKind::None })
-        for (u32 bits = 0; bits < 32; ++bits)
+        for (u32 bits = 0; bits < 64; ++bits)
         {
             EveryFact fact;
             fact.sense.support = support;
@@ -236,6 +237,7 @@ xr_vector<EveryFact> every_fact()
             fact.sense.bodiless = bits & 4;
             fact.rolls = bits & 8;
             fact.climbs = bits & 16;
+            fact.slides = bits & 32;
             all.push_back(fact);
         }
     return all;
@@ -286,6 +288,7 @@ TEST(player, the_table_of_modes_settles_under_any_facts)
                 at = next;
                 now.rolls &= at == MoveMode::Roll;
                 now.climbs &= at == MoveMode::Climb;
+                now.slides &= at == MoveMode::Slide;
             }
             CHECK(steps <= u32(MoveMode::Count));
             if (!fact.sense.alive)
@@ -365,6 +368,41 @@ TEST(player, whoever_is_set_down_on_the_ground_does_not_fall)
     walker.movement.EndClimb();
     walker.Updates(mcFwd, 3);
     CHECK(walker.movement.Mode() == MoveMode::Ground && walker.movement.Bits() == mcFwd);
+}
+
+// A step up is a part of the way: what he did he goes on doing.
+TEST(player, a_step_up_does_not_stop_a_sprint)
+{
+    Walker walker;
+    walker.sense.may_sprint = true;
+    walker.movement.ToggleSprint();
+    walker.Updates(mcFwd, 3);
+    CHECK(walker.movement.AskClimb(true));
+    walker.Updates(mcFwd, 3);
+    CHECK(walker.movement.Mode() == MoveMode::Climb && walker.movement.Bits() == (mcFwd | mcSprint));
+    walker.movement.EndClimb();
+    walker.Updates(mcFwd, 3);
+    CHECK(walker.movement.Mode() == MoveMode::Ground && walker.movement.Bits() == (mcFwd | mcSprint));
+}
+
+TEST(player, a_slide_is_low_and_gives_the_sprint_back)
+{
+    Walker walker;
+    walker.movement.ToggleSprint();
+    walker.Updates(mcFwd, 3);
+    CHECK(walker.movement.AskSlide() && walker.movement.Slides());
+    walker.Updates(mcFwd | mcLStrafe | mcJump, 3);
+    CHECK(walker.movement.Mode() == MoveMode::Slide && walker.movement.Posture() == Stance::Low);
+    CHECK(fis_zero(walker.request.way.x) && !(walker.movement.Bits() & mcSprint));
+    CHECK(!walker.request.jumps && !walker.movement.AskClimb() && !walker.movement.AskRoll(1.f));
+    // Under a pipe he stays down until he is out.
+    walker.body.low_ceiling = true;
+    walker.movement.EndSlide();
+    walker.Updates(mcFwd, 3);
+    CHECK(walker.movement.Mode() == MoveMode::Ground && walker.movement.Posture() != Stance::Upright);
+    walker.body.low_ceiling = false;
+    walker.Updates(mcFwd, 3);
+    CHECK(walker.movement.Posture() == Stance::Upright && walker.movement.Bits() == (mcFwd | mcSprint));
 }
 
 TEST(player, a_jump_ends_in_a_fall_and_a_landing)
@@ -707,25 +745,25 @@ TEST(player, a_landing_roll_is_one_whole_motion)
     CHECK(motion.Load(settings, "landing_roll") && motion);
 
     const RollMotion::Start start{deg2rad(-30.f), 0.8f, -0.4f};
-    const RollPose first = motion.At(0.f, start, 1.f, false), last = motion.At(1.f, start, 1.f, false);
+    const BodyPose first = motion.At(0.f, start, 1.f, false), last = motion.At(1.f, start, 1.f, false);
     CHECK_NEAR(first.eye.turn, start.turn, 1e-5f);
     CHECK_NEAR(first.eye.place.y, start.height, 1e-5f);
     CHECK_NEAR(last.eye.turn, PI_MUL_2, 1e-4f);
     CHECK_NEAR(last.eye.place.z, 0.f, 1e-4f);
-    CHECK_NEAR(last.bank, 0.f, 1e-5f);
+    CHECK_NEAR(last.eye.bank, 0.f, 1e-5f);
     CHECK_NEAR(first.hips.place.z, start.body, 1e-4f);
     CHECK_NEAR(last.hips.place.z, start.body, 0.03f);
 
     constexpr u32 parts = 240;
-    RollPose before = first;
+    BodyPose before = first;
     float way = 0.f;
     for (u32 i = 1; i <= parts; ++i)
     {
         const float share = float(i) / float(parts);
-        const RollPose now = motion.At(share, start, 1.f, false);
+        const BodyPose now = motion.At(share, start, 1.f, false);
         CHECK(now.eye.place.y > 0.05f && now.eye.place.distance_to(before.eye.place) < 0.08f);
         CHECK(_abs(now.eye.turn - before.eye.turn) < deg2rad(8.f));
-        for (const RollPose::Side side : {RollPose::Left, RollPose::Right})
+        for (const BodyPose::Side side : {BodyPose::Left, BodyPose::Right})
         {
             CHECK(now.feet[side].place.y > 0.09f && now.hands[side].y > 0.05f);
             CHECK(now.feet[side].place.distance_to(now.hips.place) < 0.95f);
@@ -744,14 +782,14 @@ TEST(player, a_landing_roll_is_one_whole_motion)
     CHECK_NEAR(motion.At(0.5f, start, low, false).eye.place.y, motion.At(0.5f, start, 1.f, false).eye.place.y, 1e-5f);
     for (u32 i = parts / 2; i <= parts; ++i)
     {
-        const RollPose under = motion.At(float(i) / float(parts), start, low, false);
+        const BodyPose under = motion.At(float(i) / float(parts), start, low, false);
         CHECK(under.eye.place.y < low + 1e-4f && under.hips.place.y > 0.15f && under.hips.place.y < low);
-        CHECK(under.hands[RollPose::Left].y > 0.05f && under.hands[RollPose::Right].y > 0.05f);
+        CHECK(under.hands[BodyPose::Left].y > 0.05f && under.hands[BodyPose::Right].y > 0.05f);
     }
 
-    const RollPose right = motion.At(0.35f, start, 1.f, false), left = motion.At(0.35f, start, 1.f, true);
-    CHECK_NEAR(left.bank, -right.bank, 1e-6f);
-    CHECK_NEAR(left.hands[RollPose::Left].distance_to(right.hands[RollPose::Left]), 0.f, 1e-6f);
+    const BodyPose right = motion.At(0.35f, start, 1.f, false), left = motion.At(0.35f, start, 1.f, true);
+    CHECK_NEAR(left.eye.bank, -right.eye.bank, 1e-6f);
+    CHECK_NEAR(left.hands[BodyPose::Left].distance_to(right.hands[BodyPose::Left]), 0.f, 1e-6f);
     CHECK_NEAR(RollMotion::MotionsLeft(0.f), 1.f, 1e-6f);
     CHECK_NEAR(RollMotion::MotionsLeft(0.4f), 0.f, 1e-6f);
     CHECK_NEAR(RollMotion::MotionsLeft(1.f), 1.f, 1e-6f);

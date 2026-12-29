@@ -11,7 +11,8 @@ namespace hands
 pcstr name_of(Owner owner)
 {
     static constexpr pcstr names[]{
-        "items", "script", "load", "ladder", "seat", "held scene", "pda", "scene", "beast", "roll", "faint"};
+        "items", "script", "load", "ladder", "seat", "held scene",
+        "pda", "scene", "beast", "parkour", "roll", "faint"};
     static_assert(std::size(names) == size_t(Owner::Count));
     return names[size_t(owner)];
 }

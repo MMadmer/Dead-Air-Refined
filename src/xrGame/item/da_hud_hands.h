@@ -5,6 +5,7 @@
 
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
+#include "xrCore/Animation/Limbs.h"
 
 // How a cycle that is mixed in takes over from the one before it.
 enum class hud_takeover : u8
@@ -88,6 +89,11 @@ public:
     [[nodiscard]]
     float cycle_start(u8 hand, const MotionID& motion) const;
 
+    // The palms of both hands go this way from where their motions have them, in the space of the hands, and the arms after
+    // them from the shoulders on, until something else is said.
+    void reach(const Fvector& right_way, const Fvector& left_way);
+    void reach_no_more();
+
     // The motions come to this moment.
     void advance();
     void pose();
@@ -101,6 +107,18 @@ private:
         Fmatrix place;
     };
 
+    struct reaching_arm
+    {
+        static constexpr size_t joints = 3; // the shoulder, the elbow, the wrist
+
+        u16 bones[joints];
+        poses::LayerId layers[joints];
+        limbs::Shape shape;
+        Fvector way;
+    };
+    void find_arms();
+    void bend_arms();
+
     shared_str m_name;
     IKinematicsAnimated* m_model{};
     IKinematicsAnimated* m_left_motions{};
@@ -110,6 +128,7 @@ private:
     u16 m_left_part{BI_NONE};
     u16 m_right_part{};
     xr_vector<held_bone> m_held;
+    xr_vector<reaching_arm> m_arms; // the right one, then the left; none while nothing is reached for
 
     Fmatrix m_places[2]{Fidentity, Fidentity};
     bool m_one_space{true};

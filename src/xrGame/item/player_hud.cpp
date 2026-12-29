@@ -875,7 +875,9 @@ void player_hud::update(const Fmatrix& cam_trans, const hud_body& body)
     m_free_sway.step(m_sources, rest);
     m_view = trans;
     // The hands of a body cycle keep to what the body does: a palm on the ground does not sway.
-    if (!m_body_cycle)
+    if (m_body_cycle && m_body_cycle.placed)
+        m_view = m_body_cycle.place;
+    else if (!m_body_cycle)
         hud_move(m_view, m_free_sway.offset(aim));
 
     // Each item's additions go to its own hand; one item is held with both.
@@ -1125,11 +1127,12 @@ void player_hud::read_body_seat()
     m_body_cycle.rot = read_by_shape_or_zero(m_body_cycle.section, "hands_orientation", is_16x9);
 }
 
-void player_hud::body_play(pcstr section, pcstr anim, float seconds)
+void player_hud::body_play(pcstr section, pcstr anim, float seconds, float passed)
 {
     if (!m_hands || !pSettings->section_exist(section))
         return;
-    m_body_cycle = {.section = section, .anim = anim, .seconds = seconds, .started = Device.dwTimeGlobal};
+    m_body_cycle = {.section = section, .anim = anim, .seconds = seconds,
+        .started = Device.dwTimeGlobal - u32(passed * 1000.f)};
     read_body_seat();
     lay_body_cycle();
 }
@@ -1155,11 +1158,21 @@ void player_hud::lay_body_cycle()
     m_pose_due = true;
 }
 
+void player_hud::body_place(const Fmatrix& place, const Fvector& right_way, const Fvector& left_way)
+{
+    if (!m_body_cycle)
+        return;
+    m_body_cycle.placed = true;
+    m_body_cycle.place = place;
+    m_hands.reach(right_way, left_way);
+}
+
 void player_hud::body_stop()
 {
     if (!m_body_cycle)
         return;
     m_body_cycle = {};
+    m_hands.reach_no_more();
     rest_items();
     m_pose_due = true;
 }

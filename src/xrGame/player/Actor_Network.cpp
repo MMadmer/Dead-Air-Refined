@@ -68,8 +68,9 @@ void CActor::net_Export(NET_Packet& P) // export to server
     P.w_float(GetfHealth());
     P.w_u32(Level().timeServer());
     P.w_u8(flags);
-    Fvector p = Position();
-    P.w_vec3(p); // Position());
+    // Nobody comes back into the world on top of a fence: who is over one is where he has begun.
+    const Fvector p = m_act.kind == ParkourAct::Kind::Obstacle ? m_act.from.c : Position();
+    P.w_vec3(p);
 
     P.w_float /*w_angle8*/ (angle_normalize(r_model_yaw)); // Device.vCameraDirection.getH());//
     P.w_float /*w_angle8*/ (angle_normalize(unaffected_r_torso.yaw)); //(r_torso.yaw);
@@ -232,6 +233,7 @@ void CActor::net_Destroy()
     drop_shadow_caster();
     if (m_movement.Rolls())
         EndFallRoll();
+    DropAct();
 
     m_lessons.reset();
     inherited::net_Destroy();
@@ -276,8 +278,8 @@ void CActor::OnChangeVisual()
 {
     // The caster mirrors this skeleton bone by bone, so a new model invalidates every link.
     drop_shadow_caster();
-    // The layers of a roll went with the old model; the next frame of it lays them on the new one.
-    m_rolling_body.Leave(nullptr, character_ik_controller());
+    // The layers of a pose went with the old model; the next frame of it lays them on the new one.
+    m_posed_body.Leave(nullptr, character_ik_controller());
 
     {
         CPhysicsShell* tmp_shell = PPhysicsShell();

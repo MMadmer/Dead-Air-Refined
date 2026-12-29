@@ -50,6 +50,16 @@ IClimableObject::~IClimableObject()
     }
 }
 
+void CElevatorState::IsPut()
+{
+    Fvector d;
+    if (!m_ladder || m_ladder->DDToAxis(m_character, d) - m_character->FootRadius() <= out_dist)
+        return;
+    SwitchState(clbNoLadder);
+    m_state = clbNoLadder;
+    TakeLadder(nullptr);
+}
+
 float CElevatorState::ClimbDirection()
 {
     VERIFY(m_ladder && m_character);

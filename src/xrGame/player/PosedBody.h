@@ -1,23 +1,25 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The model of the player in the landing roll. The pose of the roll lies over whatever its motions have, so it is the same
-// with any outfit; what is made from that pose, his shadow first of all, rolls with it.
+// The model of the player in a motion of the whole body: a roll, a vault, a slide. The pose lies over whatever its motions
+// have, so it is the same with any outfit; what is made from that pose, his shadow first of all, moves with it.
 #pragma once
 
 #include "xrCore/Animation/PoseLayers.h"
 
 class CIKLimbsController;
 class IKinematics;
-struct RollPose;
+struct BodyPose;
 
-class RollingBody
+class PosedBody
 {
 public:
     // How far ahead of the feet of `body` its hips are now, metres.
     static float Ahead(IKinematics& skeleton, const Fmatrix& model, const Fmatrix& body);
-    // `body` stands on the ground at the feet and looks the way the roll goes, `model` is the place of the model.
-    void Show(IKinematics& skeleton, CIKLimbsController* limbs, const Fmatrix& model, const Fmatrix& body, const RollPose& pose);
+    // `body` is the place the pose is told from and looks the way of the motion, `model` is the place of the model. `weight`
+    // is the share of the pose, the rest is the motions'.
+    void Show(IKinematics& skeleton, CIKLimbsController* limbs, const Fmatrix& model, const Fmatrix& body,
+        const BodyPose& pose, float weight = 1.f);
     // The motions have all of it back.
     void Leave(IKinematics* skeleton, CIKLimbsController* limbs);
 

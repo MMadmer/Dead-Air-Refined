@@ -264,6 +264,7 @@ void CPHCharacter::SetPosition(const Fvector& pos)
         return;
     m_safe_position = pos;
     Stand(pos);
+    m_ladder.IsPut();
     m_rest.restart(m_frame.matrix(), m_frame.velocity, {});
     Show();
 }

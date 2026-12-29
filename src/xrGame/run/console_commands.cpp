@@ -3435,6 +3435,8 @@ void CCC_RegisterCommands()
         CMD4(CCC_SessionFloat, "hud_scene_seat_out", &g_hud_scene_seat_out, 0.5f, 40.f);
         CMD4(CCC_SessionInteger, "hud_scene_dbg", &g_hud_scene_dbg, 0, 1);
         CMD1(CCC_Retired, "hud_cycle_match");
+        extern int g_parkour_dbg;
+        CMD4(CCC_SessionInteger, "parkour_dbg", &g_parkour_dbg, 0, 1);
         extern int g_hud_wall_reaction;
         CMD4(CCC_Integer, "hud_wall_reaction", &g_hud_wall_reaction, 0, 1);
         CMD1(CCC_HudSceneItemDump, "hud_scene_item_dump");

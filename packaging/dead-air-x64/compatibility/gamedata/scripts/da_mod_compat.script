@@ -1,4 +1,4 @@
--- Compatibility layer for the Anomaly-born animation scripts (FDDA, Ledge Grabbing).
+-- Compatibility layer for the Anomaly-born animation scripts (FDDA and the like).
 --
 -- They lean on a few helpers of Anomaly's _g.script that Dead Air does not have. The helpers
 -- live here, apart from the addons, so the addons stay close to their upstream and the next
@@ -25,13 +25,12 @@ local function da_clamp(value, lo, hi)
 	return value
 end
 
--- Cross-script flags. Only "actor_climbing" is used: the climb mutes strike damage through it.
+-- Cross-script flags.
 local events = {}
 local function da_get_event(name) return events[name] end
 local function da_set_event(name, value) events[name] = value end
 
--- Run a function on the next actor update. The climb takes the camera in one frame and asks
--- for the hand cycle in the next, otherwise the hands blink in the old place. A true return
+-- Run a function on the next actor update. A true return
 -- means "done", false keeps the call for another frame; n delays the first attempt by n frames.
 local pending = {}
 

@@ -73,6 +73,15 @@ void LayerStack::weigh(const LayerId id, const LayerWeight by, const BlendRef& m
     }
 }
 
+void LayerStack::weigh(const LayerId id, const float weight)
+{
+    if (const size_t at = find(id); at < m_layers.size())
+    {
+        m_layers[at].weight_by = LayerWeight::Constant;
+        m_layers[at].weight = weight;
+    }
+}
+
 void LayerStack::remove(LayerId& id)
 {
     if (const size_t at = find(id); at < m_layers.size())

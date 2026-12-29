@@ -26,6 +26,7 @@ enum class Owner : u8
     Pda,
     Scene, // a scene with an end of its own
     Beast, // a creature has got hold of the player
+    Parkour, // on the edge he climbs over
     Roll, // over the ground after a fall
     Faint, // he loses consciousness, or dies
     Count,

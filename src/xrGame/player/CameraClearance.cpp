@@ -39,12 +39,28 @@ constexpr float person_reach = 0.9f;
 // As far as people push the box, and half of the widest of them.
 constexpr float person_push = person_distance + 0.5f;
 
-bool lets_through(u16 material)
+// What gives way under a man who leans on it, and what moves.
+constexpr float bearing_mass = 60.f;
+constexpr float standing_still = 0.15f;
+
+bool bears(CPhysicsShellHolder& object)
 {
-    const SGameMtl* mtl = GMLib.GetMaterialByIdx(material);
-    return mtl && mtl->Flags.is(SGameMtl::flPassable);
+    if (object.cast_entity_alive() || object.character_physics_support())
+        return false;
+    CPhysicsShell* const shell = object.PPhysicsShell();
+    if (!shell || !shell->isActive())
+        return true;
+    Fvector velocity;
+    shell->get_LinearVel(velocity);
+    return velocity.magnitude() < standing_still && shell->getMass() >= bearing_mass;
 }
 } // namespace
+
+bool CameraClearance::lets_through(u16 material) const
+{
+    const SGameMtl* mtl = GMLib.GetMaterialByIdx(material);
+    return mtl && mtl->Flags.is(SGameMtl::flPassable) && !(m_for_body && mtl->Flags.is(SGameMtl::flActorObstacle));
+}
 
 BoxSweep::Box eye_box(const CameraPose& eye)
 {
@@ -64,6 +80,7 @@ void CameraClearance::begin()
     Piece piece{};
     piece.point = u32(m_points.size());
     piece.direction = u32(m_directions.size());
+    piece.bears = m_bears;
     m_pieces.push_back(piece);
 }
 
@@ -206,11 +223,13 @@ void CameraClearance::clear()
     m_directions.clear();
     m_pieces.clear();
     m_people.clear();
+    m_for_body = false;
 }
 
 void CameraClearance::add_level(const Fbox& region)
 {
     m_region = region;
+    m_bears = true;
     Fvector centre, half;
     region.get_CD(centre, half);
     m_level.box_query(CDB::OPT_FULL_TEST, Level().ObjectSpace.GetStaticModel(), centre, half);
@@ -242,7 +261,11 @@ void CameraClearance::find_things(const Fbox& region, const IGameObject* owner)
 void CameraClearance::add_things()
 {
     for (ISpatial* spatial : m_found)
-        add_object(*spatial->dcast_GameObject()->cast_physics_shell_holder());
+    {
+        CPhysicsShellHolder& object = *spatial->dcast_GameObject()->cast_physics_shell_holder();
+        m_bears = bears(object);
+        add_object(object);
+    }
 }
 
 void CameraClearance::gather(const Fbox& region, const IGameObject* owner, bool people)
@@ -262,6 +285,15 @@ void CameraClearance::gather(const Fbox& region, const IGameObject* owner, bool 
 
     // People push the box, and what it may be pushed into is wanted then too.
     add_level(m_people.empty() ? region : pushed);
+    add_things();
+}
+
+void CameraClearance::gather_for_body(const Fbox& region, const IGameObject* owner)
+{
+    clear();
+    m_for_body = true;
+    add_level(region);
+    find_things(region, owner);
     add_things();
 }
 
@@ -307,6 +339,25 @@ float CameraClearance::free_share(const BoxSweep::Box& box, const Fvector& way) 
         return 1.f;
     const BoxSweep::Touch touch = meet(box, way);
     return touch.time < 1.f ? std::max(touch.time - clearance_gap / length, 0.f) : 1.f;
+}
+
+CameraClearance::Met CameraClearance::look(const BoxSweep::Box& box, const Fvector& way) const
+{
+    BoxSweep::Touch first;
+    Met met;
+    const Fbox passed = bounds_of(box, way);
+    for (const Piece& piece : m_pieces)
+    {
+        if (!piece.bounds.intersect(passed))
+            continue;
+        const float before = first.time;
+        BoxSweep::meets(box, way, body(piece), first);
+        if (first.time < before)
+            met.bears = piece.bears;
+    }
+    met.share = first.time;
+    met.normal = first.normal;
+    return met;
 }
 
 float CameraClearance::look_along(const BoxSweep::Box& box, const Fvector& way, const IGameObject* owner)

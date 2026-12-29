@@ -268,7 +268,10 @@ public:
     bool scene_hold(u32 id);
     // A cycle of both hands that goes with the whole body - the landing roll - over all the hands do otherwise, until it is
     // stopped. It takes that many seconds; whoever plays it has asked for the hands before (item/HandsHold.h).
-    void body_play(pcstr section, pcstr anim, float seconds);
+    void body_play(pcstr section, pcstr anim, float seconds, float passed = 0.f);
+    // The eye the cycle is told from stands there in this frame; each hand goes so far from where the cycle has it, in the
+    // frame of that eye.
+    void body_place(const Fmatrix& place, const Fvector& right_way, const Fvector& left_way);
     void body_stop();
     void scene_item_tune(Fvector& pos, Fvector& rot, float& scale) const
     {
@@ -325,6 +328,8 @@ private:
         float seconds{};
         u32 started{};
         Fvector pos{}, rot{};
+        bool placed{}; // the view of the cycle has a place of its own in the world
+        Fmatrix place{Fidentity};
 
         explicit operator bool() const { return !!section; }
     };

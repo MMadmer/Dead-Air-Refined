@@ -265,6 +265,7 @@ public:
     poses::LayerId AddLayer(const poses::Layer& layer) override;
     void SetLayer(poses::LayerId id, const Fmatrix& value) override;
     void WeighLayer(poses::LayerId id, poses::LayerWeight by, const BlendRef& motion) override;
+    void WeighLayer(poses::LayerId id, float weight) override;
     void RemoveLayer(poses::LayerId& id) override;
     void ClearLayers() override;
     void Callback(UpdateCallback C, void* Param) override

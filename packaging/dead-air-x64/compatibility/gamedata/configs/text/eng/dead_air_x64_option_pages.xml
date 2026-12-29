@@ -177,10 +177,10 @@
 		<text>Step right while held. Stops sprinting.</text>
 	</string>
 	<string id="kb_jump_hint">
-		<text>Jump. Hold it at a ledge to climb up, and on a hard landing to roll.</text>
+		<text>Jump. At an obstacle, takes you over it or onto it. Hold it on a hard landing to roll.</text>
 	</string>
 	<string id="kb_crouch_hint">
-		<text>Crouch. Together with Walk, crouch lower.</text>
+		<text>Crouch. While sprinting, slides. Together with Walk, crouch lower.</text>
 	</string>
 	<string id="kb_always_run_hint">
 		<text>Walk slowly and quietly while held.</text>

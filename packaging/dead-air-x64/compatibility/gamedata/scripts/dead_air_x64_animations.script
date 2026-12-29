@@ -1,5 +1,5 @@
--- Glue between the animation module (FDDA item scenes, body search, backpack, wear, ledge
--- climb) and the stock Dead Air scripts. Everything the module needs from the base game is
+-- Glue between the animation module (FDDA item scenes, body search, backpack, wear)
+-- and the stock Dead Air scripts. Everything the module needs from the base game is
 -- patched from here, so no stock script file is replaced.
 -- Compat scripts live in their own namespace table: globals ONLY through _G.
 

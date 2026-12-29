@@ -86,13 +86,13 @@ float middle_at(float height) { return std::max(height * 0.5f, 0.5f); }
 float tilt_at(float lean) { return lean * 0.5f; }
 
 // The roll turns the view forward from the level, whatever it is lowered by, and banks it about its own way.
-void roll_view(CameraPose& view, const RollPose& roll)
+void roll_view(CameraPose& view, const BodyPose& roll)
 {
     const float down = -std::asin(clampr(view.forward().y, -1.f, 1.f));
     Fmatrix turn;
     turn.rotation(Fvector{ 1.f, 0.f, 0.f }, roll.eye.turn - down);
     view.step(turn);
-    turn.rotation(Fvector{ 0.f, 0.f, 1.f }, -roll.bank);
+    turn.rotation(Fvector{ 0.f, 0.f, 1.f }, -roll.eye.bank);
     view.step(turn);
 }
 
@@ -289,9 +289,10 @@ void CActor::cam_Update(float dt, float fFOV)
         const float hud_fov = cam_active != eacFirstEye ? psHUD_FOV_def : weapon ? weapon->GetHudFov() :
             m_pda.IsShown() ? m_pda.HudFov() : psHUD_FOV_def;
         const float healthFactor = 0.7f + 0.3f * clampr(conditions().GetHealth(), 0.0f, 1.0f);
-        // Hands that rest on the ground are seen as the ground is.
-        psHUD_FOV = m_movement.Rolls() && cam_active == eacFirstEye ? 1.f :
-                                                                      hud_fov * 100.0f / (Device.fFOV * healthFactor);
+        // Hands that rest on the ground or on an edge are seen as these are.
+        psHUD_FOV = (m_movement.Rolls() || IsVaulting()) && cam_active == eacFirstEye ?
+            1.f :
+            hud_fov * 100.0f / (Device.fFOV * healthFactor);
     }
 
     if (Seat* const seat = sitting().seat())
@@ -339,15 +340,22 @@ void CActor::cam_Update(float dt, float fFOV)
         camUpdateLadder(dt);
     on_weapon_shot_update();
 
-    std::optional<RollPose> roll;
+    std::optional<BodyPose> roll;
     if (m_movement.Rolls())
         roll = RollNow();
     const bool eye_rolls = roll && cam_active == eacFirstEye;
+    const std::optional<ActPose> act = PoseOfAct();
+    const bool eye_acts = act && act->leads;
+    Fvector eye_of_act{};
+    if (eye_acts)
+        act->frame.transform_tiny(eye_of_act, act->pose.eye.place);
 
     // The height keeps after the body's: at the default of 4 it loses 4 / 60 of the difference a frame at 60 frames a second.
     const float targetHeight = CameraHeight();
     if (eye_rolls)
         CurrentHeight = roll->eye.place.y * StandingEyeHeight();
+    else if (eye_acts)
+        CurrentHeight = eye_of_act.y - XFORM().c.y;
     else if (CurrentHeight < 0.0f)
         CurrentHeight = targetHeight;
     else
@@ -365,14 +373,15 @@ void CActor::cam_Update(float dt, float fFOV)
 
     // On a step up the eye comes after the body, and no more than 0.2 m behind it.
     const float height = xform.c.y;
-    if (character_physics_support()->movement()->Environment() == CPHMovementControl::peOnGround && height > fPrevCamPos)
+    if (!eye_acts && character_physics_support()->movement()->Environment() == CPHMovementControl::peOnGround &&
+        height > fPrevCamPos)
         fPrevCamPos = clampr(fPrevCamPos + dt * 1.5f, height - 0.2f, height);
     else
         fPrevCamPos = height;
     const float late = height - fPrevCamPos;
 
     // Who is carried (a climb over a ledge, a flight) goes through what he passes, his eye and the hands before it with him.
-    const bool meets_things = current && !psActorFlags.test(AF_NO_CLIP) && !m_movement.Carried();
+    const bool meets_things = current && !psActorFlags.test(AF_NO_CLIP) && !m_movement.Carried() && !eye_acts;
     const float ahead = eye_rolls ? roll->eye.place.z : 0.f;
     if (meets_things)
         LookAroundEye(xform, CurrentHeight, ahead, late, fFOV);
@@ -387,14 +396,22 @@ void CActor::cam_Update(float dt, float fFOV)
     if (roll)
     {
         if (IKinematics* const skeleton = smart_cast<IKinematics*>(Visual()))
-            m_rolling_body.Show(*skeleton, character_ik_controller(), XFORM(), xform, *roll);
+            m_posed_body.Show(*skeleton, character_ik_controller(), XFORM(), xform, *roll);
     }
+    else if (act)
+        ShowAct(*act);
+    if (m_act.left > 0.f && (m_act.left -= dt) <= 0.f && !m_act.GoesOn() && !roll)
+        m_posed_body.Leave(smart_cast<IKinematics*>(Visual()), character_ik_controller());
 
     const float lean = r_torso.roll * 0.5f;
     Fvector point = head_at(CurrentHeight, lean);
     point.y -= late;
     point.z += ahead;
     xform.transform_tiny(point);
+    if (eye_acts)
+        point = eye_of_act;
+    if (!eye_rolls)
+        point.add(EyeLate(dt));
     Fvector dangle = { 0.f, 0.f, -tilt_at(lean) };
 
     CCameraBase* eye = cam_FirstEye();
@@ -405,6 +422,8 @@ void CActor::cam_Update(float dt, float fFOV)
     eye->pose.fov = fFOV;
     if (eye_rolls)
         roll_view(eye->pose, *roll);
+    else if (eye_acts)
+        LookByAct(*act, fFOV, dt);
     if (meets_things)
         PlaceEye(xform, CurrentHeight, late);
 

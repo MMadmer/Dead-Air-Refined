@@ -45,6 +45,8 @@ public:
     void Depart();
     float ClimbDirection();
     void Deactivate();
+    // The character has been put somewhere: a body that rests there never looks how far its ladder is.
+    void IsPut();
     bool UpdateMaterial(u16& materil_idx) const;
     IC Estate State() override { return m_state; }
 private:

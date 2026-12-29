@@ -21,7 +21,8 @@ constexpr float standstill_pace = 0.2f;
 constexpr u32 in_mode(MoveMode mode) { return 1u << u32(mode); }
 
 constexpr u32 walking_modes =
-    in_mode(MoveMode::Ground) | in_mode(MoveMode::Air) | in_mode(MoveMode::Ladder) | in_mode(MoveMode::Roll);
+    in_mode(MoveMode::Ground) | in_mode(MoveMode::Air) | in_mode(MoveMode::Ladder) | in_mode(MoveMode::Roll) |
+    in_mode(MoveMode::Slide);
 constexpr u32 outside_modes = walking_modes | in_mode(MoveMode::Climb) | in_mode(MoveMode::Flight);
 constexpr u32 living_modes = outside_modes | in_mode(MoveMode::Seat);
 constexpr u32 loose_modes = in_mode(MoveMode::Ground) | in_mode(MoveMode::Air);
@@ -42,6 +43,9 @@ constexpr MoveTransition move_transitions[]{
 
     {loose_modes, MoveMode::Roll, [](const MoveFacts& facts) { return facts.rolls; }},
     {in_mode(MoveMode::Roll), MoveMode::Ground, [](const MoveFacts& facts) { return !facts.rolls; }},
+
+    {in_mode(MoveMode::Ground), MoveMode::Slide, [](const MoveFacts& facts) { return facts.slides; }},
+    {in_mode(MoveMode::Slide), MoveMode::Ground, [](const MoveFacts& facts) { return !facts.slides; }},
 
     {loose_modes, MoveMode::Ladder, [](const MoveFacts& facts) { return facts.sense.support == SupportKind::Surface; }},
     {in_mode(MoveMode::Air) | in_mode(MoveMode::Ladder), MoveMode::Ground,
@@ -77,7 +81,7 @@ u32 PlayerMovement::Follow(const MoveSense& sense)
     for (u32 step = 0; step < u32(MoveMode::Count); ++step)
     {
         const auto next = std::ranges::find_if(move_transitions, [&](const MoveTransition& transition)
-            { return (transition.from & in_mode(m_mode)) && transition.when({sense, m_rolls, m_climbs}); });
+            { return (transition.from & in_mode(m_mode)) && transition.when({sense, m_rolls, m_climbs, m_slides}); });
         if (next == std::end(move_transitions))
             break;
         news |= Change(next->to);
@@ -97,7 +101,9 @@ u32 PlayerMovement::Change(MoveMode to)
         news |= RollEnded;
     }
     if (to != MoveMode::Climb)
-        m_climbs = false;
+        m_climbs = m_strides = false;
+    if (to != MoveMode::Slide)
+        m_slides = false;
 
     m_mode = to;
     m_time = 0.f;
@@ -108,6 +114,12 @@ u32 PlayerMovement::Change(MoveMode to)
         news |= LadderTaken;
         break;
     case MoveMode::Climb:
+        if (m_strides)
+        {
+            Placed();
+            break;
+        }
+        [[fallthrough]];
     case MoveMode::Flight:
         // Nothing is under the feet, and it shows.
         Rest();
@@ -143,6 +155,7 @@ bool PlayerMovement::AskRoll(float time)
 {
     if (!(in_mode(m_mode) & loose_modes) || m_climbs || time <= 0.f)
         return false;
+    m_slides = false;
     m_roll_time = time;
     return m_rolls = true;
 }
@@ -152,11 +165,18 @@ bool PlayerMovement::MayClimb() const
     return (in_mode(m_mode) & (loose_modes | in_mode(MoveMode::Ladder))) && !m_rolls;
 }
 
-bool PlayerMovement::AskClimb()
+bool PlayerMovement::AskSlide()
+{
+    return m_slides = m_mode == MoveMode::Ground && !m_rolls && !m_climbs;
+}
+
+bool PlayerMovement::AskClimb(bool strides)
 {
     if (!MayClimb())
         return false;
     KeepClimbing();
+    m_slides = false;
+    m_strides = strides;
     return m_climbs = true;
 }
 
@@ -221,9 +241,11 @@ PlayerMovement::Request PlayerMovement::Plan(
     if (!(in_mode(m_mode) & walking_modes))
         return request;
 
-    const bool rolls = m_mode == MoveMode::Roll;
+    const bool rolls = m_mode == MoveMode::Roll, slides = m_mode == MoveMode::Slide;
     if (rolls)
         wish = mcCrouch | mcFwd;
+    else if (slides)
+        wish = mcCrouch | mcAccel | mcFwd;
     else if (!sense.may_walk && (wish & mcAnyMove))
     {
         wish &= ~(mcAnyMove | mcJump);
@@ -239,12 +261,12 @@ PlayerMovement::Request PlayerMovement::Plan(
 
     const auto pull = [wish](u32 one, u32 other) { return float(!!(wish & one)) - float(!!(wish & other)); };
     request.way.set(pull(mcRStrafe, mcLStrafe), 0.f, pull(mcFwd, mcBack));
-    if (!rolls && (wish & mcAnyMove) && stick.magnitude > EPS)
+    if (!rolls && !slides && (wish & mcAnyMove) && stick.magnitude > EPS)
         request.way.set(stick.x, 0.f, -stick.y);
 
     if (sense.support != SupportKind::None)
         Step(wish, sense, body, dt, request);
-    if (rolls)
+    if (rolls || slides)
     {
         m_ways = mcFwd;
         m_lean = 0;
@@ -278,7 +300,10 @@ void PlayerMovement::Step(u32 wish, const MoveSense& sense, StanceBody& body, fl
         !(m_ways & (mcLStrafe | mcRStrafe));
     m_ways = wish & mcAnyMove;
     m_slow = Crouches() ? m_stance == Stance::Low : !!(wish & mcAccel);
-    if (!(m_ways & ~mcBack) || Crouches() || ladder || !isActorAccelerated(wish, sense.aims))
+    // A sprint that is switched on outlasts a slide, and is there again when he stands up.
+    if (m_mode == MoveMode::Slide || ((m_ways & ~mcBack) && Crouches() && !(wish & mcCrouch) && !ladder))
+        m_sprint = false;
+    else if (!(m_ways & ~mcBack) || Crouches() || ladder || !isActorAccelerated(wish, sense.aims))
         m_sprint = m_sprint_on = false;
     else
         m_sprint = sprints;
@@ -313,6 +338,8 @@ u32 PlayerMovement::Settle(
     const bool rolls = m_mode == MoveMode::Roll;
     if (rolls)
         wish = (wish & ~(mcJump | mcSprint | mcLookout)) | mcCrouch;
+    else if (m_mode == MoveMode::Slide)
+        wish = (wish & ~(mcSprint | mcLookout)) | mcCrouch | mcAccel;
 
     if (m_landing != Landing::None && (m_landing_left -= dt) <= 0.f)
         m_landing = Landing::None;

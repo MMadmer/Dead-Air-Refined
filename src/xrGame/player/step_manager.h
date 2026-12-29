@@ -41,12 +41,14 @@ public:
 
     // process event
     virtual void event_on_step() {}
+    // A foot has come down there; no clip had it.
+    void StepAt(const Fvector& point, float power, bool own);
 protected:
     Fvector get_foot_position(ELegType leg_type);
     virtual bool is_on_ground() { return true; }
 private:
     // What the foot came down on.
-    SurfaceContact foot_contact(ELegType leg, float power, bool own);
+    SurfaceContact foot_contact(const Fvector& foot, float power, bool own);
     void reload_foot_bones();
     void load_foot_bones(CInifile::Sect& data);
 

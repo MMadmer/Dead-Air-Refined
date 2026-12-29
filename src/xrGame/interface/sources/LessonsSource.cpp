@@ -270,6 +270,10 @@ constexpr SLessonFact lesson_facts[] = {
     {"drop", is_at_drop},
     {"rolling", [](CActor& actor) { return ui::LessonFact{actor.IsFallRolling()}; }},
     {"climbing", [](CActor& actor) { return ui::LessonFact{actor.IsClimbing()}; }},
+    {"obstacle", [](CActor& actor) { return ui::LessonFact{actor.HasObstacleAhead()}; }},
+    {"vaulting", [](CActor& actor) { return ui::LessonFact{actor.IsVaulting()}; }},
+    {"sprinting", [](CActor& actor) { return ui::LessonFact{(actor.MovingState() & mcSprint) != 0}; }},
+    {"sliding", [](CActor& actor) { return ui::LessonFact{actor.IsSliding()}; }},
     {"two_weapons", [](CActor& actor)
         {
             const CInventory& things = actor.inventory();

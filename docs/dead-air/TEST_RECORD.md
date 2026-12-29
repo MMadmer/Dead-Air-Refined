@@ -357,7 +357,7 @@ cannot point a shipped build at an arbitrary server.
 | A stalker does not walk to a fire that will not light | QA rig, rain forced with the guard script installed | Pass. `dead_air_x64_campfire_guard` loads, `can_turn_on()` reads true dry and false under rain with open sky, the fire goes out at five seconds and stays out for the full thirty, and the wrapped scheme picker runs for that whole time with stalkers in the smart and no Lua error |
 | Fluid campfire survives a level change | QA rig, marsh save then the fire save in ONE process, five seconds on each | Pass. Before the fix the second load had no flame at all - not the volume, not the marched flame, an empty pit - while the effect played, the volume was created and the log printed the voxelised cell counts. The fluid subsystem holds device resources grabbed at create() and a level change detaches them. After the fix the campfire burns on the second load, `r__fire_fluid` off and on both behave, and a barrel blast fired on that second load expands and dissipates normally. Note for future probes: this needs TWO loads in one process - every single-load probe passed throughout |
 | Harvest particles | `particles_object` of every name `animations_settings.ltx` may carry | Pass for `hit_fx\hit_flesh_01`, `hit_fx\hit_flesh_02a`, `hit_fx\hit_knife_flesh_00`, `hit_fx\hit_flesh_headshot`, `damage_fx\smoke`; FDDA's `damage_fx\mod_cig_smoke` is fatal (absent from Dead Air) and is not referenced |
-| Parkour (hold jump) | A real ledge 1.4-2.5 m above the feet, the player at the keys: jump into it with the jump key held; release before the contact for the negative case | Manual gate only - the rig cannot pick a ledge or hold a key for the player. Pass only when a held jump into the obstacle climbs it with `item_anm_ledge_grabbing` on the hands, the weapon back in the slot and the input gate lifted afterwards, a released key only bumps, and `demonized_ledge_grabbing.debug_log = true` explains a miss (`no point`, `no room`, `path blocked`, `busy`, `point off screen`). Rig-side facts established with `probe_now()`: the ray sweep follows the gaze (a level look finds steps up to eye height, a steep look shortens the reach), `device().cam_dir` is a reference and must be copied before an in-place change, and a bush top is refused by the flags of its material (passable and no obstacle to the actor). The search itself is held by the native tests (`player`: `a_ledge_*`) |
+| Parkour | Native tests (`parkour.*`, `player.*`) and the QA rig: what is said there | See "The parkour (1.7.0)" |
 | Weapon faults from new | Rig, the foliage save's AK-74 (`condition_shot_dec` 0.0004, `condition_coeff` 3, interval 300), 520 rounds at 100 % with `wpn_fault_dbg 1`, ammo topped up by the probe | Pass, no fault before the drawn threshold, the first dirty fault exactly at it (344 rounds at a target of 343.4; 330/329.7 and 326/325.3 on other runs), the second 157 rounds later (128..173 expected), only dirty ids set, wear progress 0 while the condition is above 0.75, the fouling ratio 0.75 at three quarters of the interval, cleaning through `set_weapon_condition_type` resets the fouling to 0 |
 | Weapon breakage after a deformation | Same AK at 0.4 with a deformed hammer (id 9) forced through Lua, fired until a break, reloading on every jam | Pass, the break is the broken hammer (id 10) after 758 rounds (stock expectation 605..692 with the jitter, band 478..830), stress advanced one per shot per breakable part, the toolkit path (deformed bit cleared) zeroes stress and wear, the mechanic path (mask 0) zeroes every accumulator |
 | Weapon fouling across an offline trip and a save | 40 rounds, the AK dropped, the actor 300 m away and back (ALife switch 250 m), the weapon picked up, `save wfqa_park`, then the save loaded in a fresh process | Pass, `[wfault] park` on the way out and `[wfault] restore foul=40` on the way back, the getter reads 40 after the trip, the `.scov` carries one `WFL1` record (id 29193, section CRC 0xd1c941dd, fouling 40) and the new process restores 40 from it |
@@ -693,6 +693,22 @@ The preset `linux-x64` (Clang 21, Dev) builds the game with all of it, and the s
 
 The cost, Release, a fight of eleven people, three snorks and five dogs, one run each: a frame took 17.5 ms before and 17.6 after, the
 thread of the game was busy for 9.5 ms of it before and 9.0 after.
+
+## The parkour (1.7.0)
+
+Native: `GrizzlyTests parkour player hands_director` and `physics.actor_is_put_off_a_ladder`. On the QA rig: a save in the village
+of the Cordon, scenario `parkour` (`tools/qa/water/parkour.lua`), 1440p, Extreme; the obstacles are those of the level.
+
+| Check | How | Result |
+|---|---|---|
+| Every motion on every obstacle it is for | Lowest, middle and greatest height, three distances, thin and thick, level and lower ground behind | Pass: no leg over 1.08 m, no foot faster than 15 m/s, the eye below 8 m/s and within 0.13 m of the head of the posed body, no foot inside the obstacle, the palms stay where they were put |
+| Over | Run at logs 1.34 m high, a paling 1.23 m, a fence 1.9 to 2.2 m; from a stand at the logs and at the fence | Pass: vault, climb over, hang and pull-up; the hands lie on the edge in the frames, the chest is not in view |
+| Onto | Run at a truck 2.3 m high; from a stand onto a pile of logs 1.34 m; steps of 0.52 m without the key | Pass |
+| Slide | Sprint and crouch on the road | Pass: 10.9 m with the run-up |
+| The fence of the village | From the inside outwards, on the run, at a walk, from a stand | Pass: `* XMS: collision cuts removed 30 base triangle(s)`, he comes down outside |
+| What is walked | Two staircases, two ladders up to the attic | Pass: nothing begins on the stairs, both ladders end upstairs |
+| Stamina | God mode off, the load of the save | Pass: climb over 0.09, fence of 1.93 m 0.18, vault 0.07, jump 0.064 |
+| Off a ladder by a script | `set_actor_position` 45 m away while he climbs, then the jump key | Failed before: he counted as climbing until he moved. Pass |
 
 ## The life of the world (1.7.0)
 

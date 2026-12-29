@@ -27,7 +27,6 @@
 #include "item/InventoryOwner.h"
 #include "item/item_list.h"
 #include "player/Gait.h"
-#include "player/LedgeSearch.h"
 #include "item/HandsDirector.h"
 #include "item/HandsHold.h"
 #include "player/PlayerCommand.h"
@@ -133,12 +132,6 @@ BodyFrame CActor::WalkFrame()
     return frame;
 }
 
-namespace
-{
-constexpr float ladder_jump_waits = 0.3f; // seconds: a script begins a climb some frames after the press
-constexpr float low_ledge_room = 1.3f; // metres over a ledge for who crouches on it
-} // namespace
-
 void CActor::PlanMovement(u32 wish, Fvector& accel, float& jump, float dt)
 {
     CPHMovementControl& control = *character_physics_support()->movement();
@@ -147,28 +140,11 @@ void CActor::PlanMovement(u32 wish, Fvector& accel, float& jump, float dt)
     // The breath is judged once an update, and only when a sprint is asked for: the answer remembers the last one.
     sense.may_sprint = (wish & mcSprint) && !conditions().IsCantSprint() && InventoryAllowSprint() &&
         control.WaterDepth() <= da_water_actor_cfg().sprint_depth && m_block_sprint_counter <= 0;
-    // Who jumps at the end of a ladder wants onto what is over it, not off it. A ledge out of its reach he climbs by the
-    // same key: the climb is for the scripts to begin, so the jump waits for them and is made when none of them takes it.
-    if (m_movement.Mode() != MoveMode::Ladder)
-        m_ladder_jump_in = 0.f;
-    else if (m_ladder_jump_in > 0.f)
-    {
-        m_ladder_jump_in -= dt;
-        wish = m_ladder_jump_in > 0.f ? wish & ~mcJump : wish | mcJump;
-    }
-    else if ((wish & mcJump) && !m_movement.JumpKeySpent())
-    {
-        LedgeSearch ledge;
-        ledge.low_room = low_ledge_room;
-        const IElevatorState* const ladder = control.ElevatorState();
-        if (ladder && ladder->LeadsOver())
+    // Who jumps at the end of a ladder wants onto what is over it, not off it. A ledge out of its reach he climbs.
+    if (m_movement.Mode() == MoveMode::Ladder)
+        if (const IElevatorState* const ladder = control.ElevatorState(); ladder && ladder->LeadsOver())
             sense.may_jump = false;
-        else if (FindLedge(ledge))
-        {
-            m_ladder_jump_in = ladder_jump_waits;
-            wish &= ~mcJump;
-        }
-    }
+    wish = PlanParkour(wish, sense, dt);
     const PlayerMovement::Request request = m_movement.Plan(wish, m_command.Stick(), sense, boxes, dt);
     AnswerMovement(request.news);
 
@@ -214,6 +190,14 @@ void CActor::SettleMovement(u32 wish, float dt)
 // What else happens when the movement changes.
 void CActor::AnswerMovement(u32 news)
 {
+    // Something stronger than the parkour has taken him.
+    if ((m_act.kind == ParkourAct::Kind::Obstacle && !m_movement.Climbs()) || (IsSliding() && !m_movement.Slides()))
+    {
+        if (g_Alive() && !sitting())
+            LeaveAct();
+        else
+            DropAct();
+    }
     if (!news)
         return;
 

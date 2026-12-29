@@ -30,7 +30,8 @@
 #include "player/HitRumble.h"
 #include "player/LandingRoll.h"
 #include "player/RollMotion.h"
-#include "player/RollingBody.h"
+#include "player/ParkourAct.h"
+#include "player/PosedBody.h"
 #include "player/InteractionFocus.h"
 #include "player/WeaponPosture.h"
 #include "player/PdaInHands.h"
@@ -312,7 +313,7 @@ public:
 
 protected:
     // What he needs his hands for himself: a seat that leaves him none for a weapon, a ladder, a roll, a load.
-    HandsHold m_seat_hands, m_ladder_hands, m_roll_hands, m_load_hands;
+    HandsHold m_seat_hands, m_ladder_hands, m_roll_hands, m_parkour_hands, m_load_hands;
     PdaInHands m_pda{*this};
 
     // He asks for a seat of the object, or to be let out, looking where he looks.
@@ -442,7 +443,7 @@ protected:
 
     // Cameras
     CCameraBase* cameras[eacMaxCam];
-    std::unique_ptr<CameraClearance> m_around_eye;
+    std::unique_ptr<CameraClearance> m_around_eye, m_around_body;
     EActorCameras cam_active;
     float fPrevCamPos;
     Fvector vPrevCamDir;
@@ -538,14 +539,51 @@ protected:
     RollMotion::Start m_roll_start;
     Fvector m_roll_from{}; // where he touched the ground
     float m_roll_stands{1.f}; // 1 when he is to end it upright, 0 when there is room for a crouch only
-    RollingBody m_rolling_body;
+    PosedBody m_posed_body; // of a roll and of the parkour
     // The pose of the roll at this moment.
-    [[nodiscard]] RollPose RollNow() const;
+    [[nodiscard]] BodyPose RollNow() const;
     void EndFallRoll();
     ref_sound m_fall_roll_snd;
     shared_str m_fall_roll_snd_name;
 
+    // The parkour (MODDING.md, "Parkour"). An obstacle is looked for when the jump is asked for, in the air while its key is
+    // down, and before who walks into what is higher than a stair.
+    struct ActPose
+    {
+        Fmatrix frame; // the pose is told from it
+        BodyPose pose;
+        float weight;
+        bool leads; // the view too
+    };
+    Parkour m_parkour;
+    ParkourAct m_act;
+    float m_parkour_waits{}; // seconds until who has asked for a jump on the run is by the obstacle
+    float m_parkour_due{}; // and until one is looked for again
+    ref_sound m_parkour_sounds[u32(ParkourMove::Sign::Count)];
+    ref_sound m_slide_sound;
+    // Takes from the wish what the parkour has answered.
+    u32 PlanParkour(u32 wish, const MoveSense& sense, float dt);
+    std::optional<Parkour::Choice> LookForObstacle(bool by_itself, float lowest);
+    bool BeginParkour(const Parkour::Choice& choice, const MoveSense& sense);
+    void EndParkour(u32 wish);
+    bool BeginSlide(u32 wish, const MoveSense& sense);
+    void GoOnSliding(u32 wish, const MoveSense& sense, float dt);
+    void HearAct();
+    void LeaveAct();
+    void DropAct();
+    [[nodiscard]] std::optional<ActPose> PoseOfAct() const;
+    void ShowAct(const ActPose& act);
+    void LookByAct(const ActPose& act, float fov, float dt);
+    Fvector EyeLate(float dt);
+    float StaminaToSpend() const;
+
 public:
+    // Over an obstacle with his hands on it, and down in a slide.
+    bool IsVaulting() const { return m_act.HasHands(); }
+    bool IsSliding() const { return m_act.kind == ParkourAct::Kind::Slide; }
+    // He stands or runs before something the jump key would take him over or onto.
+    bool HasObstacleAhead();
+    bool ActAllowsCommand(int cmd) const;
     // Jump held on touchdown turns a survivable fall into a forward tumble that takes part of the impact (MODDING.md,
     // "Landing roll"). Nothing of it is saved.
     bool IsFallRolling() const { return m_movement.Rolls(); }
@@ -556,7 +594,6 @@ public:
 
     GaitSpeeds m_gait;
     float m_fBreath{0.2f};
-    float m_ladder_jump_in{}; // seconds a jump off a ladder waits for a climb to be begun instead
     float m_landing_speed{}; // metres a second he came down with, until his hands have heard of it
     float m_fRecoilCoeff{1.0f};
     float m_fZoomInertion{};

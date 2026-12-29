@@ -4,7 +4,13 @@
         <text>Паркур</text>
     </string>
     <string id="st_lesson_climb_words">
-        <text>Удерживайте в прыжке</text>
+        <text>У препятствия</text>
+    </string>
+    <string id="st_lesson_slide">
+        <text>Подкат</text>
+    </string>
+    <string id="st_lesson_slide_words">
+        <text>Во время бега</text>
     </string>
     <string id="st_lesson_roll">
         <text>Перекат</text>

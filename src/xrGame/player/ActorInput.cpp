@@ -76,7 +76,7 @@ bool CActor::Heeds(EGameActions action)
 {
     return g_Alive() && !IsTalking() && !GamePersistent().IsTuningHud() &&
         (!m_input_external_handler || m_input_external_handler->authorized(action)) &&
-        (!m_movement.Rolls() || FallRollAllowsCommand(action));
+        (!m_movement.Rolls() || FallRollAllowsCommand(action)) && (!IsVaulting() || ActAllowsCommand(action));
 }
 
 void CActor::IR_OnKeyboardPress(int cmd) { PressAction(static_cast<EGameActions>(cmd), 1.f); }
@@ -241,7 +241,7 @@ void CActor::IR_OnMouseWheel(float x, float y)
 {
     if (fis_zero(y) || GamePersistent().IsTuningHud())
         return;
-    if (m_movement.Rolls())
+    if (m_movement.Rolls() || IsVaulting())
         return;
 
     if (inventory().Action((y > 0) ? (u16)kWPN_ZOOM_INC : (u16)kWPN_ZOOM_DEC, CMD_START))
@@ -365,6 +365,11 @@ void CActor::TurnView(float right, float down)
     {
         right *= m_landing_roll.yaw_sensitivity;
         down = 0.f;
+    }
+    else if (IsVaulting())
+    {
+        right *= m_parkour.look_share;
+        down *= m_parkour.look_share;
     }
     CCameraBase* camera = cam_Active();
     if (!fis_zero(right))

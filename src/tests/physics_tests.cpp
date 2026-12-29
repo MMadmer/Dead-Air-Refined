@@ -1859,6 +1859,31 @@ TEST(physics, actor_climbs_a_ladder)
     stage.value("after", seconds, 0.6f);
 }
 
+// Put somewhere else he has no ladder, and the next one takes him.
+TEST(physics, actor_is_put_off_a_ladder)
+{
+    Ground ground = plain();
+    ground.box(vec(-3.f, 0.f, 3.f), vec(3.f, 3.f, 9.f), mBricks);
+    Stage stage("put_off_a_ladder", ground);
+    TestLadder ladder;
+    ladder.foot = vec(0.f, 0.f, 2.95f);
+    Walker walker(Walker::actor, vec(0.f, 0.f, 1.5f));
+    const auto climbs = [&] {
+        for (float seconds = 0.f; seconds < 3.f && walker.character->CheckInvironment() != peAtWall; seconds += frame_time)
+        {
+            walker.character->ElevatorState()->SetElevator(&ladder);
+            walker.ask(vec(0.f, 1.2f, 1.2f));
+            stage.frame();
+        }
+        return walker.character->CheckInvironment() == peAtWall;
+    };
+    CHECK(climbs());
+    walker.character->SetPosition(vec(0.f, 0.f, -20.f));
+    CHECK(!walker.character->ElevatorState()->ClimbingState());
+    walker.character->SetPosition(vec(0.f, 0.f, 1.5f));
+    CHECK(climbs());
+}
+
 // The end of a ladder under the sill of an opening he does not fit into upright: he is asked to get lower and gets in.
 TEST(physics, actor_gets_over_a_ladder)
 {

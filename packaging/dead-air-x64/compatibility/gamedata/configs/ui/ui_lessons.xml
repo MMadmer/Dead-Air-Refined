@@ -8,15 +8,19 @@
                     button on the device in use is not shown there
      sign           a pictogram beside the words, a kind of shape; picture: a picture_<name> of ui_lesson.xml, or a texture
      when           the fact that calls for it: drop, two_weapons, corner, optics, many_things, burden, sneaking, wounded,
-                    dosimeter, dark, or a function of a script, script.function, that answers true. Without it only
+                    dosimeter, dark, obstacle, sprinting, or a function of a script, script.function, that answers true. Without it only
                     ui_lessons.show(id) of a script shows it
-     learnt         the fact that ends the card once it could be read: rolling, climbing, wheel, leaning, steady_aim, taking_all, carrying,
+     learnt         the fact that ends the card once it could be read: rolling, climbing, vaulting, sliding, wheel, leaning,
+                    steady_aim, taking_all, carrying,
                     slow_walk, torch, or a function. Without it the button is the end of it
      shows          so many times in a playthrough (1); seconds: how long the card stays (8). It stays for 5 seconds whatever
                     happens, and one that something has covered before that comes again -->
 <w>
     <lesson id="climb" title="st_lesson_climb" words="st_lesson_climb_words" action="jump" sign="runner" picture="ledge"
-            when="demonized_ledge_grabbing.is_ledge_ahead" learnt="climbing"/>
+            when="obstacle" learnt="vaulting"/>
+    <lesson id="slide" title="st_lesson_slide" words="st_lesson_slide_words" action="crouch"
+            pad_action="crouch_toggle" sign="runner"
+            when="sprinting" learnt="sliding"/>
     <lesson id="roll" title="st_lesson_roll" words="st_lesson_roll_words" action="jump" sign="runner"
             when="drop" learnt="rolling"/>
     <lesson id="wheel" title="st_lesson_wheel" words="st_lesson_hold" action="weapon_wheel" sign="hand"

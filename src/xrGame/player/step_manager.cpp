@@ -199,7 +199,7 @@ void CStepManager::update(bool b_hud_view)
 
     m_clock.tell(Device.dwTimeGlobal, [&](const u32 leg, const float power) {
         if (is_on_ground())
-            surface_fx::submit(foot_contact(ELegType(leg), power, b_hud_view));
+            surface_fx::submit(foot_contact(get_foot_position(ELegType(leg)), power, b_hud_view));
 
         // Play Camera FXs
         event_on_step();
@@ -259,7 +259,12 @@ void CStepManager::reload_foot_bones()
     VERIFY(std::ranges::count_if(m_foot_bones, [](const auto bone) { return bone != BI_NONE; }) == m_legs_count);
 }
 
-SurfaceContact CStepManager::foot_contact(ELegType leg, float power, bool own)
+void CStepManager::StepAt(const Fvector& point, float power, bool own)
+{
+    surface_fx::submit(foot_contact(point, power, own));
+}
+
+SurfaceContact CStepManager::foot_contact(const Fvector& foot, float power, bool own)
 {
     CMaterialManager& material = m_object->material();
     SurfaceContact contact;
@@ -268,7 +273,7 @@ SurfaceContact CStepManager::foot_contact(ELegType leg, float power, bool own)
     contact.object = m_object->ID();
     contact.material = material.self_material_idx();
     contact.power = power;
-    contact.point = get_foot_position(leg);
+    contact.point = foot;
 
     const Fvector up = m_object->up();
     const Fvector from = Fvector().mad(contact.point, up, foot_reach);

@@ -299,10 +299,83 @@ void hud_hands::advance()
     m_left_motions->UpdateTracks();
 }
 
+void hud_hands::find_arms()
+{
+    static constexpr pcstr names[][reaching_arm::joints] = {
+        {"r_upperarm", "r_forearm", "r_hand"}, {"l_upperarm", "l_forearm", "l_hand"}};
+    IKinematics& model = *m_model->dcast_PKinematics();
+    xr_vector<Fmatrix> bind;
+    model.LL_GetBindTransform(bind);
+    for (const auto& arm : names)
+    {
+        reaching_arm found{};
+        for (size_t i = 0; i < reaching_arm::joints; ++i)
+        {
+            const u16 bone = model.LL_BoneID(arm[i]);
+            found.bones[i] = bone != BI_NONE ? bone : model.LL_BoneID(xr_string("bip01_").append(arm[i]).c_str());
+            if (found.bones[i] == BI_NONE)
+            {
+                m_arms.clear();
+                return;
+            }
+        }
+        found.shape = limbs::shape_of({bind[found.bones[0]], bind[found.bones[1]], bind[found.bones[2]]}, PI);
+        m_arms.push_back(found);
+    }
+    for (reaching_arm& arm : m_arms)
+        for (size_t i = 0; i < reaching_arm::joints; ++i)
+            arm.layers[i] = model.AddLayer({.bone = arm.bones[i], .kind = poses::LayerKind::ModelPlace, .weight = 0.f});
+}
+
+void hud_hands::reach(const Fvector& right_way, const Fvector& left_way)
+{
+    if (!m_model)
+        return;
+    if (m_arms.empty())
+        find_arms();
+    if (m_arms.empty())
+        return;
+    m_arms[right].way = right_way;
+    m_arms[left].way = left_way;
+}
+
+void hud_hands::reach_no_more()
+{
+    for (reaching_arm& arm : m_arms)
+        for (poses::LayerId& layer : arm.layers)
+            m_model->dcast_PKinematics()->RemoveLayer(layer);
+    m_arms.clear();
+}
+
+// The pose is that of the motions: the arms are bent from it, and it is made once more.
+void hud_hands::bend_arms()
+{
+    IKinematics& model = *m_model->dcast_PKinematics();
+    for (const reaching_arm& arm : m_arms)
+    {
+        limbs::Joints joints{
+            model.LL_GetTransform(arm.bones[0]), model.LL_GetTransform(arm.bones[1]), model.LL_GetTransform(arm.bones[2])};
+        Fmatrix goal = joints.ankle;
+        goal.c.add(arm.way);
+        limbs::reach(joints, arm.shape, goal);
+        const Fmatrix* const places[] = {&joints.hip, &joints.knee, &joints.ankle};
+        for (size_t i = 0; i < reaching_arm::joints; ++i)
+        {
+            model.SetLayer(arm.layers[i], *places[i]);
+            model.WeighLayer(arm.layers[i], 1.f);
+        }
+    }
+    model.CalculateBones_Invalidate();
+    model.CalculateBones(TRUE);
+}
+
 void hud_hands::pose()
 {
     advance();
     IKinematics& model = *m_model->dcast_PKinematics();
+    for (const reaching_arm& arm : m_arms)
+        for (const poses::LayerId layer : arm.layers)
+            model.WeighLayer(layer, 0.f);
     IKinematics& left_hand = *m_left_motions->dcast_PKinematics();
     left_hand.CalculateBones(TRUE);
     bool moved = false;
@@ -318,7 +391,9 @@ void hud_hands::pose()
         moved = true;
     }
     // A pose of this moment may have been made with the places before.
-    if (moved)
+    if (moved || !m_arms.empty())
         model.CalculateBones_Invalidate();
     model.CalculateBones(TRUE);
+    if (!m_arms.empty())
+        bend_arms();
 }

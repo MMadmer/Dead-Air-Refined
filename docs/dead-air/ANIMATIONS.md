@@ -23,17 +23,10 @@ carry the assets are described in [`CONTENT_BUNDLES.md`](CONTENT_BUNDLES.md).
   lets the scene run behind it; the bag itself is unaffected either way.
 - **Wear**: putting on an outfit or a helmet from the inventory plays the equip scene with the
   new hands.
-- **Parkour**: a jump into an obstacle with the jump key still held climbs onto it when the top
-  is 1.4-2.5 m above the place he jumped from, flat, in view and with 1.3 m of room: under a low
-  ceiling he arrives crouched. Release the key and the actor only bumps. On a ladder the press alone
-  climbs onto a ledge in view (with one there the jump off waits 0.3 s for a script to begin the
-  climb, and is made if none does); near the end of a ladder it does not throw the actor off, because he
-  gets over the end by himself (`ElevatorState`, `clbGettingOver`). Leaves and water are no top (their material lets a body through). Stamina and satiety are spent by the load carried, and the climb starts only
-  with the stamina it will spend (four thirds of the base drain). The first-person body is not
-  drawn while the climb owns the camera (`CHUDManager::Tell_Scene` skips it whenever the actor
-  has a script camera): the camera leaves the head and the legs would hang in the frame;
-  the world shadow keeps going. A landing roll has a pose of its own for the body and shows it (`[landing_roll]`,
-  "Landing roll" in MODDING.md). "Parkour (hold jump)".
+- **Parkour**: the jump key at an obstacle takes the player over it or onto it, up to 2.55 m high and 3 m on the run; a
+  crouch in a sprint is a slide. One motion leads the view, the hands, the body and its shadow ("Parkour" in MODDING.md), as
+  one does in a landing roll ("Landing roll" there). Near the end of a ladder the key does not throw the player off: he
+  gets over the end by himself (`ElevatorState`, `clbGettingOver`).
 - **Walls**: close to a wall, a door or a large object a firearm is drawn back and its barrel turns
   up, by as much as the weapon is too long for the room there is; it returns softly when there is
   room again. In the sights the weapon stays on the line. Every firearm does it, a mod's too, with
@@ -56,7 +49,8 @@ cycle names). Saves stay loadable in the original game and in every non-graphics
 | Script camera | `da_script_cam.{h,cpp}`, `CActor::script_cam_*` | An effector that owns the camera outright (position and HPB angles, frame-time-aware smoothing, `AbsolutePositioning`). Removed by type; the actor finds it among the effects of the rig, so it holds no handle that could go stale. |
 | Input gate | `Level_input.cpp`, `game.only_allow_movekeys` | While a scene runs, only movement, look, pause, console, screenshot, quit and quick save/load presses pass. Releases always pass. The skinning scene adds `level.disable_input()`: its camera is scripted, so movement and look are taken too. The backpack scene deliberately does NOT use the gate: the inventory key is above `kCAM_1` and the gate would swallow the second press the scene needs to reverse. A weapon cannot be drawn during it anyway - `hide_weapon` sets `INV_STATE_BLOCK_ALL`, and `play_blend` drops non-scene hand cycles while a two-hand scene owns the hands. |
 | Ladder gate | `xrPhysics/ElevatorState.cpp`, `game.set_actor_allow_ladder` | A climb takes the actor off a ladder and keeps it off. |
-| Climb over a ledge | `player/LedgeSearch.{h,cpp}`, `player/ActorClimb.cpp`, `MoveMode::Climb` of `player/PlayerMovement.{h,cpp}`; `ledge_search`, `db.actor:begin_climb / climb_to / end_climb / is_climbing` | The rays that look for a ledge and the body on its way up. While a scene places the body the physics neither moves nor drops nor hurts it; half a second without a place, death or a seat ends the climb. |
+| Parkour | `player/ObstacleSearch.{h,cpp}`, `player/Parkour.{h,cpp}`, `player/ObstacleMotion.{h,cpp}`, `player/BodyMotion.{h,cpp}`, `player/ActorParkour.cpp`; `player_hud::body_play`, `body_place` | What is an obstacle, which motion fits it, the motion fitted to it, and how it leads the body, the view and the hands. The arms are bent to where the palms lie (`hud_hands::reach`). |
+| Climb of a script | `player/LedgeSearch.{h,cpp}`, `player/ActorClimb.cpp`, `MoveMode::Climb` of `player/PlayerMovement.{h,cpp}`; `ledge_search`, `db.actor:begin_climb / climb_to / end_climb / is_climbing` | The rays that look for a ledge and the body on its way up. While a scene places the body the physics neither moves nor drops nor hurts it; half a second without a place, death or a seat ends the climb. |
 | Hooks | `_G.da_before_item_use(npc, item)` (CInventory::Eat), `_G.da_before_inventory()` (UIGameSP kINVENTORY), `_G.da_before_wear(obj, slot)` (CUIActorMenu::ToSlot, outfit/helmet/backpack slots) | Each is asked BEFORE the stock action; a false answer cancels it and the script finishes the action itself when the scene is over. The body search has no hook: `CActor::ActorUse` opens the search window directly, as the original does. |
 | Lua exports | `game.play_hud_motion(hand, section, anm, mix, speed[, target_ms[, start_ms]])`, `game.get_motion_length`, `game.stop_hud_motion`, `game.hold_hud_motion`, `game.scene_active`, `game.world2ui`, `game.only_movekeys_allowed`, `level.set_cam_custom_position_direction(pos, hpb[, smoothing[, hud[, hud_affect]]])`, `level.remove_cam_custom_position_direction`, `obj:iterate_belt`, `obj:get_actor_movement_state`, `obj:move_to_ruck`, `obj:move_to_slot`, `obj:unblock_all_slots`, `obj:change_power`, `obj:change_satiety`, `obj:get_additional_max_weight` / `get_additional_max_walk_weight` (outfits, backpacks and artefacts - Dead Air keeps its kits, class SCRPTART, in the backpack slot), `obj:set_actor_position(pos, skip_collision[, keep_speed])`, `CArtefact:AdditionalInventoryWeight` | The names the community's modded engines use, so Anomaly-born scripts port without renaming. |
 | HUD cycle changes | `HudItem.cpp` (`OnMovementChanged`, `PlayHUDMotion`, `SprintTransition`), `da_hud_hands.cpp` (`hud_cycle_start`, `hud_cycle_carried`), `ActorAnimation.cpp` | A movement change that lands on the cycle already playing (another direction, the walk key, a stop while idle) keeps it running instead of starting it over against itself; crouching or walking while on the move picks the cycle again (moving / moving crouch). A looping cycle that takes over from another starts at `IKinematicsAnimated::LL_NearestMoment` of the hand's own bones and is played with `CycleStart::within` = `hud_carry_time` (0.2 s), so the shown pose is carried into it; the item model goes along. Clips that come to an end keep the times of their files, every idle and a holster that cuts a clip short are carried, a shot snaps in. Sprint transitions for content that has them: `anm_idle_sprint_start<suffix>` / `anm_idle_sprint_end<suffix>`, stop-at-end clips, the idle cycle picked again when they end. |
@@ -87,7 +81,6 @@ tune the scene item seat in game and `hud_scene_item_dump` prints the config lin
 | `da_backpack_anim`, `da_wear_anims` | The two hook-driven scenes. A two-hand scene starts only when the weapon is away: the active slot has emptied (the holster cycle has ended) and the holster length has passed, the holster length plus a margin being the cap. Frames are not a clock here: a time event, once due, is called every frame. |
 | `da_backpack_anim` states | `anm_ea_show` while the bag comes out, `anm_ea_idle` held by `game.hold_hud_motion` while the inventory is open, `anm_ea_hide` on the close. The window closing is read from `level.main_input_receiver()`, with a short grace after the script asks for the window: it does not appear in the same frame, and "closed" in those milliseconds would mean the player shut it. A press during either moving cycle starts the opposite one at `1 - progress`. |
 | `da_pickup_anim` | The pickup scene, on `actor_on_item_take_from_ground` (the item is already in the backpack: a scene before the pickup would need an engine hook). Hud section `da_pickup_hud`. |
-| `demonized_ledge_grabbing` (+ `_animation_data`, `demonized_geometry_ray`, `demonized_randomizing_functions`) | Parkour. Asks the engine for a ledge (`ledge_search`) only while the jump key is held and at most every 40 ms; a climb needs the key held 100 ms and the actor within 0.75 m of the wall. The lesson of the climb asks for a ledge without the key, four times a second until it has been told (`is_ledge_ahead()`). `probe_now()` runs one pass regardless of the key; `debug_log = true` explains a miss in the log. |
 
 `configs/items/items/`: the FDDA lists (`anims_list.ltx`, `ea_addon_*.ltx`, `anims_skip.ltx`,
 `anims_loot_list.ltx`, `anims_cigga_smoke.ltx`, the prefetch lists) and the hud sections
@@ -115,8 +108,7 @@ Probes run on the hidden-desktop rig (`tools/qa`, see [`TESTING.md`](TESTING.md)
 - Backpack: `_G.da_before_inventory()` returns false, the bag scene plays and the menu opens
   by itself at its end. Wear: `_G.da_before_wear(outfit, 7)` returns true, the outfit is in
   the slot and the equip scene plays on the new hands.
-- Parkour: the probe samples a height field around the rookie village with down rays, puts
-  the actor 0.45 m from a 1.8-2.4 m step looking 30 degrees up, and calls `probe_now()` then
-  `tryToClimb(true)`. The gaze matters: the detection follows the view ray, so a level or
-  downward look only finds steps up to eye height, and a steep look shortens the reach.
+- Parkour: the scenario puts the actor before a fence, a car or a wall of the level, holds the forward key for a walk or a run
+  and presses the jump key by `level.press_action(key_bindings.kJUMP)`; pictures of the window show the hands, of the third
+  person the body and its shadow.
 - The 3D PDA still raises and lowers on the hands.

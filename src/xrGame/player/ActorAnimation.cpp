@@ -147,9 +147,9 @@ void CActor::RenewLookTurns()
     }
 
     const float yaw = angle_normalize_signed(r_torso.yaw - r_model_yaw - r_model_yaw_delta);
-    // The back of who rolls is bent by the roll alone.
+    // The back of who rolls or climbs is bent by the motion alone.
     const float pitch = angle_normalize_signed(r_torso.pitch) *
-        (m_movement.Rolls() ? RollMotion::MotionsLeft(m_movement.RollShare()) : 1.f);
+        (m_movement.Rolls() ? RollMotion::MotionsLeft(m_movement.RollShare()) : IsVaulting() ? m_act.Late() : 1.f);
     const float roll = angle_normalize_signed(r_torso.roll);
     for (size_t i = 0; i < std::size(look_turns); ++i)
     {
