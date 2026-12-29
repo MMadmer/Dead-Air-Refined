@@ -1619,6 +1619,43 @@ TEST(physics, actor_steps_up)
     }
 }
 
+// A threshold under a lintel: upright he steps over the one and passes under the other wherever he has the room.
+TEST(physics, actor_through_doorways)
+{
+    struct Doorway
+    {
+        float threshold, opening; // heights
+    };
+    constexpr Doorway doorways[]{{0.15f, 2.15f}, {0.05f, 1.9f}, {0.3f, 1.95f}, {0.5f, 2.f}, {0.f, 1.85f}, {0.15f, 1.7f}};
+    constexpr float apart = 5.f, half = 0.6f, near_side = 2.f, far_side = 2.2f, wall = 4.f;
+    Ground ground = plain();
+    for (int i = 0; i < int(std::size(doorways)); ++i)
+    {
+        const auto [threshold, opening] = doorways[i];
+        const float x = apart * float(i), lintel = threshold + opening;
+        ground.box(vec(x - 2.f, 0.f, near_side), vec(x - half, wall, far_side), mBricks);
+        ground.box(vec(x + half, 0.f, near_side), vec(x + 2.f, wall, far_side), mBricks);
+        ground.box(vec(x - half, lintel, near_side - 0.05f), vec(x + half, wall, far_side), mConcrete);
+        if (threshold > 0.f)
+            ground.box(vec(x - half, 0.f, near_side), vec(x + half, threshold, far_side), mConcrete);
+    }
+    Stage stage("doorways", ground);
+    for (int i = 0; i < int(std::size(doorways)); ++i)
+    {
+        Walker walker(Walker::actor, vec(apart * float(i), 0.f, 0.f));
+        stage.watch(walker);
+        for (int k = 0; k < 120; ++k)
+        {
+            walker.ask(vec(0.f, 0.f, 2.4f));
+            stage.frame();
+        }
+        const std::string name = named("threshold", doorways[i].threshold) + named("_opening", doorways[i].opening);
+        stage.holds((name + "_through").c_str(), walker.position().z > far_side + 0.5f);
+        stage.value((name + "_height").c_str(), walker.position().y, 0.05f);
+        stage.forget();
+    }
+}
+
 TEST(physics, actor_jumps)
 {
     const auto jump = [](const char* scene, const Fvector& run, const Ground& ground) {

@@ -82,9 +82,10 @@ struct Walker::Inside
     Standing standing;
     JPH::CharacterVirtualSettings settings;
     JPH::CharacterVirtual character;
+    JPH::ShapeRefC sole; // the foot alone
     xr_vector<Touch> touches;
 
-    Inside(World::Inside& in, BodyId id, const JPH::Shape* shape);
+    Inside(World::Inside& in, BodyId id, std::span<const Part> parts);
 
     // Those that never give way, or all but the characters.
     auto bodies(bool free_too) const;
@@ -107,6 +108,8 @@ struct Walker::Inside
     JPH::Vec3 slide(JPH::Vec3Arg from, JPH::Vec3Arg way);
     void look(bool free_too);
     std::optional<JPH::Vec3> over_edge(JPH::Vec3Arg foot, JPH::Vec3Arg rise, JPH::Vec3Arg ahead, float left);
+    std::optional<JPH::Vec3> onto(JPH::Vec3Arg foot, JPH::Vec3Arg up, JPH::Vec3Arg ahead, float left);
+    std::optional<JPH::Vec3> rise_of_sole(JPH::Vec3Arg foot, JPH::Vec3Arg up, JPH::Vec3Arg ahead) const;
     bool climb(const Way& way, JPH::Vec3Arg from);
     bool stands() const;
     void tell(JPH::Vec3Arg velocity);
@@ -115,9 +118,9 @@ struct Walker::Inside
         float depth, JPH::Vec3Arg velocity) const;
 };
 
-Walker::Inside::Inside(World::Inside& in, BodyId id, const JPH::Shape* shape)
-    : world(in), body(in.body(id)), record(*record_of(body)), settings(walker_settings(shape)),
-      character(&settings, body.GetPosition(), body.GetRotation(), 0, &in.system)
+Walker::Inside::Inside(World::Inside& in, BodyId id, std::span<const Part> parts)
+    : world(in), body(in.body(id)), record(*record_of(body)), settings(walker_settings(skinned_shape(parts))),
+      character(&settings, body.GetPosition(), body.GetRotation(), 0, &in.system), sole(skinned_shape(parts.first(1)))
 {
     character.SetListener(&standing);
     character.SetUp(body.GetRotation().RotateAxisY());
@@ -202,6 +205,24 @@ std::optional<JPH::Vec3> Walker::Inside::over_edge(JPH::Vec3Arg foot, JPH::Vec3A
 {
     const std::optional<Stop> ceiling = stop_on(foot, rise);
     const JPH::Vec3 up = ceiling ? ceiling->share * rise : rise;
+    if (const std::optional<JPH::Vec3> stands = onto(foot, up, ahead, left))
+        return stands;
+    // Something may hang over the edge, as a lintel does over a threshold: it rises no higher than its foot has to.
+    const std::optional<JPH::Vec3> low = rise_of_sole(foot, up, ahead);
+    return low ? onto(foot, *low, ahead, left) : std::nullopt;
+}
+
+std::optional<JPH::Vec3> Walker::Inside::rise_of_sole(JPH::Vec3Arg foot, JPH::Vec3Arg up, JPH::Vec3Arg ahead) const
+{
+    const JPH::Vec3 above = foot + up, on = step_look_ahead * ahead;
+    if (stop_on(above, on, sole))
+        return std::nullopt;
+    const std::optional<Stop> floor = stop_on(above + on, -up, sole);
+    return floor ? std::optional((1.f - floor->share) * up) : std::nullopt;
+}
+
+std::optional<JPH::Vec3> Walker::Inside::onto(JPH::Vec3Arg foot, JPH::Vec3Arg up, JPH::Vec3Arg ahead, float left)
+{
     const JPH::Vec3 above = foot + up;
     const float way = std::max(left, least_step_ahead);
     const JPH::Vec3 edge = slide(above, way * ahead);
@@ -334,7 +355,7 @@ void Walker::Inside::tell_passed(JPH::Vec3Arg velocity)
 }
 
 Walker::Walker(World& world, BodyId body, std::span<const Part> parts)
-    : m_inside(std::make_unique<Inside>(*world.m_inside, body, skinned_shape(parts)))
+    : m_inside(std::make_unique<Inside>(*world.m_inside, body, parts))
 {
 }
 
@@ -343,6 +364,7 @@ Walker::~Walker() = default;
 void Walker::reshape(std::span<const Part> parts)
 {
     Inside& in = *m_inside;
+    in.sole = skinned_shape(parts.first(1));
     in.ask(false, [&](const auto& tree, const auto& layers, const auto& others, const auto& ground) {
         return in.character.SetShape(skinned_shape(parts), FLT_MAX, tree, layers, others, ground, in.world.scratch);
     });

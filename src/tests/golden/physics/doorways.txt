@@ -1,0 +1,13 @@
+threshold_0.15_opening_2.15_through     1.0000 +- 0.0000
+threshold_0.15_opening_2.15_height     0.0000 +- 0.0500
+threshold_0.05_opening_1.9_through     1.0000 +- 0.0000
+threshold_0.05_opening_1.9_height    -0.0000 +- 0.0500
+threshold_0.3_opening_1.95_through     1.0000 +- 0.0000
+threshold_0.3_opening_1.95_height    -0.0000 +- 0.0500
+threshold_0.5_opening_2_through      1.0000 +- 0.0000
+threshold_0.5_opening_2_height       0.0000 +- 0.0500
+threshold_0_opening_1.85_through     1.0000 +- 0.0000
+threshold_0_opening_1.85_height     -0.0000 +- 0.0500
+threshold_0.15_opening_1.7_through     0.0000 +- 0.0000
+threshold_0.15_opening_1.7_height     0.1162 +- 0.0500
+trace 15e231e80eaa514e

@@ -18,7 +18,7 @@ class Walker
 {
 public:
     // The classes and the rules are those of the body, which outlives the walker. The body itself passes through the
-    // level; the walker meets it.
+    // level; the walker meets it. The first of the parts is the foot.
     Walker(World& world, BodyId body, std::span<const Part> parts);
     ~Walker();
 
