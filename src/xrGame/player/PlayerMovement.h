@@ -130,8 +130,6 @@ public:
     // It lasts until it is ended; the body is the lowest there is.
     bool AskSlide();
     void EndSlide() { m_slides = false; }
-    // A path that places the body no more has let go of it.
-    void KeepClimbing() { m_climb_left = climb_patience; }
     void EndClimb() { m_climbs = false; }
     // To fit where he is about to be put. The body has taken it already.
     void GetLower(Stance stance) { m_stance = std::max(m_stance, stance); }
@@ -187,8 +185,6 @@ private:
         Hard,
     };
 
-    static constexpr float climb_patience = 0.5f;
-
     u32 Change(MoveMode to);
     void Rest();
     void Step(u32 wish, const MoveSense& sense, StanceBody& body, float dt, Request& request);
@@ -197,7 +193,6 @@ private:
     MoveMode m_mode{MoveMode::Ground};
     float m_time{}; // in the mode
     float m_roll_time{};
-    float m_climb_left{};
     bool m_rolls{};
     bool m_climbs{};
     bool m_strides{};

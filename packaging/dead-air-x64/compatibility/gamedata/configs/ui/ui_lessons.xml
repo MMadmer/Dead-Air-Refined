@@ -8,7 +8,7 @@
                     button on the device in use is not shown there
      sign           a pictogram beside the words, a kind of shape; picture: a picture_<name> of ui_lesson.xml, or a texture
      when           the fact that calls for it: drop, two_weapons, corner, optics, many_things, burden, sneaking, wounded,
-                    dosimeter, dark, obstacle, sprinting, or a function of a script, script.function, that answers true. Without it only
+                    dosimeter, dark, obstacle, may_slide, or a function of a script, script.function, that answers true. Without it only
                     ui_lessons.show(id) of a script shows it
      learnt         the fact that ends the card once it could be read: rolling, climbing, vaulting, sliding, wheel, leaning,
                     steady_aim, taking_all, carrying,
@@ -20,7 +20,7 @@
             when="obstacle" learnt="vaulting"/>
     <lesson id="slide" title="st_lesson_slide" words="st_lesson_slide_words" action="crouch"
             pad_action="crouch_toggle" sign="runner"
-            when="sprinting" learnt="sliding"/>
+            when="may_slide" learnt="sliding"/>
     <lesson id="roll" title="st_lesson_roll" words="st_lesson_roll_words" action="jump" sign="runner"
             when="drop" learnt="rolling"/>
     <lesson id="wheel" title="st_lesson_wheel" words="st_lesson_hold" action="weapon_wheel" sign="hand"

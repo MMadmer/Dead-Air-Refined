@@ -29,7 +29,8 @@ int g_parkour_dbg = 0;
 namespace
 {
 constexpr float falls_too_fast = 6.f; // metres a second: nobody takes hold of an edge at such a speed
-constexpr float looks_for_edge_every = 0.05f, looks_for_step_every = 0.08f; // seconds
+constexpr float looks_for_edge_every = 0.05f, looks_at_way_every = 0.1f; // seconds
+constexpr float bears_still = 0.1f; // metres a second: from what goes faster he begins nothing
 constexpr float steady_after = 0.2f; // seconds a slide gathers its speed
 constexpr float straight_down = deg2rad(80.f);
 constexpr float gravity = 9.81f;
@@ -124,20 +125,25 @@ bool CActor::HasObstacleAhead()
 {
     if (!m_parkour || m_act.GoesOn() || !m_movement.MayClimb() || m_movement.Mode() != MoveMode::Ground)
         return false;
-    const auto choice = LookForObstacle(false, m_parkour.Moves().front().lowest);
+    const auto choice = LookForObstacle(false, m_parkour.lowest, false);
     return choice && choice->after <= 0.f && choice->move->hands.size();
 }
 
 float CActor::StaminaToSpend() const { return GodMode() ? 1.f : conditions().GetPower(); }
+float CActor::CostOfOutfit() { return conditions().HitPowerEffect(1.f); }
 
-std::optional<Parkour::Choice> CActor::LookForObstacle(bool by_itself, float lowest)
+std::optional<Parkour::Choice> CActor::LookForObstacle(bool by_itself, float lowest, bool logs)
 {
     const CPHMovementControl& control = *character_physics_support()->movement();
+    // A motion goes from a place of the world: whoever is carried would be left behind.
+    if (control.SupportVelocity().magnitude() > bears_still)
+        return {};
     const BodyFrame feet = WalkFrame();
     const Parkour::Asker asker{
         .speed = _max(control.Frame().flat(control.GetVelocity()).dotproduct(feet.forward), 0.f),
         .weight = inventory().TotalWeight() / _max(MaxCarryWeight(), 1.f),
         .stamina = StaminaToSpend(),
+        .costs = CostOfOutfit(),
         .by_itself = by_itself,
     };
     ObstacleSearch search;
@@ -145,6 +151,7 @@ std::optional<Parkour::Choice> CActor::LookForObstacle(bool by_itself, float low
     search.lowest = lowest;
     search.highest = by_itself ? m_parkour.StepTo() : m_parkour.highest;
     search.drop = m_parkour.down_most;
+    search.behind = m_parkour.behind;
 
     const RoomOfBody room(*m_around_body);
     if (by_itself)
@@ -154,21 +161,23 @@ std::optional<Parkour::Choice> CActor::LookForObstacle(bool by_itself, float low
         if (!search.IsMet(feet, room))
             return {};
     }
-    constexpr float over_the_top = 2.1f, behind_it = 1.f;
-    const float ahead = search.reach + search.deepest + behind_it;
+    constexpr float over_the_top = 2.1f, and_more = 0.4f;
+    const float ahead = search.reach + search.deepest + search.behind + and_more;
     m_around_body->gather_for_body(
         before(feet, 0.6f + ahead * 0.3f, -search.drop - 0.1f, search.highest + over_the_top, ahead), this);
     const std::optional<Obstacle> obstacle = search.Find(feet, room);
     std::optional<Parkour::Choice> choice = obstacle ? m_parkour.Choose(*obstacle, asker) : std::nullopt;
-    if (g_parkour_dbg && !by_itself && (obstacle || lowest <= m_parkour.Moves().front().lowest))
+    if (g_parkour_dbg && logs)
     {
         if (!obstacle)
             Msg("~ [parkour] %s, at %.1f m/s", search.miss, asker.speed);
         else
-            Msg("~ [parkour] %s%s: %.2f high in %.2f m, %s%.2f deep, on it %s, behind it %s %.2f lower, %.2f over it, at %.1f m/s, stamina %.2f",
+            Msg("~ [parkour] %s%s: %.2f high in %.2f m, %s%.2f deep, on it %s for %.2f, behind it %s for %.1f, %.2f over it, at %.1f m/s, stamina %.2f",
                 choice ? choice->move->name.c_str() : "nothing fits", choice && choice->after > 0.f ? " soon" : "", obstacle->top,
                 obstacle->distance, obstacle->ends ? "" : "over ", obstacle->depth, obstacle->on_top ? "room" : "no room",
-                obstacle->behind ? "room" : "no room", -obstacle->beyond, obstacle->headroom, asker.speed, asker.stamina);
+                obstacle->holds, obstacle->spots ? "room" : "no room",
+                obstacle->spots ? Obstacle::first_spot + Obstacle::next_spot * float(obstacle->spots - 1) : 0.f,
+                obstacle->headroom, asker.speed, asker.stamina);
     }
     return choice;
 }
@@ -176,29 +185,39 @@ std::optional<Parkour::Choice> CActor::LookForObstacle(bool by_itself, float low
 bool CActor::BeginParkour(const Parkour::Choice& choice, const MoveSense& sense)
 {
     const bool has_hands = choice.move->hands.size();
-    if (!m_movement.AskClimb(!has_hands))
+    BodyFrame from = WalkFrame();
+    from.forward = choice.way;
+    const Fmatrix frame = from.matrix();
+    Fvector there;
+    frame.transform_tiny(there, choice.move->motion.Feet(1.f, choice.place));
+    if (!HasRoomFor(choice.ends, there, frame) || !m_movement.AskClimb(!has_hands))
         return false;
+    if (IElevatorState* const ladder = character_physics_support()->movement()->ElevatorState())
+        ladder->LetGo();
     LeaveAct();
 
     m_act.kind = ParkourAct::Kind::Obstacle;
     m_act.time = 0.f;
+    m_act.began = Device.dwTimeGlobal;
+    m_act.room = Position();
+    m_act.looks_in = looks_at_way_every;
     m_act.move = choice.move;
     m_act.place = choice.place;
     m_act.seconds = choice.seconds;
     m_act.ends = choice.ends;
     m_act.heard = 0;
-    BodyFrame from = WalkFrame();
-    from.forward = choice.way;
-    m_act.from = from.matrix();
+    m_act.from = frame;
     m_act.off = Fvector{}.sub(choice.move->motion.Feet(m_act.Share(), m_act.place));
 
-    const Fvector eye = choice.move->motion.At(m_act.Share(), m_act.place).eye.place + m_act.off;
-    Fvector there;
-    m_act.from.transform_tiny(there, eye);
+    BodyPose begins = choice.move->motion.At(m_act.Share(), m_act.place);
+    if (g_hud_mirror < 0.f)
+        begins.Mirror();
+    m_act.from.transform_tiny(there, begins.eye.place + m_act.off);
     m_act.eye_off.sub(cam_FirstEye()->pose.position, there);
     m_act.eye_left = eye_settles_in;
 
     m_movement.SpendJumpKey();
+    m_parkour_key = true;
     if (!GodMode())
         conditions().PowerHit(choice.stamina, true);
     if (has_hands)
@@ -236,22 +255,49 @@ void CActor::HearAct()
     }
 }
 
+bool CActor::HasRoomFor(Stance stance, const Fvector& feet, const Fmatrix& frame)
+{
+    const BodyFrame there{.position = feet, .up = frame.j, .forward = frame.k};
+    m_around_body->gather_for_body(before(there, 0.3f, 0.f, 2.f, 0.4f), this);
+    return ObstacleSearch::HasRoom(there, stance, RoomOfBody(*m_around_body));
+}
+
+// The level is where it was as he began; a door, a creature or a car may have come into the way since.
+bool CActor::IsActBarred(float dt)
+{
+    const bool over = m_act.Share() >= 1.f;
+    if ((m_act.looks_in -= dt) > 0.f && !over)
+        return false;
+    m_act.looks_in = looks_at_way_every;
+    if (HasRoomFor(Stance::Low, Position(), m_act.from))
+        m_act.room = Position();
+    Fvector there;
+    m_act.from.transform_tiny(there, m_act.move->motion.Feet(1.f, m_act.place));
+    return !HasRoomFor(m_act.ends, there, m_act.from);
+}
+
+// Out of the motion and onto his feet, or into a fall from there.
+void CActor::SetDown(const Fvector& feet, Stance stance)
+{
+    Position().set(feet);
+    LeaveAct();
+    m_movement.EndClimb();
+    AnswerMovement(m_movement.Follow(SenseMovement()));
+    if (stance > m_movement.Posture())
+    {
+        m_movement.GetLower(stance);
+        CharacterBoxes(*character_physics_support()->movement()).Put(stance);
+    }
+    ForceTransform(Fmatrix{XFORM()});
+}
+
 void CActor::EndParkour(u32 wish)
 {
     const ParkourAct act = m_act;
     CPHMovementControl& control = *character_physics_support()->movement();
-    act.from.transform_tiny(Position(), act.move->motion.Feet(1.f, act.place));
-    LeaveAct();
-    m_movement.EndClimb();
-    AnswerMovement(m_movement.Follow(SenseMovement()));
-
-    CharacterBoxes boxes(control);
-    if (act.ends > m_movement.Posture())
-    {
-        m_movement.GetLower(act.ends);
-        boxes.Put(act.ends);
-    }
-    ForceTransform(Fmatrix{XFORM()});
+    Fvector there;
+    act.from.transform_tiny(there, act.move->motion.Feet(1.f, act.place));
+    SetDown(there, act.ends);
 
     Fvector velocity{0.f, 0.f, 0.f};
     if (wish & mcFwd)
@@ -304,18 +350,35 @@ void CActor::DropAct()
     m_posed_body.Leave(smart_cast<IKinematics*>(Visual()), character_ik_controller());
 }
 
-bool CActor::BeginSlide(u32 wish, const MoveSense& sense)
+void CActor::StopAct()
+{
+    if (!m_act.GoesOn())
+        return;
+    DropAct();
+    m_movement.EndClimb();
+    m_movement.EndSlide();
+}
+
+bool CActor::MaySlide()
 {
     const Parkour::Slide& slide = m_parkour.Sliding();
-    if (!slide || !(wish & mcCrouch) || m_movement.Mode() != MoveMode::Ground || m_movement.Posture() != Stance::Upright ||
-        !(MovingState() & mcSprint) || sense.aims || sense.wades)
+    if (!m_parkour || !slide || m_movement.Mode() != MoveMode::Ground || m_movement.Posture() != Stance::Upright ||
+        !(MovingState() & mcSprint))
         return false;
+    const CPHMovementControl& control = *character_physics_support()->movement();
+    const float stamina = slide.stamina + slide.stamina_by_weight * inventory().TotalWeight() / _max(MaxCarryWeight(), 1.f);
+    return control.Frame().flat(control.GetVelocity()).magnitude() >= slide.from && StaminaToSpend() >= stamina * CostOfOutfit();
+}
+
+bool CActor::BeginSlide(u32 wish, const MoveSense& sense)
+{
+    if (!(wish & mcCrouch) || sense.aims || sense.wades || !MaySlide() || !m_movement.AskSlide())
+        return false;
+    const Parkour::Slide& slide = m_parkour.Sliding();
     const CPHMovementControl& control = *character_physics_support()->movement();
     Fvector way = control.Frame().flat(control.GetVelocity());
     const float speed = way.magnitude();
     const float stamina = slide.stamina + slide.stamina_by_weight * inventory().TotalWeight() / _max(MaxCarryWeight(), 1.f);
-    if (speed < slide.from || StaminaToSpend() < stamina || !m_movement.AskSlide())
-        return false;
 
     LeaveAct();
     m_act.kind = ParkourAct::Kind::Slide;
@@ -327,8 +390,11 @@ bool CActor::BeginSlide(u32 wish, const MoveSense& sense)
     from.forward.div(way, speed);
     m_act.from = from.matrix();
     const Fvector& eye = cam_FirstEye()->pose.position;
+    BodyPose begins = slide.motion.Pose(slide.motion.At(0.f));
+    if (g_hud_mirror < 0.f)
+        begins.Mirror();
     Fvector there;
-    m_act.from.transform_tiny(there, slide.motion.Pose(slide.motion.At(0.f)).eye.place);
+    m_act.from.transform_tiny(there, begins.eye.place);
     m_act.eye_off.sub(eye, there);
     m_act.eye_left = eye_settles_in;
     // The key of a crouch that is switched on has begun the slide and nothing more.
@@ -366,15 +432,26 @@ void CActor::GoOnSliding(u32 wish, const MoveSense& sense, float dt)
 
 u32 CActor::PlanParkour(u32 wish, const MoveSense& sense, float dt)
 {
-    if (!m_parkour)
+    if (!m_parkour || !sense.alive)
         return wish;
+    m_parkour_key &= (wish & mcJump) != 0;
     if (m_act.kind == ParkourAct::Kind::Slide)
         GoOnSliding(wish, sense, dt);
     if (m_act.kind == ParkourAct::Kind::Obstacle)
     {
-        m_act.time += dt;
+        m_act.time = float(Device.dwTimeGlobal - m_act.began) * 0.001f;
         const float share = m_act.Share();
         HearAct();
+        if (IsActBarred(dt))
+        {
+            const Fvector there = m_act.room;
+            const Fmatrix from = m_act.from;
+            Stance stance = Stance::Upright;
+            while (stance != Stance::Low && !HasRoomFor(stance, there, from))
+                stance = Stance(u32(stance) + 1);
+            SetDown(there, stance);
+            return wish & ~mcJump;
+        }
         if (share >= 1.f)
         {
             EndParkour(wish);
@@ -383,7 +460,6 @@ u32 CActor::PlanParkour(u32 wish, const MoveSense& sense, float dt)
         Fvector feet = m_act.move->motion.Feet(share, m_act.place);
         feet.mad(m_act.off, m_act.Late());
         m_act.from.transform_tiny(Position(), feet);
-        m_movement.KeepClimbing();
         return wish & ~mcJump;
     }
     if (m_act.kind == ParkourAct::Kind::Slide || BeginSlide(wish, sense))
@@ -396,24 +472,24 @@ u32 CActor::PlanParkour(u32 wish, const MoveSense& sense, float dt)
     const bool goes_ahead = !(wish & mcAnyMove) || (wish & mcFwd);
     const bool jumps = goes_ahead && (wish & mcJump) && sense.may_jump;
     m_parkour_due -= dt;
-    if (m_movement.Mode() == MoveMode::Air)
-    {
-        if (!jumps || m_parkour_due > 0.f || character_physics_support()->movement()->GetVelocity().y < -falls_too_fast)
-            return wish;
-        m_parkour_due = looks_for_edge_every;
-        const auto choice = LookForObstacle(false, m_parkour.holds_on_from);
-        return choice && choice->after <= 0.f && BeginParkour(*choice, sense) ? wish & ~mcJump : wish;
-    }
-
-    // A jump that was asked for on the run waits until he is by the obstacle.
+    // A jump that was asked for on the run waits until he is by the obstacle, though the ground be uneven.
     if (waited > dt)
     {
         m_parkour_waits = waited - dt;
         return wish & ~mcJump;
     }
+    if (m_movement.Mode() == MoveMode::Air && waited <= 0.f)
+    {
+        if (!jumps || m_parkour_key || m_parkour_due > 0.f || character_physics_support()->movement()->GetVelocity().y < -falls_too_fast)
+            return wish;
+        m_parkour_due = looks_for_edge_every;
+        const auto choice = LookForObstacle(false, m_parkour.holds_on_from, false);
+        return choice && choice->after <= 0.f && BeginParkour(*choice, sense) ? wish & ~mcJump : wish;
+    }
+
     if (waited > 0.f || (jumps && !m_movement.JumpKeySpent()))
     {
-        const auto choice = LookForObstacle(false, m_parkour.Moves().front().lowest);
+        const auto choice = LookForObstacle(false, m_parkour.lowest, true);
         if (choice && choice->after > dt)
         {
             m_parkour_waits = choice->after;
@@ -424,11 +500,11 @@ u32 CActor::PlanParkour(u32 wish, const MoveSense& sense, float dt)
         return wish | mcJump;
     }
 
-    if (!m_parkour.StepsByItself() || !(wish & mcFwd) || m_movement.Mode() != MoveMode::Ground || m_parkour_due > 0.f ||
+    if (!m_parkour.StepsByItself() || !(wish & mcFwd) || !sense.may_jump || m_movement.Mode() != MoveMode::Ground || m_parkour_due > 0.f ||
         m_movement.Posture() != Stance::Upright)
         return wish;
-    m_parkour_due = looks_for_step_every;
-    if (const auto choice = LookForObstacle(true, m_parkour.StepFrom()); choice && choice->after <= looks_for_step_every)
+    m_parkour_due = Parkour::looks_every;
+    if (const auto choice = LookForObstacle(true, m_parkour.StepFrom(), false); choice && choice->after <= Parkour::looks_every)
         BeginParkour(*choice, sense);
     return wish;
 }
@@ -445,6 +521,8 @@ std::optional<CActor::ActPose> CActor::PoseOfAct() const
         act.pose = m_act.move->motion.At(m_act.Share(), m_act.place);
         act.pose.hands_are_free = m_act.HasHands();
         act.pose.Move(m_act.off * m_act.Late());
+        if (g_hud_mirror < 0.f)
+            act.pose.Mirror();
         break;
     case ParkourAct::Kind::Slide:
     {
@@ -452,6 +530,8 @@ std::optional<CActor::ActPose> CActor::PoseOfAct() const
         act.frame.c = Position();
         act.pose = motion.Pose(motion.At(m_act.time / motion.Seconds()));
         act.pose.hands_are_free = false;
+        if (g_hud_mirror < 0.f)
+            act.pose.Mirror();
         break;
     }
     case ParkourAct::Kind::None:
@@ -469,31 +549,30 @@ std::optional<CActor::ActPose> CActor::PoseOfAct() const
 // motion itself: what they hold does not move when the player looks round.
 void CActor::ShowAct(const ActPose& act)
 {
-    BodyPose pose = act.pose;
-    const bool mirrored = g_hud_mirror < 0.f;
-    if (mirrored)
-        pose.Mirror();
     if (IKinematics* const skeleton = smart_cast<IKinematics*>(Visual()))
-        m_posed_body.Show(*skeleton, character_ik_controller(), XFORM(), act.frame, pose, act.weight);
+        m_posed_body.Show(*skeleton, character_ik_controller(), XFORM(), act.frame, act.pose, act.weight);
     if (!m_act.HasHands() || !g_player_hud)
         return;
 
     CameraPose eye;
     eye.place(act.frame);
-    act.frame.transform_tiny(eye.position, pose.eye.place);
-    turn_view(eye, pose.eye.turn, pose.eye.bank);
+    act.frame.transform_tiny(eye.position, act.pose.eye.place);
+    turn_view(eye, act.pose.eye.turn, act.pose.eye.bank);
     Fmatrix place = eye.matrix();
-    if (mirrored)
+    // The clip is of the right-handed ones, and it is the picture of it that is turned over.
+    BodyPose pose = act.pose;
+    if (g_hud_mirror < 0.f)
     {
+        pose.Mirror();
         place.i.invert();
         place._14_ = -place._14_;
     }
 
     const BodyPose written = m_act.move->motion.Written(m_act.Share());
     CameraPose frame;
-    turn_view(frame, act.pose.eye.turn, act.pose.eye.bank);
+    turn_view(frame, pose.eye.turn, pose.eye.bank);
     const auto way_of = [&](BodyPose::Side side) {
-        const Fvector way = act.pose.hands[side] - act.pose.eye.place - (written.hands[side] - written.eye.place);
+        const Fvector way = pose.hands[side] - pose.eye.place - (written.hands[side] - written.eye.place);
         return Fvector{way.dotproduct(frame.right()), way.dotproduct(frame.up()), way.dotproduct(frame.forward())};
     };
     g_player_hud->body_place(place, way_of(BodyPose::Right), way_of(BodyPose::Left));
@@ -503,7 +582,6 @@ void CActor::ShowAct(const ActPose& act)
 void CActor::LookByAct(const ActPose& act, float fov, float dt)
 {
     CCameraBase& eye = *cam_FirstEye();
-    const float bank = g_hud_mirror < 0.f ? -act.pose.eye.bank : act.pose.eye.bank;
     if (m_act.HasHands())
     {
         // His own look comes to the way he goes.
@@ -511,7 +589,7 @@ void CActor::LookByAct(const ActPose& act, float fov, float dt)
         eye.pitch = Damp::follow(eye.pitch, 0.f, Damp::left(half_life, dt));
     }
     const float down = -std::asin(clampr(eye.pose.forward().y, -1.f, 1.f));
-    turn_view(eye.pose, clampr(down + act.pose.eye.turn, -straight_down, straight_down) - down, bank);
+    turn_view(eye.pose, clampr(down + act.pose.eye.turn, -straight_down, straight_down) - down, act.pose.eye.bank);
 
     if (this != Level().CurrentEntity() || psActorFlags.test(AF_NO_CLIP))
         return;

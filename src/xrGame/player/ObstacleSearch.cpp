@@ -16,6 +16,7 @@ constexpr float upright_top = 0.75f; // of the normal: some forty degrees
 constexpr float steep_front = 0.85f; // of its height a front may lie back, no more
 constexpr float most_aslant = 0.87f; // radians from the look to the face
 constexpr float same_top = 0.2f; // the top goes on while it is no lower
+constexpr float walks_up = 0.35f; // metres the ground may rise from one place behind it to the next
 constexpr float skin = 0.03f;
 
 // Boxes by their places before the feet: to the right, up and along the way.
@@ -140,6 +141,23 @@ std::optional<Edge> find_edge(const View& view, const ObstacleSearch& search, pc
 }
 } // namespace
 
+std::optional<Obstacle::Spot> Obstacle::Behind(float way) const
+{
+    const u32 last = u32(_max(iCeil((way - first_spot) / next_spot - 0.01f), 0));
+    if (last >= spots)
+        return {};
+    Spot spot = behind[last];
+    for (u32 i = 0; i < last; ++i)
+        spot.floor = _max(spot.floor, behind[i].floor);
+    return spot;
+}
+
+bool ObstacleSearch::HasRoom(const BodyFrame& feet, Stance stance, const ObstacleRoom& room)
+{
+    const float low = same_top + skin, half = (body_heights[u32(stance)] - same_top - low) * 0.5f;
+    return View(feet, room).IsFree({0.f, low + half, 0.f}, {half_width, half, half_width});
+}
+
 bool ObstacleSearch::IsMet(const BodyFrame& feet, const ObstacleRoom& room) const
 {
     return View(feet, room).Ahead(lowest - half_slab, half_slab, reach) <= reach;
@@ -206,10 +224,12 @@ std::optional<Obstacle> ObstacleSearch::Find(const BodyFrame& feet, const Obstac
         miss = "no room over him";
         return {};
     }
-    const float half_opening = opening * 0.5f - skin;
-    const Fvector body{0.f, top + skin + half_opening + 0.02f, _min(near_edge - half_width, 0.f)};
-    const float to_edge = near_edge + half_width - body.z;
-    const float free_way = view.Go(body, {half_width, half_opening, half_width}, {0.f, 0.f, to_edge + deepest + 0.8f}) - to_edge;
+    const float from = _min(near_edge - half_width, 0.f), to_edge = near_edge + half_width - from;
+    const auto free_from = [&](float low, float farther) {
+        const float half = (top + opening - low - skin) * 0.5f;
+        return view.Go({0.f, low + half, from}, {half_width, half, half_width}, {0.f, 0.f, to_edge + farther}) - to_edge;
+    };
+    const float free_way = free_from(top + skin + 0.02f, deepest + behind + 0.2f);
     if (free_way < 0.f)
     {
         miss = "no room over it";
@@ -227,9 +247,11 @@ std::optional<Obstacle> ObstacleSearch::Find(const BodyFrame& feet, const Obstac
         ObstacleFace face;
         const float gone = view.Go(
             {0.f, top + above, ahead}, {half_width - 0.02f, half_thin, half_far}, {0.f, -range, 0.f}, &face);
-        return gone < range ? top + above - gone - half_thin : -flt_max;
+        // What gives way is no floor, whatever its height.
+        return gone >= range ? -flt_max : face.bears ? top + above - gone - half_thin : flt_max;
     };
-    const float seen = _min(deepest, free_way);
+    // The top may rise a little and be uneven, what is higher than that is a wall on it.
+    const float seen = _min(deepest, free_from(top + same_top + skin, deepest) + 2.f * half_width);
     found.depth = seen;
     for (float over = step; over < seen; over += step)
     {
@@ -244,23 +266,35 @@ std::optional<Obstacle> ObstacleSearch::Find(const BodyFrame& feet, const Obstac
     {
         // Logs and planks are as good as a floor, a steep roof is none.
         constexpr float half_foot = 0.12f, steepest = 0.8f;
-        const float stands = near_edge + _min(found.depth * 0.5f, 0.35f);
-        const float floor = floor_at(stands, half_width);
-        const float rises = _abs(floor_at(stands + half_foot) - floor_at(stands - half_foot));
-        if (_abs(floor - top) < same_top && rises < 2.f * half_foot * steepest)
-            found.on_top = view.Stands(floor, stands);
+        constexpr float next = 0.15f;
+        const float foot = near_edge + _min(found.depth * 0.5f, 0.35f);
+        const bool level = _abs(floor_at(foot + half_foot) - floor_at(foot - half_foot)) < 2.f * half_foot * steepest;
+        for (float over = next; level && over < found.depth; over += next)
+        {
+            const float floor = floor_at(near_edge + over, half_width);
+            const std::optional<Stance> stance = _abs(floor - top) < same_top ? view.Stands(floor, near_edge + over) : std::nullopt;
+            if (!stance)
+                break;
+            found.on_top = stance;
+            found.holds = over;
+        }
     }
     if (!found.ends)
         return found;
 
-    // He comes down with his feet close behind it.
-    const float far_edge = near_edge + found.depth;
-    float ground = -flt_max;
-    for (float behind = 0.15f; behind < 0.65f; behind += step)
-        ground = _max(ground, floor_at(far_edge + behind));
-    if (ground < -drop || ground > top - same_top || free_way < found.depth + 0.5f)
-        return found;
-    found.beyond = ground;
-    found.behind = view.Stands(ground, far_edge + 0.4f);
+    float highest_next = top - same_top;
+    for (float way = Obstacle::first_spot; found.spots < Obstacle::most_spots && way < behind + Obstacle::next_spot - skin;
+         way += Obstacle::next_spot)
+    {
+        const float there = near_edge + found.depth + way;
+        const float floor = floor_at(there, Obstacle::next_spot);
+        if (floor < -drop || floor > highest_next || free_way < found.depth + way)
+            break;
+        const std::optional<Stance> stance = view.Stands(floor, there);
+        if (!stance)
+            break;
+        found.behind[found.spots++] = {floor, *stance};
+        highest_next = _min(floor + walks_up, top - same_top);
+    }
     return found;
 }

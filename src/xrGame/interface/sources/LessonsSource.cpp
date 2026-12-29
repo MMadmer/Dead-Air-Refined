@@ -272,7 +272,7 @@ constexpr SLessonFact lesson_facts[] = {
     {"climbing", [](CActor& actor) { return ui::LessonFact{actor.IsClimbing()}; }},
     {"obstacle", [](CActor& actor) { return ui::LessonFact{actor.HasObstacleAhead()}; }},
     {"vaulting", [](CActor& actor) { return ui::LessonFact{actor.IsVaulting()}; }},
-    {"sprinting", [](CActor& actor) { return ui::LessonFact{(actor.MovingState() & mcSprint) != 0}; }},
+    {"may_slide", [](CActor& actor) { return ui::LessonFact{actor.MaySlide()}; }},
     {"sliding", [](CActor& actor) { return ui::LessonFact{actor.IsSliding()}; }},
     {"two_weapons", [](CActor& actor)
         {

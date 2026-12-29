@@ -53,8 +53,12 @@ IClimableObject::~IClimableObject()
 void CElevatorState::IsPut()
 {
     Fvector d;
-    if (!m_ladder || m_ladder->DDToAxis(m_character, d) - m_character->FootRadius() <= out_dist)
-        return;
+    if (m_ladder && m_ladder->DDToAxis(m_character, d) - m_character->FootRadius() > out_dist)
+        LetGo();
+}
+
+void CElevatorState::LetGo()
+{
     SwitchState(clbNoLadder);
     m_state = clbNoLadder;
     TakeLadder(nullptr);
@@ -197,10 +201,10 @@ void CElevatorState::UpdateStNearDown()
 {
     VERIFY(m_ladder && m_character);
     Fvector d;
-    float dist = m_ladder->DDLowerP(m_character, d);
-    if (m_ladder->InTouch(m_character) && LooksAlong(d) &&
-        d.dotproduct(m_character->ControlAccel()) > 0.f && ClimbDirection() > 0.f &&
-        m_ladder->BeforeLadder(m_character))
+    const float dist = m_ladder->DDLowerP(m_character, d);
+    // Off its middle the foot of the ladder is aside of him: what he looks at is the ladder.
+    m_ladder->DToPlain(m_character, d);
+    if (m_ladder->InTouch(m_character) && LooksAlong(d) && ClimbDirection() > 0.f && m_ladder->BeforeLadder(m_character))
         SwitchState(clbClimbingUp);
     if (dist - m_character->FootRadius() > out_dist)
         SwitchState((clbNoLadder));

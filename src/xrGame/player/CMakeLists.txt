@@ -19,7 +19,6 @@ xray_game_module(xrGamePlayer
     ActorAnimation.cpp
     ActorBackpack.cpp
     ActorCameras.cpp
-    ActorClimb.cpp
     ActorCondition.cpp
     ActorCondition.h
     ActorEffector.cpp
@@ -77,8 +76,6 @@ xray_game_module(xrGamePlayer
     ParkourAct.h
     PosedBody.cpp
     PosedBody.h
-    LedgeSearch.cpp
-    LedgeSearch.h
     PdaInHands.cpp
     PdaInHands.h
     PdaMotions.h

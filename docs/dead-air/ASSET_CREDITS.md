@@ -97,7 +97,7 @@ provide) and, for lizzardman and ZeburG, the permission already given. ModDB pro
 question come up: lizzardman <https://www.moddb.com/members/lizzardman>, ZeburG
 <https://www.moddb.com/members/zeburg>.
 
-No e-mail address exists for Feel_Fried, themrdemonized, Mirrowel, lizzardman or ZeburG in any
+No e-mail address exists for Feel_Fried, Mirrowel, lizzardman or ZeburG in any
 of the source repositories.
 
 The pipeline that makes the project's textures (upscale, palette lock, bump re-encode, tree card

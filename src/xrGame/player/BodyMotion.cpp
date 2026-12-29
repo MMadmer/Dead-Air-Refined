@@ -29,7 +29,7 @@ bool read_keys(const CInifile& settings, pcstr section, pcstr row, xr_vector<flo
 {
     pcstr at = settings.r_string(section, row);
     values.clear();
-    for (;;)
+    while (at)
     {
         char* end;
         const float value = std::strtof(at, &end);
@@ -41,6 +41,7 @@ bool read_keys(const CInifile& settings, pcstr section, pcstr row, xr_vector<flo
             return !*at;
         ++at;
     }
+    return false;
 }
 } // namespace
 

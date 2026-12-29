@@ -1859,6 +1859,27 @@ TEST(physics, actor_climbs_a_ladder)
     stage.value("after", seconds, 0.6f);
 }
 
+// He comes to it off its middle, but no farther aside than it is wide, and looks straight at the wall.
+TEST(physics, actor_climbs_a_ladder_from_off_its_middle)
+{
+    Ground ground = plain();
+    ground.box(vec(-3.f, 0.f, 3.f), vec(3.f, 3.f, 9.f), mBricks);
+    Stage stage("ladder_off_its_middle", ground);
+    TestLadder ladder;
+    ladder.foot = vec(0.f, 0.f, 2.95f);
+    for (const float aside : {-0.25f, -0.15f, 0.15f, 0.25f})
+    {
+        Walker walker(Walker::actor, vec(aside, 0.f, 1.5f));
+        for (float seconds = 0.f; seconds < 3.f && walker.character->CheckInvironment() != peAtWall; seconds += frame_time)
+        {
+            walker.character->ElevatorState()->SetElevator(&ladder);
+            walker.ask(vec(0.f, 1.2f, 1.2f));
+            stage.frame();
+        }
+        CHECK(walker.character->CheckInvironment() == peAtWall);
+    }
+}
+
 // Put somewhere else he has no ladder, and the next one takes him.
 TEST(physics, actor_is_put_off_a_ladder)
 {

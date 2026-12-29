@@ -420,8 +420,7 @@ To **[ambientCG](https://ambientcg.com)** and **[Poly Haven](https://polyhaven.c
 whose CC0 leaf, needle and bark scans the mod's own tree textures and seasons are
 built from, and to GSC Game World for the CoP SDK's original texture sources.
 
-To **Feel_Fried** (FDDA), **themrdemonized** (Ledge Grabbing), **Mirrowel**
-(FDDA Enhanced Animations), **lizzardman** (Headgear Animations, FDDA Redone)
+To **Feel_Fried** (FDDA), **Mirrowel** (FDDA Enhanced Animations), **lizzardman** (Headgear Animations, FDDA Redone)
 and **ZeburG** with the **MFS team** (bread and sausage animations), for the
 first-person animations of the animation module; and to **DanesCrail**'s
 DeadAir-x64 project for collecting them. Who made what, on what terms, is in

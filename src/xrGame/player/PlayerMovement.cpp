@@ -174,7 +174,6 @@ bool PlayerMovement::AskClimb(bool strides)
 {
     if (!MayClimb())
         return false;
-    KeepClimbing();
     m_slides = false;
     m_strides = strides;
     return m_climbs = true;
@@ -233,8 +232,6 @@ PlayerMovement::Request PlayerMovement::Plan(
     m_slowdown = _max(m_slowdown - dt, 0.f);
     if (m_mode == MoveMode::Roll && m_time >= m_roll_time)
         m_rolls = false;
-    if (m_climbs && (m_climb_left -= dt) <= 0.f)
-        m_climbs = false;
 
     Request request;
     request.news = Follow(sense);

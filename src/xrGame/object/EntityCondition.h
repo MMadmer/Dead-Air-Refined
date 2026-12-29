@@ -122,9 +122,6 @@ protected:
     //(только для InventoryOwner)
     void HitOutfitEffect(combat::Load& load, bool wears);
     combat::Harm HarmOf(const combat::Load& load) const;
-    //изменение потери сил в зависимости от надетого костюма
-    float HitPowerEffect(float power_loss);
-
     vitals::Nature m_nature;
 
     //части хита, затрачиваемые на уменьшение здоровья и силы
@@ -150,6 +147,9 @@ protected:
     bool m_bCanBeHarmed{true};
 
 public:
+    // What the outfit makes of a loss of strength.
+    float HitPowerEffect(float power_loss);
+
     virtual void reinit();
 
     IC const float fdelta_time() const { return (m_fDeltaTime); }

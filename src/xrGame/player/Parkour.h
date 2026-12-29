@@ -67,6 +67,7 @@ public:
         float speed{}; // on the level, metres a second
         float weight{}; // the share of all he can carry
         float stamina{1.f};
+        float costs{1.f}; // what his outfit makes of every cost
         bool by_itself{}; // without the key: only a step
     };
 
@@ -96,8 +97,12 @@ public:
     const xr_vector<ParkourMove>& Moves() const { return m_moves; }
     const Slide& Sliding() const { return m_slide; }
 
+    // Without the key an obstacle is looked for so often, seconds.
+    static constexpr float looks_every = 0.08f;
+
     shared_str hands; // the section of their clips
-    float highest{};
+    float lowest{flt_max}, highest{};
+    float behind{}; // the farthest behind an obstacle any of the motions ends
     float holds_on_from{0.9f};
     float down_most{2.5f};
     float look_share{0.5f};

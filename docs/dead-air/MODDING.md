@@ -3657,22 +3657,8 @@ described in [`ANIMATIONS.md`](ANIMATIONS.md). What a mod can plug into:
   outlived the script state that put it there.
 - **Where the player looks**: `db.actor:set_actor_direction(yaw[, pitch])` turns the active camera, in radians; without
   `pitch` the view is level.
-- **Climbing over a ledge**: `ledge_search()` makes a search, `search:find(db.actor)` says whether there is a ledge before
-  the actor. What is looked for is set beforehand: `lowest` (1.4) and `highest` (2.53) above the feet, `depth` (1.3) along
-  the view in `steps` (15) rays, `headroom` (1.7) above the top, `low_room` (0: the headroom; the
-  least room above the top for who gets lower on it), `by_gaze` (true: no higher than the actor looks), `wide`
-  (true: a thin rim before a step is no ledge). The answer: `top`, `normal`, `wall` (the last free point before the wall),
-  `pass` (the point over the edge the way up goes through), `height` (of the top above the feet), `room` (above the
-  top, no more than the headroom); without one `miss` says
-  why: `no point`, `no room` (a ceiling, or a top that holds nobody, such as leaves or water), `path blocked`, `busy` (the
-  actor rolls, sits, flies through walls or is dead). Copy the vectors: the next search writes over them.
-  `db.actor:begin_climb()` takes the body from the physics, `climb_to(pos)` places its feet and has to be called every
-  update, `end_climb(pos)` puts it onto the top, crouched where the ceiling is low, and gives it back, `end_climb()` lets go of it where it is, and
-  `is_climbing()` says whether it is being carried, `standing_eye_height()` how high above the feet the eyes of whoever
-  stands are. Each of the first three answers false when the actor cannot climb or
-  does not climb any more (he died, took a seat, or was not placed for half a second): the scene then gives back the camera,
-  the hands and the input without a landing. `set_actor_position(pos, true)` in a loop still works as it did, but the body
-  falls and lands between two calls.
+- **Where the player is**: `set_actor_position(pos, true)` in a loop carries him, without a collision with anything; the body
+  falls and lands between two calls. It ends a motion of the parkour or a slide he is in.
 - **Intent hooks**: `_G.da_register_before_item_use(function(npc, item, flags) ... end)` sees
   every use before it happens (`flags.ret_value = false` cancels it); `_G.da_before_inventory`
   and `_G.da_before_wear` are single functions - wrap the existing one if you replace it. The
@@ -3684,8 +3670,8 @@ know ends up in saves. Every scene here is a hud section and an existing item.
 ### A scene has an owner
 
 The hands carry one scene at a time, and several modules put scenes on them: the backpack held for
-as long as the inventory is open, an item used from that inventory, a suit put on, the pickup, the
-climb. With nothing but `stop_hud_motion()` any of them ended whatever stood on the hands, so a
+as long as the inventory is open, an item used from that inventory, a suit put on, the
+pickup. With nothing but `stop_hud_motion()` any of them ended whatever stood on the hands, so a
 bread eaten from the open inventory played the backpack being put away instead, a suit put on cut
 the bag off mid-motion, and a held scene left behind kept every item in the hands from animating -
 the 3D PDA could not even come up. So a scene has a ticket:
@@ -4505,7 +4491,10 @@ before him: where the lowest edge with room over it is, how high and how thick t
 lies, and as what (upright, crouched, low) he fits on it and behind it. A slope, a flight of stairs, a pole, a creature, what
 moves or weighs less than 60 kg, a window too small for a man and a wall are none. A pale or a ridge is held on to and gone
 over; to stay on it a top has to be no steeper than a man stands on. Leaves and water are none either, by their
-material.
+material. He goes no farther on the top than there is room for him, and comes down only where he gets on his feet all the way
+to the end of the motion: a wall, a second fence, a creature or an abyss there leaves him the motions that end before it.
+From a lift that moves he begins nothing. What comes into the way later, a door or a creature where he goes, lets him go where
+there was room for him last.
 
 **Which motion** (`player/Parkour`). `[parkour]` lists the motions in `motions`; the first that fits is taken, and when none
 fits the key is an ordinary jump. A motion fits by:
@@ -4514,8 +4503,8 @@ fits the key is an ordinary jump. A motion fits by:
 |---|---|
 | `approach` | `stand`, `walk`, `run`, several of them; the bounds are `walk_from` and `run_from` of `[parkour]`, metres a second. Who runs falls back on the motions of a walk and of a stand |
 | `heights` | of the top above his feet, from and to, metres |
-| `deepest` | it goes over what is no thicker and comes down behind it, where the ground is no deeper than `down_most`; without the key he stays on the top |
-| `stamina` | what it takes, and what it takes more of who carries all he can. Who has not so much of it does not begin |
+| `deepest` | it goes over what is no thicker and comes down behind it, no more than 2 m from it, where the ground is no deeper than `down_most`; without the key he stays on the top |
+| `stamina` | what it takes, and what it takes more of who carries all he can. The outfit raises or lowers it as it does for a jump. Who has not so much of it does not begin |
 | `speed` | of who comes to it that fast the motion lasts as long as its rows say; the pace follows the real speed, 0.8 to 1.25 of it |
 
 `top` and `depth` are the obstacle the rows were written for, at a distance of the first `travel`. The engine fits the motion
@@ -4532,8 +4521,9 @@ lower. A load slows him by up to `heavy_slower`, exhaustion by up to `tired_slow
 
 A jump asked for on the way waits up to `waits` seconds for the obstacle. In the air, with the key down, he takes hold of an
 edge `holds_on_from` metres above his feet or more, unless he falls faster than 6 m/s. On a ladder the key climbs onto what is
-before him. Without the key he steps by himself onto an edge between the two values of `steps_by_itself`; it costs
-`steps_stamina` of the motion's stamina.
+before him. A key that is still down after a motion begins no other. Without the key he steps by himself onto an edge between the
+two values of `steps_by_itself`, and on the run over it, when what is behind it lies no deeper than he steps up: off a parapet
+nobody is led. It costs `steps_stamina` of the motion's stamina. Who drags a body does not step so.
 
 **The rows.** `moments` are seconds; every other row has a value for each of them. `travel` and `rise` are the way of the body,
 `stage` says what its places are told from (0 the ground before the obstacle, 1 its top, 2 the ground behind it). `eye_*`,
@@ -4559,7 +4549,7 @@ where there is room, and a sprint that is switched on goes on.
 `enabled = false` in `[parkour]` turns all of it off, `slide =` with nothing after it only the slide; a module changes a key
 like any other. The console command `parkour_dbg 1` writes at every press of the key what was found, or why nothing was, and which
 motion was taken. The game saved in the middle of a motion begins where the motion began. A script asks
-`db.actor:is_climbing()`; the climb of a script (`begin_climb`) works as before and is refused while the engine has the body.
+`db.actor:is_climbing()`; `set_actor_position` ends the motion.
 
 ## A sleep that would kill
 
@@ -4993,7 +4983,7 @@ call happens at all:
 * no match, or a tie between two overloads, and **nothing happens and nothing is logged**.
 
 So splitting a single binding into overloads silently kills every call written against the old
-single one. `set_actor_position` was split for the ledge climb into `(pos)`, `(pos, bool)` and
+single one. `set_actor_position` was split into `(pos)`, `(pos, bool)` and
 `(pos, bool, bool)`, and 117 calls of the form `set_actor_position(pos, lvid, gvid)` in DAR2 - its
 teleport device, the trader doors, the quest scenes (the ATP bandits' "steal the case" knocks the
 player out and moves him into a locked room) - stopped moving anybody. The form is bound again,

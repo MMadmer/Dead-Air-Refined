@@ -248,12 +248,7 @@ public:
     void SetActorPosition(Fvector pos, bool skip_collision_correct, bool keep_speed);
     u32 GetActorMovementState();
     // A climb over a ledge (MODDING.md, "First-person animation scenes").
-    bool BeginClimb();
-    bool ClimbTo(const Fvector& feet);
-    bool EndClimb();
-    bool EndClimb(const Fvector& feet);
     bool IsClimbing() const;
-    float StandingEyeHeight() const; // 0: it is no actor
     void SetActorDirection(float dir);
     void SetActorDirection(float dir, float pitch);
     void SetNpcPosition(Fvector pos);

@@ -5,7 +5,7 @@
 // keys, a section of an .ltx file, and everything that shows the motion follows it: the view, the body the player sees of
 // himself, his shadow, the way he is carried. The clip of the first person hands is made from the same keys
 // (tools/animation/body_motion_hands.py). What a motion does to the ground or to an obstacle is told by who owns it:
-// RollMotion, ObstacleMotion, SlideMotion.
+// RollMotion, ObstacleMotion, Parkour::Slide.
 #pragma once
 
 #include "xrCore/xrCore.h"
@@ -117,6 +117,8 @@ namespace motion
 // From 0 to 1 while `at` goes from the one to the other, without a jerk at either end.
 inline float rises(float at, float from, float to)
 {
+    if (to <= from)
+        return at < to ? 0.f : 1.f;
     const float passed = clampr((at - from) / (to - from), 0.f, 1.f);
     return passed * passed * (3.f - 2.f * passed);
 }

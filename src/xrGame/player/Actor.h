@@ -95,7 +95,6 @@ class CActorFollowerMngr;
 
 struct CameraRecoil;
 struct hud_body;
-struct LedgeSearch;
 class CCameraShotEffector;
 class CActorInputHandler;
 
@@ -508,14 +507,6 @@ public:
     [[nodiscard]]
     u32 GetWishfulBodyState() const;
 
-    // The ledge before him.
-    bool FindLedge(LedgeSearch& search);
-    // Whoever begins a climb places the body until its end; one that forgets it lets him fall after half a second. False:
-    // he cannot climb now, or does not any more.
-    bool BeginClimb();
-    bool ClimbTo(const Fvector& feet);
-    bool EndClimb();
-    bool EndClimb(const Fvector& feet);
     bool IsClimbing() const { return m_movement.Climbs(); }
 
 protected:
@@ -559,12 +550,17 @@ protected:
     ParkourAct m_act;
     float m_parkour_waits{}; // seconds until who has asked for a jump on the run is by the obstacle
     float m_parkour_due{}; // and until one is looked for again
+    bool m_parkour_key{}; // the key that began a motion has not been let go of since
     ref_sound m_parkour_sounds[u32(ParkourMove::Sign::Count)];
     ref_sound m_slide_sound;
     // Takes from the wish what the parkour has answered.
     u32 PlanParkour(u32 wish, const MoveSense& sense, float dt);
-    std::optional<Parkour::Choice> LookForObstacle(bool by_itself, float lowest);
+    std::optional<Parkour::Choice> LookForObstacle(bool by_itself, float lowest, bool logs);
     bool BeginParkour(const Parkour::Choice& choice, const MoveSense& sense);
+    // Something has come to where he goes: he goes no farther.
+    bool IsActBarred(float dt);
+    bool HasRoomFor(Stance stance, const Fvector& feet, const Fmatrix& frame);
+    void SetDown(const Fvector& feet, Stance stance);
     void EndParkour(u32 wish);
     bool BeginSlide(u32 wish, const MoveSense& sense);
     void GoOnSliding(u32 wish, const MoveSense& sense, float dt);
@@ -575,7 +571,9 @@ protected:
     void ShowAct(const ActPose& act);
     void LookByAct(const ActPose& act, float fov, float dt);
     Fvector EyeLate(float dt);
+    // The share of a written cost he can afford is that of his strength by what his outfit makes of it.
     float StaminaToSpend() const;
+    float CostOfOutfit();
 
 public:
     // Over an obstacle with his hands on it, and down in a slide.
@@ -583,6 +581,9 @@ public:
     bool IsSliding() const { return m_act.kind == ParkourAct::Kind::Slide; }
     // He stands or runs before something the jump key would take him over or onto.
     bool HasObstacleAhead();
+    bool MaySlide();
+    // Somebody else places him from now on.
+    void StopAct();
     bool ActAllowsCommand(int cmd) const;
     // Jump held on touchdown turns a survivable fall into a forward tumble that takes part of the impact (MODDING.md,
     // "Landing roll"). Nothing of it is saved.

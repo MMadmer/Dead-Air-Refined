@@ -42,6 +42,7 @@ public:
     bool GettingOver() const { return m_state == clbGettingOver; }
     float Headroom() const override;
     bool LeadsOver() const override;
+    void LetGo() override;
     void Depart();
     float ClimbDirection();
     void Deactivate();

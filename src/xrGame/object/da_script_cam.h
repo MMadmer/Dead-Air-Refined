@@ -3,10 +3,10 @@
 
 #pragma once
 
-// Script-owned camera for scenes that drive the view for a while (the ledge climb).
+// Script-owned camera for scenes that drive the view for a while.
 //
 // The other effects ADD a correction to what the actor's camera has computed (recoil, the walk bob,
-// a hit). A climb needs the opposite: the camera has to sit exactly where the script puts it, and
+// a hit). Such a scene needs the opposite: the camera has to sit exactly where the script puts it, and
 // no bob may leak in. AbsolutePositioning() says so: the effect owns the view (CameraRig).
 //
 // The view goes after the target along one curve at any frame rate, and turns the short way round.
@@ -30,7 +30,7 @@ public:
     // Whether the hands are drawn over the owned camera.
     bool m_hud_enabled;
 
-    // Lives until removed explicitly: a climb has no known duration up front.
+    // Lives until removed explicitly: a scene has no known duration up front.
     bool Valid() override { return true; }
     bool AbsolutePositioning() override { return true; }
     bool ProcessCam(CameraPose& view) override;

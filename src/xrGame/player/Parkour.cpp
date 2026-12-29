@@ -31,6 +31,8 @@ xr_vector<shared_str> words(const CInifile& settings, pcstr section, pcstr line)
     if (!settings.line_exist(section, line))
         return found;
     pcstr const all = settings.r_string(section, line);
+    if (!all)
+        return found;
     string256 word;
     for (int i = 0, count = _GetItemCount(all); i < count; ++i)
         found.emplace_back(_GetItem(all, i, word));
@@ -39,7 +41,8 @@ xr_vector<shared_str> words(const CInifile& settings, pcstr section, pcstr line)
 
 Fvector2 read_pair(const CInifile& settings, pcstr section, pcstr line)
 {
-    return settings.line_exist(section, line) ? settings.r_fvector2(section, line) : Fvector2{0.f, 0.f};
+    const bool there = settings.line_exist(section, line) && settings.r_string(section, line);
+    return there ? settings.r_fvector2(section, line) : Fvector2{0.f, 0.f};
 }
 
 std::optional<size_t> index_of(std::span<const pcstr> names, const shared_str& name)
@@ -72,9 +75,14 @@ bool Parkour::Load(const CInifile& settings, pcstr section, ParkourMove& move) c
     move.deepest = settings.read_if_exists<float>(section, "deepest", 0.f);
     move.speed = settings.read_if_exists<float>(section, "speed", 0.f);
     move.hands = shared_str(settings.read_if_exists<pcstr>(section, "hands", ""));
-    if (!move.approaches || move.highest <= move.lowest)
+    if (!move.approaches || move.highest <= move.lowest || _min(move.stamina, move.stamina_by_weight) < 0.f)
     {
-        Msg("! [%s] the motion has no approach or no heights", section);
+        Msg("! [%s] the motion has no approach, no heights or a cost below nothing", section);
+        return false;
+    }
+    if (move.motion.GoesOver() && move.motion.Behind(0.f) > Obstacle::last_spot)
+    {
+        Msg("! [%s] the motion ends more than %.1f m behind the obstacle", section, Obstacle::last_spot);
         return false;
     }
 
@@ -107,7 +115,10 @@ void Parkour::Load(const CInifile& settings)
         ParkourMove move;
         if (!Load(settings, name.c_str(), move))
             continue;
+        lowest = _min(lowest, move.lowest);
         highest = _max(highest, move.highest);
+        if (move.motion.GoesOver())
+            behind = _max(behind, move.motion.Behind(0.f));
         m_moves.push_back(std::move(move));
     }
     hands = shared_str(settings.read_if_exists<pcstr>(main_section, "hands", ""));
@@ -151,10 +162,10 @@ float Parkour::Reach(float speed, bool by_itself) const
         if ((move.approaches & bit(approach)) && (!by_itself || !move.hands.size()))
             farthest = _max(farthest, move.motion.Distance());
     }
-    const float waits = approach == Approach::Stand ? 0.f : speed * m_waits;
+    const float waits = approach == Approach::Stand ? 0.f : speed * (by_itself ? looks_every : m_waits);
     if (approach == Approach::Run)
         return farthest * near_enough + waits;
-    return farthest + (by_itself ? 0.f : steps_up_to_it + waits);
+    return farthest + waits + (by_itself ? 0.f : steps_up_to_it);
 }
 
 std::optional<Parkour::Choice> Parkour::Fit(const ParkourMove& move, const Obstacle& obstacle, const Asker& asker) const
@@ -162,15 +173,20 @@ std::optional<Parkour::Choice> Parkour::Fit(const ParkourMove& move, const Obsta
     const bool over = move.motion.GoesOver();
     if (obstacle.top < move.lowest || obstacle.top > move.highest || (asker.by_itself && move.hands.size()))
         return {};
-    if (over ? !obstacle.ends || obstacle.depth > move.deepest || !obstacle.behind :
-               !obstacle.on_top || (obstacle.ends && obstacle.depth < shallowest_top))
+    if (over ? !obstacle.ends || obstacle.depth > move.deepest : !obstacle.on_top || obstacle.depth < shallowest_top)
+        return {};
+    const std::optional<Obstacle::Spot> down = obstacle.Behind(over ? move.motion.Behind(obstacle.depth) : 0.f);
+    if (over && !down)
+        return {};
+    // Who only walks on is not led over an edge deeper than he steps up.
+    if (asker.by_itself && obstacle.ends && (!down || down->floor < -m_step_to))
         return {};
 
     Choice choice;
     choice.move = &move;
     choice.way = obstacle.way;
     choice.stamina = (move.stamina + move.stamina_by_weight * asker.weight) * (asker.by_itself ? m_step_stamina : 1.f);
-    if (asker.stamina < choice.stamina + breath_left)
+    if (asker.stamina < choice.stamina * asker.costs + breath_left)
         return {};
 
     const float written = move.motion.Distance();
@@ -184,12 +200,12 @@ std::optional<Parkour::Choice> Parkour::Fit(const ParkourMove& move, const Obsta
             return {};
     }
 
-    choice.ends = over ? *obstacle.behind : *obstacle.on_top;
+    choice.ends = over ? down->stance : *obstacle.on_top;
     choice.place = {
         .distance = obstacle.distance,
         .top = obstacle.top,
-        .depth = over || obstacle.ends ? obstacle.depth : flt_max,
-        .beyond = over ? ObstacleMotion::DownTo(obstacle.beyond, obstacle.top) : 0.f,
+        .depth = over ? obstacle.depth : _min(obstacle.depth, obstacle.holds + ObstacleMotion::from_far_edge),
+        .beyond = over ? ObstacleMotion::DownTo(down->floor, obstacle.top) : 0.f,
         .headroom = obstacle.headroom,
         .ends_at = eye_of[u32(choice.ends)],
         .entered = move.speed > 0.f ? move.motion.Enters(obstacle.distance) : 0.f,

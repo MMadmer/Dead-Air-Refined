@@ -104,6 +104,23 @@ std::optional<Obstacle> find(const Yard& yard, pcstr* miss = nullptr)
     return found;
 }
 
+// So high and so deep, with level ground behind it when it ends.
+Obstacle open_obstacle(float height, float depth, bool ends, float distance = 0.5f)
+{
+    Obstacle obstacle{.distance = distance, .top = height, .depth = depth, .ends = ends, .headroom = 2.f};
+    if (depth > 0.24f)
+    {
+        obstacle.on_top = Stance::Upright;
+        obstacle.holds = depth - 0.05f;
+    }
+    if (ends)
+    {
+        obstacle.behind.fill({0.f, Stance::Upright});
+        obstacle.spots = Obstacle::most_spots;
+    }
+    return obstacle;
+}
+
 pcstr miss_of(const Yard& yard)
 {
     pcstr miss = "";
@@ -136,8 +153,9 @@ TEST(parkour, a_fence_is_measured_from_the_feet)
             CHECK_NEAR(found->top, height, 0.01f);
             CHECK(found->ends);
             CHECK_NEAR(found->depth, thick, 0.11f);
-            CHECK_NEAR(found->beyond, 0.f, 0.01f);
-            CHECK(found->behind == Stance::Upright);
+            CHECK(found->spots == Obstacle::most_spots);
+            const auto down = found->Behind(1.35f);
+            CHECK(down && down->stance == Stance::Upright && _abs(down->floor) < 0.01f);
             CHECK(found->headroom > 1.8f);
             CHECK(found->on_top.has_value() == (thick > 0.1f));
         }
@@ -151,7 +169,28 @@ TEST(parkour, a_car_is_climbed_onto_and_its_far_side_is_known)
     if (bonnet)
         CHECK_NEAR(bonnet->top, 0.9f, 0.01f);
     const auto roof = find({ground, Block::Box({-1.f, 0.f, 0.6f}, {1.f, 1.5f, 3.f})});
-    CHECK(roof && !roof->ends && roof->on_top == Stance::Upright);
+    CHECK(roof && !roof->ends && roof->on_top == Stance::Upright && roof->holds > 1.f);
+}
+
+TEST(parkour, a_wall_on_the_top_stops_him_before_it)
+{
+    for (const float ledge : {0.6f, 0.9f, 1.2f})
+        for (const float height : {0.6f, 1.2f, 2.f})
+        {
+            const auto found = find({ground, fence(height, 5.f), fence(6.f, 0.1f, 0.7f + ledge)});
+            CHECK(found && !found->ends && found->on_top == Stance::Upright);
+            if (!found)
+                continue;
+            CHECK(found->holds > ledge - 0.4f && found->holds < ledge - 0.16f);
+            for (const float speed : {0.f, 1.5f, 5.f})
+                if (const auto onto = parkour().Choose(*found, {.speed = speed, .weight = 0.5f}))
+                    CHECK(onto->move->motion.Feet(1.f, onto->place).z < found->distance + ledge - 0.16f);
+        }
+    // Someone stands on it.
+    Block creature = Block::Box({-0.3f, 1.f, 1.2f}, {0.3f, 2.8f, 1.8f});
+    creature.bears = false;
+    const auto taken = find({ground, fence(1.f, 5.f), creature});
+    CHECK(taken && taken->holds < 0.35f);
 }
 
 TEST(parkour, what_is_no_obstacle)
@@ -194,13 +233,62 @@ TEST(parkour, he_goes_over_a_fence_aslant_no_more_than_so)
 TEST(parkour, the_ground_behind_a_fence_is_looked_at)
 {
     const auto deep = find({fence(1.f), Block::Box({-20.f, -5.f, 0.3f}, {20.f, -1.5f, 20.f})});
-    CHECK(deep && deep->behind);
+    CHECK(deep && deep->spots == Obstacle::most_spots);
     if (deep)
-        CHECK_NEAR(deep->beyond, -1.5f, 0.02f);
-    CHECK(!find({fence(1.f)})->behind); // an abyss
-    CHECK(!find({ground, fence(1.f), fence(4.f, 1.f, 1.2f)})->behind); // a wall right behind it
+        CHECK_NEAR(deep->Behind(0.6f)->floor, -1.5f, 0.02f);
+    CHECK(!find({fence(1.f)})->spots); // an abyss
+    CHECK(!find({ground, fence(1.f), fence(4.f, 1.f, 1.2f)})->spots); // a wall right behind it
     CHECK(find({ground, fence(1.f), Block::Box({-3.f, 1.95f, 0.5f}, {3.f, 3.f, 5.f}), Block::Box({-3.f, 1.4f, 1.f}, {3.f, 3.f, 5.f})})
-            ->behind != Stance::Upright);
+            ->Behind(0.4f)
+            ->stance != Stance::Upright);
+
+    // Another fence, a creature and an edge farther on: only who ends before them goes over.
+    Block creature = Block::Box({-0.3f, 0.f, 1.9f}, {0.3f, 1.8f, 2.5f});
+    creature.bears = false;
+    const Block near_ground = Block::Box({-20.f, -5.f, 0.3f}, {20.f, 0.f, 1.9f});
+    for (const Yard& yard : {Yard{ground, fence(1.f), fence(1.f, 0.2f, 1.9f)}, Yard{ground, fence(1.f), creature},
+             Yard{near_ground, fence(1.f)}})
+    {
+        const auto found = find(yard);
+        CHECK(found && found->Behind(0.6f) && !found->Behind(1.35f));
+        if (!found)
+            continue;
+        const auto choice = parkour().Choose(*found, {.speed = 5.f, .weight = 0.5f});
+        CHECK(choice && choice->move->motion.Feet(1.f, choice->place).z < 1.9f - 0.16f);
+    }
+    // The ground goes up behind it, and he with it.
+    const auto uphill = find({ground, fence(1.f), Block::Slope(1.f, 5.f, 0.f, 1.6f)});
+    CHECK(uphill && uphill->Behind(1.35f) && uphill->Behind(1.35f)->floor > 0.45f);
+}
+
+TEST(parkour, who_only_walks_on_is_not_led_over_an_edge)
+{
+    const Block below = Block::Box({-20.f, -9.f, 0.3f}, {20.f, -1.8f, 20.f});
+    for (const float speed : {1.5f, 5.f})
+    {
+        const Parkour::Asker walks{.speed = speed, .by_itself = true}, jumps{.speed = speed};
+        for (const float thick : {0.2f, 0.4f})
+        {
+            const auto parapet = find({below, fence(0.6f, thick)}), curb = find({ground, fence(0.6f, thick)});
+            CHECK(parapet && curb);
+            if (!parapet || !curb)
+                continue;
+            CHECK(!parkour().Choose(*parapet, walks));
+            CHECK(parkour().Choose(*parapet, jumps).has_value() == (speed > 3.5f || thick > 0.3f));
+            CHECK(parkour().Choose(*curb, walks).has_value() == (speed > 3.5f || thick > 0.3f));
+        }
+    }
+}
+
+TEST(parkour, where_he_ends_is_looked_at_again)
+{
+    BodyFrame there;
+    there.position = {0.f, 0.f, 3.f};
+    CHECK(ObstacleSearch::HasRoom(there, Stance::Upright, Yard{ground}));
+    CHECK(ObstacleSearch::HasRoom(there, Stance::Upright, Yard{ground, fence(0.18f, 1.f, 2.5f)}));
+    CHECK(!ObstacleSearch::HasRoom(there, Stance::Upright, Yard{ground, fence(1.f, 0.1f, 3.f)}));
+    const Yard low{ground, Block::Box({-3.f, 1.3f, 2.f}, {3.f, 3.f, 4.f})};
+    CHECK(!ObstacleSearch::HasRoom(there, Stance::Upright, low) && ObstacleSearch::HasRoom(there, Stance::Low, low));
 }
 
 TEST(parkour, the_motions_that_ship_are_whole)
@@ -222,25 +310,29 @@ TEST(parkour, every_height_has_its_motion)
     for (const float speed : {0.f, 1.5f, 5.f})
         for (float height = 0.36f; height < 2.54f; height += 0.02f)
         {
-            Obstacle obstacle{.distance = 0.5f, .top = height, .depth = 0.2f, .ends = true, .headroom = 2.f, .behind = Stance::Upright};
+            Obstacle obstacle = open_obstacle(height, 0.2f, true);
             const Parkour::Asker asker{.speed = speed, .weight = 0.5f, .stamina = 1.f};
             const auto over = parkour().Choose(obstacle, asker);
             // What is low is stepped onto, thin as it is, only on the run is it passed over.
             CHECK(over.has_value() == (speed > 3.5f || height > 0.68f));
             CHECK(!over || over->move->motion.GoesOver());
-            obstacle = {.distance = 0.5f, .top = height, .depth = 1.2f, .headroom = 2.f, .on_top = Stance::Upright};
+            obstacle = open_obstacle(height, 1.2f, false);
             const auto onto = parkour().Choose(obstacle, asker);
             CHECK(onto && !onto->move->motion.GoesOver());
             // Who has no breath left stays below.
             CHECK(!parkour().Choose(obstacle, {.speed = speed, .weight = 0.5f, .stamina = 0.02f}));
+            // Nor who has enough only for a cost his outfit does not raise.
+            const float enough = onto ? onto->stamina + 0.03f : 0.f;
+            CHECK(!onto || onto->stamina < 0.03f ||
+                !parkour().Choose(obstacle, {.weight = 0.5f, .stamina = enough, .costs = 40.f}));
         }
 }
 
 TEST(parkour, the_higher_the_harder)
 {
     const auto choose = [](float height, float speed, float weight) {
-        return *parkour().Choose({.distance = 0.6f, .top = height, .depth = 1.2f, .headroom = 2.f, .on_top = Stance::Upright},
-            {.speed = speed, .weight = weight, .stamina = 1.f});
+        return *parkour().Choose(
+            open_obstacle(height, 1.2f, false, 0.6f), {.speed = speed, .weight = weight, .stamina = 1.f});
     };
     for (const float speed : {0.f, 5.f})
         for (float height = 0.4f; height < 2.4f; height += 0.4f)

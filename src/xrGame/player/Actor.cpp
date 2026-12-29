@@ -1378,12 +1378,7 @@ void CActor::OnHUDDraw(SceneParts& hands)
 void CActor::ForceTransform(const Fmatrix& m)
 {
     // What he was at has stayed where he was.
-    if (m_act.GoesOn())
-    {
-        DropAct();
-        m_movement.EndClimb();
-        m_movement.EndSlide();
-    }
+    StopAct();
     // The place is settled by a physics step of a box at the target; the body still stands at the old place and, being
     // near, would throw that box off.
     CPHMovementControl& movement = *character_physics_support()->movement();

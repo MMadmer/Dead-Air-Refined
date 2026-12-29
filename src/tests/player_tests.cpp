@@ -10,7 +10,6 @@
 #include "xrGame/player/Gait.h"
 #include "xrGame/player/LandingRoll.h"
 #include "xrGame/player/RollMotion.h"
-#include "xrGame/player/LedgeSearch.h"
 #include "xrGame/player/PlayerCommand.h"
 #include "xrGame/player/PlayerMovement.h"
 
@@ -606,7 +605,7 @@ TEST(player, who_lives_again_walks_again)
     CHECK(walker.movement.Mode() == MoveMode::Seat);
 }
 
-TEST(player, a_climb_carries_the_body_for_as_long_as_it_is_placed)
+TEST(player, a_climb_carries_the_body_until_it_is_ended)
 {
     Walker walker;
     walker.Update(mcFwd | mcCrouch);
@@ -614,18 +613,8 @@ TEST(player, a_climb_carries_the_body_for_as_long_as_it_is_placed)
     walker.Update(mcFwd);
     CHECK(walker.movement.Mode() == MoveMode::Climb && walker.movement.Bits() == mcFall);
     CHECK(!walker.request.paced && walker.request.way.magnitude() == 0.f);
-    for (u32 i = 0; i < 100; ++i)
-    {
-        walker.movement.KeepClimbing();
-        walker.Update(mcFwd);
-    }
+    walker.Updates(mcFwd, 100);
     CHECK(walker.movement.Mode() == MoveMode::Climb);
-    // A script that has stopped half way does not leave him in the air.
-    walker.Updates(mcFwd, 30);
-    CHECK(walker.movement.Mode() != MoveMode::Climb && !walker.movement.Carried());
-
-    CHECK(walker.movement.AskClimb());
-    walker.movement.Follow(walker.sense);
     walker.movement.EndClimb();
     walker.movement.Follow(walker.sense);
     walker.movement.Placed();
@@ -642,7 +631,6 @@ TEST(player, a_climb_minds_the_key_of_the_jump)
         CHECK(walker.request.jumps && walker.movement.AskClimb());
         for (u32 i = 0; i < 50; ++i)
         {
-            walker.movement.KeepClimbing();
             walker.Update(released && i > 25 ? 0u : u32(mcJump));
             CHECK(!walker.request.jumps);
         }
@@ -793,151 +781,4 @@ TEST(player, a_landing_roll_is_one_whole_motion)
     CHECK_NEAR(RollMotion::MotionsLeft(0.f), 1.f, 1e-6f);
     CHECK_NEAR(RollMotion::MotionsLeft(0.4f), 0.f, 1e-6f);
     CHECK_NEAR(RollMotion::MotionsLeft(1.f), 1.f, 1e-6f);
-}
-
-namespace
-{
-struct LedgeBox
-{
-    Fvector low, high;
-    bool holds{true};
-};
-
-// Boxes, seen from outside.
-class LedgeBoxes final : public LedgeFaces
-{
-public:
-    LedgeBoxes(std::initializer_list<LedgeBox> boxes) : m_boxes(boxes) {}
-
-    bool Meet(const Fvector& from, const Fvector& dir, float range, LedgeFace& face) const override
-    {
-        bool met = false;
-        for (const LedgeBox& box : m_boxes)
-        {
-            float enters = -flt_max, leaves = flt_max;
-            Fvector normal{};
-            for (u32 axis = 0; axis < 3; ++axis)
-            {
-                if (fis_zero(dir[axis]))
-                {
-                    if (from[axis] <= box.low[axis] || from[axis] >= box.high[axis])
-                        enters = flt_max;
-                    continue;
-                }
-                float near_side = (box.low[axis] - from[axis]) / dir[axis];
-                float far_side = (box.high[axis] - from[axis]) / dir[axis];
-                if (near_side > far_side)
-                    std::swap(near_side, far_side);
-                if (near_side > enters)
-                {
-                    enters = near_side;
-                    normal.set(0.f, 0.f, 0.f);
-                    normal[axis] = dir[axis] > 0.f ? -1.f : 1.f;
-                }
-                leaves = _min(leaves, far_side);
-            }
-            if (enters < 0.f || enters >= leaves || enters > range)
-                continue;
-            range = enters;
-            face = {enters, normal, box.holds};
-            met = true;
-        }
-        return met;
-    }
-
-private:
-    xr_vector<LedgeBox> m_boxes;
-};
-
-// A block 0.6 m ahead, as wide as a wall.
-LedgeBox block(float height) { return {{-1.f, 0.f, 0.6f}, {1.f, height, 3.f}}; }
-
-constexpr Fvector ledge_eye{0.f, 1.7f, 0.f};
-constexpr Fvector looks_up{0.f, 0.5f, 0.8660254f};
-constexpr Fvector looks_ahead{0.f, 0.f, 1.f};
-
-bool finds(LedgeSearch& search, const LedgeBoxes& boxes, const Fvector& look = looks_up)
-{
-    return search.Find(BodyFrame(), ledge_eye, look, boxes);
-}
-} // namespace
-
-TEST(player, a_ledge_is_the_top_of_a_wall_within_reach)
-{
-    LedgeSearch search;
-    CHECK(finds(search, {block(2.f)}));
-    CHECK_NEAR(search.height, 2.f, 1e-4f);
-    CHECK_NEAR(search.top.y, 2.f, 1e-4f);
-    CHECK(search.top.z > 0.6f && search.top.z < 0.7f && search.wall.z < 0.6f && search.wall.z > 0.5f);
-    CHECK_NEAR(search.pass.y, 2.15f, 1e-4f);
-    CHECK_NEAR(search.pass.z, search.wall.z, 1e-4f);
-    CHECK_NEAR(search.normal.y, 1.f, 1e-6f);
-    CHECK(!xr_strcmp(search.miss, ""));
-
-    search.by_gaze = false;
-    CHECK(!finds(search, {block(1.3f)}) && !finds(search, {block(2.6f)}));
-    CHECK(!finds(search, {{{-1.f, 0.f, 1.5f}, {1.f, 2.f, 3.f}}}));
-    CHECK(!xr_strcmp(search.miss, "no point"));
-}
-
-TEST(player, a_ledge_is_looked_for_no_higher_than_the_look)
-{
-    LedgeSearch search;
-    CHECK(!finds(search, {block(2.f)}, looks_ahead));
-    CHECK(finds(search, {block(1.6f)}, looks_ahead));
-    // Who looks down looks as high as his head, wherever the eye is.
-    CHECK(finds(search, {block(1.6f)}, {0.f, -0.5f, 0.8660254f}));
-    search.headroom = 1.5f;
-    CHECK(!finds(search, {block(1.6f)}, {0.f, -0.5f, 0.8660254f}));
-
-    search = {};
-    search.by_gaze = false;
-    CHECK(finds(search, {block(2.f)}, looks_ahead));
-}
-
-TEST(player, a_ledge_has_room_and_a_way_up_and_holds_the_body)
-{
-    LedgeSearch search;
-    CHECK(!finds(search, {block(2.f), {{-1.f, 3.5f, -1.f}, {1.f, 4.f, 3.f}}}));
-    CHECK(!xr_strcmp(search.miss, "no room"));
-    CHECK(finds(search, {block(2.f), {{-1.f, 3.8f, -1.f}, {1.f, 4.f, 3.f}}}));
-    CHECK_NEAR(search.room, search.headroom, 1e-6f);
-
-    search.low_room = 1.3f;
-    CHECK(finds(search, {block(2.f), {{-1.f, 3.5f, -1.f}, {1.f, 4.f, 3.f}}}));
-    CHECK_NEAR(search.room, 1.5f, 1e-4f);
-    CHECK(!finds(search, {block(2.f), {{-1.f, 3.2f, -1.f}, {1.f, 4.f, 3.f}}}));
-    CHECK(!xr_strcmp(search.miss, "no room"));
-    search = {};
-
-    LedgeBox leaves = block(2.f);
-    leaves.holds = false;
-    CHECK(!finds(search, {leaves}));
-    CHECK(!xr_strcmp(search.miss, "no room"));
-
-    CHECK(!finds(search, {block(2.f), {{-1.f, 0.f, 0.2f}, {1.f, 1.3f, 0.25f}}}));
-    CHECK(!xr_strcmp(search.miss, "path blocked"));
-}
-
-TEST(player, a_rim_is_no_ledge_for_who_wants_a_wide_one)
-{
-    const LedgeBoxes rim{{{-1.f, 0.f, 0.6f}, {1.f, 2.f, 0.66f}}, {{-1.f, 0.f, 0.66f}, {1.f, 1.7f, 3.f}}};
-    LedgeSearch search;
-    CHECK(!finds(search, rim));
-    search.wide = false;
-    CHECK(finds(search, rim));
-    CHECK_NEAR(search.height, 2.f, 1e-4f);
-}
-
-// The up is the body's: the same block before one who stands on a wall.
-TEST(player, a_ledge_is_found_from_any_ground)
-{
-    BodyFrame feet;
-    feet.up.set(1.f, 0.f, 0.f);
-    feet.forward.set(0.f, 1.f, 0.f);
-    LedgeSearch search;
-    CHECK(search.Find(feet, {1.7f, 0.f, 0.f}, {0.5f, 0.8660254f, 0.f}, LedgeBoxes{{{0.f, 0.6f, -1.f}, {2.f, 3.f, 1.f}}}));
-    CHECK_NEAR(search.height, 2.f, 1e-4f);
-    CHECK_NEAR(search.top.x, 2.f, 1e-4f);
-    CHECK_NEAR(search.pass.x, 2.15f, 1e-4f);
 }

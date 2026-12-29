@@ -378,6 +378,7 @@ void CScriptGameObject::SetActorPosition(Fvector pos, bool skip_collision_correc
     // A scene places the actor per frame; the collision correction would drag him back. The
     // velocity is dropped by default: the fall accumulated during the scene would otherwise
     // throw him down at its end.
+    actor->StopAct();
     actor->XFORM().set(F);
     if (actor->character_physics_support()->movement()->CharacterExist())
     {
@@ -390,40 +391,10 @@ void CScriptGameObject::SetActorPosition(Fvector pos, bool skip_collision_correc
 void CScriptGameObject::SetActorPosition(Fvector pos) { SetActorPosition(pos, false, false); }
 void CScriptGameObject::SetActorPosition(Fvector pos, bool skip) { SetActorPosition(pos, skip, false); }
 
-bool CScriptGameObject::BeginClimb()
-{
-    CActor* actor = smart_cast<CActor*>(&object());
-    return actor && actor->BeginClimb();
-}
-
-bool CScriptGameObject::ClimbTo(const Fvector& feet)
-{
-    CActor* actor = smart_cast<CActor*>(&object());
-    return actor && actor->ClimbTo(feet);
-}
-
-bool CScriptGameObject::EndClimb()
-{
-    CActor* actor = smart_cast<CActor*>(&object());
-    return actor && actor->EndClimb();
-}
-
-bool CScriptGameObject::EndClimb(const Fvector& feet)
-{
-    CActor* actor = smart_cast<CActor*>(&object());
-    return actor && actor->EndClimb(feet);
-}
-
 bool CScriptGameObject::IsClimbing() const
 {
     const CActor* actor = smart_cast<const CActor*>(&object());
     return actor && actor->IsClimbing();
-}
-
-float CScriptGameObject::StandingEyeHeight() const
-{
-    CActor* actor = smart_cast<CActor*>(&object());
-    return actor ? actor->StandingEyeHeight() : 0.f;
 }
 
 void CScriptGameObject::SetNpcPosition(Fvector pos)

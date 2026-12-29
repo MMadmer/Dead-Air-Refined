@@ -49,7 +49,14 @@ bool bears(CPhysicsShellHolder& object)
         return false;
     CPhysicsShell* const shell = object.PPhysicsShell();
     if (!shell || !shell->isActive())
-        return true;
+    {
+        // Something else than the physics may be moving it.
+        const u32 known = object.ps_Size();
+        if (known < 2)
+            return true;
+        const GameObjectSavedPosition now = object.ps_Element(known - 1), before = object.ps_Element(known - 2);
+        return now.vPosition.distance_to(before.vPosition) <= standing_still * float(now.dwTime - before.dwTime) * 0.001f;
+    }
     Fvector velocity;
     shell->get_LinearVel(velocity);
     return velocity.magnitude() < standing_still && shell->getMass() >= bearing_mass;

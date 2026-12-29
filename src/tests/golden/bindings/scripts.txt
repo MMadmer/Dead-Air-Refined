@@ -3576,7 +3576,6 @@ game_object.attachable_item_enabled	bool()
 game_object.attachable_item_load_attach	(string)
 game_object.base_in_restrictions	string()
 game_object.base_out_restrictions	string()
-game_object.begin_climb	bool()
 game_object.belt_count	number()
 game_object.belt_object_count	number()
 game_object.berserk	()
@@ -3637,7 +3636,6 @@ game_object.clear_animations	()
 game_object.clear_callbacks	()
 game_object.clear_game_news	()
 game_object.clear_override_animation	()
-game_object.climb_to	bool(vector)
 game_object.clsid	number()
 game_object.command	(entity_action, bool)
 game_object.community_goodwill	number(string)
@@ -3687,7 +3685,6 @@ game_object.enable_torch	(bool)
 game_object.enable_torch2	(bool)
 game_object.enable_trade	()
 game_object.enable_vision	(bool)
-game_object.end_climb	bool() | bool(vector)
 game_object.enemy	= 2
 game_object.explode	(number)
 game_object.external_sound_start	(string)
@@ -4114,7 +4111,6 @@ game_object.sound_voice_prefix	string()
 game_object.spawn_ini	ini_file()
 game_object.special_danger_move	(bool) | bool()
 game_object.squad	number()
-game_object.standing_eye_height	number()
 game_object.start_particles	(string, string)
 game_object.start_trade	(game_object)
 game_object.start_upgrade	(game_object)
@@ -4547,24 +4543,6 @@ key_bindings_context.talk	= 3
 key_bindings_context.ui	= 1
 key_bindings_context.undefined	= 0
 key_bindings_context.vehicle	= 5
-ledge_search	class
-ledge_search.__init	()
-ledge_search.by_gaze	bool
-ledge_search.depth	number
-ledge_search.find	bool(game_object)
-ledge_search.headroom	number
-ledge_search.height	readonly number
-ledge_search.highest	number
-ledge_search.low_room	number
-ledge_search.lowest	number
-ledge_search.miss	readonly string
-ledge_search.normal	readonly vector
-ledge_search.pass	readonly vector
-ledge_search.room	readonly number
-ledge_search.steps	number
-ledge_search.top	readonly vector
-ledge_search.wall	readonly vector
-ledge_search.wide	bool
 level.action_id	number(string)
 level.add_call	(any, function, function) | (any, string, string) | (function, function)
 level.add_cam_effector	number(string, number, bool, string)

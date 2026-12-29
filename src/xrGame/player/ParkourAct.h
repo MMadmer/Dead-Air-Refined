@@ -21,6 +21,7 @@ struct ParkourAct
 
     Kind kind{Kind::None};
     float time{};
+    u32 began{}; // of the clock the clip of the hands goes by
 
     const ParkourMove* move{};
     ObstacleMotion::Place place;
@@ -29,6 +30,8 @@ struct ParkourAct
     size_t heard{}; // of its events
     Fmatrix from{Fidentity}; // at his feet as it began, ahead is the way
     Fvector off{}; // from where the motion begins to where he stood, in that frame
+    Fvector room{}; // the last place on the way where he had room
+    float looks_in{}; // seconds until the way is looked at again
 
     float speed{}; // of a slide
 
@@ -36,7 +39,7 @@ struct ParkourAct
     Fvector eye_off{};
     float eye_left{};
 
-    BodyPose last; // before his feet, as it was in the end
+    BodyPose last; // before his feet, as it was shown in the end
     float left{};
 
     bool GoesOn() const { return kind != Kind::None; }

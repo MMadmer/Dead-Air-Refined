@@ -34,7 +34,15 @@ bool ObstacleMotion::Load(const CInifile& settings, pcstr section)
     }
     m_motion = std::move(motion);
     for (const BodyPose::Side side : {BodyPose::Left, BodyPose::Right})
-        m_steps[side] = StepOf(side);
+    {
+        const Step step = m_steps[side] = StepOf(side);
+        if (step.arrives < 1.f && (!m_goes_over || step.passes < 1.f))
+            continue;
+        Msg("! [%s] the %s foot does not get %s", section, side == BodyPose::Left ? "left" : "right",
+            m_goes_over ? "over the obstacle" : "onto the obstacle");
+        m_motion = {};
+        return false;
+    }
     const float lands = _min(m_steps[BodyPose::Left].lands, m_steps[BodyPose::Right].lands);
     m_landed = (m_motion.Value(BodyMotion::Travel, m_motion.At(lands)) + m_motion.Last(BodyMotion::Travel)) * 0.5f;
     return true;
@@ -93,7 +101,6 @@ float ObstacleMotion::Seconds(const Place& place) const
 
 float ObstacleMotion::OnTop(const Place& place) const
 {
-    constexpr float from_far_edge = 0.1f;
     const float end = m_motion.Last(BodyMotion::Travel);
     return end > 0.f ? clampr((place.depth - from_far_edge) / end, 0.f, 1.f) : 1.f;
 }

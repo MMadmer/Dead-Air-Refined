@@ -422,12 +422,13 @@ went; what else has to happen (a camera, the hands, a callback) comes back as ne
 saves, animations and creatures read the movement as the old bits of `EMoveCommand`, which `Bits()` alone makes: nobody
 sets a bit. How fast a gait is stands in `Gait.h`, the numbers of the roll in `LandingRoll.h`. The body walks, rolls and
 climbs in the frame `CActor::WalkFrame()` answers, the one place the actor's up is taken from.
-Over an obstacle the body is placed by whoever began the climb: it neither walks nor falls nor is hurt, and is let go of when
-he dies, takes a seat or is placed no more for half a second. As a rule that is the parkour (`ActorParkour.cpp`): `ObstacleSearch`
+Over an obstacle the body is placed by the parkour (`ActorParkour.cpp`): it neither walks nor falls nor is hurt, and is let go of
+when he dies, takes a seat or is put somewhere else. `ObstacleSearch`
 measures what is before the player with boxes, over an interface the tests answer with boxes of their own, `Parkour` chooses the
 motion and its cost, `ObstacleMotion` fits a motion of the whole body (`BodyMotion`, rows of keys) to the size of the thing.
-`PosedBody` shows a pose of a motion, of the landing roll too, on the skeleton by the layers of its pose, with a weight. A script may
-climb by itself (`CActor::BeginClimb`, `ClimbTo`, `EndClimb`); its ledge is found by `LedgeSearch`, by rays against the level.
+`PosedBody` shows a pose of a motion, of the landing roll too, on the skeleton by the layers of its pose, with a weight. While
+he is on the way it is looked at whether a door, a creature or a car has come to where he goes: then he is let go of where there
+was room for him last.
 
 **One object remembers another** by `ObjectRef<T>` (`src/xrEngine/ObjectRef.h`): one read of the table of ids and one
 comparison, from any thread; empty once the object is gone, whoever has its id since, in the next level too. T is the

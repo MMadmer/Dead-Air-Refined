@@ -23,6 +23,8 @@ public:
         float entered{}; // the share of the time that was left out, see Enters()
     };
 
+    static constexpr float from_far_edge = 0.1f; // metres: no nearer to the end of the top he stays on it
+
     // False when there is no whole motion there: then there is none.
     bool Load(const CInifile& settings, pcstr section);
     explicit operator bool() const { return !!m_motion; }
@@ -35,6 +37,8 @@ public:
     // Who begins nearer comes in later: the share of the time that is left out.
     float Enters(float distance) const;
     bool GoesOver() const { return m_goes_over; }
+    // How far behind an obstacle so deep it ends.
+    float Behind(float depth) const { return WayOf(m_motion.Last(BodyMotion::Travel), {.depth = depth}) - depth; }
     // How far down the motion takes him where the ground is so deep: the rest of the way is a fall.
     static float DownTo(float beyond, float top) { return _max(beyond, _max(-0.4f, top - 2.7f)); }
 
