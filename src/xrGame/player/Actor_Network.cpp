@@ -228,6 +228,8 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
 void CActor::net_Destroy()
 {
     drop_shadow_caster();
+    if (m_movement.Rolls())
+        EndFallRoll();
 
     inherited::net_Destroy();
 
@@ -271,6 +273,8 @@ void CActor::OnChangeVisual()
 {
     // The caster mirrors this skeleton bone by bone, so a new model invalidates every link.
     drop_shadow_caster();
+    // The layers of a roll went with the old model; the next frame of it lays them on the new one.
+    m_rolling_body.Leave(nullptr, character_ik_controller());
 
     {
         CPhysicsShell* tmp_shell = PPhysicsShell();

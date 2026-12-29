@@ -1,0 +1,37 @@
+; The landing roll (docs/dead-air/MODDING.md, "Landing roll"): the hud section of the hands' clip, and the motion of the
+; whole body the engine and the clip share.
+
+[item_anm_landing_roll]
+hands_position       = 0, 0, 0
+hands_position_16x9  = 0, 0, 0
+anm_roll             = landing_roll
+
+; Every row has a value for each of the moments, in seconds from the touchdown; the last moment is the end of the roll,
+; and the engine fits the whole to fall_roll_time. Metres and degrees. `way` goes along the roll from the place of the
+; touchdown, `height` up from the ground and `aside` to the right. `travel` is the way of the feet of the body, so a thing
+; that rests on the ground keeps its way while the body passes over it. The turns go forward, 360 is a whole one.
+; eye_height is a share of the height of the eye of who stands. curl bends the back from the hips up to the neck.
+; tools/animation/landing_roll_hands.py makes the clip of the hands from the same rows: run it after a change.
+[landing_roll]
+moments             =     0,  0.05,   0.1,  0.15,   0.2,  0.27,  0.33,   0.4,  0.47,  0.54,  0.62,   0.7,  0.78,  0.88,     1,   1.1,   1.2
+travel              =     0,  0.17,  0.31,  0.41,   0.5,  0.57,  0.62,  0.67,  0.73,  0.81,  0.93,  1.08,  1.25,  1.48,  1.75,  1.96,  2.16
+eye_turn            =    20,    50,    78,    90,   103,   135,   185,   240,   283,   325,   349,   359,   368,   373,   368,   362,   360
+eye_height          =     1,  0.74,  0.42,  0.24,  0.17,  0.12, 0.095,   0.1,  0.17,  0.28,  0.37,  0.42,  0.47,  0.58,  0.75,  0.88,  0.96
+eye_way             =     0,  0.18,  0.38,   0.5,  0.54,  0.48,  0.35,  0.19,  0.11,  0.19,  0.45,  0.78,   1.1,  1.48,  1.82,  2.02,  2.16
+eye_bank            =     0,     0,     2,     5,     8,     9,     9,     8,     7,     6,     4,     2,     1,     0,     0,     0,     0
+hips_turn           =     0,    32,    62,    84,   104,   130,   157,   189,   220,   250,   281,   306,   326,   345,   357,   360,   360
+hips_height         =   0.9,  0.74,  0.58,  0.56,  0.64,  0.72,  0.71,   0.6,  0.45,  0.32,  0.22,  0.17,  0.22,   0.4,  0.65,  0.82,   0.9
+hips_way            =     0, -0.15, -0.26, -0.14,  0.05,  0.25,  0.42,  0.57,  0.66,  0.75,  0.86,  0.97,   1.1,  1.34,  1.68,  1.93,  2.14
+curl                =     0,    12,    25,    34,    38,    40,    42,    44,    46,    48,    48,    48,    46,    38,    22,    10,     0
+left_foot_height    =   0.1,   0.1,   0.1,   0.1,  0.11,  0.16,  0.32,  0.76,     1,  0.95,  0.68,  0.33,  0.12,   0.1,  0.13,  0.12,   0.1
+left_foot_way       =     0, -0.02, -0.04, -0.05, -0.05, -0.05, -0.08,  0.02,  0.38,  0.92,   1.4,  1.62,   1.7,   1.7,  1.86,  2.12,  2.24
+left_foot_turn      =     0,     0,     0,     4,    14,    45,   100,   180,   232,   272,   308,   338,   356,   360,   372,   362,   360
+right_foot_height   =   0.1,   0.1,   0.1,   0.1,  0.12,   0.2,  0.42,  0.82,  0.95,  0.74,   0.4,  0.16,   0.1,  0.12,  0.11,   0.1,   0.1
+right_foot_way      =     0, -0.03, -0.06, -0.08, -0.08, -0.08,  -0.1,  0.08,  0.52,   1.1,  1.44,   1.5,   1.5,  1.62,  1.92,  1.98,  1.98
+right_foot_turn     =     0,     0,     0,     4,    18,    55,   112,   188,   240,   284,   322,   350,   360,   370,   364,   360,   360
+left_hand_aside     = -0.24, -0.22, -0.21,  -0.2,  -0.2, -0.22, -0.34, -0.42, -0.42, -0.36, -0.32, -0.31,  -0.3, -0.22, -0.25, -0.25, -0.24
+left_hand_height    =  1.33,  0.79,  0.22,  0.06,  0.06,  0.06,  0.07,  0.07,  0.08,  0.14,  0.09,  0.06,  0.35,  0.66,  0.78,  0.86,  0.95
+left_hand_way       =  0.24,  0.28,  0.34,  0.29,  0.29,  0.28,  0.27,  0.24,  0.22,  0.42,  0.76,  0.98,  1.28,  1.73,  1.96,  2.06,  2.18
+right_hand_aside    =  0.22,   0.2,  0.18,  0.17,  0.17,  0.15,  0.07,  0.03,  0.01,  0.04,  0.12,   0.2,  0.27,   0.3,  0.27,  0.25,  0.24
+right_hand_height   =  1.33,  0.78,  0.22,  0.06,  0.06,  0.08,  0.31,  0.43,  0.48,  0.53,  0.59,  0.58,  0.52,  0.54,  0.68,  0.84,  0.95
+right_hand_way      =  0.26,   0.3,   0.4,  0.36,  0.36,  0.34,  0.11,  0.19,  0.28,  0.46,  0.77,  1.11,  1.38,  1.63,  1.84,  2.04,  2.18

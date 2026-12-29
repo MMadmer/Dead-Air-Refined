@@ -96,12 +96,12 @@ void CHUDManager::Tell_Scene(bool actor_shadow)
     CActor* A = smart_cast<CActor*>(viewer);
     if (A)
     {
-        // The legs mesh stays off for the landing roll and while a script owns the camera (the ledge
-        // climb): the camera leaves the head, so the body would tumble or hang in the frame. The world
+        // The legs mesh stays off while a script owns the camera (the ledge climb): the camera leaves
+        // the head, so the body would hang in the frame. The world
         // shadow comes from the separate caster (update_shadow_caster) and keeps going - a shadow that
         // is there beats a shadow that is right.
         if (pUIGame && A->g_Alive() && A->active_cam() == eacFirstEye && !(A->MovingState() & mcClimb) &&
-            !A->IsFallRolling() && !A->script_cam())
+            !A->script_cam())
             A->body_part(m_body_parts);
         A->update_shadow_caster(actor_shadow);
     }

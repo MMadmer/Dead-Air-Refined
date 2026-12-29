@@ -139,7 +139,7 @@ bool CActor::ObjectHands(Fvector& at, float& reach)
     constexpr float ahead = 0.65f, lowered = 0.35f, of_height = 0.6f;
     // From the hands to the middle of what they take, which lies deeper than the look has met it.
     constexpr float to_middle = 0.4f;
-    Fvector look = LookCamera().pose.forward();
+    Fvector look = WayOfLook();
     const float up = look.y;
     look.y = 0.f;
     look.normalize_safe();

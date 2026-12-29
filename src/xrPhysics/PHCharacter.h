@@ -63,6 +63,8 @@ public:
     // The same where there is room for it, which may be a small way aside. Nothing changes when it would still be deeper
     // than that in something.
     bool TryBox(const Fvector& sizes, float deepest);
+    // Whether it would do so.
+    bool HasRoomFor(const Fvector& sizes, float deepest) { return WayToRoom(sizes, deepest).has_value(); }
     float FootRadius() const { return Exists() ? m_radius : 0.f; }
     float TrunkRadius() const;
     float TrunkHeight() const { return m_trunk + m_radius; } // of the top over the middle of the foot
@@ -226,6 +228,8 @@ private:
 
     Solver::World& Bodies() const;
     std::array<Solver::Part, 3> Parts(float trunk) const;
+    // From where it stands to where a body of these sizes may.
+    std::optional<Fvector> WayToRoom(const Fvector& sizes, float deepest);
     void SetSizes(const Fvector& sizes);
     void Reshape();
     void SetRules();

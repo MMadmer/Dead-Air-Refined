@@ -351,7 +351,7 @@ public:
 
 // dar_ui_dialog update [available|downloading|ready|failed] | update_major | mods | bug_report
 // | content [planning|repairing|installing|repaired|failed|space|checking|recovery]
-// | crash_prompt | loading [<per cent>]: one of the game's dialogs over whatever is on screen, the update
+// | crash_prompt | first_choices | loading [<per cent>]: one of the game's dialogs over whatever is on screen, the update
 // windows over a made-up release - for their layouts.
 class CCC_DarUiDialog final : public IConsole_Command
 {
@@ -508,7 +508,7 @@ public:
             window->ShowDialog(true);
         }
         else
-            Msg("! dar_ui_dialog update [available|downloading|ready|failed] | update_major | mods | bug_report | content [planning|repairing|installing|repaired|failed|space|checking|recovery] | crash_prompt | loading [<per cent>]");
+            Msg("! dar_ui_dialog update [available|downloading|ready|failed] | update_major | mods | bug_report | content [planning|repairing|installing|repaired|failed|space|checking|recovery] | crash_prompt | first_choices | loading [<per cent>]");
     }
 
     void Save(IWriter*) override {}

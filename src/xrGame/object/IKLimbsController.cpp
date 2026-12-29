@@ -557,6 +557,13 @@ bool CIKLimbsController::is_free(IKinematics& K, const limb_bones& limb)
     return std::all_of(limb.bones, limb.bones + parts, [&K](const u16 bone) { return moves_freely(K, bone); });
 }
 
+bool CIKLimbsController::is_held(const limb_bones& limb) const
+{
+    return m_holds.held && std::ranges::any_of(m_holding, [&](const holding_limb& holding) {
+        return (m_holds.held & (1 << holding.which)) && holding.bones[part_foot] == limb.bones[part_foot];
+    });
+}
+
 // The foot, or the hand, comes to the goal in the space of the model, the toe with it and out of the ground, and what
 // hangs on the bones goes with them. Returns how far from the goal it is left.
 float CIKLimbsController::bend(
@@ -749,7 +756,7 @@ Fmatrix CIKLimbsController::stepped(const Fvector& hip, const Fmatrix& ankle) co
 void CIKLimbsController::read_legs(IKinematics& K)
 {
     for (limb& leg : m_limbs)
-        leg.loose = is_free(K, leg);
+        leg.loose = is_free(K, leg) && !is_held(leg);
     turn_hips(K);
     for (limb& leg : m_limbs)
     {

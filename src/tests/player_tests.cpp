@@ -9,6 +9,7 @@
 #include "xrGame/base/actor_defs.h"
 #include "xrGame/player/Gait.h"
 #include "xrGame/player/LandingRoll.h"
+#include "xrGame/player/RollMotion.h"
 #include "xrGame/player/LedgeSearch.h"
 #include "xrGame/player/PlayerCommand.h"
 #include "xrGame/player/PlayerMovement.h"
@@ -692,8 +693,68 @@ TEST(player, a_landing_roll_costs_less_the_more_the_faster)
     CHECK_NEAR(roll.HealthLost(25.f, 13.f, 30.f), 0.239f, 1e-3f);
     CHECK_NEAR(roll.HealthLost(30.f, 13.f, 30.f), 0.407f, 1e-3f);
     CHECK_NEAR(roll.HealthLost(30.f, 13.f, 13.f), 0.f, 1e-6f);
-    CHECK_NEAR(roll.Speed(0.f), 2.6f, 1e-6f);
-    CHECK_NEAR(roll.Speed(1.f), 1.f, 1e-6f);
+    CHECK_NEAR(roll.MeanSpeed(), 1.8f, 1e-6f);
+}
+
+// The table that ships: the view goes round once and comes to the level, nothing in it jumps, the legs are long enough
+// for it, and the speeds of its moments make the way of the whole.
+TEST(player, a_landing_roll_is_one_whole_motion)
+{
+    const CInifile settings(GRIZZLY_TESTS_FOLDER
+        "/../../packaging/dead-air-x64/compatibility/gamedata/configs/items/items/items_anm_landing_roll.ltx");
+    RollMotion motion;
+    CHECK(!motion.Load(settings, "item_anm_landing_roll") && !motion);
+    CHECK(motion.Load(settings, "landing_roll") && motion);
+
+    const RollMotion::Start start{deg2rad(-30.f), 0.8f, -0.4f};
+    const RollPose first = motion.At(0.f, start, 1.f, false), last = motion.At(1.f, start, 1.f, false);
+    CHECK_NEAR(first.eye.turn, start.turn, 1e-5f);
+    CHECK_NEAR(first.eye.place.y, start.height, 1e-5f);
+    CHECK_NEAR(last.eye.turn, PI_MUL_2, 1e-4f);
+    CHECK_NEAR(last.eye.place.z, 0.f, 1e-4f);
+    CHECK_NEAR(last.bank, 0.f, 1e-5f);
+    CHECK_NEAR(first.hips.place.z, start.body, 1e-4f);
+    CHECK_NEAR(last.hips.place.z, start.body, 0.03f);
+
+    constexpr u32 parts = 240;
+    RollPose before = first;
+    float way = 0.f;
+    for (u32 i = 1; i <= parts; ++i)
+    {
+        const float share = float(i) / float(parts);
+        const RollPose now = motion.At(share, start, 1.f, false);
+        CHECK(now.eye.place.y > 0.05f && now.eye.place.distance_to(before.eye.place) < 0.08f);
+        CHECK(_abs(now.eye.turn - before.eye.turn) < deg2rad(8.f));
+        for (const RollPose::Side side : {RollPose::Left, RollPose::Right})
+        {
+            CHECK(now.feet[side].place.y > 0.09f && now.hands[side].y > 0.05f);
+            CHECK(now.feet[side].place.distance_to(now.hips.place) < 0.95f);
+            CHECK(now.feet[side].place.distance_to(before.feet[side].place) < 0.08f);
+            // Of who stands on it, a boot does not slide.
+            if (share < 0.12f)
+                CHECK_NEAR(now.feet[side].place.z + motion.Way(share), start.body, 0.1f);
+        }
+        way += motion.Pace(share - 0.5f / float(parts)) / float(parts);
+        before = now;
+    }
+    CHECK_NEAR(way, 1.f, 1e-3f);
+
+    // Under a low ceiling he goes the same way and ends lower.
+    constexpr float low = 0.6f;
+    CHECK_NEAR(motion.At(0.5f, start, low, false).eye.place.y, motion.At(0.5f, start, 1.f, false).eye.place.y, 1e-5f);
+    for (u32 i = parts / 2; i <= parts; ++i)
+    {
+        const RollPose under = motion.At(float(i) / float(parts), start, low, false);
+        CHECK(under.eye.place.y < low + 1e-4f && under.hips.place.y > 0.15f && under.hips.place.y < low);
+        CHECK(under.hands[RollPose::Left].y > 0.05f && under.hands[RollPose::Right].y > 0.05f);
+    }
+
+    const RollPose right = motion.At(0.35f, start, 1.f, false), left = motion.At(0.35f, start, 1.f, true);
+    CHECK_NEAR(left.bank, -right.bank, 1e-6f);
+    CHECK_NEAR(left.hands[RollPose::Left].distance_to(right.hands[RollPose::Left]), 0.f, 1e-6f);
+    CHECK_NEAR(RollMotion::MotionsLeft(0.f), 1.f, 1e-6f);
+    CHECK_NEAR(RollMotion::MotionsLeft(0.4f), 0.f, 1e-6f);
+    CHECK_NEAR(RollMotion::MotionsLeft(1.f), 1.f, 1e-6f);
 }
 
 namespace

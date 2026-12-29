@@ -29,6 +29,8 @@
 #include "item/HandsHold.h"
 #include "player/HitRumble.h"
 #include "player/LandingRoll.h"
+#include "player/RollMotion.h"
+#include "player/RollingBody.h"
 #include "player/InteractionFocus.h"
 #include "player/WeaponPosture.h"
 #include "player/PdaInHands.h"
@@ -427,7 +429,7 @@ public:
 
 protected:
     void cam_Update(float dt, float fFOV);
-    void LookAroundEye(const Fmatrix& body, float height, float late, float fov);
+    void LookAroundEye(const Fmatrix& body, float height, float ahead, float late, float fov);
     float RoomToLean(const Fmatrix& body, float height, float wanted, float fov) const;
     void PlaceEye(const Fmatrix& body, float height, float late);
     void camUpdateLadder(float dt);
@@ -489,6 +491,7 @@ public:
     void UpdateMotionIcon(u32 mstate_rl);
 
     float CameraHeight();
+    float StandingEyeHeight();
     // Alex ADD: for smooth crouch fix
     float CurrentHeight;
     void StopAnyMove();
@@ -519,6 +522,8 @@ protected:
     // The view he walks by: the free one looks round without him.
     CCameraBase& LookCamera() { return *(eacFreeLook == cam_active ? cam_FirstEye() : cam_Active()); }
     BodyFrame WalkFrame();
+    // Where he looks. A roll turns the view over; he himself looks where he rolls.
+    Fvector WayOfLook() { return m_movement.Rolls() ? WalkFrame().forward : LookCamera().pose.forward(); }
     void AnswerMovement(u32 news);
     // The view gives a start with the first step of a new way, where the content has an effect for it.
     void FindShakingSteps();
@@ -526,6 +531,14 @@ protected:
     u32 m_shaking_steps{}; // bits of EMoveCommand
 
     LandingRoll m_landing_roll;
+    RollMotion m_roll_motion;
+    RollMotion::Start m_roll_start;
+    Fvector m_roll_from{}; // where he touched the ground
+    float m_roll_stands{1.f}; // 1 when he is to end it upright, 0 when there is room for a crouch only
+    RollingBody m_rolling_body;
+    // The pose of the roll at this moment.
+    [[nodiscard]] RollPose RollNow() const;
+    void EndFallRoll();
     ref_sound m_fall_roll_snd;
     shared_str m_fall_roll_snd_name;
 

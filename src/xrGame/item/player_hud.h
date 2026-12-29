@@ -266,6 +266,10 @@ public:
     u32 scene_id() const { return m_scene_on ? m_scene_id : 0; }
     bool scene_stop(u32 id);
     bool scene_hold(u32 id);
+    // A cycle of both hands that goes with the whole body - the landing roll - over all the hands do otherwise, until it is
+    // stopped. It takes that many seconds; whoever plays it has asked for the hands before (item/HandsHold.h).
+    void body_play(pcstr section, pcstr anim, float seconds);
+    void body_stop();
     void scene_item_tune(Fvector& pos, Fvector& rot, float& scale) const
     {
         pos = m_scene_item_pos;
@@ -289,6 +293,8 @@ private:
     // Takes what moves the hands in this frame, and tells where they stand at the hip.
     hud_offset feel(const Fmatrix& view, const hud_body& body, float aim);
     void read_scene_seat();
+    void read_body_seat();
+    void lay_body_cycle();
     bool inertion_allowed() const;
     void scene_item_release();
     // The scene item's matrix: the grip bone of the hand that plays, plus the section's own seat.
@@ -312,6 +318,17 @@ private:
     float m_cycle_start{};
 
     hands::Director m_director;
+
+    struct body_cycle
+    {
+        shared_str section, anim;
+        float seconds{};
+        u32 started{};
+        Fvector pos{}, rot{};
+
+        explicit operator bool() const { return !!section; }
+    };
+    body_cycle m_body_cycle;
 
     // Scene state. Motion sets are cached per section: loading walks the config and looks each
     // cycle up in the hands model, and a section is played on every climb or bite.

@@ -31,8 +31,9 @@ carry the assets are described in [`CONTENT_BUNDLES.md`](CONTENT_BUNDLES.md).
   gets over the end by himself (`ElevatorState`, `clbGettingOver`). Leaves and water are no top (their material lets a body through). Stamina and satiety are spent by the load carried, and the climb starts only
   with the stamina it will spend (four thirds of the base drain). The first-person body is not
   drawn while the climb owns the camera (`CHUDManager::Tell_Scene` skips it whenever the actor
-  has a script camera): the camera leaves the head and the legs would hang in the frame, the same
-  rule as the landing roll; the world shadow keeps going. "Parkour (hold jump)".
+  has a script camera): the camera leaves the head and the legs would hang in the frame;
+  the world shadow keeps going. A landing roll has a pose of its own for the body and shows it (`[landing_roll]`,
+  "Landing roll" in MODDING.md). "Parkour (hold jump)".
 - **Walls**: close to a wall, a door or a large object a firearm is drawn back and its barrel turns
   up, by as much as the weapon is too long for the room there is; it returns softly when there is
   room again. In the sights the weapon stays on the line. Every firearm does it, a mod's too, with

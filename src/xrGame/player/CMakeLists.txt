@@ -61,6 +61,10 @@ xray_game_module(xrGamePlayer
     LandingRoll.cpp
     LandingRoll.h
     CharacterBoxes.h
+    RollMotion.cpp
+    RollMotion.h
+    RollingBody.cpp
+    RollingBody.h
     LedgeSearch.cpp
     LedgeSearch.h
     PdaInHands.cpp

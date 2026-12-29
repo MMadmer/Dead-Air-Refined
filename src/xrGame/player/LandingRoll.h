@@ -15,14 +15,15 @@ struct LandingRoll
     // By how much the speed grows that a landing costs nothing at. It is a number of its own: the speed cut by the
     // reduction made a jump from a roof free.
     float threshold_raise{0.375f};
-    // Metres a second. A measured roll leaves the ground with 2.6 and covers some two metres.
+    // Metres a second. The half of their sum is the mean speed of the roll, some two metres of way; how it goes from one
+    // moment to the next is the motion's (RollMotion.h).
     float speed_start{2.6f};
     float speed_end{1.f};
     float yaw_sensitivity{0.25f};
 
     void Load(pcstr section);
 
-    float Speed(float share) const { return _max(speed_start + (speed_end - speed_start) * share, 0.f); }
+    float MeanSpeed() const { return _max((speed_start + speed_end) * 0.5f, 0.f); }
     // The health a landing takes. `safe` and `lethal` are the speeds of the stiff one.
     float HealthLost(float speed, float safe, float lethal) const;
 };

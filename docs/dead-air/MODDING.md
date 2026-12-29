@@ -4423,7 +4423,7 @@ movement (the path `Calculate`) is unchanged.
 ## Landing roll
 
 Landing with the jump key held turns a survivable fall into a forward roll that takes part of the
-impact - the Mirror's Edge landing, without animations. The engine decides at touchdown
+impact - the Mirror's Edge landing. The engine decides at touchdown
 (`CActor::g_Physics`): the stock fall damage must be non-zero, and the ROLL's damage
 (`LandingRoll::HealthLost`), through the outfit and the immunities, must be less than the current
 health (`CActorCondition::PredictHealthLoss`). The first build tested the stock damage instead, so
@@ -4450,20 +4450,38 @@ jump from a roof free; the raise is now half that and separate from the reductio
 the stock 13/30: at 20 m/s (a 20 m drop) a stiff landing loses 41 % of the crash range, the roll 7 %;
 at 25 m/s (32 m) 71 % against 24 %.
 
-During the roll (`fall_roll_time`, 1.2 s - the Mirror's Edge roll from touchdown to standing) the
-view turns once forward about the camera's right axis (`CEffectorFallRoll`) with the give of a
-neck and spine: the turn runs about nine degrees past the full circle by 78 % of the duration and
-eases back onto 360 degrees over the rest, both halves start-soft and stop-soft. Pitch input is
-ignored and yaw runs at `fall_roll_yaw_sensitivity` (0.25), the body crouches through the same
-box switch and camera lerp a crouch key uses and is carried forward from `fall_roll_speed_start`
-(2.6 m/s, the forward speed a measured roll leaves the ground with) down to `fall_roll_speed_end`
-(1.0 m/s) - about two metres, the length of a real roll - in the camera's yaw direction. The speed
-is the roll's own: it is applied in `g_Physics` past the hit slow-down, the stamina checks and the
-crouch factor, so neither the speed the player arrived with nor low health changes it, the first-person legs are not drawn while the world shadow caster keeps going, and
-every command except quit, console, screenshot, quick save/load and pause waits. The active item
-and the detector go to the ruck at once through the inventory's own events and return to their
-slots when the roll ends, the item into the hands two updates later. The roll plays its own
-sound once as it begins (`fall_roll_snd`, default `actor\fall_roll`, shipped in the content
+The roll (`fall_roll_time`, 1.2 s) is one motion written down once, in the section `[landing_roll]` of
+`items\items\items_anm_landing_roll.ltx`: at each of its `moments` (seconds) it says where the eye, the hips, the boots
+and the palms are and how they are turned. Places are metres along the roll from the point of touchdown (`*_way`), up from
+the ground (`*_height`; `eye_height` is a share of the height of the eye of who stands) and to the right (`*_aside`); turns
+are degrees forward, 360 for the whole of it. Smooth curves go through the keys and never past them. Everything takes the
+roll from there, so nothing slides against the rest:
+
+- **The view.** The eye goes down between the arms, over the shoulder and up again, turns a little past the full circle and
+  eases back (`eye_turn`), and banks a little to the right (`eye_bank`). It starts from whatever the player looked at and
+  ends level. It meets walls and ceilings as it always does.
+- **The hands.** The clip `landing_roll` of the hands (`meshes\anomaly_weapons\hud_hands_animation\landing_roll.omf`):
+  both palms are put on the ground, the right forearm goes across, one hand and then the other helps up. The clip is made
+  from the same section by `tools/animation/landing_roll_hands.py`; after a change of the eye or of the hands run it again
+  (`--sheet picture.png` draws what comes out). While he rolls, the hands are drawn in the perspective of the world: a palm
+  on the ground stays on its spot. Another clip is set with `anm_roll` of `[item_anm_landing_roll]`; of any
+  length, it is played from its first key to its last over the time of the roll.
+- **The body.** The hips are put where the section has them, the back bends by `curl`, the boots and the hands are held to
+  their places by the limbs' controller. The first-person body, the body of the third person and the full body that casts
+  the shadow are all posed by it.
+- **The way.** `travel` is the way of the body; the speed of every moment follows from it, with the mean speed set by
+  `fall_roll_speed_start` (2.6 m/s, the forward speed a measured roll leaves the ground with) and `fall_roll_speed_end`
+  (1.0 m/s) - about two metres, the length of a real roll - in the direction of the view. The speed is the roll's own: it is
+  applied past the hit slow-down, the stamina checks and the crouch factor, so neither the speed the player arrived with nor
+  low health changes it.
+
+The box of the character is the one of a crouch all along, so a roll goes into any opening a crouch goes into. Where there
+is no room to stand up at the end, or crouch is held, the view, the body and the hands end it as high as a crouch is, and
+the player goes on in it.
+
+Pitch input is ignored and yaw runs at `fall_roll_yaw_sensitivity` (0.25); every command except crouch, quit, console,
+screenshot, quick save/load and pause waits. The item in the hands and the detector are put away at once and come back
+when the roll ends. The roll plays its own sound once as it begins (`fall_roll_snd`, default `actor\fall_roll`, shipped in the content
 bundles as `sounds/actor/fall_roll.ogg`, mono, X-Ray ogg comment v3 with 1/10 m and full volume;
 2D like the heavy breath; the sound object is created on the first roll, not at actor load).
 Keys in `[actor]`: `fall_roll_damage_reduction`, `fall_roll_threshold_raise`, `fall_roll_time`, `fall_roll_speed_start`,

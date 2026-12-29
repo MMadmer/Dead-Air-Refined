@@ -119,6 +119,9 @@ try {
     # The effects of the scenarios themselves.
     Copy-Item (Join-Path $repo 'tools\qa\water\effects\*') (Join-Path $rigData 'effects\') -Recurse -Force
     Copy-Item (Join-Path $overlayDir 'configs\*') (Join-Path $rigData 'configs\') -Recurse -Force
+    # The clips of the hands.
+    New-Item -ItemType Directory -Force -Path (Join-Path $rigData 'meshes') | Out-Null
+    Copy-Item (Join-Path $overlayDir 'meshes\*') (Join-Path $rigData 'meshes\') -Recurse -Force
     # The textures the ui configs name.
     Copy-Item (Join-Path $overlayDir 'textures\*') (Join-Path $rigData 'textures\') -Recurse -Force
     # A script that lies loose in the rig is kept as the overlay has it. The others stay in the archive, whose place among the

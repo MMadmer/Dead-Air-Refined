@@ -19,6 +19,8 @@ public:
         return m_control.ActivateBoxDynamic(u32(stance));
     }
 
+    bool Fits(Stance stance) const { return m_control.HasRoomForBox(u32(stance)); }
+
     // Without asking for room where the body is now.
     void Put(Stance stance)
     {

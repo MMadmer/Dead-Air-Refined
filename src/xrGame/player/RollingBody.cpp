@@ -1,0 +1,125 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#include "StdAfx.h"
+
+#include "player/RollingBody.h"
+
+#include "Include/xrRender/Kinematics.h"
+#include "object/IKLimbsController.h"
+#include "player/RollMotion.h"
+
+namespace
+{
+constexpr pcstr hips_bone = "bip01_pelvis";
+constexpr pcstr back[] = {"bip01_spine", "bip01_spine1", "bip01_spine2", "bip01_neck", "bip01_head"};
+constexpr pcstr feet[] = {"bip01_l_foot", "bip01_r_foot"};
+
+Fmatrix turned(float forward)
+{
+    Fmatrix turn;
+    turn.rotation(Fvector{1.f, 0.f, 0.f}, forward);
+    return turn;
+}
+
+// Of the bone that stands so, put there and turned forward, before `body`.
+Fmatrix put(const Fmatrix& body, const RollPose::Part& part, const Fmatrix& stand)
+{
+    Fmatrix there = Fmatrix().mul_43(turned(part.turn), stand);
+    there.c = part.place;
+    return Fmatrix().mul_43(body, there);
+}
+} // namespace
+
+float RollingBody::Ahead(IKinematics& skeleton, const Fmatrix& model, const Fmatrix& body)
+{
+    const u16 hips = skeleton.LL_BoneID(hips_bone);
+    if (hips == BI_NONE)
+        return 0.f;
+    Fvector place;
+    model.transform_tiny(place, skeleton.LL_GetTransform(hips).c);
+    return place.sub(body.c).dotproduct(body.k);
+}
+
+void RollingBody::Declare(IKinematics& skeleton)
+{
+    static_assert(std::size(back) == back_bones);
+    xr_vector<Fmatrix> stand;
+    skeleton.LL_GetBindTransform(stand);
+    // A model may be made with its back to where its motions turn it.
+    const u16 left = skeleton.LL_BoneID(feet[RollPose::Left]), right = skeleton.LL_BoneID(feet[RollPose::Right]);
+    const bool turned_back = left != BI_NONE && right != BI_NONE && stand[left].c.x > stand[right].c.x;
+    const Fmatrix faces = Fmatrix().rotateY(turned_back ? PI : 0.f);
+    for (Fmatrix& bone : stand)
+        bone.mulA_43(faces);
+    const auto turn_of = [&](pcstr name) {
+        const u16 bone = skeleton.LL_BoneID(name);
+        Fmatrix turn = bone == BI_NONE ? Fidentity : stand[bone];
+        turn.c = {};
+        return turn;
+    };
+    m_hips_stand = turn_of(hips_bone);
+    for (size_t side = 0; side < std::size(feet); ++side)
+        m_feet_stand[side] = turn_of(feet[side]);
+
+    m_hips = skeleton.AddLayer({.bone = skeleton.LL_BoneID(hips_bone), .kind = poses::LayerKind::ModelPlace});
+    // The motions under the roll are those of a crouch, bent the way a roll is not: the back has nothing of them.
+    for (size_t i = 0; i < back_bones; ++i)
+    {
+        const u16 bone = skeleton.LL_BoneID(back[i]);
+        m_back[i] = {};
+        const u16 below = bone == BI_NONE ? BI_NONE : skeleton.LL_GetData(bone).GetParentID();
+        if (below == BI_NONE)
+            continue;
+        m_back[i] = {skeleton.AddLayer({.bone = bone, .kind = poses::LayerKind::ParentPlace}),
+            Fmatrix().invert(stand[below]), stand[bone]};
+    }
+    m_shown = true;
+}
+
+void RollingBody::Show(
+    IKinematics& skeleton, CIKLimbsController* limbs, const Fmatrix& model, const Fmatrix& body, const RollPose& pose)
+{
+    if (!m_shown)
+        Declare(skeleton);
+
+    const Fmatrix in_model = Fmatrix().mul_43(Fmatrix().invert(model), body);
+    skeleton.SetLayer(m_hips, put(in_model, pose.hips, m_hips_stand));
+    const Fmatrix bend = turned(pose.curl / float(back_bones));
+    for (const Vertebra& bone : m_back)
+    {
+        if (!bone.layer)
+            continue;
+        Fmatrix bent = Fmatrix().mul_43(bend, bone.stand);
+        bent.c = bone.stand.c;
+        skeleton.SetLayer(bone.layer, Fmatrix().mul_43(bone.below, bent));
+    }
+
+    if (!limbs)
+        return;
+    LimbHolds holds;
+    const auto hold = [&holds](LimbHolds::Limb limb, const Fmatrix& place) {
+        holds.places[limb] = place;
+        holds.held |= u8(1 << limb);
+    };
+    for (const auto& [side, foot, hand] : {std::tuple{RollPose::Left, LimbHolds::LeftFoot, LimbHolds::LeftHand},
+             std::tuple{RollPose::Right, LimbHolds::RightFoot, LimbHolds::RightHand}})
+    {
+        hold(foot, put(body, pose.feet[side], m_feet_stand[side]));
+        holds.turned |= u8(1 << foot);
+        hold(hand, put(body, {pose.hands[side]}, Fidentity));
+    }
+    limbs->Hold(holds);
+}
+
+void RollingBody::Leave(IKinematics* skeleton, CIKLimbsController* limbs)
+{
+    if (!std::exchange(m_shown, false))
+        return;
+    if (limbs)
+        limbs->Hold({});
+    if (!skeleton)
+        return;
+    skeleton->RemoveLayer(m_hips);
+    for (Vertebra& bone : m_back)
+        skeleton->RemoveLayer(bone.layer);
+}

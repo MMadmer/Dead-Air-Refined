@@ -699,6 +699,8 @@ void player_hud::load(const shared_str& player_hud_sect)
     // The scene's cycle was playing on the models just deleted.
     if (m_scene_hand != hud_hands::none)
         hands_given();
+    if (m_body_cycle)
+        lay_body_cycle();
 }
 
 Fvector player_hud::attach_pos(u8 part) const
@@ -729,6 +731,8 @@ void player_hud::OnUIReset()
     }
     if (m_scene_on)
         read_scene_seat();
+    if (m_body_cycle)
+        read_body_seat();
     m_pose_due = true;
 }
 
@@ -773,11 +777,13 @@ void player_hud::scene_parts(IRenderable& owner, SceneParts& hands) const
     // A scene draws the hands by itself: it parks the weapon first and then asks for a cycle, so
     // "no item, nothing to draw" would leave a playing scene invisible.
     const bool scene = scene_shown();
-    if (!scene && !(item0 && item0->need_renderable()) && !(item1 && item1->need_renderable()))
+    if (!scene && !m_body_cycle && !(item0 && item0->need_renderable()) && !(item1 && item1->need_renderable()))
         return;
 
     if (m_hands)
         hands.add(owner, m_hands.model()->dcast_RenderVisual(), m_hands.place(hud_hands::right), ScenePart::Hands);
+    if (m_body_cycle)
+        return;
 
     // A two-hand scene owns the hands whole: the weapon is put away logically but its hud item
     // stays attached, and drawing it would put the knife over the scene. A one-hand scene keeps
@@ -868,7 +874,9 @@ void player_hud::update(const Fmatrix& cam_trans, const hud_body& body)
     const hud_offset rest = feel(trans, body, aim);
     m_free_sway.step(m_sources, rest);
     m_view = trans;
-    hud_move(m_view, m_free_sway.offset(aim));
+    // The hands of a body cycle keep to what the body does: a palm on the ground does not sway.
+    if (!m_body_cycle)
+        hud_move(m_view, m_free_sway.offset(aim));
 
     // Each item's additions go to its own hand; one item is held with both.
     for (const u8 hand : { hud_hands::right, hud_hands::left })
@@ -952,7 +960,13 @@ Fmatrix player_hud::hand_place(u8 hand) const
 {
     Fvector pos = attach_pos(hand), rot = attach_rot(hand);
     Fmatrix view = m_hand_view[hand];
-    if (scene_shown() && (m_scene_hand == hud_hands::both || (!m_attached_items[0] && !m_attached_items[1])))
+    if (m_body_cycle)
+    {
+        pos = m_body_cycle.pos;
+        rot = m_body_cycle.rot;
+        view = m_view;
+    }
+    else if (scene_shown() && (m_scene_hand == hud_hands::both || (!m_attached_items[0] && !m_attached_items[1])))
     {
         // The scene owns both hands (or nothing is held): the seat is the scene's.
         pos = m_scene_hands_pos;
@@ -979,7 +993,7 @@ Fmatrix player_hud::hand_place(u8 hand) const
 // A hand a scene plays on is not the items' to take.
 void player_hud::play_on_hands(u8 hand, const MotionID& motion, bool mix, float speed, float start, float within)
 {
-    if (m_scene_hand == hud_hands::both || m_scene_hand == hand)
+    if (m_body_cycle || m_scene_hand == hud_hands::both || m_scene_hand == hand)
         return;
     if (hand == hud_hands::both && m_scene_hand != hud_hands::none)
         hand = m_scene_hand == hud_hands::left ? hud_hands::right : hud_hands::left;
@@ -1102,6 +1116,52 @@ void player_hud::read_scene_seat()
     const bool is_16x9 = UICore::is_widescreen();
     m_scene_hands_pos = read_by_shape_or_zero(m_scene_sect, "hands_position", is_16x9);
     m_scene_hands_rot = read_by_shape_or_zero(m_scene_sect, "hands_orientation", is_16x9);
+}
+
+void player_hud::read_body_seat()
+{
+    const bool is_16x9 = UICore::is_widescreen();
+    m_body_cycle.pos = read_by_shape_or_zero(m_body_cycle.section, "hands_position", is_16x9);
+    m_body_cycle.rot = read_by_shape_or_zero(m_body_cycle.section, "hands_orientation", is_16x9);
+}
+
+void player_hud::body_play(pcstr section, pcstr anim, float seconds)
+{
+    if (!m_hands || !pSettings->section_exist(section))
+        return;
+    m_body_cycle = {.section = section, .anim = anim, .seconds = seconds, .started = Device.dwTimeGlobal};
+    read_body_seat();
+    lay_body_cycle();
+}
+
+// From where its clock stands.
+void player_hud::lay_body_cycle()
+{
+    const player_hud_motion* const motion = scene_motions(m_body_cycle.section).find_motion(m_body_cycle.anim);
+    if (!motion || motion->m_animations.empty())
+    {
+        Msg("! [hud] the hands [%s] have no cycle [%s] of [%s]", m_sect_name.c_str(), m_body_cycle.anim.c_str(),
+            m_body_cycle.section.c_str());
+        m_body_cycle = {};
+        return;
+    }
+    const MotionID& cycle = motion->m_animations.front().mid;
+    // From its first key to the last, whether it stops there or goes round.
+    const CMotionDef* const def = m_hands.model()->LL_GetMotionDef(cycle);
+    const u32 frames = m_hands.model()->LL_MotionFrames(cycle);
+    const float length = def && frames > 1 ? float(frames - 1) * SAMPLE_SPF / def->Dequantize(def->speed) : 0.f;
+    const float speed = length > 0.f ? length / _max(m_body_cycle.seconds, 0.1f) : 1.f;
+    m_hands.play(hud_hands::both, cycle, false, speed, float(Device.dwTimeGlobal - m_body_cycle.started) * 0.001f);
+    m_pose_due = true;
+}
+
+void player_hud::body_stop()
+{
+    if (!m_body_cycle)
+        return;
+    m_body_cycle = {};
+    rest_items();
+    m_pose_due = true;
 }
 
 u32 player_hud::scene_play(u8 hand, pcstr section, pcstr anim, bool mix_in, float speed, u32 target_ms, u32 start_ms)

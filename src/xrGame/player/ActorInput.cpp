@@ -360,7 +360,7 @@ void CActor::TurnView(float right, float down)
     }
 
     // Mid-roll the view keeps its yaw at a quarter of the sensitivity - steering a tumble is
-    // hard - and no pitch at all: the turn belongs to the roll effector.
+    // hard - and no pitch at all: the turn belongs to the roll.
     if (m_movement.Rolls())
     {
         right *= m_landing_roll.yaw_sensitivity;

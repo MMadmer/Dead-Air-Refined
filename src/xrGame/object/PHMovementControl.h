@@ -174,6 +174,8 @@ public:
     void SetPathDir(const Fvector& v);
 
     void GetCharacterVelocity(Fvector& velocity);
+    // Of what bears the body: a lift, a platform.
+    Fvector SupportVelocity() const;
     float GetVelocityMagnitude() { return vVelocity.magnitude(); }
     float GetVelocityActual() { return fActualVelocity; }
     float GetFlatVelocityActual() const { return Frame().flat(vVelocity).magnitude(); }
@@ -205,6 +207,8 @@ public:
     void ActivateBox(u32 id, BOOL Check = false);
     // Where there is room for it, a small way aside included; it stays as it is when there is none.
     bool ActivateBoxDynamic(u32 id);
+    // Whether there is.
+    bool HasRoomForBox(u32 id) const;
     EEnvironment Environment() const { return eEnvironment; }
     EEnvironment OldEnvironment() { return eOldEnvironment; }
     // Metres of water over the feet, 0 when dry or when the level carries no baked field.

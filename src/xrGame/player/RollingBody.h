@@ -1,0 +1,40 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The model of the player in the landing roll. The pose of the roll lies over whatever its motions have, so it is the same
+// with any outfit; what is made from that pose, his shadow first of all, rolls with it.
+#pragma once
+
+#include "xrCore/Animation/PoseLayers.h"
+
+class CIKLimbsController;
+class IKinematics;
+struct RollPose;
+
+class RollingBody
+{
+public:
+    // How far ahead of the feet of `body` its hips are now, metres.
+    static float Ahead(IKinematics& skeleton, const Fmatrix& model, const Fmatrix& body);
+    // `body` stands on the ground at the feet and looks the way the roll goes, `model` is the place of the model.
+    void Show(IKinematics& skeleton, CIKLimbsController* limbs, const Fmatrix& model, const Fmatrix& body, const RollPose& pose);
+    // The motions have all of it back.
+    void Leave(IKinematics* skeleton, CIKLimbsController* limbs);
+
+private:
+    void Declare(IKinematics& skeleton);
+
+    // The chain from the hips up, the head with it.
+    static constexpr size_t back_bones = 5;
+    // `below` leads into the bone it hangs on, `stand` is its own place in the body that stands.
+    struct Vertebra
+    {
+        poses::LayerId layer{};
+        Fmatrix below{Fidentity}, stand{Fidentity};
+    };
+    bool m_shown{};
+    poses::LayerId m_hips{};
+    Vertebra m_back[back_bones];
+    // How the hips and the feet are turned when the body stands.
+    Fmatrix m_hips_stand{Fidentity}, m_feet_stand[2]{Fidentity, Fidentity};
+};

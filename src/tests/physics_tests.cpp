@@ -2417,7 +2417,16 @@ TEST(physics, actor_crouches_and_stands)
             stage.frame();
         }
         // The boxes of the player (actor.ltx): from the lowest one to the middle one, then to the highest.
-        const auto rises = [&walker](float height) { return walker.character->TryBox(vec(0.6f, height, 0.6f), 0.01f); };
+        const auto rises = [&walker](float height) {
+            CPHCharacter& body = *walker.character;
+            const Fvector box = vec(0.6f, height, 0.6f);
+            const float was = body.Height();
+            const bool room = body.HasRoomFor(box, 0.01f);
+            CHECK(body.Height() == was); // it only tells
+            const bool rose = body.TryBox(box, 0.01f);
+            CHECK(rose == room);
+            return rose;
+        };
         const std::string name = names[i];
         stage.holds((name + "_crouched").c_str(), rises(1.5f));
         stage.holds((name + "_standing").c_str(), rises(1.8f));

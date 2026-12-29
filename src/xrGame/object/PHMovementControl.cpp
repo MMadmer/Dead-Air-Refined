@@ -1182,6 +1182,8 @@ void CPHMovementControl::SetNonInteractive(bool v)
     bNonInteractiveMode = v;
 }
 
+Fvector CPHMovementControl::SupportVelocity() const { return m_character ? m_character->SupportVelocity() : Fvector{}; }
+
 void CPHMovementControl::GetCharacterVelocity(Fvector& velocity)
 {
     if (m_character)

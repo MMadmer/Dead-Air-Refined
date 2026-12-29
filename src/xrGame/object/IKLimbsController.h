@@ -53,7 +53,7 @@ private:
         float height; // of the ankle over it
 
         // By the motions, in the space of the model, with the stride the body has.
-        bool loose{}; // no part of the leg is hidden or held by a body of the physics
+        bool loose{}; // no part of the leg is hidden, held by a body of the physics or told where to be
         Fvector hip{};
         Fmatrix ankle{Fidentity}, toe_bone{Fidentity};
         float length{}; // from the hip to the ankle, before that stride
@@ -102,6 +102,7 @@ private:
         IKinematics& K, const Binds& binds, limb& leg, bool by_toe, Fvector normal, Fvector direction);
     static void measure_low_sole(IKinematics& K, const Binds& binds, limb& leg);
     static bool is_free(IKinematics& K, const limb_bones& limb);
+    bool is_held(const limb_bones& limb) const;
     static float bend(IKinematics& K, const limb_bones& limb, const Fmatrix& goal, const Fvector& toe_tip,
         const limbs::Contact& ground);
 

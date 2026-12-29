@@ -19,6 +19,7 @@
 #include "base/actor_defs.h"
 #include "level/Actor_Flags.h"
 #include "item/CameraEffector.h"
+#include "Common/math/Damp.h"
 #include "Common/world/BodyFrame.h"
 #include "object/Entity.h"
 #include "object/GameObject.h"
@@ -201,6 +202,13 @@ void CActor::SettleMovement(u32 wish, float dt)
     contact.hurts = !fis_zero(control.gcontact_HealthLost);
     contact.pace = control.GetVelocityActual();
     AnswerMovement(m_movement.Settle(wish, SenseMovement(), contact, boxes, dt));
+    if (m_movement.Rolls())
+    {
+        // What bears him takes the place he rolls from along.
+        m_roll_from.mad(control.SupportVelocity(), dt);
+        const bool stands = !(wish & mcCrouch) && boxes.Fits(Stance::Upright);
+        m_roll_stands = Damp::follow(m_roll_stands, stands ? 1.f : 0.f, Damp::left(0.08f, dt));
+    }
 }
 
 // What else happens when the movement changes.
@@ -226,7 +234,7 @@ void CActor::AnswerMovement(u32 news)
         m_ladder_hands.take({.owner = hands::Owner::Ladder, .left_item = true});
     }
     if (news & PlayerMovement::RollEnded)
-        m_roll_hands.give_back();
+        EndFallRoll();
     if (news & (PlayerMovement::LandedSoft | PlayerMovement::LandedHard))
     {
         m_landing_speed = character_physics_support()->movement()->GetContactSpeed();

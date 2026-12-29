@@ -200,10 +200,10 @@ void CPHCharacter::SetBox(const Fvector& sizes)
     Reshape();
 }
 
-bool CPHCharacter::TryBox(const Fvector& sizes, float deepest)
+std::optional<Fvector> CPHCharacter::WayToRoom(const Fvector& sizes, float deepest)
 {
     if (!Exists())
-        return false;
+        return {};
     const float radius = m_radius, trunk = m_trunk;
     SetSizes(sizes);
     const auto parts = Parts(m_trunk);
@@ -211,15 +211,20 @@ bool CPHCharacter::TryBox(const Fvector& sizes, float deepest)
         .place = m_frame.matrix(),
         .classes = cbClassDynamic | cbClassCharacter,
         .rules = m_contacts.rules});
-    if (depth > deepest || aside.magnitude() > m_radius)
-    {
-        m_radius = radius;
-        m_trunk = trunk;
-        Center();
+    const bool room = depth <= deepest && aside.magnitude() <= m_radius;
+    m_radius = radius;
+    m_trunk = trunk;
+    Center();
+    return room ? std::optional(aside) : std::nullopt;
+}
+
+bool CPHCharacter::TryBox(const Fvector& sizes, float deepest)
+{
+    const std::optional<Fvector> aside = WayToRoom(sizes, deepest);
+    if (!aside)
         return false;
-    }
-    Reshape();
-    Stand(Fvector().add(m_frame.position, aside));
+    SetBox(sizes);
+    Stand(Fvector().add(m_frame.position, *aside));
     Enable();
     return true;
 }

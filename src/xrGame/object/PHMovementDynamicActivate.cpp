@@ -5,12 +5,23 @@
 #include "xrPhysics/PHCharacter.h"
 #include "xrPhysics/IPhysicsShellHolder.h"
 
+namespace
+{
+// What is only created is there already and makes do with less room.
+constexpr float deepest = 0.01f, deepest_created = 0.1f; // m
+}
+
+bool CPHMovementControl::HasRoomForBox(u32 id) const
+{
+    Fvector sizes;
+    boxes[id].getsize(sizes);
+    return m_character && m_character->HasRoomFor(sizes, deepest);
+}
+
 bool CPHMovementControl::ActivateBoxDynamic(u32 id)
 {
     constexpr u32 patience = 500; // ms, before a place without room is asked again
     constexpr float same_place = 0.05f; // m
-    // What is only created is there already and makes do with less room.
-    constexpr float deepest = 0.01f, deepest_created = 0.1f; // m
 
     if (!m_character || m_character->PhysicsRefObject()->ObjectPPhysicsShell())
         return false;
