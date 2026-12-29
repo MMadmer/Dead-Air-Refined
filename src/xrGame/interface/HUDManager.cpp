@@ -155,6 +155,12 @@ static CUIPdaWnd* pda_for_rt(CGameUI* ui_game, bool online)
     return (pda && pda->IsShown()) ? pda : nullptr;
 }
 
+// The cursor is the device's; the main menu over the game has it for itself.
+static bool points_at(const CUIPdaWnd& pda)
+{
+    return da_pda3d::ui_focused() && pda.NeedCursor() && !(MainMenu() && MainMenu()->IsActive());
+}
+
 bool CHUDManager::RenderPdaScreenUIQuery()
 {
     CUIPdaWnd* pda = pda_for_rt(pUIGame, b_online);
@@ -162,7 +168,10 @@ bool CHUDManager::RenderPdaScreenUIQuery()
         return false;
     // The texture keeps what was drawn into it: it is drawn again when the window changed or something over it did.
     const bool over = CUIComboBox::AnyOpen() || g_btnHint->Owner() || g_statHint->Owner();
-    const Fvector2 cursor = pda->NeedCursor() && da_pda3d::ui_focused() ? GetUICursor().GetCursorPosition() : Fvector2{-1.f, -1.f};
+    const bool pointed = points_at(*pda);
+    const Fvector2 cursor = pointed ? GetUICursor().GetCursorPosition() : Fvector2{-1.f, -1.f};
+    if (pointed)
+        GetUICursor().StaysOnPdaScreen();
     return m_pda_surface.Stale(*pda) || m_pda_look != UICanvas::Look() || m_pda_moves != CUIWindow::Motions() ||
         !m_pda_cursor.similar(cursor) || over || m_pda_over || g_pda3d_dbg > 0;
 }
@@ -176,8 +185,8 @@ bool CHUDManager::RenderPdaScreenUI()
     const UINarrowCanvas canvas(pda->Narrow());
     // The fonts are flushed while the texture is bound: a letter left in the queue would land on the frame.
     m_pda_surface.Show(*pda);
-    const bool pointed = pda->NeedCursor() && da_pda3d::ui_focused();
-    if (pda->NeedCursor())
+    const bool pointed = points_at(*pda);
+    if (pointed)
         GetUICursor().RenderToPdaScreen();
     UI().RenderFont();
 

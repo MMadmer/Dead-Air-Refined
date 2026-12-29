@@ -24,8 +24,11 @@ carry the assets are described in [`CONTENT_BUNDLES.md`](CONTENT_BUNDLES.md).
 - **Wear**: putting on an outfit or a helmet from the inventory plays the equip scene with the
   new hands.
 - **Parkour**: a jump into an obstacle with the jump key still held climbs onto it when the top
-  is 1.4-2.5 m above the feet, flat, with headroom and in view. Release the key and the actor
-  only bumps. Leaves and water are no top (their material lets a body through). Stamina and satiety are spent by the load carried, and the climb starts only
+  is 1.4-2.5 m above the place he jumped from, flat, in view and with 1.3 m of room: under a low
+  ceiling he arrives crouched. Release the key and the actor only bumps. On a ladder the press alone
+  climbs onto a ledge in view (with one there the jump off waits 0.3 s for a script to begin the
+  climb, and is made if none does); near the end of a ladder it does not throw the actor off, because he
+  gets over the end by himself (`ElevatorState`, `clbGettingOver`). Leaves and water are no top (their material lets a body through). Stamina and satiety are spent by the load carried, and the climb starts only
   with the stamina it will spend (four thirds of the base drain). The first-person body is not
   drawn while the climb owns the camera (`CHUDManager::Tell_Scene` skips it whenever the actor
   has a script camera): the camera leaves the head and the legs would hang in the frame, the same

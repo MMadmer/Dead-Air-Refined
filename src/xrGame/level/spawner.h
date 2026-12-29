@@ -26,7 +26,9 @@ public:
     void Announced(const SpawnNotice& spawn);
     // Something is about to be said to this one: who was announced before that is there to hear it.
     void Before(u16 id);
-    // What is due in this frame.
+    // Whom somebody has asked for.
+    void MakeArrivals();
+    // They and what else is due in this frame.
     void Update();
 
 private:
@@ -38,7 +40,6 @@ private:
     [[nodiscard]] CSE_Abstract* EntityOf(const SpawnNotice& spawn) const;
     SpawnQueue::Asked Ask(CSE_Abstract& entity, float need);
     void Arrange();
-    void MakeArrivals();
     void MakeUnitOf(u16 id);
     void Make(std::span<const SpawnNotice> unit);
 };

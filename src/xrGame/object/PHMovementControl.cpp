@@ -971,6 +971,8 @@ static Fvector box_size(const Fbox& box) { return {box.vMax.x - box.vMin.x, box.
 void CPHMovementControl::CreateCharacter()
 {
     m_character->Create(box_size(aabb));
+    if (m_character->IsActor())
+        m_character->SetLowHeights({box_size(boxes[1]).y, box_size(boxes[2]).y});
     m_character->SetMaterial(m_material);
     m_character->SetAirControlFactor(fAirControlParam);
     m_character->SetPosition(vPosition);

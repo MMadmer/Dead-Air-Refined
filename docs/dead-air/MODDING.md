@@ -3003,7 +3003,7 @@ edges of its square; the cut takes the shape of the limb. `[gore_slices]` of the
 a part of its name (the first line that fits; `any` is for the rest):
 
 ```
-hand = 1, palm, -0.45 -0.2 0.25, 0.3 -0.1 0.38   ; the slice from 0, what is at its top, the bones
+hand = 1, palm, -0.45:-0.2:0.25, 0.3:-0.1:0.38   ; the slice from 0, what is at its top, the bones
 ```
 
 `front` or `palm` is what the top of the picture shows: the front of the body (the belly of a beast) or the side of the
@@ -3659,13 +3659,15 @@ described in [`ANIMATIONS.md`](ANIMATIONS.md). What a mod can plug into:
   `pitch` the view is level.
 - **Climbing over a ledge**: `ledge_search()` makes a search, `search:find(db.actor)` says whether there is a ledge before
   the actor. What is looked for is set beforehand: `lowest` (1.4) and `highest` (2.53) above the feet, `depth` (1.3) along
-  the view in `steps` (15) rays, `headroom` (1.7) above the top, `by_gaze` (true: no higher than the actor looks), `wide`
+  the view in `steps` (15) rays, `headroom` (1.7) above the top, `low_room` (0: the headroom; the
+  least room above the top for who gets lower on it), `by_gaze` (true: no higher than the actor looks), `wide`
   (true: a thin rim before a step is no ledge). The answer: `top`, `normal`, `wall` (the last free point before the wall),
-  `pass` (the point over the edge the way up goes through), `height` (of the top above the feet); without one `miss` says
+  `pass` (the point over the edge the way up goes through), `height` (of the top above the feet), `room` (above the
+  top, no more than the headroom); without one `miss` says
   why: `no point`, `no room` (a ceiling, or a top that holds nobody, such as leaves or water), `path blocked`, `busy` (the
   actor rolls, sits, flies through walls or is dead). Copy the vectors: the next search writes over them.
   `db.actor:begin_climb()` takes the body from the physics, `climb_to(pos)` places its feet and has to be called every
-  update, `end_climb(pos)` puts it onto the top and gives it back, `end_climb()` lets go of it where it is, and
+  update, `end_climb(pos)` puts it onto the top, crouched where the ceiling is low, and gives it back, `end_climb()` lets go of it where it is, and
   `is_climbing()` says whether it is being carried. Each of the first three answers false when the actor cannot climb or
   does not climb any more (he died, took a seat, or was not placed for half a second): the scene then gives back the camera,
   the hands and the input without a landing. `set_actor_position(pos, true)` in a loop still works as it did, but the body
@@ -5282,7 +5284,9 @@ what Options -> Controls says -, in the theme's colours `pad_fill`, `pad_line`, 
 `st_key_ps_<button>`, `st_key_nx_<button>` where the makers differ.
 
 **The weapon wheel** (`weapon_wheel`; held, it opens, tapped, it takes the previous weapon) is laid out by
-`ui_weapon_wheel.xml`. An item in it is the inventory's own cell, so an icon, its layers and its attachments are the ones
+`ui_weapon_wheel.xml`. It has eleven places: five for weapons, grenades and the knife, and the bolt, the detector, the PDA, the
+night vision, the lamp and the binoculars. A grenade that lies in the slot of the binoculars, as Dead Air's do, is shown in the
+place of the grenades. An item in it is the inventory's own cell (the lamp is its sign: Dead Air's item has no picture), so an icon, its layers and its attachments are the ones
 the inventory shows. A place always holds the same thing; an empty one shows a pale sign.
 
 **Functions.**
@@ -5546,6 +5550,11 @@ replace `message_box.xml` whole; where neither is there, the window falls back t
 `refuse_first="1"` - the gamepad and the keyboard begin at the answer that changes nothing - and
 `grows="1"` - a text longer than its place makes the box higher.
 
+Before the first game the main menu asks for the few settings that cannot wait (`ui_first_choices.xml`, `CUIFirstChoicesWnd`):
+`choice_0`, `choice_1` and so on are checks with an `options_item` of the group `first_choices`, and one works as soon as it is
+clicked. `ui_first_choices` of the console keeps the edition the player has seen, so the window comes again only when there is
+something new to choose.
+
 The windows' strings are in `text\rus` and `text\eng` (`dead_air_x64.xml`). For working on them,
 `dar_ui_dialog` opens each; the update and the content repair come over a made-up state instead of
 the services', and their buttons only close them:
@@ -5554,6 +5563,7 @@ the services', and their buttons only close them:
 | --- | --- |
 | `dar_ui_dialog update available\|downloading\|ready\|failed` | the update in that state |
 | `dar_ui_dialog update_major` | the new major version |
+| `dar_ui_dialog first_choices` | what is asked before the first game |
 | `dar_ui_dialog mods` | the window of the mods |
 | `dar_ui_dialog bug_report` | the bug report |
 | `dar_ui_dialog content [repairing]` | the content repair: the problems, or a repair under way |

@@ -18,6 +18,9 @@
     <string id="st_wheel_detector">
         <text>Детектор</text>
     </string>
+    <string id="st_wheel_pda">
+        <text>КПК</text>
+    </string>
     <string id="st_wheel_night_vision">
         <text>Прибор ночного видения</text>
     </string>

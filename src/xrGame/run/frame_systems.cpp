@@ -98,6 +98,12 @@ void run_restrictors()
         Level().space_restriction_manager().settle();
 }
 
+void run_answers()
+{
+    if (g_pGameLevel && g_pGameLevel->bReady && g_pGameLevel->Updates())
+        Level().AnswerInput();
+}
+
 void run_hands()
 {
     if (g_player_hud)
@@ -135,6 +141,9 @@ constexpr u32 rules = Data::Scripts | Data::Offline | Data::Objects | Data::Carr
     Data::Map | Data::Sounds | Data::Windows;
 
 constexpr System game_systems[]{
+    // A script that makes a thing at a press of a key takes it into the hands on the update that follows.
+    {"answers to the input", Phase::Input, &run_answers, Data::Clock | Data::Devices,
+        rules | Data::Bodies | Data::View | Data::Weather | Data::Picture, "input"},
     {"triggers", Phase::Schedule, &LevelTriggers::update, Data::Clock | Data::Weather | Data::Devices,
         rules | Data::Bodies | Data::View | Data::Picture, "scheduler"},
     {"ambience", Phase::Schedule, &run_ambience, Data::Clock | Data::Objects | Data::View, Data::Weather | Data::Sounds | Data::Picture,

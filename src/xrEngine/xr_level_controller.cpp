@@ -852,12 +852,18 @@ static bool HoldsChosenKey(const key_binding& binding, int idx, const keyboard_k
         std::find(std::begin(defaults), std::end(defaults), keyboard) == std::end(defaults);
 }
 
-// The gamepad's buttons moved in 1.7.0. A settings file of before it names every button where it lay then: those lines
-// are the old default and not a choice of the player's. A file of now says so before its gamepad lines.
-static bool g_new_gamepad_layout = false;
+// The gamepad's buttons have moved. A settings file names every button where it lay then: those lines are the old default
+// and not a choice of the player's. The file says before its gamepad lines which layout it was written with; without a word
+// of it, it is one of before 1.7.0.
+constexpr int GamepadLayout = 3;
+static int g_file_gamepad_layout = 1;
 
 static bool OldGamepadDefault(int action, int key)
 {
+    if (g_file_gamepad_layout < 3 && action == kTORCH && key == XR_CONTROLLER_BUTTON_RIGHTSTICK)
+        return true;
+    if (g_file_gamepad_layout >= 2)
+        return false;
     return (action == kACTIVE_JOBS && key == XR_CONTROLLER_BUTTON_LEFTSHOULDER) ||
         (action == kSCORES && key == XR_CONTROLLER_BUTTON_LEFTSTICK) ||
         (action == kENTER && key == XR_CONTROLLER_BUTTON_START) || (action == kQUIT && key == XR_CONTROLLER_BUTTON_BACK);
@@ -867,7 +873,7 @@ class CCC_GamepadLayout : public IConsole_Command
 {
 public:
     CCC_GamepadLayout(pcstr name) : IConsole_Command(name) {}
-    void Execute(pcstr) override { g_new_gamepad_layout = true; }
+    void Execute(pcstr number) override { g_file_gamepad_layout = std::max(atoi(number), 2); }
     void Save(IWriter*) override {}
 };
 
@@ -927,7 +933,7 @@ public:
         if (!keyboard)
             return;
 
-        if (m_workIdx == 2 && CCC_LoadCFG::Loading() && !g_new_gamepad_layout && OldGamepadDefault(actionId, keyboard->dik))
+        if (m_workIdx == 2 && CCC_LoadCFG::Loading() && OldGamepadDefault(actionId, keyboard->dik))
             return;
 
         key_binding* currBinding = &g_key_bindings[actionId];
@@ -972,7 +978,7 @@ public:
         if (m_workIdx == 0)
             f->w_printf("default_controls\r\n");
         else if (m_workIdx == 2)
-            f->w_printf("bind_gpad_layout 2\r\n");
+            f->w_printf("bind_gpad_layout %d\r\n", GamepadLayout);
 
         for (int idx = 0; idx < static_cast<int>(bindings_count); ++idx)
         {
@@ -1077,7 +1083,9 @@ class CCC_DefControls : public CCC_UnBindAll
         { kWPN_RELOAD,              { SDL_SCANCODE_R,       SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_X } },
         { kUSE,                     { SDL_SCANCODE_F,       SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_Y } },
 
-        { kTORCH,                   { SDL_SCANCODE_L,       SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_RIGHTSTICK } },
+        { kTORCH,                   { SDL_SCANCODE_L,       SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_INVALID } },
+        // The strike with the knife or the butt (xr_actor.script).
+        { kWPN_4,                   { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_RIGHTSTICK } },
         { kSPRINT_TOGGLE,           { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_LEFTSTICK } },
         { kSCORES,                  { SDL_SCANCODE_TAB,     SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_MISC1 } },
         { kTELL_AROUND,             { SDL_SCANCODE_HOME,    SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_INVALID } },
@@ -1172,7 +1180,7 @@ public:
     void Execute(LPCSTR args) override
     {
         CCC_UnBindAll::Execute(args);
-        g_new_gamepad_layout = false;
+        g_file_gamepad_layout = 1;
         std::memset(g_default_keys, 0, sizeof(g_default_keys));
 
         for (const auto& [action, keys] : predefined_bindings)

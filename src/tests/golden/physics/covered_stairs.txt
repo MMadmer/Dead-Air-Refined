@@ -1,0 +1,4 @@
+climbed                              1.0000 +- 0.0000
+height                               3.0000 +- 0.0500
+up_after                             3.1000 +- 0.4000
+trace e862ea94f4fca646

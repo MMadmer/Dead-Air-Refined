@@ -148,6 +148,7 @@ bool CUITaskWnd::Init()
     std::ignore = UIHelper::CreateStatic(m_xml, "line_devider", this, false);
 
     InitItem(m_story, "storyline_task_item");
+    m_story_pushes = m_xml.ReadAttribInt("storyline_task_item", 0, "pushes", 0) == 1;
     if (m_xml.NavigateToNode("secondary_task_item"))
     {
         InitItem(m_side, "secondary_task_item");
@@ -268,6 +269,7 @@ void CUITaskWnd::ShowTasks()
             (m_side && !row.value.story ? side : story) = &row.value;
 
     m_story->ShowTask(story);
+    GiveRow(story != nullptr);
     if (m_side)
         m_side->ShowTask(side);
     if (m_btn_focus)
@@ -275,6 +277,20 @@ void CUITaskWnd::ShowTasks()
     if (m_btn_focus2)
         m_btn_focus2->Show(side && side->leads);
     ShowIndex(side ? side : story);
+}
+
+// The followed task moves the rest of the page down, and the map is lower by its row.
+void CUITaskWnd::GiveRow(const bool given)
+{
+    if (!m_story_pushes || std::exchange(m_story_row, given) == given)
+        return;
+    const float by = given ? m_story->GetHeight() : -m_story->GetHeight();
+    for (CUIWindow* const child : GetChildWndList())
+    {
+        if (child != m_story && child != m_btn_focus && child != m_map)
+            child->SetWndPos({child->GetWndPos().x, child->GetWndPos().y + by});
+    }
+    m_map->MoveTop(by);
 }
 
 void CUITaskWnd::ShowIndex(const ui::TaskView* const followed)

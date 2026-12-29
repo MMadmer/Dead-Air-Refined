@@ -16,7 +16,6 @@
 #include "item/player_hud.h"
 #include "base/section_defs.h"
 #include "base/weapon_def.h"
-#include "xrUICore/Static/UIPadGlyph.h"
 
 #include <utility>
 #include "object/Entity.h"
@@ -153,8 +152,7 @@ void PdaInHands::Rise()
     m_stage = Stage::Rises;
     m_at_face = false;
     m_headgear.reset();
-    // The buttons of a gamepad turn the pages as they do the game's menus, so the device comes to the face at once.
-    m_wants_cursor = UIPadGlyph::InUse();
+    m_wants_cursor = false;
     PlayStage("anm_show");
     Sound("sndShow");
     da_pda3d::set_presenter_active(true);

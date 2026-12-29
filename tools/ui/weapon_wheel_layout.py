@@ -8,7 +8,7 @@ OUTER, INNER = 408, 214
 
 
 def wheel(p):
-    p.comment('Ten fixed places round the middle of the screen, held open with one button. The view draws them: outer and inner '
+    p.comment('Eleven fixed places round the middle of the screen, held open with one button. The view draws them: outer and inner '
               'are the radii of the ring, cell the side of a cell of the bag past which no picture is enlarged (units of 768 '
               'lines). dead: how far the stick is pushed before it points. hold: how long the button is held before the wheel '
               'opens (seconds); let go earlier, it takes the previous weapon. slowest: the pace the game '

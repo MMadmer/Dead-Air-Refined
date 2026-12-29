@@ -67,6 +67,7 @@ hardcoreModeProperties = {
 }
 
 local savedClimbPos
+local savedRoom = 0
 local savedInterPos
 local savedCollisionPos
 local savedActorPos
@@ -82,6 +83,8 @@ local climbScene = 0
 -- Jump key state, tracked from the key callbacks: held = pressed and not yet released.
 local jumpHeld = false
 local jumpPressedAt = 0
+-- Where the feet were at the press: a ledge is high by that place, not by the height he has jumped to.
+local jumpPressedY = 0
 
 -- Probe diagnostics to the log (QA): why a pass found no climb point.
 debug_log = false
@@ -236,6 +239,11 @@ function getMinClimbHeight()
 	return 1.4
 end
 
+-- The room a crouched actor needs over the ledge.
+function getLowRoom()
+	return 1.3
+end
+
 function isFlat(position, direction, targetAngle, initialRay)
 	targetAngle = targetAngle or 30
 	local normal = dgr.get_surface_normal(position, direction, { flags = 2 }, nil, initialRay)
@@ -303,7 +311,6 @@ if enhanced_animations then
 end
 
 function checkClimbPrecondition()
-	if IsMoveState("mcClimb") then return false end
 	if FDDAAnimPlaying then return false end
 
 	if settings.hardcoreMode then
@@ -345,12 +352,15 @@ function checkLedgeGrabbing()
 	savedActorDir = realActorDir
 	savedCamDir = actorDir
 
+	-- Only a jump raises him over the place he pressed the key at: on his feet he takes it along.
+	if not (IsMoveState("mcJump") or IsMoveState("mcFall")) then jumpPressedY = realActorPos.y end
 	ledgeSearch = ledgeSearch or ledge_search()
-	ledgeSearch.lowest = getMinClimbHeight()
+	ledgeSearch.lowest = clamp(getMinClimbHeight() - (realActorPos.y - jumpPressedY), 0.3, getMinClimbHeight())
 	ledgeSearch.highest = getMaxClimbHeight()
 	ledgeSearch.depth = settings.climbTriggerDistance
 	ledgeSearch.steps = settings.raySteps
 	ledgeSearch.headroom = savedCamY
+	ledgeSearch.low_room = getLowRoom()
 	ledgeSearch.by_gaze = settings.alternativeClimbDetection
 	ledgeSearch.wide = settings.playerWidthCheck
 	if not ledgeSearch:find(db.actor) then
@@ -378,6 +388,7 @@ function checkLedgeGrabbing()
 		tostring(climbPos.z), tostring(collisionPos.x), tostring(collisionPos.y), tostring(collisionPos.z))
 	savedCollisionPos = collisionPos
 	savedClimbPos = climbPos
+	savedRoom = ledgeSearch.room
 	savedInterPos = interPos
 end
 
@@ -560,6 +571,11 @@ function tryToClimb(fromStanding)
 	local actorPos = db.actor:position()
 
 	local camY = savedCamY
+	-- Under a low ceiling he arrives crouched.
+	local endCamY = min(camY, savedRoom * 0.9)
+	local function feetUnder(camera, share)
+		return camera.y - lerp(camY, endCamY, share)
+	end
 
 	-- Where the actor stands during the camera animation, tuned to the baked curves.
 	local playerPosOffsetFromWall = 0.037
@@ -571,7 +587,7 @@ function tryToClimb(fromStanding)
 	playerPos:mad(d, playerPosOffsetFromWall):add(playerPosOffset)
 
 	local up = vector():set(0, camY, 0)
-	local adjustedClimbPos = vector():set(climbPos):add(up)
+	local adjustedClimbPos = vector():set(climbPos.x, climbPos.y + endCamY, climbPos.z)
 	local adjustedInterPos = vector():set(interPos):add(up)
 	local adjustedCollisionPos = vector():set(collisionPos):add(up)
 	local adjustedActorPos = vector():set(actorPos):add(up)
@@ -658,7 +674,7 @@ function tryToClimb(fromStanding)
 			if landed then
 				-- A hair above the ledge.
 				local pp = cubicBezier(p1, p2, p3, p4, k)
-				pp.y = pp.y - camY + 0.07
+				pp.y = feetUnder(pp, k) + 0.07
 				db.actor:set_actor_direction(-camDirHPB.x)
 				landed = db.actor:end_climb(pp)
 			end
@@ -767,7 +783,7 @@ function tryToClimb(fromStanding)
 			local resultPosition = vecLerp(cameraPos2, cameraPos, animInK)
 
 			local currentPlayerPos = vecLerp(
-				vector():set(resultPosition.x, resultPosition.y - camY, resultPosition.z):sub(animInCameraOffset),
+				vector():set(resultPosition.x, feetUnder(resultPosition, k), resultPosition.z):sub(animInCameraOffset),
 				playerPos,
 				animInK
 			)
@@ -856,7 +872,8 @@ end
 function checkJumpHold()
 	if climbActive or not jumpHeld then return end
 	if not savedClimbPos then return end
-	if (time_global() - jumpPressedAt) < settings.jumpTriggerTime then return end
+	-- On a ladder the press itself is the wish: there the key does not begin with a jump.
+	if not IsMoveState("mcClimb") and (time_global() - jumpPressedAt) < settings.jumpTriggerTime then return end
 	if not nearWall() then return end
 	tryToClimb(savedSpeed.y < 0.001)
 end
@@ -866,6 +883,7 @@ end
 function probe_now()
 	local held = jumpHeld
 	jumpHeld = true
+	if not held then jumpPressedY = db.actor:position().y end
 	tg = 0
 	checkLedgeGrabbing()
 	jumpHeld = held
@@ -877,6 +895,7 @@ function on_key_press(dik)
 	if jumpHeld then return end
 	jumpHeld = true
 	jumpPressedAt = time_global()
+	jumpPressedY = db.actor:position().y
 end
 
 function on_key_release(dik)

@@ -251,6 +251,12 @@ bool CPHCharacter::Slips() const
 void CPHCharacter::AddControl()
 {
     const Fvector velocity = Borne(m_frame.velocity);
+    if (m_control && m_ladder.GettingOver())
+    {
+        m_ladder.GetControlDir(m_frame.velocity);
+        m_frame.velocity.mul(m_max_velocity / phTimefactor);
+        return;
+    }
     if (m_control)
     {
         const Fvector force = ControlForce();

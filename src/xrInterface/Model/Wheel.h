@@ -18,6 +18,7 @@ enum class WheelSlot : u8
     Grenade,
     Bolt,
     Detector,
+    Pda,
     NightVision,
     Torch,
     Binocular,

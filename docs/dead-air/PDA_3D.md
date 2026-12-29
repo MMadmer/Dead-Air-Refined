@@ -23,7 +23,12 @@ hand motions' source and the screen material are the Gunslinger team's (`ASSET_C
 - **Two stages.** In the hands the dialog takes no input and the player keeps full control of the actor. Raised to the face
   (the zoom) the dialog has the cursor, and movement still goes to the actor. Without the zoom the text is 9-10 pixels high at
   1080p, which is why the second stage exists.
-- **The cursor is the ordinary 2D cursor**: the canvas is the texture, one to one.
+- **The first stage is what the PDA's button gives**, with a mouse and with a gamepad alike. The aim button (LT) begins the
+  second one, the fire button (RT) only brings the device closer while it is held.
+- **The cursor is the ordinary 2D cursor**: the canvas is the texture, one to one. The texture keeps the cursor of an earlier
+  frame while nothing changes, and the cursor of the screen stays away then too (`CUICursor::StaysOnPdaScreen`).
+- **The window lies in the part of the glass that is seen.** The body of the device covers the edges of the model's screen;
+  `hidden_edges` says how much of each, and what is behind them stays black.
 - **On the device the PDA is laid out by its 4:3 files**, whatever the screen of the game is (`UINarrowCanvas`): the letters
   on the small glass stay legible. The window is laid out anew at opening when the canvas changed; the filters of the map
   are kept.

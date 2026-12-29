@@ -4,7 +4,7 @@
 
 #include "SolverLevel.h"
 
-#include "SolverMaterial.h"
+#include "SolverInside.h"
 
 #include "xrCDB/xrCDB.h"
 
@@ -139,7 +139,7 @@ void touch_level(const JPH::Shape* body, const JPH::Shape* level, JPH::Vec3Arg b
 
 template <typename Way>
 void cross_level(const JPH::ShapeCast& cast, const JPH::ShapeCastSettings& settings, const JPH::Shape* level,
-    JPH::Vec3Arg level_scale, const JPH::ShapeFilter&, JPH::Mat44Arg level_place, const JPH::SubShapeIDCreator& body_id,
+    JPH::Vec3Arg level_scale, const JPH::ShapeFilter& filter, JPH::Mat44Arg level_place, const JPH::SubShapeIDCreator& body_id,
     const JPH::SubShapeIDCreator& level_id, JPH::CastShapeCollector& collector)
 {
     Way way(cast, settings, level_scale, level_place, body_id, collector);
@@ -148,8 +148,12 @@ void cross_level(const JPH::ShapeCast& cast, const JPH::ShapeCastSettings& setti
     JPH::AABox end = swept;
     end.Translate(cast.mDirection);
     swept.Encapsulate(end);
-    meet_triangles(static_cast<const LevelShape*>(level)->level(), swept, level_id, false,
-        [&way](JPH::Vec3Arg a, JPH::Vec3Arg b, JPH::Vec3Arg c, const JPH::SubShapeID& id) {
+    // What is passable to others may hold the body that asks: an unseen ramp over stairs, the ice of the season.
+    const bool by_rules = dynamic_cast<const GroundFilter*>(&filter);
+    meet_triangles(static_cast<const LevelShape*>(level)->level(), swept, level_id, by_rules,
+        [&](JPH::Vec3Arg a, JPH::Vec3Arg b, JPH::Vec3Arg c, const JPH::SubShapeID& id) {
+            if (by_rules && !filter.ShouldCollide(cast.mShape, body_id.GetID(), level, id))
+                return true;
             way.Cast(a, b, c, every_edge, id);
             return !way.over();
         });

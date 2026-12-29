@@ -257,9 +257,9 @@ PlayerMovement::Request PlayerMovement::Plan(
 void PlayerMovement::Step(u32 wish, const MoveSense& sense, StanceBody& body, float dt, Request& request)
 {
     const bool ladder = m_mode == MoveMode::Ladder;
-    if (Crouches() || (!ladder && (wish & mcCrouch)))
+    if (Crouches() || (!ladder && (wish & mcCrouch)) || sense.lowered != Stance::Upright)
     {
-        const Stance wanted = wish & mcAccel ? Stance::Low : Stance::Crouched;
+        const Stance wanted = std::max(wish & mcAccel ? Stance::Low : Stance::Crouched, sense.lowered);
         if (wanted != m_stance && body.Take(wanted))
             m_stance = wanted;
     }
@@ -348,7 +348,8 @@ u32 PlayerMovement::Settle(
     if (contact.pace < standstill_pace && m_leap == Leap::None)
         m_ways = 0;
 
-    if (Crouches() && (!(wish & mcCrouch) || m_mode == MoveMode::Ladder) && body.Take(Stance::Upright))
+    if (Crouches() && sense.lowered == Stance::Upright && (!(wish & mcCrouch) || m_mode == MoveMode::Ladder) &&
+        body.Take(Stance::Upright))
         m_stance = Stance::Upright;
     if (!sense.may_run && isActorAccelerated(Bits(), sense.aims))
         m_slow = true;

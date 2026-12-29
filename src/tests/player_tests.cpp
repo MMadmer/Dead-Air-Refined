@@ -485,6 +485,14 @@ TEST(player, a_ladder_takes_the_hands_and_the_sprint)
     walker.Update(mcFwd | mcCrouch);
     CHECK(walker.news == 0 && walker.movement.Posture() == Stance::Upright);
     CHECK(!walker.movement.AskRoll(1.f));
+    // Under a low opening at its end he gets lower, and up again on the way back.
+    walker.sense.lowered = Stance::Crouched;
+    walker.Update(mcFwd);
+    walker.Update(mcFwd);
+    CHECK(walker.movement.Mode() == MoveMode::Ladder && walker.movement.Posture() == Stance::Crouched);
+    walker.sense.lowered = Stance::Upright;
+    walker.Update(mcBack);
+    CHECK(walker.movement.Posture() == Stance::Upright);
     walker.sense.support = SupportKind::Ground;
     walker.Update(0);
     CHECK(walker.news == PlayerMovement::LadderLeft && walker.movement.Bits() == 0);
@@ -794,6 +802,14 @@ TEST(player, a_ledge_has_room_and_a_way_up_and_holds_the_body)
     CHECK(!finds(search, {block(2.f), {{-1.f, 3.5f, -1.f}, {1.f, 4.f, 3.f}}}));
     CHECK(!xr_strcmp(search.miss, "no room"));
     CHECK(finds(search, {block(2.f), {{-1.f, 3.8f, -1.f}, {1.f, 4.f, 3.f}}}));
+    CHECK_NEAR(search.room, search.headroom, 1e-6f);
+
+    search.low_room = 1.3f;
+    CHECK(finds(search, {block(2.f), {{-1.f, 3.5f, -1.f}, {1.f, 4.f, 3.f}}}));
+    CHECK_NEAR(search.room, 1.5f, 1e-4f);
+    CHECK(!finds(search, {block(2.f), {{-1.f, 3.2f, -1.f}, {1.f, 4.f, 3.f}}}));
+    CHECK(!xr_strcmp(search.miss, "no room"));
+    search = {};
 
     LedgeBox leaves = block(2.f);
     leaves.holds = false;

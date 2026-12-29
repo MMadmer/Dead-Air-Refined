@@ -2,11 +2,12 @@
 <!-- Written by tools\ui\pda_layout.py: change it there. -->
 <w under_mods="whole">
     <main_wnd x="0" y="49.78" width="918.76" height="598.76">
-        <auto_static x="0" y="0" width="918.76" height="73.96" shape="net"/>
-        <auto_static x="0" y="73.96" width="918.76" height="5.69" shape="bar"/>
+        <auto_static x="0" y="0" width="918.76" height="34.13" shape="net"/>
+        <auto_static x="0" y="34.13" width="918.76" height="5.69" shape="bar"/>
     </main_wnd>
-    <!-- storyline_task_item: the followed task and its step, which stands after the name (gap) -->
-    <storyline_task_item x="0" y="0" width="878.93" height="39.82" hint_wt="500">
+    <!-- storyline_task_item: the followed task and its step, which stands after the name (gap). It is shown over the rest of the page, which moves down by its height (pushes) -->
+    <storyline_task_item x="0" y="0" width="878.93" height="39.82" hint_wt="500" pushes="1">
+        <auto_static x="0" y="0" width="918.76" height="39.82" shape="net"/>
         <t_icon x="14.93" y="4.98" width="29.87" height="29.87" stretch="1"/>
         <t_caption x="55.47" y="0" width="809.24" height="39.82">
             <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text"></text>
@@ -22,29 +23,29 @@
             <shape kind="crosshair" fill="$text"/>
         </auto_static>
     </btn_task_focus>
-    <btn_second_task x="8.53" y="43.38" width="201.96" height="27.02" hint="ui_show_second_task_wnd">
+    <btn_second_task x="8.53" y="3.56" width="201.96" height="27.02" hint="ui_show_second_task_wnd">
         <shape style="button"/>
         <text font="graffiti19" font_size="15.64" align="c" vert_align="c">missions_list</text>
     </btn_second_task>
-    <filter_treasures x="221.87" y="46.93" width="163.56" height="19.91">
+    <filter_treasures x="221.87" y="7.11" width="163.56" height="19.91">
         <shape style="check"/>
         <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text">filter_treasures_text</text>
     </filter_treasures>
-    <filter_primary_objects x="393.96" y="46.93" width="163.56" height="19.91">
+    <filter_primary_objects x="393.96" y="7.11" width="163.56" height="19.91">
         <shape style="check"/>
         <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text">filter_primary_objects_text</text>
     </filter_primary_objects>
-    <filter_secondary_tasks x="566.04" y="46.93" width="163.56" height="19.91">
+    <filter_secondary_tasks x="566.04" y="7.11" width="163.56" height="19.91">
         <shape style="check"/>
         <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text">filter_secondary_tasks_text</text>
     </filter_secondary_tasks>
-    <filter_quest_npcs x="738.13" y="46.93" width="163.56" height="19.91">
+    <filter_quest_npcs x="738.13" y="7.11" width="163.56" height="19.91">
         <shape style="check"/>
         <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text">filter_quest_npcs_text</text>
     </filter_quest_npcs>
     <map_wnd scroll_enable="0" map_move_step="11">
-        <main_wnd x="0" y="79.64" width="918.76" height="519.11"/>
-        <level_frame x="0" y="0" width="918.76" height="519.11"/>
+        <main_wnd x="0" y="39.82" width="918.76" height="558.93"/>
+        <level_frame x="0" y="0" width="918.76" height="558.93"/>
         <!-- level_name: the width is the room the shade has beside the words -->
         <level_name x="0" y="0" width="17.07" height="21.33" shape="pda_level_name">
             <text font="graffiti19" font_size="17.07" align="c" vert_align="c" color="$screen_ink"></text>
@@ -68,7 +69,7 @@
             </t_hint_text>
         </map_hint_item>
     </map_wnd>
-    <btn_nav_parent x="780.8" y="381.16" width="128" height="128" shape="pda_tools">
+    <btn_nav_parent x="780.8" y="420.98" width="128" height="128" shape="pda_tools">
         <btn_nav_0 x="5.69" y="5.69" width="36.98" height="36.98" hint="ui_map_btn_legend">
             <shape style="tool_button"/>
             <auto_static x="8.87" y="11.09" width="2.96" height="2.96">
@@ -126,7 +127,7 @@
                 <shape kind="chevron" fill="$text" border="2.6" turn="3"/>
             </auto_static>
         </btn_nav_5>
-        <btn_nav_6 x="5.69" y="85.33" width="36.98" height="36.98" hint="ui_map_btn_zoom_out">
+        <btn_nav_6 x="85.33" y="85.33" width="36.98" height="36.98" hint="ui_map_btn_zoom_out">
             <shape style="tool_button"/>
             <auto_static x="9.98" y="17.38" width="17.01" height="2.22">
                 <shape fill="$text"/>
@@ -138,7 +139,7 @@
                 <shape kind="chevron" fill="$text" border="2.6" turn="0"/>
             </auto_static>
         </btn_nav_7>
-        <btn_nav_8 x="85.33" y="85.33" width="36.98" height="36.98" hint="ui_map_btn_zmreset">
+        <btn_nav_8 x="5.69" y="85.33" width="36.98" height="36.98" hint="ui_map_btn_zmreset">
             <shape style="tool_button"/>
             <auto_static x="9.24" y="9.24" width="5.92" height="1.85">
                 <shape fill="$text"/>

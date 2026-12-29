@@ -6,6 +6,8 @@
 
 #include "player/Actor.h"
 #include "object/Level.h"
+#include "object/CharacterPhysicsSupport.h"
+#include "player/CharacterBoxes.h"
 #include "player/LedgeSearch.h"
 #include "xrEngine/CameraBase.h"
 #include "xrMaterialSystem/GameMtlLib.h"
@@ -83,6 +85,15 @@ bool CActor::EndClimb(const Fvector& feet)
 {
     if (!EndClimb())
         return false;
+    const Fvector up = WalkFrame().up;
+    constexpr float off_the_floor = 0.05f, high_enough = 2.f;
+    LedgeFace ceiling;
+    if (LevelFaces().Meet(Fvector().mad(feet, up, off_the_floor), up, high_enough, ceiling))
+    {
+        CharacterBoxes boxes(*character_physics_support()->movement());
+        m_movement.GetLower(boxes.Under(ceiling.range + off_the_floor));
+        boxes.Put(m_movement.Posture());
+    }
     Fmatrix place = XFORM();
     place.c.set(feet);
     ForceTransform(place);

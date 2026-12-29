@@ -7,6 +7,7 @@
 #include "xrInterface/Model/Wheel.h"
 
 #include "base/inventory_space.h"
+#include "item/Grenade.h"
 #include "item/Inventory.h"
 #include "item/WeaponMagazined.h"
 #include "item/inventory_item.h"
@@ -19,25 +20,44 @@
 
 namespace
 {
+// A thing without an action is taken out of its slot.
 struct SWheelThing
 {
     ui::WheelSlot place;
     u16 slot;
-    EGameActions action;
+    EGameActions action{kNOTBINDED};
 };
 constexpr SWheelThing wheel_things[] = {
     {ui::WheelSlot::Main, INV_SLOT_3, kWPN_3},
     {ui::WheelSlot::Second, INV_SLOT_2, kWPN_2},
     {ui::WheelSlot::Sidearm, SIDEARM_SLOT, kWPN_5},
-    {ui::WheelSlot::Grenade, GRENADE_SLOT, kWPN_4},
+    {ui::WheelSlot::Grenade, GRENADE_SLOT},
     {ui::WheelSlot::Bolt, BOLT_SLOT, kWPN_6},
     {ui::WheelSlot::Detector, DETECTOR_SLOT, kDETECTOR},
+    {ui::WheelSlot::Pda, PDA_SLOT, kACTIVE_JOBS},
     {ui::WheelSlot::NightVision, NVD_SLOT, kNIGHT_VISION},
     {ui::WheelSlot::Torch, TORCH_SLOT, kTORCH},
-    {ui::WheelSlot::Binocular, BINOCULAR_SLOT, kWPN_7},
+    {ui::WheelSlot::Binocular, BINOCULAR_SLOT},
     {ui::WheelSlot::Knife, KNIFE_SLOT, kWPN_1},
 };
 static_assert(std::size(wheel_things) == size_t(ui::WheelSlot::Count));
+
+struct SWheelFound
+{
+    CInventoryItem* item{};
+    u16 slot{NO_ACTIVE_SLOT};
+};
+
+// Dead Air keeps a grenade in the slot of the binoculars; a mod may have a slot for each.
+SWheelFound find_thing(const CInventory& inventory, const SWheelThing& thing)
+{
+    const auto grenade_in = [&inventory](u16 slot) { return bool(smart_cast<const CGrenade*>(inventory.ItemFromSlot(slot))); };
+    if (thing.place == ui::WheelSlot::Grenade && !inventory.ItemFromSlot(thing.slot) && grenade_in(BINOCULAR_SLOT))
+        return {inventory.ItemFromSlot(BINOCULAR_SLOT), BINOCULAR_SLOT};
+    if (thing.place == ui::WheelSlot::Binocular && grenade_in(thing.slot))
+        return {};
+    return {inventory.ItemFromSlot(thing.slot), thing.slot};
+}
 
 bool is_wheel_weapon(u16 slot) { return (slot >= KNIFE_SLOT && slot <= BOLT_SLOT) || slot == BINOCULAR_SLOT; }
 
@@ -71,6 +91,7 @@ struct SWheelSeen
     u32 revision{};
     u16 active{NO_ACTIVE_SLOT};
     int rounds{-1};
+    bool pda{};
     bool operator==(const SWheelSeen&) const = default;
 } s_wheel_seen;
 
@@ -90,7 +111,7 @@ void fill_wheel()
 
     const CInventory& inventory = actor->inventory();
     CInventoryItem* const active = inventory.ActiveItem();
-    const SWheelSeen seen{inventory.Revision(), inventory.GetActiveSlot(), active ? rounds_of(active) : -1};
+    const SWheelSeen seen{inventory.Revision(), inventory.GetActiveSlot(), active ? rounds_of(active) : -1, da_pda3d::window_shown()};
     if (s_wheel_seen == seen && !wheel.places.Empty())
         return;
     s_wheel_seen = seen;
@@ -101,11 +122,11 @@ void fill_wheel()
     {
         ui::WheelPlace& place = places.emplace_back();
         place.slot = thing.place;
-        CInventoryItem* const item = inventory.ItemFromSlot(thing.slot);
+        CInventoryItem* const item = find_thing(inventory, thing).item;
         if (!item)
             continue;
         place.item = ui::items().of(item->object().ID());
-        place.held = item == active;
+        place.held = item == active || (seen.pda && thing.place == ui::WheelSlot::Pda);
         if (const auto* const weapon = smart_cast<const CWeaponMagazined*>(item))
         {
             place.magazine = weapon->GetAmmoMagSize();
@@ -123,13 +144,22 @@ pcstr take_from_wheel(ui::WheelSlot place)
     if (!actor || place >= ui::WheelSlot::Count)
         return nullptr;
     const SWheelThing& thing = wheel_things[size_t(place)];
-    const CInventory& inventory = actor->inventory();
-    if (!inventory.ItemFromSlot(thing.slot))
+    CInventory& inventory = actor->inventory();
+    const SWheelFound found = find_thing(inventory, thing);
+    if (!found.item)
         return "st_wheel_empty";
     // Already in the hands: it stays there.
-    if (is_wheel_weapon(thing.slot) && inventory.GetActiveSlot() == thing.slot && inventory.ActiveItem())
+    if (is_wheel_weapon(found.slot) && inventory.GetActiveSlot() == found.slot && inventory.ActiveItem())
+        return nullptr;
+    if (place == ui::WheelSlot::Pda && da_pda3d::window_shown())
         return nullptr;
     ui::wheel().Expire();
+    if (thing.action == kNOTBINDED)
+    {
+        da_pda3d::hide_window();
+        inventory.Activate(found.slot);
+        return nullptr;
+    }
 
     // By the key of the action, for the scripts that listen to keys: Dead Air's own lamps are switched by one.
     for (int i = 0; i < 3; ++i)

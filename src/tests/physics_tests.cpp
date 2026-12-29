@@ -1574,6 +1574,30 @@ TEST(physics, actor_on_stairs)
 }
 
 // The highest step the player walks onto without a jump.
+// Levels lay unseen ramps over their stairs, for the actor alone: the lower edge hangs as high as the first step.
+TEST(physics, actor_on_covered_stairs)
+{
+    constexpr float rise = 0.25f, tread = 0.3f, start = 2.f;
+    constexpr int steps = 12;
+    constexpr float top = rise * steps, end = start + tread * steps;
+    Ground ground = plain();
+    ground.stairs(vec(0.f, 0.f, start), 2.f, rise, tread, steps, mConcrete);
+    ground.quad(vec(-2.f, top, end), vec(-2.f, top, end + 10.f), vec(2.f, top, end + 10.f), vec(2.f, top, end), mConcrete);
+    ground.quad(vec(-2.f, rise + 0.01f, start), vec(-2.f, top, end), vec(2.f, top, end), vec(2.f, rise + 0.01f, start), mFake);
+    Stage stage("covered_stairs", ground);
+    Walker walker(Walker::actor, vec(0.f, 0.f, 0.f));
+    stage.watch(walker);
+    float seconds = 0.f;
+    for (; seconds < 10.f && walker.position().z < end + 0.5f; seconds += frame_time)
+    {
+        walker.ask(vec(0.f, 0.f, 2.4f));
+        stage.frame();
+    }
+    stage.holds("climbed", walker.position().z >= end);
+    stage.value("height", walker.position().y, 0.05f);
+    stage.value("up_after", seconds, 0.4f);
+}
+
 TEST(physics, actor_steps_up)
 {
     Ground ground = plain();
@@ -1795,6 +1819,44 @@ TEST(physics, actor_climbs_a_ladder)
     stage.holds("climbed", climbed);
     stage.value("highest", highest, 0.2f);
     stage.holds("on_the_roof", walker.position().y > 2.9f);
+    stage.value("after", seconds, 0.6f);
+}
+
+// The end of a ladder under the sill of an opening he does not fit into upright: he is asked to get lower and gets in.
+TEST(physics, actor_gets_over_a_ladder)
+{
+    Ground ground = plain();
+    ground.box(vec(-3.f, 0.f, 3.f), vec(3.f, 3.1f, 3.2f), mBricks);
+    ground.box(vec(-3.f, 2.6f, 3.2f), vec(3.f, 2.8f, 9.f), mBricks);
+    ground.box(vec(-3.f, 4.7f, 3.f), vec(3.f, 5.f, 9.f), mBricks);
+    Stage stage("ladder_over", ground);
+    TestLadder ladder;
+    ladder.foot = vec(0.f, 0.f, 2.95f);
+    Walker walker(Walker::actor, vec(0.f, 0.f, 1.5f));
+    walker.character->SetLowHeights({1.5f, 1.2f});
+    stage.watch(walker);
+    CElevatorState& state = *walker.character->ElevatorState();
+    float seconds = 0.f, lowered = 0.f;
+    bool low_down = false, at_the_end = false;
+    for (; seconds < 10.f && walker.position().z < 4.5f; seconds += frame_time)
+    {
+        state.SetElevator(&ladder);
+        walker.ask(vec(0.f, 1.2f, 1.2f));
+        stage.frame();
+        const float height = walker.position().y;
+        low_down = low_down || (height > 0.3f && height < 1.f && state.LeadsOver());
+        at_the_end = at_the_end || (height > 2.f && height < 2.5f && state.LeadsOver());
+        if (const float headroom = state.Headroom(); headroom > 0.f && walker.character->Height() > headroom + EPS_L)
+        {
+            lowered = headroom;
+            stage.holds("gets_lower", walker.character->TryBox(vec(0.6f, headroom, 0.6f), 0.1f));
+        }
+    }
+    stage.value("lowered_to", lowered, 0.01f);
+    stage.holds("jumps_off_from_below", !low_down);
+    stage.holds("is_led_over_at_the_end", at_the_end);
+    stage.holds("inside", walker.position().z >= 4.5f);
+    stage.value("floor", walker.position().y, 0.05f);
     stage.value("after", seconds, 0.6f);
 }
 

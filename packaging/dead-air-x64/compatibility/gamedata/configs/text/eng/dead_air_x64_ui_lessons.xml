@@ -69,6 +69,9 @@
     <string id="st_lesson_torch_words">
         <text>Press to turn on</text>
     </string>
+    <string id="st_lesson_torch_pad_words">
+        <text>Hold and choose the flashlight</text>
+    </string>
     <string id="st_tutorial_skip">
         <text>Skip</text>
     </string>

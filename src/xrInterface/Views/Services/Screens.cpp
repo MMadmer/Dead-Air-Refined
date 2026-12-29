@@ -6,6 +6,7 @@
 
 #include "xrInterface/Views/Services/UIBugReportWnd.h"
 #include "xrInterface/Views/Services/UIContentWnd.h"
+#include "xrInterface/Views/Services/UIFirstChoicesWnd.h"
 #include "xrInterface/Views/Services/UIMajorUpdateWnd.h"
 #include "xrInterface/Views/Services/UIModsDialogs.h"
 #include "xrInterface/Views/Services/UIModsWnd.h"
@@ -68,6 +69,18 @@ CUIWindow* screens_update_failed()
 }
 
 CUIWindow* screens_major() { return screens_preview<CUIMajorUpdateWnd>(screens_release(UpdateService::State::Idle)); }
+
+CUIWindow* screens_first_choices()
+{
+    auto* window = xr_new<CUIFirstChoicesWnd>();
+    if (!window->Init())
+    {
+        xr_delete(window);
+        return nullptr;
+    }
+    window->Show(true);
+    return window;
+}
 
 CUIWindow* screens_content()
 {
@@ -233,6 +246,7 @@ constexpr SScreen screens_services[] = {
     {"update_loading", "ui_update.xml", screens_update_loading},
     {"update_failed", "ui_update.xml", screens_update_failed},
     {"update_major", "ui_update_major.xml", screens_major},
+    {"first_choices", "ui_first_choices.xml", screens_first_choices},
     {"content", "ui_content.xml", screens_content},
     {"content_failed", "ui_content.xml", screens_content_failed},
     {"bug_report", "ui_bug_report.xml", screens_bug_report<false>},

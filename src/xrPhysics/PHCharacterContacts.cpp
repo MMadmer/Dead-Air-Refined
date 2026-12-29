@@ -22,6 +22,7 @@ constexpr float head_edge = 0.02f; // a contact so far under the ball of the hea
 constexpr float parted = 1.f; // m/s away from a free body, that the two are no longer together with
 constexpr u32 hold_passes = 8;
 constexpr float standing_grip = 4.f; // of one who wants to stay
+constexpr float upright = 0.05f; // what leans back by no more is a wall, and the frame of a door does not hold by friction
 
 bool has_flag(const SGameMtl* material, u32 flag) { return material && material->Flags.test(flag); }
 
@@ -190,7 +191,7 @@ void CPHCharacter::FindContacts()
         for (const Solver::Touch& touch : touches)
             Found(touch);
         // In the hands of a ladder everything it touches holds it.
-        if (!touches.empty() && m_control && m_ladder.ClimbingState())
+        if (m_control && (m_ladder.GettingOver() || (!touches.empty() && m_ladder.ClimbingState())))
             m_contact = true;
         // They are told of as the step found them: one it has jumped off is behind it.
         for (const Contact& contact : m_met)
@@ -220,7 +221,7 @@ void CPHCharacter::FindLadders()
         m_ladder.SetElevator(&ladder->Climable());
         Solver::Touch front;
         float depth;
-        if (!ladder->Holds(*this, front.normal, depth))
+        if (m_ladder.GettingOver() || !ladder->Holds(*this, front.normal, depth))
             continue;
         front.second.material = ladder->Material();
         front.point.mad(m_center, front.normal, -m_radius);
@@ -277,7 +278,7 @@ void CPHCharacter::Judge()
             m_wall_found |= IsActor() || contact.other != Other::character;
         }
 
-        const bool slides = slope > 0.f && slope <= (Slips() ? M_SQRT1_2 : steepest_way);
+        const bool slides = slope > upright && slope <= (Slips() ? M_SQRT1_2 : steepest_way);
         if (climbs || contact.zone == Zone::head || (m_control && !slides))
             contact.friction = 0.f;
         else

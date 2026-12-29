@@ -43,6 +43,8 @@ struct SCfg
     float boot_done_mark{0.85f};
     // How fast the interference comes and goes, a second.
     float interference_ramp{0.15f};
+    // Parts of the screen that the body of the device hides: at the left, the top, the right and the bottom.
+    Fvector4 hidden_edges{};
     // The stick: a step in milliseconds and the way of the cursor in it that is none.
     u32 joystick_period{100};
     float joystick_deadzone{2.f};
@@ -106,6 +108,7 @@ void load_cfg()
     ini.read_if_exists(cfg.interference_ramp, section, "interference_ramp");
     ini.read_if_exists(cfg.joystick_period, section, "joystick_update_period");
     ini.read_if_exists(cfg.joystick_deadzone, section, "joystick_deadzone");
+    ini.read_if_exists(cfg.hidden_edges, section, "hidden_edges");
     cfg.screen_on_mark = clampr(cfg.screen_on_mark, 0.f, 1.f);
     cfg.boot_done_mark = clampr(cfg.boot_done_mark, cfg.screen_on_mark, 1.f);
     if (cfg.interference_ramp <= 0.f)
@@ -129,6 +132,17 @@ void load_cfg()
         return;
     }
     cfg.available = true;
+}
+
+// The place in the canvas of the whole screen of the model, its hidden edges with it, so that the window lies in what is
+// seen. A mirrored device has the right edge at the left (model_pda_screen.ps).
+Fvector4 within_edges(const Fvector4& window)
+{
+    Fvector4 hidden = cfg.hidden_edges;
+    if (g_hud_mirror < 0.f)
+        std::swap(hidden.x, hidden.z);
+    const float wide = window.z / (1.f - hidden.x - hidden.z), high = window.w / (1.f - hidden.y - hidden.w);
+    return {window.x - hidden.x * wide, window.y - hidden.y * high, wide, high};
 }
 
 void refresh_scripts()
@@ -460,7 +474,7 @@ void update()
     {
         Fvector4 uv;
         if (pda->GetScreenRectUV(uv))
-            g_pda_screen_rect = uv;
+            g_pda_screen_rect = within_edges(uv);
     }
 }
 } // namespace da_pda3d

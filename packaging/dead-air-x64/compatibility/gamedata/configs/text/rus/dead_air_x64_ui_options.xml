@@ -861,4 +861,13 @@
     <string id="st_say_rat">
         <text>Крыса</text>
     </string>
+    <string id="st_first_choices">
+        <text>Перед началом игры</text>
+    </string>
+    <string id="st_first_choices_later">
+        <text>Эти параметры доступны в настройках.</text>
+    </string>
+    <string id="st_first_choices_done">
+        <text>Продолжить</text>
+    </string>
 </string_table>

@@ -114,13 +114,14 @@ void CUIMapWnd::InitScroll(CUIXml& xml, cpcstr start_from)
 
 void CUIMapWnd::InitButtons(CUIXml& xml, cpcstr start_from, const bool critical)
 {
-    if (CUIStatic* const panel = UIHelper::CreateStatic(xml, "btn_nav_parent", this, critical && !m_header))
+    m_panel = UIHelper::CreateStatic(xml, "btn_nav_parent", this, critical && !m_header);
+    if (m_panel)
     {
         for (u8 i = 0; i < btn_count; ++i)
         {
             string64 path;
             xr_sprintf(path, "btn_nav_parent:btn_nav_%d", i);
-            m_buttons[i] = UIHelper::Create3tButton(xml, path, panel);
+            m_buttons[i] = UIHelper::Create3tButton(xml, path, m_panel);
         }
     }
     else if (m_header)
@@ -173,6 +174,16 @@ void CUIMapWnd::InitMaps(CUIXml& xml, cpcstr start_from)
     }
 }
 
+void CUIMapWnd::MoveTop(const float by)
+{
+    SetWndPos({GetWndPos().x, GetWndPos().y + by});
+    SetHeight(GetHeight() - by);
+    m_level_frame->SetHeight(m_level_frame->GetHeight() - by);
+    if (m_panel)
+        m_panel->SetWndPos({m_panel->GetWndPos().x, m_panel->GetWndPos().y - by});
+    m_room_changed = true;
+}
+
 // ---- the page --------------------------------------------------------------------------------------------------------
 
 Frect CUIMapWnd::ActiveMapRect() const
@@ -186,6 +197,7 @@ void CUIMapWnd::Show(const bool status)
 {
     inherited::Show(status);
     m_renames = false;
+    m_zooms = kNOTBINDED;
     if (m_mark_name)
         m_mark_name->Close();
     HideCurHint();
@@ -212,12 +224,20 @@ void CUIMapWnd::Reset()
 
 void CUIMapWnd::Update()
 {
+    // A key that is let go of after the device has lost the input is not heard here.
+    if (const bool at_face = ui::pda().at_face(); at_face != m_at_face)
+    {
+        m_at_face = at_face;
+        m_zooms = kNOTBINDED;
+    }
     if (m_zone)
     {
         const Frect room = ActiveMapRect();
         m_zone->WorkingArea() = room;
         for (const auto& [name, level] : m_levels)
             level->WorkingArea() = room;
+        if (std::exchange(m_room_changed, false))
+            m_zone->MoveMap({});
         UpdateButtons();
         UpdateFlight();
     }
@@ -530,8 +550,13 @@ bool CUIMapWnd::OnKeyboardAction(const int dik, const EUIMessages keyboard_actio
     const EGameActions action = GetBindedAction(dik, EKeyContext::PDA);
     if (action == kPDA_MAP_ZOOM_IN || action == kPDA_MAP_ZOOM_OUT)
     {
-        // The press and the release are taken too: a trigger would click with them.
-        if (keyboard_action == WINDOW_KEY_HOLD)
+        // The press and the release are taken too: a trigger would click with them. One that is held since before the page
+        // was opened, as the trigger that raises the device in the hands is, does nothing until it is pressed again.
+        if (keyboard_action == WINDOW_KEY_PRESSED)
+            m_zooms = action;
+        else if (keyboard_action == WINDOW_KEY_RELEASED && m_zooms == action)
+            m_zooms = kNOTBINDED;
+        else if (keyboard_action == WINDOW_KEY_HOLD && m_zooms == action)
             UpdateZoom(action == kPDA_MAP_ZOOM_IN, powf(4.f, Device.fTimeDeltaUnscaled));
         return true;
     }

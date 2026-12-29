@@ -34,6 +34,7 @@ struct LedgeSearch
     float depth{1.3f};
     u32 steps{15};
     float headroom{1.7f}; // above the top, and where who looks down looks for it
+    float low_room{}; // above the top, for who gets lower on it; none: the headroom
     bool by_gaze{true}; // not higher than he looks
     bool wide{true}; // a top that ends in a step behind its edge is none
 
@@ -42,6 +43,7 @@ struct LedgeSearch
     Fvector wall{}; // the last free point before the wall under the top
     Fvector pass{}; // over the edge: the way up goes through it
     float height{}; // of the top above the feet
+    float room{}; // above the top, no more than the headroom
     pcstr miss{""}; // why there is none
 
     // `feet` is where the body stands, `eye` and `look` are where it looks from and where to.

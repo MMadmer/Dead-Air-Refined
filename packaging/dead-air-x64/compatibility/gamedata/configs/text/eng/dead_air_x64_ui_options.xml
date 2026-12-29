@@ -867,4 +867,13 @@
     <string id="st_say_rat">
         <text>Rat</text>
     </string>
+    <string id="st_first_choices">
+        <text>Before you begin</text>
+    </string>
+    <string id="st_first_choices_later">
+        <text>Both are also found in the options.</text>
+    </string>
+    <string id="st_first_choices_done">
+        <text>Continue</text>
+    </string>
 </string_table>

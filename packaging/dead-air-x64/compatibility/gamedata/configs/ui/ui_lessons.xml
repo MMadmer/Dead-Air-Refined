@@ -36,6 +36,7 @@
             when="wounded"/>
     <lesson id="dosimeter" title="st_lesson_dosimeter" words="st_lesson_dosimeter_words" sign="gauge"
             when="dosimeter"/>
-    <lesson id="torch" title="st_lesson_torch" words="st_lesson_torch_words" action="torch" sign="lamp"
+    <lesson id="torch" title="st_lesson_torch" words="st_lesson_torch_words" pad_words="st_lesson_torch_pad_words"
+            action="torch" pad_action="weapon_wheel" sign="lamp"
             when="dark" learnt="torch"/>
 </w>

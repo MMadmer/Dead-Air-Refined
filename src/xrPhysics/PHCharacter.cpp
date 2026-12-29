@@ -56,7 +56,7 @@ void CPHCharacter::Create(const Fvector& sizes)
     else
         m_forced_control = false;
 
-    const auto parts = Parts();
+    const auto parts = Parts(m_trunk);
     Solver::BodyDesc desc;
     desc.parts = parts;
     desc.mass = Solver::Mass::of(parts, m_mass);
@@ -168,18 +168,18 @@ void CPHCharacter::SetSizes(const Fvector& sizes)
 }
 
 // The trunk begins inside the foot, where the two are as wide.
-std::array<Solver::Part, 3> CPHCharacter::Parts() const
+std::array<Solver::Part, 3> CPHCharacter::Parts(float trunk_height) const
 {
     const float down = m_radius * _sqrt(1.f - thinner * thinner) / 2.f;
     const Fvector axis{0.f, 1.f, 0.f};
     const auto at = [this](float height) { return Fvector{0.f, m_radius + height, 0.f}; };
     Fsphere foot, head;
     foot.set(at(0.f), m_radius);
-    head.set(at(m_trunk), TrunkRadius());
+    head.set(at(trunk_height), TrunkRadius());
     Fcylinder trunk;
-    trunk.m_center = at(m_trunk / 2.f - down);
+    trunk.m_center = at(trunk_height / 2.f - down);
     trunk.m_direction = axis;
-    trunk.m_height = m_trunk + down;
+    trunk.m_height = trunk_height + down;
     trunk.m_radius = TrunkRadius();
     return {Solver::Part{foot, m_material}, Solver::Part{trunk, m_material}, Solver::Part{head, m_material}};
 }
@@ -188,7 +188,7 @@ void CPHCharacter::Reshape()
 {
     if (!Exists())
         return;
-    const auto parts = Parts();
+    const auto parts = Parts(m_trunk);
     Bodies().reshape(m_presence, parts, Solver::Mass::of(parts, m_mass));
     m_walker->reshape(parts);
     m_look = true;
@@ -206,7 +206,7 @@ bool CPHCharacter::TryBox(const Fvector& sizes, float deepest)
         return false;
     const float radius = m_radius, trunk = m_trunk;
     SetSizes(sizes);
-    const auto parts = Parts();
+    const auto parts = Parts(m_trunk);
     const auto [aside, depth] = Bodies().find_place({.parts = parts,
         .place = m_frame.matrix(),
         .classes = cbClassDynamic | cbClassCharacter,
@@ -222,6 +222,23 @@ bool CPHCharacter::TryBox(const Fvector& sizes, float deepest)
     Stand(Fvector().add(m_frame.position, aside));
     Enable();
     return true;
+}
+
+std::optional<CPHCharacter::WayOver> CPHCharacter::FindWayOver(
+    const Fvector& from, const Fvector& ahead, float least) const
+{
+    constexpr float highest = 1.4f, drop = 0.5f; // what is higher is a ledge to climb onto
+    const auto way = [&](float height, std::span<const Solver::Part> parts) -> std::optional<WayOver> {
+        const auto over = m_walker->over(from, ahead, least, highest, drop, parts);
+        return over ? std::optional(WayOver{over->rise, over->ahead, height}) : std::nullopt;
+    };
+    if (const auto found = way(Height(), {}))
+        return found;
+    for (const float height : m_low_heights)
+        if (height > 0.f && height < Height() - EPS_L)
+            if (const auto found = way(height, Parts(std::max(height - 2.f * m_radius, least_trunk))))
+                return found;
+    return std::nullopt;
 }
 
 void CPHCharacter::SetMas(float mass)

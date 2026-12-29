@@ -198,7 +198,7 @@ TEST(frame, the_frame_of_the_game_is_in_order)
     CHECK(refusal.empty(), "%s", refusal.c_str());
 
     constexpr pcstr expected[]{
-        "Input: clock", "Input: input",
+        "Input: clock", "Input: input", "Input: answers to the input",
         "Time: seasons", "Time: assets", "Time: renderer", "Time: events", "Time: persistent", "Time: console",
         "Schedule: scheduler", "Schedule: triggers", "Schedule: ambience",
         "Schedule: life", "Schedule: life callbacks",

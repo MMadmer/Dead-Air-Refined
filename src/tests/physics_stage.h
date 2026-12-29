@@ -51,6 +51,7 @@ enum Material : u16
     mActor,
     mHuman,
     mIronBall,
+    mFake,
     mCount
 };
 void load_materials();

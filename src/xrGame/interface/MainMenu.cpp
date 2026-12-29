@@ -7,6 +7,7 @@
 #include "xrInterface/Stage/Narrator.h"
 #include "xrInterface/Views/Services/UIBugReportWnd.h"
 #include "xrInterface/Views/Services/UIUpdateWnd.h"
+#include "xrInterface/Views/Services/UIFirstChoicesWnd.h"
 #include "xrInterface/Views/Services/UIMajorUpdateWnd.h"
 #include "xrServices/UpdateService.h"
 #include "xrInterface/Views/Services/UIContentWnd.h"
@@ -126,6 +127,7 @@ CMainMenu::~CMainMenu()
     xr_delete(m_colorsDialog);
     xr_delete(m_updateDialog);
     xr_delete(m_majorUpdateDialog);
+    xr_delete(m_firstChoices);
     xr_delete(m_contentDialog);
     xr_delete(m_modsDialog);
 
@@ -212,6 +214,8 @@ void CMainMenu::Activate(bool bActivate)
         CUIComboBox::CloseOpenList();
         if (m_colorsDialog && m_colorsDialog->IsShown())
             m_colorsDialog->HideDialog();
+        if (m_firstChoices && m_firstChoices->IsShown())
+            m_firstChoices->HideDialog();
         if (m_startDialog->IsShown())
             m_startDialog->HideDialog();
 
@@ -238,6 +242,8 @@ bool CMainMenu::ReloadUI()
 {
     if (m_startDialog)
     {
+        if (m_firstChoices && m_firstChoices->IsShown())
+            m_firstChoices->HideDialog();
         if (m_startDialog->IsShown())
             m_startDialog->HideDialog();
         CleanInternals();
@@ -643,7 +649,7 @@ void CMainMenu::OnFrame()
         }
         // Content first: an installation that cannot load a level has nothing useful to say
         // about updates or crash reports until that is fixed.
-        if (!CheckContentDialog() && !CheckCrashReportDialog())
+        if (!CheckContentDialog() && !CheckCrashReportDialog() && !AskFirstChoices())
         {
             CheckUpdateDialog();
             // a download that finished after the player left the Mods window still owes them
@@ -834,6 +840,36 @@ bool CMainMenu::CheckContentDialog()
         Msg("* Content notification shown: %s", ContentService::BlockReason().c_str());
         m_contentDialog->ShowDialog(true);
     }
+    return true;
+}
+
+// Once, before the first game, and once more when there is something new to choose.
+bool CMainMenu::AskFirstChoices()
+{
+    if (g_first_choices >= CUIFirstChoicesWnd::Edition || g_pGameLevel)
+        return false;
+    if (m_firstChoices && m_firstChoices->IsShown())
+        return true;
+    if (TopInputReceiver() != m_startDialog || Console->bVisible)
+        return false;
+
+    const auto seen = [] {
+        g_first_choices = CUIFirstChoicesWnd::Edition;
+        Console->Execute("cfg_save");
+    };
+    if (!m_firstChoices)
+    {
+        m_firstChoices = xr_new<CUIFirstChoicesWnd>();
+        if (!m_firstChoices->Init())
+        {
+            xr_delete(m_firstChoices);
+            Msg("! Failed to initialize the window of the first choices");
+            seen();
+            return false;
+        }
+        m_firstChoices->done = seen;
+    }
+    m_firstChoices->ShowDialog(true);
     return true;
 }
 

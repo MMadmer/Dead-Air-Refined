@@ -18,6 +18,7 @@
 #include "xrInterface/Views/Inventory/UIActorMenu.h"
 #include "xrInterface/Views/Inventory/UIActorMenuHotkeys.h"
 #include "xrInterface/Views/Services/UIUpdateWnd.h"
+#include "xrInterface/Views/Services/UIFirstChoicesWnd.h"
 #include "xrInterface/Views/Services/UIMajorUpdateWnd.h"
 #include "xrInterface/Views/Services/UIContentWnd.h"
 #include "xrInterface/Views/Talk/UIMessageBoxEx.h"
@@ -426,6 +427,13 @@ public:
             if (!window->IsShown())
                 window->ShowDialog(true);
             window->Preview(snapshot);
+        }
+        else if (0 == xr_stricmp(what, "first_choices"))
+        {
+            static CUIFirstChoicesWnd window;
+            static const bool ready = window.Init();
+            if (ready && !window.IsShown())
+                window.ShowDialog(true);
         }
         else if (0 == xr_stricmp(what, "bug_report"))
             MainMenu()->ShowBugReportDialog();
@@ -840,6 +848,7 @@ void register_ui_console_commands()
     CMD1(CCC_UITheme, "ui_theme");
     CMD1(CCC_Contrast, "acc_contrast");
     CMD4(CCC_Integer, "ui_lessons", &g_ui_lessons, 0, 1);
+    CMD4(CCC_Integer, "ui_first_choices", &g_first_choices, 0, 1000);
     CMD1(CCC_UILessonSeen, "ui_lesson_seen");
     CMD1(CCC_UILessonsForget, "ui_lessons_forget");
     CMD4(CCC_Integer, "ui_captions_large", &g_ui_captions_large, 0, 2);

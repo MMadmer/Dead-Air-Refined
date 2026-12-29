@@ -89,6 +89,7 @@ private:
     xr_vector<SInputRow> Inputs() override;
     void InitItem(CUITaskItem*& item, pcstr node);
     void ShowTasks();
+    void GiveRow(bool given);
     void ShowIndex(const ui::TaskView* followed);
     // Puts the map on the place of the task, or of its step.
     void GoTo(const shared_str& task, u16 step);
@@ -106,6 +107,7 @@ private:
     UITaskListWnd* m_list{};
     UIMapLegend* m_legend{};
     CUITaskItem* m_story{};
+    bool m_story_pushes{}, m_story_row{};
     CUITaskItem* m_side{};
     CUI3tButton* m_btn_focus{};
     CUI3tButton* m_btn_focus2{};

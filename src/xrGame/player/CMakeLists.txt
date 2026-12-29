@@ -60,6 +60,7 @@ xray_game_module(xrGamePlayer
     inventory_quickswitch.cpp
     LandingRoll.cpp
     LandingRoll.h
+    CharacterBoxes.h
     LedgeSearch.cpp
     LedgeSearch.h
     PdaInHands.cpp

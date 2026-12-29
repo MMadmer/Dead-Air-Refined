@@ -10,6 +10,8 @@ target_sources(xrInterface PRIVATE
     UIBugReportWnd.h
     UIContentWnd.cpp
     UIContentWnd.h
+    UIFirstChoicesWnd.cpp
+    UIFirstChoicesWnd.h
     UIMajorUpdateWnd.cpp
     UIMajorUpdateWnd.h
     UIModsDialogs.cpp

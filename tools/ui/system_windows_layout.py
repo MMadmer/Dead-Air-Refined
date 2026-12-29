@@ -1,6 +1,6 @@
 # Writes the layouts of the game's own windows that stand over the menus: the mods (ui_mods.xml), the update
 # (ui_update.xml), a major release (ui_update_major.xml), the download of the files of the mod (ui_content.xml), the report
-# of an error (ui_bug_report.xml), the questions over them (message_box_sys_*.xml) and the sign of a saving
+# of an error (ui_bug_report.xml), the first choices of a new player (ui_first_choices.xml), the questions over them (message_box_sys_*.xml) and the sign of a saving
 # (ui_save_indicator.xml).
 import os
 
@@ -161,6 +161,28 @@ def report(p):
 
 
 # ---- a question of the game over these windows
+FIRST_CHOICES = (('g_gore', 'ui_mm_da_gore', 'ui_mm_gore_hint'),
+                 ('snd_streamer_mode', 'ui_mm_da_streamer_mode', 'st_da_x64_sound_hint_streamer_mode'))
+
+
+def first_choices(p):
+    """What is asked before the first game: a check, its name and what it does, a row for each."""
+    each, w = 118, 860
+    h = 2 * POST + HEAD + BAR + 18 + each * len(FIRST_CHOICES) + BAR + 16 + BIG + 16
+    with p.window('main', w, h, 'st_first_choices', hints=False, shade='sys_shade') as inside:
+        for i, (variable, words, about) in enumerate(FIRST_CHOICES):
+            x, y = inside.x + 26, inside.y + 18 + i * each
+            with p.node('choice_%d' % i, x, y, inside.w - 52, CHECK):
+                p.leaf('options_item', entry=variable, group='first_choices')
+                p.leaf('shape', style='check')
+                p.leaf('text', text=words, **p.font(26, True), align='l', vert_align='c', color='$text')
+            p.text('auto_static', x + CHECK + 14, y + CHECK + 8, inside.w - 52 - CHECK - 14, 60, about, 20, 'text_dim', wrap=True)
+        foot = inside.bottom - BIG - 16
+        p.bar(inside.x, foot - 16 - BAR, inside.w)
+        p.text('auto_static', inside.x + 26, foot, inside.w - 52 - 280, BIG, 'st_first_choices_later', 20, 'text_muted')
+        p.button('done', inside.right - 26 - 260, foot, 260, 'st_first_choices_done', BIG, 'button_primary')
+
+
 def message(p, kind):
     w, h = 700, 236
     ask = kind == 'yes_no'
@@ -433,6 +455,7 @@ if __name__ == '__main__':
     layout.write('ui_content.xml', content, keeps=under('main', 'caption size progress error action exit'))
     layout.write('ui_bug_report.xml', report, keeps=under(
         'main', 'caption title description title_label description_label attach_dump attach_label submit cancel status progress'))
+    layout.write('ui_first_choices.xml', first_choices, keeps=under('main', 'caption done'))
     for kind, buttons in (('yes_no', 'button_yes button_no'), ('ok', 'button_ok')):
         layout.write('message_box_sys_%s.xml' % kind, message, kind=kind, keeps=under('message_box_sys_' + kind, 'message_text ' + buttons))
     layout.write('ui_mods.xml', windows, keeps=under(

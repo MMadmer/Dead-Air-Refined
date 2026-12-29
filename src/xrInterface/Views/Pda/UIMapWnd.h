@@ -41,6 +41,9 @@ public:
     // The card of the mark under the cursor, over everything the page draws.
     void DrawHint();
 
+    // Gives up a row over the map or takes it back; its bottom stays.
+    void MoveTop(float by);
+
     void ViewGlobalMap();
     void ViewActor();
     void ViewZoomIn() { UpdateZoom(true); }
@@ -123,6 +126,7 @@ private:
 
     CUIFrameWindow* m_frame{};
     CUIWindow* m_level_frame{};
+    CUIStatic* m_panel{}; // of the buttons
     CUIFrameLineWnd* m_header{}; // the buttons lie in it in the layouts of Shadow of Chernobyl
     CUIScrollBar* m_scroll_v{};
     CUIScrollBar* m_scroll_h{};
@@ -130,6 +134,9 @@ private:
 
     CUIGlobalMap* m_zone{};
     GAME_MAPS m_levels;
+    EGameActions m_zooms{kNOTBINDED}; // pressed on the map
+    bool m_at_face{};
+    bool m_room_changed{};
 
     CUIMapLocationHint* m_hint{};
     CUIPropertiesBox* m_menu{};

@@ -15,6 +15,7 @@
 #include "PHSynchronize.h"
 #include <array>
 #include <memory>
+#include <optional>
 
 namespace Solver
 {
@@ -65,6 +66,17 @@ public:
     float FootRadius() const { return Exists() ? m_radius : 0.f; }
     float TrunkRadius() const;
     float TrunkHeight() const { return m_trunk + m_radius; } // of the top over the middle of the foot
+    float Height() const { return m_trunk + 2.f * m_radius; }
+    // As low as it can get, the highest first; none are zeros.
+    void SetLowHeights(const std::array<float, 2>& heights) { m_low_heights = heights; }
+    // Up from a place and ahead onto something to stand on, as high as it is or lower.
+    struct WayOver
+    {
+        float rise;
+        float ahead;
+        float height; // of the body
+    };
+    std::optional<WayOver> FindWayOver(const Fvector& from, const Fvector& ahead, float least) const;
     void SetMas(float mass);
     float Mass() const { return m_mass; }
     void SetApplyGravity(bool flag) { m_falls = flag; }
@@ -213,7 +225,7 @@ private:
     };
 
     Solver::World& Bodies() const;
-    std::array<Solver::Part, 3> Parts() const;
+    std::array<Solver::Part, 3> Parts(float trunk) const;
     void SetSizes(const Fvector& sizes);
     void Reshape();
     void SetRules();
@@ -276,6 +288,7 @@ private:
     Fvector m_center{}; // of the foot
     float m_radius{}, m_trunk{}; // between the middles of the two balls
     float m_height{}; // it was created with
+    std::array<float, 2> m_low_heights{};
     float m_mass{70.f};
     u16 m_material{GAMEMTL_NONE_IDX};
 

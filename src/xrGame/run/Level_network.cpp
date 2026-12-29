@@ -165,7 +165,7 @@ void CLevel::ApplyHeld()
         [this](NET_Packet& P) { Server->OnMessage(P); });
 }
 
-void CLevel::ClientReceive()
+void CLevel::HearMessages()
 {
     ApplyHeld();
     m_messages.Drain(
@@ -176,7 +176,18 @@ void CLevel::ClientReceive()
         },
         [this](const SpawnNotice& spawn) { m_spawner->Announced(spawn); },
         [this](const LevelRestart& restart) { Restart(restart); });
+}
+
+void CLevel::ClientReceive()
+{
+    HearMessages();
     m_spawner->Update();
+}
+
+void CLevel::AnswerInput()
+{
+    HearMessages();
+    m_spawner->MakeArrivals();
 }
 
 // Scripts read the way from the packet before the level is left, and may have written it themselves.

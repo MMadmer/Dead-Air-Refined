@@ -8,6 +8,7 @@
 
 #include "object/Level.h"
 #include "player/ActorCondition.h"
+#include "player/CharacterBoxes.h"
 #include "item/WeaponMagazined.h"
 #include "item/CustomOutfit.h"
 #include "object/CharacterPhysicsSupport.h"
@@ -25,6 +26,7 @@
 #include "item/InventoryOwner.h"
 #include "item/item_list.h"
 #include "player/Gait.h"
+#include "player/LedgeSearch.h"
 #include "item/HandsDirector.h"
 #include "item/HandsHold.h"
 #include "player/PlayerCommand.h"
@@ -32,28 +34,12 @@
 #include "object/Screen.h"
 #include "object/seats/SeatOccupant.h"
 #include "xrEngine/IGame_Level.h"
+#include "xrPhysics/IElevatorState.h"
 #include "base/inventory_space.h"
 #include "object/script_game_object.h"
 
 namespace
 {
-// The boxes of the character.
-class CharacterBoxes final : public StanceBody
-{
-public:
-    explicit CharacterBoxes(CPHMovementControl& control) : m_control(control) {}
-
-    bool Take(Stance stance) override
-    {
-        if (stance != Stance::Upright)
-            m_control.EnableCharacter();
-        return m_control.ActivateBoxDynamic(u32(stance));
-    }
-
-private:
-    CPHMovementControl& m_control;
-};
-
 // The start the view gives with a step. The names are part of the content contract: the original game asks for sprint,
 // move_fwd and move_back, and its animations have none of them, so only the two of the strafes ever play. The files that
 // are there under other names (go_front, go_back) would make the camera and the hands lurch on every step.
@@ -100,6 +86,9 @@ MoveSense CActor::SenseMovement()
     sense.may_walk = !conditions().IsCantWalk() && !IsTalking();
     sense.may_run = !conditions().IsLimping() && !drags && m_time_lock_accel < Device.dwTimeGlobal;
     sense.may_jump = !drags && depth <= water.jump_depth;
+    if (IElevatorState* const ladder = control.ElevatorState())
+        if (const float headroom = ladder->Headroom(); headroom > 0.f)
+            sense.lowered = CharacterBoxes(control).Under(headroom);
     return sense;
 }
 
@@ -143,6 +132,12 @@ BodyFrame CActor::WalkFrame()
     return frame;
 }
 
+namespace
+{
+constexpr float ladder_jump_waits = 0.3f; // seconds: a script begins a climb some frames after the press
+constexpr float low_ledge_room = 1.3f; // metres over a ledge for who crouches on it
+} // namespace
+
 void CActor::PlanMovement(u32 wish, Fvector& accel, float& jump, float dt)
 {
     CPHMovementControl& control = *character_physics_support()->movement();
@@ -151,6 +146,28 @@ void CActor::PlanMovement(u32 wish, Fvector& accel, float& jump, float dt)
     // The breath is judged once an update, and only when a sprint is asked for: the answer remembers the last one.
     sense.may_sprint = (wish & mcSprint) && !conditions().IsCantSprint() && InventoryAllowSprint() &&
         control.WaterDepth() <= da_water_actor_cfg().sprint_depth && m_block_sprint_counter <= 0;
+    // Who jumps at the end of a ladder wants onto what is over it, not off it. A ledge out of its reach he climbs by the
+    // same key: the climb is for the scripts to begin, so the jump waits for them and is made when none of them takes it.
+    if (m_movement.Mode() != MoveMode::Ladder)
+        m_ladder_jump_in = 0.f;
+    else if (m_ladder_jump_in > 0.f)
+    {
+        m_ladder_jump_in -= dt;
+        wish = m_ladder_jump_in > 0.f ? wish & ~mcJump : wish | mcJump;
+    }
+    else if ((wish & mcJump) && !m_movement.JumpKeySpent())
+    {
+        LedgeSearch ledge;
+        ledge.low_room = low_ledge_room;
+        const IElevatorState* const ladder = control.ElevatorState();
+        if (ladder && ladder->LeadsOver())
+            sense.may_jump = false;
+        else if (FindLedge(ledge))
+        {
+            m_ladder_jump_in = ladder_jump_waits;
+            wish &= ~mcJump;
+        }
+    }
     const PlayerMovement::Request request = m_movement.Plan(wish, m_command.Stick(), sense, boxes, dt);
     AnswerMovement(request.news);
 

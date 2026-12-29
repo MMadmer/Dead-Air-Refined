@@ -13,6 +13,9 @@ blackout_level          = 0.55
 power_low_threshold     = 0.05
 ; screen brightness multiplier (m_affects.z)
 brightness              = 1.0
+; the parts of the model's screen that its body hides: left, top, right, bottom (measured on the
+; model, with some more for the view from the side); the window is fitted into what is left
+hidden_edges            = 0.016, 0.010, 0.018, 0.020
 ; Boot marks along the show motion, as fractions of its length (pda_draw is 1.15 s):
 ;   screen_on_mark - the screen lights up and the loading sequence starts. Kept just off
 ;     zero so the device leaves the pocket dark for a beat.

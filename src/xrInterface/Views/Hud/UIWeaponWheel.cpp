@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Hud/UIWeaponWheel.h"
 
+#include "xrInterface/Views/Hud/UIHudLook.h"
 #include "xrInterface/Views/Items/UICellItem.h"
 #include "xrInterface/Views/Items/UICellItemFactory.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
@@ -21,6 +22,8 @@ struct SWheelSign
 {
     pcstr title;
     WheelKind kind;
+    bool always{}; // one thing alone lies there, so the place says what it is
+    bool drawn{}; // by its sign: the item is no thing of the bag and has no picture of its own
 };
 // What a place is called and what stands in it while it is empty, in the order of WheelSlot.
 constexpr SWheelSign wheel_signs[] = {
@@ -30,8 +33,9 @@ constexpr SWheelSign wheel_signs[] = {
     {"st_wheel_grenade", WheelKind::Grenade},
     {"st_wheel_bolt", WheelKind::Gear},
     {"st_wheel_detector", WheelKind::Gauge},
+    {"st_wheel_pda", WheelKind::Radio, true},
     {"st_wheel_night_vision", WheelKind::Goggles},
-    {"st_wheel_torch", WheelKind::Lamp},
+    {"st_wheel_torch", WheelKind::Lamp, true, true},
     {"st_wheel_binoculars", WheelKind::Binocular},
     {"st_wheel_knife", WheelKind::Knife},
 };
@@ -185,29 +189,33 @@ void CUIWeaponWheel::ShowPlaces()
     {
         const ui::WheelPlace* const place = At(i);
         const ui::ItemView* const item = place && place->item ? &*place->item : nullptr;
-        m_empty[i]->SetVisible(!item);
+        const ui::ItemView* const shown = wheel_signs[i].drawn ? nullptr : item;
+        m_empty[i]->SetVisible(!shown);
+        if (wheel_signs[i].drawn)
+            m_empty[i]->style.Edit().fill =
+                item ? ui::hud_look::Color("text") : ui::hud_look::Faded(ui::hud_look::Color("text_muted"), 0.55f);
         if (item && place->held)
             held = i;
 
         CUICellItem*& cell = m_cell[i];
-        if (cell && (!item || cell->id() != item->id))
+        if (cell && (!shown || cell->id() != shown->id))
         {
             DetachChild(cell);
             cell = nullptr;
         }
-        if (!item)
+        if (!shown)
             continue;
         if (cell)
-            cell->Show(*item);
+            cell->Show(*shown);
         else
         {
-            cell = create_cell_item(*item);
+            cell = create_cell_item(*shown);
             cell->SetAutoDelete(true);
             AttachChild(cell);
         }
-        const float side = std::min(m_cell_side, std::min(room.x / float(item->size.x), room.y / float(item->size.y)));
+        const float side = std::min(m_cell_side, std::min(room.x / float(shown->size.x), room.y / float(shown->size.y)));
         Around(*cell, (m_outer + m_inner) * 0.5f, sector * float(i),
-            {float(item->size.x) * side, float(item->size.y) * side});
+            {float(shown->size.x) * side, float(shown->size.y) * side});
     }
 
     m_held->SetVisible(held >= 0);
@@ -243,7 +251,7 @@ void CUIWeaponWheel::ShowHub()
         m_chosen->style.Edit().fraction = m_frame->style.Edit().fraction = PI_MUL_2 / float(Places) * float(m_selected);
 
     shared_str called;
-    if (item)
+    if (item && !wheel_signs[m_selected].always)
         called = item->name;
     else if (place)
         called = StringTable().translate(wheel_signs[m_selected].title);

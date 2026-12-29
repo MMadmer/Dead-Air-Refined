@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\system_windows_layout.py: change it there. -->
+<w under_mods="whole">
+    <main x="282.67" y="228.98" width="458.67" height="310.04">
+        <auto_static x="-282.67" y="-228.98" width="1024" height="768" shape="sys_shade"/>
+        <auto_static x="1.6" y="4.27" width="455.47" height="305.78" shape="shadow"/>
+        <auto_static x="7.47" y="9.96" width="443.73" height="290.13" shape="case"/>
+        <auto_static x="7.47" y="9.96" width="443.73" height="41.24" shape="net"/>
+        <caption x="19.2" y="9.96" width="420.27" height="41.24">
+            <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text">st_first_choices</text>
+        </caption>
+        <auto_static x="7.47" y="51.2" width="443.73" height="5.69" shape="bar"/>
+        <choice_0 x="21.33" y="69.69" width="416" height="19.91">
+            <options_item entry="g_gore" group="first_choices"/>
+            <shape style="check"/>
+            <text font="graffiti19" font_size="18.49" align="l" vert_align="c" color="$text">ui_mm_da_gore</text>
+        </choice_0>
+        <auto_static x="43.73" y="95.29" width="393.6" height="42.67">
+            <text font="letterica18" font_size="14.22" align="l" vert_align="t" color="$text_dim" complex_mode="1" line_height="18.49">ui_mm_gore_hint</text>
+        </auto_static>
+        <choice_1 x="21.33" y="153.6" width="416" height="19.91">
+            <options_item entry="snd_streamer_mode" group="first_choices"/>
+            <shape style="check"/>
+            <text font="graffiti19" font_size="18.49" align="l" vert_align="c" color="$text">ui_mm_da_streamer_mode</text>
+        </choice_1>
+        <auto_static x="43.73" y="179.2" width="393.6" height="42.67">
+            <text font="letterica18" font_size="14.22" align="l" vert_align="t" color="$text_dim" complex_mode="1" line_height="18.49">st_da_x64_sound_hint_streamer_mode</text>
+        </auto_static>
+        <auto_static x="7.47" y="237.51" width="443.73" height="5.69" shape="bar"/>
+        <auto_static x="21.33" y="254.58" width="266.67" height="34.13">
+            <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text_muted">st_first_choices_later</text>
+        </auto_static>
+        <done x="298.67" y="254.58" width="138.67" height="34.13">
+            <shape style="button_primary"/>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_first_choices_done</text>
+        </done>
+    </main>
+</w>

@@ -8,6 +8,10 @@
 static const float getting_on_dist = 0.3f;
 static const float stop_climbing_dist = 0.1f;
 static const float out_dist = 1.5f;
+static const float past_ladder = 0.15f; // so far behind its front he is off it
+static const float over_again = 0.2f; // seconds between two looks for the way over its end
+static const float longest_over = 2.f; // seconds
+static const float jump_over = 1.5f; // from the end of the ladder at most: who jumps there wants over it
 
 static const float look_angle_cosine = 0.9238795f; // 22.5
 static const float lookup_angle_sine = 0.34202014f; // 20
@@ -65,7 +69,7 @@ bool CElevatorState::LooksAlong(const Fvector& dir) const
         look_angle_cosine * _sqrt(along.square_magnitude() * look.square_magnitude());
 }
 
-void CElevatorState::PhTune(float)
+void CElevatorState::PhTune(float step)
 {
     VERIFY(m_character && m_character->Exists() && m_character->IsEnabled());
     if (!m_ladder)
@@ -88,10 +92,11 @@ void CElevatorState::PhTune(float)
     switch (m_state)
     {
     case clbNone: UpdateStNone(); break;
-    case clbNearUp: UpdateStNearUp(); break;
+    case clbNearUp: UpdateStNearUp(step); break;
     case clbNearDown: UpdateStNearDown(); break;
     case clbClimbingUp: UpdateStClimbingUp(); break;
     case clbClimbingDown: UpdateStClimbingDown(); break;
+    case clbGettingOver: UpdateStGettingOver(step); break;
     case clbDepart: UpdateDepart(); break;
     case clbNoLadder: TakeLadder(nullptr); break;
     default: break;
@@ -102,7 +107,7 @@ void CElevatorState::SetElevator(IClimableObject* climable)
 {
     Fvector d;
     float dist = climable->DDToAxis(m_character, d);
-    if (m_ladder == climable || dist > out_dist)
+    if (m_ladder == climable || GettingOver() || dist > out_dist)
         return;
     if (m_ladder && m_ladder->DDToAxis(m_character, d) < dist)
         return;
@@ -119,13 +124,8 @@ void CElevatorState::SwitchState(Estate new_state)
     if (!StateSwitchInertion(new_state))
         return;
     VERIFY(m_character);
-    if ((m_state != clbClimbingUp && m_state != clbClimbingDown) &&
-        (new_state == clbClimbingUp || new_state == clbClimbingDown))
-        m_character->SetApplyGravity(false);
-
-    if ((new_state != clbClimbingUp && new_state != clbClimbingDown) &&
-        (m_state == clbClimbingUp || m_state == clbClimbingDown))
-        m_character->SetApplyGravity(true);
+    if (Holds(m_state) != Holds(new_state))
+        m_character->SetApplyGravity(Holds(m_state));
 
     m_start_time = ph_world->Times().dwTimeGlobal;
     m_character->GetFootCenter(m_start_position);
@@ -165,7 +165,7 @@ void CElevatorState::UpdateStNone()
     }
 }
 
-void CElevatorState::UpdateStNearUp()
+void CElevatorState::UpdateStNearUp(float step)
 {
     VERIFY(m_ladder && m_character);
     Fvector d;
@@ -174,6 +174,10 @@ void CElevatorState::UpdateStNearUp()
         m_ladder->DDToPlain(m_character, d) > m_character->FootRadius() / 3.f &&
         m_ladder->BeforeLadder(m_character, 0.1f))
         SwitchState(clbClimbingDown);
+    else if (m_ladder->InTouch(m_character) && m_ladder->BeforeLadder(m_character) &&
+        m_character->ControlAccel().dotproduct(m_ladder->Norm()) < 0.f && (m_over_asked += step) > over_again &&
+        GetsOver())
+        SwitchState(clbGettingOver);
     float dist = m_ladder->DDUpperP(m_character, d);
     if (dist - m_character->FootRadius() > out_dist)
         SwitchState((clbNoLadder));
@@ -234,9 +238,61 @@ void CElevatorState::UpdateStClimbingUp()
         abs(-ca.dotproduct(Fvector(m_ladder->Norm()).normalize())) < M_SQRT1_2)
         SwitchState(clbDepart);
     if (m_ladder->AxDistToUpperP(m_character) + m_character->FootRadius() < stop_climbing_dist)
-        SwitchState(clbNearUp);
+        SwitchState(GetsOver() ? clbGettingOver : clbNearUp);
 
     UpdateClimbingCommon(d, to_ax, control_a);
+}
+
+auto CElevatorState::FindWayOver(float below) const -> std::optional<Over>
+{
+    Fvector norm, axis;
+    m_ladder->DDAxis(axis);
+    const float width = m_ladder->DDNorm(norm);
+    const Fvector ahead = m_character->Frame().flat(norm).normalize_safe().invert();
+    const float radius = m_character->FootRadius();
+    const auto over = m_character->FindWayOver(Fvector().mad(m_character->Frame().position, axis, below),
+        Fvector().mul(ahead, 2.f * (width + radius)), radius + past_ladder);
+    if (!over)
+        return std::nullopt;
+    return Over{.ahead = ahead, .rise = over->rise, .way = over->ahead, .height = over->height};
+}
+
+bool CElevatorState::GetsOver()
+{
+    m_over_asked = 0.f;
+    const auto over = FindWayOver(0.f);
+    if (over)
+        m_over = *over;
+    return bool(over);
+}
+
+bool CElevatorState::LeadsOver() const
+{
+    if (!ClimbingState() || GettingOver())
+        return GettingOver();
+    const float below = m_ladder->AxDistToUpperP(m_character) + m_character->FootRadius();
+    return below < jump_over && LooksAlong(Fvector().invert(m_ladder->Norm())) && FindWayOver(std::max(below, 0.f));
+}
+
+float CElevatorState::Headroom() const { return GettingOver() ? m_over.height : 0.f; }
+
+void CElevatorState::UpdateStGettingOver(float step)
+{
+    VERIFY(m_ladder && m_character);
+    const Fvector& wants = m_character->ControlAccel();
+    if (fis_zero(wants.square_magnitude()))
+        return;
+    if (ClimbDirection() < 0.f && m_ladder->BeforeLadder(m_character))
+    {
+        SwitchState(clbClimbingDown);
+        return;
+    }
+    Fvector gone;
+    m_character->GetFootCenter(gone);
+    gone.sub(m_start_position);
+    const float ahead = gone.dotproduct(m_over.ahead);
+    if (ahead > m_over.way - EPS_L || (m_over.time += step) > longest_over || wants.dotproduct(m_over.ahead) <= 0.f)
+        SwitchState(clbNoLadder);
 }
 void CElevatorState::UpdateClimbingCommon(const Fvector& d_to_ax, float to_ax, float control_a)
 {
@@ -257,6 +313,16 @@ bool CElevatorState::GetControlDir(Fvector& dir)
     case clbDepart:
     case clbNoLadder:
     case clbNone: break;
+    case clbGettingOver:
+    {
+        const BodyFrame& frame = m_character->Frame();
+        m_character->GetFootCenter(d);
+        if (m_character->Height() > m_over.height + EPS_L)
+            dir = {};
+        else
+            dir = frame.height(d.sub(m_start_position)) < m_over.rise ? frame.up : m_over.ahead;
+        break;
+    }
     case clbNearUp:
         dist = m_ladder->DDUpperP(m_character, d);
         if (LooksAlong(d) && !fis_zero(dist, EPS_L) &&
@@ -355,28 +421,14 @@ void CElevatorState::Deactivate()
     m_character = nullptr;
 }
 
-CElevatorState::SEnertionState CElevatorState::m_etable[clbNoState][clbNoState] =
+bool CElevatorState::StateSwitchInertion(Estate new_state) const
 {
-    //                     clbNone      clbNearUp    clbNearDown  clbClimbingUp  clbClimbingDown clbDepart    clbNoLadder
-    /*clbNone         */ { { 0.0f, 0 }, { 0.0f, 0 }, { 0.0f, 0 }, { 0.0f, 0 },   { 0.0f, 0 },    { 0.0f, 0 }, { 0.0f, 0 } }, // clbNone
-    /*clbNearUp       */ { { 0.0f, 0 }, { 0.0f, 0 }, { 0.0f, 0 }, { 0.0f, 0 },   { 0.0f, 0 },    { 0.0f, 0 }, { 0.0f, 0 } }, // clbNearUp
-    /*clbNearDown     */ { { 0.0f, 0 }, { 0.0f, 0 }, { 0.0f, 0 }, { 0.0f, 0 },   { 0.0f, 0 },    { 0.0f, 0 }, { 0.0f, 0 } }, // clbNearDown
-    /*clbClimbingUp   */ { { 0.0f, 0 }, { 0.0f, 0 }, { 0.0f, 0 }, { 0.0f, 0 },   { 0.0f, 0 },    { 0.0f, 0 }, { 0.0f, 0 } }, // clbClimbingUp
-    /*clbClimbingDown */ { { 0.0f, 0 }, { 0.0f, 0 }, { 0.0f, 0 }, { 0.0f, 0 },   { 0.0f, 0 },    { 0.0f, 0 }, { 0.0f, 0 } }, // clbClimbingDown
-    /*clbDepart       */ { { 0.0f, 0 }, { 0.0f, 0 }, { 0.0f, 0 }, { 0.0f, 0 },   { 0.0f, 0 },    { 0.0f, 0 }, { depart_dist, depart_time } }, // clbDepart
-    /*clbNoLadder     */ { { 0.0f, 0 }, { 0.0f, 0 }, { 0.0f, 0 }, { 0.0f, 0 },   { 0.0f, 0 },    { 0.0f, 0 }, { 0.0f, 0 } } // clbNoLadder
-};
-
-bool CElevatorState::StateSwitchInertion(Estate new_state)
-{
+    // Who has jumped off is not taken by the ladder again at once.
+    const bool leaves = m_state == clbDepart && new_state == clbNoLadder;
     Fvector p;
     m_character->GetFootCenter(p);
-    p.sub(m_start_position);
-    if (m_etable[m_state][new_state].dist < p.magnitude() ||
-        m_etable[m_state][new_state].time < ph_world->Times().dwTimeGlobal - m_start_time)
-        return true;
-    else
-        return false;
+    return p.distance_to(m_start_position) > (leaves ? depart_dist : 0.f) ||
+        ph_world->Times().dwTimeGlobal - m_start_time > (leaves ? depart_time : 0);
 }
 
 bool CElevatorState::UpdateMaterial(u16& materil_idx) const

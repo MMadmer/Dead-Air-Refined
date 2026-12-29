@@ -30,10 +30,10 @@ void SkinSlices::load(const CInifile& settings)
         for (int i = 2; i < items; ++i)
         {
             _GetItem(text, i, item);
-            const int numbers = _GetItemCount(item, ' ');
+            const int numbers = _GetItemCount(item, ':');
             const auto number = [&](const int at) {
                 string32 one;
-                return float(atof(_GetItem(item, at, one, ' ')));
+                return float(atof(_GetItem(item, at, one, ':')));
             };
             if (numbers >= 3 && number(2) > 0.f && number(numbers - 1) > 0.f)
                 slice.bones.push_back({number(0), number(1), number(2), number(numbers > 3 ? 3 : 2)});

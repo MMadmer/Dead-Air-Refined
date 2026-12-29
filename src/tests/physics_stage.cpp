@@ -36,6 +36,7 @@ void load_materials()
         {"creatures\\actor", 0x40002112, 0.8f, 1.f, 0.8f, 0.f, 0.f, 1.f},
         {"creatures\\human", 0x40002112, 0.8f, 1.f, 0.8f, 0.f, 0.f, 1.f},
         {"objects\\tin_can", 0x40000102, 1.f, 1.f, 1.f, 0.f, 0.f, 1.f},
+        {"materials\\fake", 0x20003c80, 1.f, 1.f, 0.7f, 0.f, 0.01f, 1.f},
     };
     static bool loaded = false;
     if (loaded)

@@ -194,6 +194,11 @@ The windows are made for it as much as for the mouse.
 | the right stick pressed in the bag, a search and a trade | sorts the side it is on (T on the keyboard) |
 | the triggers otherwise, the rest | the rows of the window; a trigger without a row does nothing, only A presses |
 
+In the game itself the right stick pressed is the quick strike with the knife or the butt (T on the keyboard), and the lamp is
+switched from the wheel. The PDA is only taken out by its button or by the wheel: LT raises it to the face with the cursor,
+RT brings it closer for as long as it is held, while the player walks on, and B lets go of the cursor. The mouse does the same
+with its two buttons.
+
 The keyboard does the same where the player does not walk: the arrows and WASD step, Enter and F choose, Shift applies,
 Esc goes back.
 

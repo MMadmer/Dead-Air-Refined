@@ -14,6 +14,7 @@ class CUIInterfaceColorsWnd;
 class CUIModsWnd;
 class CUIUpdateWnd;
 class CUIMajorUpdateWnd;
+class CUIFirstChoicesWnd;
 class CUIContentWnd;
 class CUISaveIndicator;
 class CUIXmsScreenLayers;
@@ -65,6 +66,7 @@ protected:
     CUIUpdateWnd* m_updateDialog{};
     CUIMajorUpdateWnd* m_majorUpdateDialog{};
     CUIContentWnd* m_contentDialog{};
+    CUIFirstChoicesWnd* m_firstChoices{};
     std::unique_ptr<CUISaveIndicator> m_saveIndicator;
     std::unique_ptr<CUIXmsScreenLayers> m_screenLayers;
     bool m_contentDialogFailed{};
@@ -142,6 +144,7 @@ private:
     bool CheckCrashReportDialog();
     bool CheckContentDialog();
     void CheckUpdateDialog();
+    bool AskFirstChoices();
     void ChooseScreen();
     void ForgetScreen();
     void DrawScreen();

@@ -17,7 +17,8 @@ namespace Solver
 // The level as one shape. It holds no triangle: every question goes to the static collision, the voxel terrain in it
 // included. A triangle is solid on the side it is seen from. Its number is the sub-shape, its material the user data of
 // the sub-shape. A triangle bodies pass through is met by a body that touches it, so that water and bushes are known,
-// and by no ray and no body on its way. Who asks what a shape touches may leave out triangles by a filter.
+// and by no ray and no body on its way, unless the way is asked about by the rules of a body (GroundFilter), which may
+// hold it. Who asks what a shape touches may leave out triangles by a filter.
 class LevelShape final : public JPH::Shape
 {
 public:

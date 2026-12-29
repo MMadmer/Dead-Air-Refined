@@ -84,6 +84,8 @@ def disabled(p):
 NAV = (('ui_map_btn_legend', 'list'), ('ui_map_btn_up', 'up'), ('ui_map_btn_zoom_in', 'plus'),
        ('ui_map_btn_left', 'left'), ('ui_map_btn_center', 'pin'), ('ui_map_btn_right', 'right'),
        ('ui_map_btn_zoom_out', 'minus'), ('ui_map_btn_down', 'down'), ('ui_map_btn_zmreset', 'all'))
+# The engine knows a button by its number (CUIMapWnd::Button); the two of the zoom stand in one column.
+NAV_PLACE = {6: 8, 8: 6}
 NAV_SIZE, NAV_STEP, NAV_AWAY = 52, 56, 14
 NAV_BLOCK = 3 * NAV_STEP + 12
 LEGEND_W, LEGEND_ROW = 366, 40
@@ -150,7 +152,8 @@ def map_window(p, x, y, w, h, tag='map_wnd'):
     # At the root of the file, where a layout always had them; the engine puts them into the map.
     with p.node('btn_nav_parent', w - NAV_AWAY - NAV_BLOCK, h - NAV_AWAY - NAV_BLOCK, NAV_BLOCK, NAV_BLOCK, shape='pda_tools'):
         for i, (hint, sign) in enumerate(NAV):
-            at = 8 + i % 3 * NAV_STEP, 8 + i // 3 * NAV_STEP
+            place = NAV_PLACE.get(i, i)
+            at = 8 + place % 3 * NAV_STEP, 8 + place // 3 * NAV_STEP
             with p.node('btn_nav_%d' % i, *at, NAV_SIZE, NAV_SIZE, hint=hint):
                 p.leaf('shape', style='tool_button')
                 nav_sign(p, NAV_SIZE, sign)
@@ -185,27 +188,30 @@ LIST_W, LIST_ROW, STEP_ROW = 620, 48, 38
 def tasks(p):
     left, top, w, h = page(p)
     with p.node('main_wnd', left, top, w, h):
-        p.plain(0, 0, w, LINE + CHOICE, 'net')
-        p.bar(0, LINE + CHOICE, w)
-    under = LINE + CHOICE + BAR
+        p.plain(0, 0, w, CHOICE, 'net')
+        p.bar(0, CHOICE, w)
+    under = CHOICE + BAR
     high = h - under
 
-    p.comment('storyline_task_item: the followed task and its step, which stands after the name (gap)')
-    with p.node('storyline_task_item', 0, 0, w - LINE, LINE, hint_wt=500):
+    p.comment('storyline_task_item: the followed task and its step, which stands after the name (gap). It is shown over the rest'
+              ' of the page, which moves down by its height (pushes)')
+    with p.node('storyline_task_item', 0, 0, w - LINE, LINE, hint_wt=500, pushes=1):
+        p.plain(0, 0, w, LINE, 'net')
         p.leaf('t_icon', 21, 7, 42, 42, stretch=1)
         p.head('t_caption', 78, 0, w - LINE - 78 - 20, LINE, size=30)
         p.text('t_step', 78, 0, 400, LINE, size=22, color='screen_dim', gap=layout.num(18 * layout.U * p.kx))
         p.leaf('t_sign', 0, LINE / 2 - 4, 8, 8, kind='box', fill='$accent')
     p.tool('btn_task_focus', w - LINE + 4, 4, 'crosshair', size=LINE - 8, hint='ui_task_btn_focus_center')
 
-    p.button('btn_second_task', 12, LINE + 5, LIST_BUTTON - 16, 'missions_list', h=CHOICE - 10, size=22, hint='ui_show_second_task_wnd')
+    p.button('btn_second_task', 12, 5, LIST_BUTTON - 16, 'missions_list', h=CHOICE - 10, size=22, hint='ui_show_second_task_wnd')
     each = (w - LIST_BUTTON - 24) / len(FILTERS)
     for i, tag in enumerate(FILTERS):
-        p.check(tag, LIST_BUTTON + 12 + i * each, LINE + (CHOICE - layout.CHECK) / 2, each - 12, tag + '_text', size=22)
+        p.check(tag, LIST_BUTTON + 12 + i * each, (CHOICE - layout.CHECK) / 2, each - 12, tag + '_text', size=22)
 
     map_window(p, 0, under, w, high)
-    map_legend(p, w, high)
-    task_list(p, 14, 14, LIST_W, high - 28)
+    # The sheets have room over the map with the followed task too.
+    map_legend(p, w, high - LINE)
+    task_list(p, 14, 14, LIST_W, high - LINE - 28)
 
 
 def chosen_row(p):

@@ -58,6 +58,7 @@ struct MoveSense
     bool may_run{true};
     bool may_sprint{true};
     bool may_jump{true};
+    Stance lowered{Stance::Upright}; // by the opening over the end of a ladder: he is no higher in it
 };
 
 // How the physics step has gone.
@@ -126,6 +127,8 @@ public:
     // A path that places the body no more has let go of it.
     void KeepClimbing() { m_climb_left = climb_patience; }
     void EndClimb() { m_climbs = false; }
+    // To fit where he is about to be put. The body has taken it already.
+    void GetLower(Stance stance) { m_stance = std::max(m_stance, stance); }
 
     // The body was put somewhere: it neither jumps nor falls nor lands there.
     void Placed();

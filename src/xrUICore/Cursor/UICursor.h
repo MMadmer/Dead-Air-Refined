@@ -15,9 +15,8 @@ class CUICursor : public pureRender, public CDeviceResetNotifier, public CUIRese
     Fvector2 correction;
     bool bVisible{};
     bool m_bound_to_system_cursor{};
-    // 3D PDA: frame stamp of the last rasterization into the PDA screen texture. While it
-    // matches the current frame, the ordinary fullscreen OnRender (cursor AND button hints)
-    // is suppressed - they already live on the device screen.
+    // 3D PDA: the last frame in which the cursor and the hints are on the screen of the device. The ordinary fullscreen
+    // OnRender leaves them alone in it.
     u32 m_rt_frame = u32(-1);
     bool m_in_rt_pass = false;
 
@@ -26,6 +25,8 @@ class CUICursor : public pureRender, public CDeviceResetNotifier, public CUIRese
 
 public:
     void RenderToPdaScreen();
+    // The texture of the device keeps them from an earlier frame.
+    void StaysOnPdaScreen();
     CUICursor();
     ~CUICursor() override;
 

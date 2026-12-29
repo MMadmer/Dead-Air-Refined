@@ -69,6 +69,9 @@
     <string id="st_lesson_torch_words">
         <text>Нажмите, чтобы включить</text>
     </string>
+    <string id="st_lesson_torch_pad_words">
+        <text>Удерживайте и выберите фонарь</text>
+    </string>
     <string id="st_tutorial_skip">
         <text>Пропустить</text>
     </string>

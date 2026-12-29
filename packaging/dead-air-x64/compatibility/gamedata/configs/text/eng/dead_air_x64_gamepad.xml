@@ -18,6 +18,9 @@
     <string id="st_wheel_detector">
         <text>Detector</text>
     </string>
+    <string id="st_wheel_pda">
+        <text>PDA</text>
+    </string>
     <string id="st_wheel_night_vision">
         <text>Night vision device</text>
     </string>

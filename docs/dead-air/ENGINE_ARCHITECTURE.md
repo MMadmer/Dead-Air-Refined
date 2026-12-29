@@ -196,7 +196,7 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 
 | Phase | What happens |
 |---|---|
-| Input | the clock; devices are pumped to the last event; the player's command of the frame is made. A frame waits for the card ahead of all this, not in the middle, wherever that costs no frames (VULKAN_RENDERER.md, section 9) |
+| Input | the clock; devices are pumped to the last event; the player's command of the frame is made; what the keys asked for - a thing a script makes, an event - is heard at once, so the scripts find it on the update that follows. A frame waits for the card ahead of all this, not in the middle, wherever that costs no frames (VULKAN_RENDERER.md, section 9) |
 | Time | the console, the streams' finished work, the weather snapshot |
 | Schedule | thinking: the scheduler runs what is due within its budget; plans, targets, intents; what the life of the world came to is carried out ("life") and told to the scripts ("life callbacks"); then the zones hear who came and who left |
 | PrePhysics | movers turn intents into motion: characters, vehicles, flyers, doors, lifts |
@@ -288,9 +288,10 @@ to the entity after `alife():create` is in the object, and what the spawn repair
   ticket, and the notice is passed over.
 - **Whose turn it is** (`Spawner`, `SpawnQueue`). What a script or an object of the level asks for, the player and
   everything a level begins with are made in the round of messages that brings the notice, in the order of the notices.
-  What comes online by itself waits: an object with everything it holds is one unit and is made whole; the nearest unit
-  goes first, a squad is as near as its nearest member and goes one after another, and ten milliseconds of waiting count
-  for a metre. A frame has 2 ms for them and makes one unit at least.
+  A frame has two rounds: one after the devices are read, one after the scheduler. What comes online by itself waits: an
+  object with everything it holds is one unit and is made whole; the nearest unit goes first, a squad is as near as its
+  nearest member and goes one after another, and ten milliseconds of waiting count for a metre. A frame has 2 ms for
+  them and makes one unit at least.
 - **The assets are asked for with the notice** of one that waits, and of everything a level begins with, which is made
   one after another: the entity's model and every sound its section names, in the voice of its owner. A unit is passed
   over until they are there, 250 ms at most. What is made at once in the middle of a level reads its own; two who want

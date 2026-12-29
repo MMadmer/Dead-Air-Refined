@@ -47,6 +47,16 @@ public:
     // What it stands among since it last went or looked, what lets it through too. The first side is the walker.
     std::span<const Touch> touches() const;
 
+    // How high it has to rise over a place, and how far it then gets along `ahead`, to stand on something there. `least`
+    // is as far as that has to be, `drop` as deep under the place. `parts` are those of another form it may take.
+    struct Over
+    {
+        float rise;
+        float ahead;
+    };
+    std::optional<Over> over(
+        const Fvector& from, const Fvector& ahead, float least, float highest, float drop, std::span<const Part> parts = {}) const;
+
     // The nearest thing that would hold a ball on its way, of those the walker is held by.
     bool feel(const Fvector& from, const Fvector& way, float radius, Touch& met) const;
 

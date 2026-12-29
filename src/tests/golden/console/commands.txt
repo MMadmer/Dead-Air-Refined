@@ -764,6 +764,7 @@ ui_captions_large	0	integer value in range [0,2]
 ui_color_accent	default	#rrggbb | default
 ui_color_main	default	#rrggbb | default
 ui_cursor_sens	1.	float value in range [0.100,10.000]
+ui_first_choices	0	integer value in range [0,1000]
 ui_inv_hotkeys	0	integer value in range [0,1]
 ui_inv_sort	default	default/type/name/weight/price/condition
 ui_lesson_seen		a lesson of ui_lessons.xml and how often it was shown, or learnt

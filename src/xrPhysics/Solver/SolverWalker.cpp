@@ -29,6 +29,7 @@ constexpr float least_share_ahead = 0.05f; // of the way over an edge: less is s
 constexpr float step_look_ahead = 0.15f; // for a floor behind the edge
 constexpr float least_rise = 1.0e-4f;
 constexpr float least_into = 1.0e-3f; // what a way enters less than that does not stop it
+constexpr float rise_by = 0.1f; // while it looks for a way over something
 
 JPH::ShapeRefC skinned_shape(std::span<const Part> parts)
 {
@@ -102,7 +103,7 @@ struct Walker::Inside
         float level; // how much what stops it looks up
         bool free; // it may be moved
     };
-    std::optional<Stop> stop_on(JPH::Vec3Arg at, JPH::Vec3Arg way) const;
+    std::optional<Stop> stop_on(JPH::Vec3Arg at, JPH::Vec3Arg way, const JPH::Shape* form = nullptr) const;
     JPH::Vec3 slide(JPH::Vec3Arg from, JPH::Vec3Arg way);
     void look(bool free_too);
     std::optional<JPH::Vec3> over_edge(JPH::Vec3Arg foot, JPH::Vec3Arg rise, JPH::Vec3Arg ahead, float left);
@@ -139,8 +140,9 @@ auto Walker::Inside::ask(bool free_too, Ask&& question) const
         bodies(free_too), GroundFilter(record.rules, character.GetPosition(), true));
 }
 
-// What stops the walker first on a way from `at`; what it leaves or goes along does not.
-std::optional<Walker::Inside::Stop> Walker::Inside::stop_on(JPH::Vec3Arg at, JPH::Vec3Arg way) const
+// What stops the walker first on a way from `at`; what it leaves or goes along does not. `form` is another it may take.
+std::optional<Walker::Inside::Stop> Walker::Inside::stop_on(
+    JPH::Vec3Arg at, JPH::Vec3Arg way, const JPH::Shape* form) const
 {
     class First final : public JPH::CastShapeCollector
     {
@@ -167,8 +169,9 @@ std::optional<Walker::Inside::Stop> Walker::Inside::stop_on(JPH::Vec3Arg at, JPH
     cast_settings.mExtraConvexRadius = skin;
     cast_settings.mUseShrunkenShapeAndConvexRadius = true;
     JPH::RMat44 from = character.GetCenterOfMassTransform();
-    from.SetTranslation(from.GetTranslation() + (at - character.GetPosition()));
-    const JPH::RShapeCast cast(character.GetShape(), JPH::Vec3::sOne(), from, way);
+    const JPH::Vec3 middle = form ? form->GetCenterOfMass() - character.GetShape()->GetCenterOfMass() : JPH::Vec3::sZero();
+    from.SetTranslation(from * middle + (at - character.GetPosition()));
+    const JPH::RShapeCast cast(form ? form : character.GetShape(), JPH::Vec3::sOne(), from, way);
     ask(true, [&](const auto& tree, const auto& layers, const auto& others, const auto& ground) {
         world.system.GetNarrowPhaseQueryNoLock().CastShape(
             cast, cast_settings, from.GetTranslation(), first, tree, layers, others, ground);
@@ -380,6 +383,29 @@ void Walker::look()
 }
 
 std::span<const Touch> Walker::touches() const { return m_inside->touches; }
+
+auto Walker::over(const Fvector& from, const Fvector& ahead, float least, float highest, float drop,
+    std::span<const Part> parts) const -> std::optional<Over>
+{
+    const Inside& in = *m_inside;
+    const JPH::ShapeRefC other = parts.empty() ? nullptr : skinned_shape(parts);
+    const JPH::Vec3 foot = to_jolt(from), up = in.character.GetUp(), way = to_jolt(ahead);
+    const float reach = way.Length();
+    const std::optional<Inside::Stop> ceiling = in.stop_on(foot, highest * up, other);
+    const float room = ceiling ? ceiling->share * highest : highest;
+    for (float rise = 0.f; rise <= room; rise += rise_by)
+    {
+        const JPH::Vec3 above = foot + rise * up;
+        const std::optional<Inside::Stop> wall = in.stop_on(above, way, other);
+        const float share = wall ? wall->share : 1.f;
+        if (share * reach < least)
+            continue;
+        const std::optional<Inside::Stop> floor = in.stop_on(above + share * way, -(rise + drop) * up, other);
+        if (floor && floor->level >= steepest_step)
+            return Over{rise, share * reach};
+    }
+    return std::nullopt;
+}
 
 bool Walker::feel(const Fvector& from, const Fvector& way, float radius, Touch& met) const
 {

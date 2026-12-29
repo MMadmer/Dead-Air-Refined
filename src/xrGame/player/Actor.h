@@ -540,6 +540,7 @@ public:
 
     GaitSpeeds m_gait;
     float m_fBreath{0.2f};
+    float m_ladder_jump_in{}; // seconds a jump off a ladder waits for a climb to be begun instead
     float m_landing_speed{}; // metres a second he came down with, until his hands have heard of it
     float m_fRecoilCoeff{1.0f};
     float m_fZoomInertion{};

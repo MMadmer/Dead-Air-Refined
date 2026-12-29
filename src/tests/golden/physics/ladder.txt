@@ -1,5 +1,5 @@
 climbed                              1.0000 +- 0.0000
-highest                              3.0017 +- 0.2000
+highest                              3.0025 +- 0.2000
 on_the_roof                          1.0000 +- 0.0000
-after                                3.2667 +- 0.6000
-trace f6402cb76b784bad
+after                                3.3000 +- 0.6000
+trace f62e1cf0a828bfcf

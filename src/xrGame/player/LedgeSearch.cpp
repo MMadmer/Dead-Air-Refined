@@ -61,7 +61,7 @@ bool LedgeSearch::Find(const BodyFrame& feet, const Fvector& eye, const Fvector&
     const auto carries = [&](const LedgeFace& face, const Fvector& point)
     {
         LedgeFace ceiling;
-        return face.holds && !faces.Meet(point, up, headroom, ceiling);
+        return face.holds && !faces.Meet(point, up, low_room > 0.f ? _min(low_room, headroom) : headroom, ceiling);
     };
     const auto is_free = [&faces](const Fvector& from, const Fvector& to)
     {
@@ -105,6 +105,7 @@ bool LedgeSearch::Find(const BodyFrame& feet, const Fvector& eye, const Fvector&
     }
 
     height = height_of(top);
+    room = faces.Meet(top, up, headroom, face) ? face.range : headroom;
     pass.mad(wall, up, height + ledge_pass_height - height_of(wall));
     if (!is_free(Fvector().mad(ground, up, ledge_off_the_floor), pass) ||
         !is_free(pass, Fvector().mad(top, up, ledge_pass_height)))

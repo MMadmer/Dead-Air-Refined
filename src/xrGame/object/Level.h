@@ -193,6 +193,8 @@ public:
     // Events
     void OnEvent(EVENT E, u64 P1, u64 P2) override;
     void OnFrame() override;
+    // What the keys of this frame asked for is done and is there before the scripts of anybody run.
+    void AnswerInput();
     void OnViewed() override;
     void OnTerrainChanged(const Fbox& box) override;
     void OnSoundMade(u32 type, const Fvector& place, float range, const IGameObject* owner) override;
@@ -244,6 +246,7 @@ public:
     [[nodiscard]] u32 timeServer() const { return u32(Device.GetTimerGlobal()->GetElapsed_ms()); }
 
     void ClientReceive();
+    void HearMessages();
     // For a save or the way to another level: what the creatures have said and the states of all objects at once,
     void StatesToServer();
     // and then what a save keeps of the objects.
