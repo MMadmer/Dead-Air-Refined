@@ -142,7 +142,8 @@ public:
     void SlowDown(float share) { m_slowdown = share; }
 
     // What is switched on and lasts without a key.
-    void ToggleSprint() { m_sprint_on = !m_sprint_on; }
+    // Nobody sees in a motion whether he sprints: who asks for it there means to.
+    void ToggleSprint() { m_sprint_on = InMotion() || !m_sprint_on; }
     void StopSprint() { m_sprint_on = false; }
     void ToggleCrouch();
     void ToggleLowCrouch() { m_low_on = !m_low_on; }
@@ -160,6 +161,8 @@ public:
     bool Rolls() const { return m_rolls; }
     bool Climbs() const { return m_climbs; }
     bool Slides() const { return m_slides; }
+    // A motion of the whole body has him, whatever his keys say.
+    bool InMotion() const { return m_climbs || m_slides || m_rolls; }
     // Something other than the physics places the body.
     bool Carried() const { return m_climbs || m_mode == MoveMode::Climb || m_mode == MoveMode::Flight; }
     float RollShare() const;
@@ -203,6 +206,7 @@ private:
     Stance m_stance{Stance::Upright};
     bool m_slow{};
     bool m_sprint{};
+    float m_resume_left{}; // seconds he has after a motion to go on with the sprint he came with
     bool m_turns{};
     bool m_wades{};
 

@@ -45,6 +45,13 @@ Fvector2 read_pair(const CInifile& settings, pcstr section, pcstr line)
     return there ? settings.r_fvector2(section, line) : Fvector2{0.f, 0.f};
 }
 
+LookLimit read_look(const CInifile& settings, pcstr section)
+{
+    constexpr Fvector2 otherwise{30.f, 60.f}; // degrees
+    const Fvector2 most = settings.line_exist(section, "look") ? read_pair(settings, section, "look") : otherwise;
+    return {deg2rad(clampr(most.x, 0.f, 180.f)), deg2rad(clampr(most.y, 0.f, 90.f))};
+}
+
 std::optional<size_t> index_of(std::span<const pcstr> names, const shared_str& name)
 {
     const auto found = std::ranges::find_if(names, [&](pcstr known) { return name == known; });
@@ -75,6 +82,7 @@ bool Parkour::Load(const CInifile& settings, pcstr section, ParkourMove& move) c
     move.deepest = settings.read_if_exists<float>(section, "deepest", 0.f);
     move.speed = settings.read_if_exists<float>(section, "speed", 0.f);
     move.hands = shared_str(settings.read_if_exists<pcstr>(section, "hands", ""));
+    move.look = read_look(settings, section);
     if (!move.approaches || move.highest <= move.lowest || _min(move.stamina, move.stamina_by_weight) < 0.f)
     {
         Msg("! [%s] the motion has no approach, no heights or a cost below nothing", section);
@@ -133,7 +141,6 @@ void Parkour::Load(const CInifile& settings)
     down_most = number("down_most", down_most);
     m_heavy_slower = number("heavy_slower", m_heavy_slower);
     m_tired_slower = number("tired_slower", m_tired_slower);
-    look_share = number("look_share", look_share);
 
     const shared_str slide = shared_str(settings.read_if_exists<pcstr>(main_section, "slide", ""));
     if (!slide.size() || !m_slide.motion.Load(settings, slide.c_str()))
@@ -141,6 +148,7 @@ void Parkour::Load(const CInifile& settings)
     const Fvector2 stamina = read_pair(settings, slide.c_str(), "stamina");
     m_slide.stamina = stamina.x;
     m_slide.stamina_by_weight = stamina.y;
+    m_slide.look = read_look(settings, slide.c_str());
     m_slide.from = number("slide_from", m_slide.from);
     m_slide.push = number("slide_push", m_slide.push);
     m_slide.friction = number("slide_friction", m_slide.friction);

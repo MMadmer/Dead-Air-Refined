@@ -36,6 +36,9 @@ void GaitSpeeds::Load(pcstr section)
     tune(overweight_rate, "overweight_slowdown_rate");
     tune(overweight_max, "overweight_slowdown_max");
     tune(overweight_pace_min, "overweight_speed_min");
+    tune(jump_from_stand, "jump_height_stand");
+    tune(jump_on_run, "jump_height_run");
+    tune(jump_load, "jump_height_load_loss");
 
     const bool by_weapon = pSettings->line_exist(section, "sprint_weapon_koef");
     R_ASSERT3(by_weapon == !!pSettings->line_exist(section, "sprint_outfit_koef"),
@@ -86,6 +89,19 @@ float GaitSpeeds::SprintShare(float run_share, const GaitLoad& load) const
             _max(sprint - clampr(load.in_hands / sprint_weight_divisor, 0.f, sprint_weight_penalty_max), sprint_min);
     const float penalty = load.weapon * sprint_gear->weapon + load.outfit * sprint_gear->outfit;
     return _max(sprint - clampr(penalty, 0.f, sprint_gear_penalty_max), sprint_min);
+}
+
+float GaitSpeeds::JumpSpeed(float pace, float carried, float gravity) const
+{
+    constexpr float written_for = 6.85f; // the jump_speed the heights belong to
+    constexpr float full_run = 4.f; // metres a second
+    constexpr float half_of_himself = 40.f; // kilograms
+    const float height = std::lerp(jump_from_stand, jump_on_run, clampr(pace / full_run, 0.f, 1.f));
+    if (height < EPS)
+        return jump;
+    // So the height goes down with a load in the measurements: by the same share with every kilogram.
+    const float left = std::pow(_max(1.f - jump_load, 0.1f), _max(carried, 0.f) / half_of_himself);
+    return jump / written_for * std::sqrt(2.f * gravity * height * left);
 }
 
 float GaitSpeeds::StickShare(float push, u32 state, bool aims) const

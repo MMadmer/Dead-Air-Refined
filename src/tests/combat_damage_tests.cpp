@@ -289,6 +289,19 @@ TEST(combat_damage, a_suit_and_a_helmet_take_what_they_took)
     });
 }
 
+TEST(combat_damage, a_suit_softens_a_fall_by_a_share_of_what_it_takes_from_a_strike)
+{
+    combat::Worn worn;
+    worn.protection = 0.4f;
+    for (const auto rule : {combat::HitFraction, combat::HitFractionActorCOP})
+    {
+        worn.rule = rule;
+        Load fall{0.5f, 0.f, eHitTypeStrike, BI_NONE, true, 0.25f};
+        combat::through_worn(fall, worn);
+        CHECK_NEAR(fall.power, 0.4f, 1e-6f);
+    }
+}
+
 TEST(combat_damage, a_type_is_read_by_the_name_it_has)
 {
     for (u32 type = 0; type < eHitTypeMax; ++type)

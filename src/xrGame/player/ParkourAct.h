@@ -41,6 +41,7 @@ struct ParkourAct
 
     BodyPose last; // before his feet, as it was shown in the end
     float left{};
+    float came_with{}; // metres a second along the way, of who sprinted as it began
 
     bool GoesOn() const { return kind != Kind::None; }
     bool HasHands() const { return kind == Kind::Obstacle && move->hands.size(); }

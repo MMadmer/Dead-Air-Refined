@@ -568,7 +568,11 @@ protected:
     void LeaveAct();
     void DropAct();
     [[nodiscard]] std::optional<ActPose> PoseOfAct() const;
-    void ShowAct(const ActPose& act);
+    void ShowAct(const ActPose& act, const Fvector& seen_from);
+    // How far he may look round now, if anything keeps him from it.
+    const LookLimit* LookNow() const;
+    float OffTheWay(float yaw) const; // of a camera
+    void HoldLook(const LookLimit& limit, float dt);
     void LookByAct(const ActPose& act, float fov, float dt);
     Fvector EyeLate(float dt);
     // The share of a written cost he can afford is that of his strength by what his outfit makes of it.
@@ -594,6 +598,12 @@ public:
     bool StartFallRoll(bool debug = false);
 
     GaitSpeeds m_gait;
+    // Metres a second: a landing begins to hurt and kills at them. What he carries comes down with him.
+    Fvector2 m_crash_speeds{};
+    float m_crash_load{};
+    float m_crash_worn_share{};
+    float WornShareOf(const ICollisionDamageInfo& blow) const;
+    void RenewCrashSpeeds();
     float m_fBreath{0.2f};
     float m_landing_speed{}; // metres a second he came down with, until his hands have heard of it
     float m_fRecoilCoeff{1.0f};

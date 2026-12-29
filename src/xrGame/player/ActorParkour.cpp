@@ -36,6 +36,7 @@ constexpr float straight_down = deg2rad(80.f);
 constexpr float gravity = 9.81f;
 constexpr float fastest_slide = 9.f;
 constexpr float eye_settles_in = 0.18f;
+constexpr float momentum = 0.75f; // of a sprint, behind an obstacle
 
 class RoomOfBody final : public ObstacleRoom
 {
@@ -207,6 +208,9 @@ bool CActor::BeginParkour(const Parkour::Choice& choice, const MoveSense& sense)
     m_act.ends = choice.ends;
     m_act.heard = 0;
     m_act.from = frame;
+    m_act.came_with = MovingState() & mcSprint ?
+        character_physics_support()->movement()->GetVelocity().dotproduct(frame.k) :
+        0.f;
     m_act.off = Fvector{}.sub(choice.move->motion.Feet(m_act.Share(), m_act.place));
 
     BodyPose begins = choice.move->motion.At(m_act.Share(), m_act.place);
@@ -301,7 +305,8 @@ void CActor::EndParkour(u32 wish)
 
     Fvector velocity{0.f, 0.f, 0.f};
     if (wish & mcFwd)
-        velocity.mul(act.from.k, act.move->motion.LeavesAt() * act.move->motion.Seconds() / act.seconds);
+        velocity.mul(act.from.k,
+            _max(act.move->motion.LeavesAt() * act.move->motion.Seconds() / act.seconds, act.came_with * momentum));
     // The rest of a deep way down.
     if (act.move->motion.GoesOver() && act.place.beyond <= ObstacleMotion::DownTo(-flt_max, act.place.top))
         velocity.mad(act.from.j, -2.5f);
@@ -545,12 +550,50 @@ std::optional<CActor::ActPose> CActor::PoseOfAct() const
     return act;
 }
 
+const LookLimit* CActor::LookNow() const
+{
+    switch (m_act.kind)
+    {
+    case ParkourAct::Kind::Obstacle: return &m_act.move->look;
+    case ParkourAct::Kind::Slide: return &m_parkour.Sliding().look;
+    default: return nullptr;
+    }
+}
+
+float CActor::OffTheWay(float yaw) const { return angle_normalize_signed(yaw + m_act.from.k.getH()); }
+
+void CActor::HoldLook(const LookLimit& limit, float dt)
+{
+    constexpr float half_life = 0.1f;
+    CCameraBase& eye = *cam_FirstEye();
+    const float left = Damp::left(half_life, dt), off = OffTheWay(eye.yaw);
+    eye.yaw += LookLimit::Back(off, limit.aside, left) - off;
+    eye.pitch = LookLimit::Back(eye.pitch, limit.up_and_down, left);
+}
+
 // The body stands in the pose, and the view is where its eye is. The hands of the motion are drawn from the eye of the
 // motion itself: what they hold does not move when the player looks round.
-void CActor::ShowAct(const ActPose& act)
+void CActor::ShowAct(const ActPose& act, const Fvector& seen_from)
 {
     if (IKinematics* const skeleton = smart_cast<IKinematics*>(Visual()))
-        m_posed_body.Show(*skeleton, character_ik_controller(), XFORM(), act.frame, act.pose, act.weight);
+    {
+        BodyPose shown = act.pose;
+        // The body he sees of himself ends at the neck. A back that is bent by what he holds would bring it before his eye:
+        // it goes behind him, as on a walk.
+        if (HUDview() && !shown.hands_are_free)
+        {
+            constexpr float behind = 0.28f, aside = 0.12f; // metres
+            Fvector hips;
+            act.frame.transform_tiny(hips, shown.hips.place);
+            const Fvector neck = hips + PosedBody::NeckOverHips(*skeleton, XFORM()) - seen_from;
+            const Fmatrix look = Fmatrix().setHPB(LookCamera().GetWorldYaw(), 0.f, 0.f);
+            const float right = neck.dotproduct(look.i);
+            hips.mad(look.k, _min(-behind - neck.dotproduct(look.k), 0.f));
+            hips.mad(look.i, clampr(right, -aside, aside) - right);
+            Fmatrix().invert(act.frame).transform_tiny(shown.hips.place, hips);
+        }
+        m_posed_body.Show(*skeleton, character_ik_controller(), XFORM(), act.frame, shown, act.weight);
+    }
     if (!m_act.HasHands() || !g_player_hud)
         return;
 

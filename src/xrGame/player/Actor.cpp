@@ -294,6 +294,9 @@ void CActor::Load(LPCSTR section)
         character_physics_support()->movement()->SetActorRestrictorRadius(
             rtMonsterMedium, pSettings->r_float(section, "medium_monster_restrictor_radius"));
     character_physics_support()->movement()->Load(section);
+    m_crash_speeds = {cs_min, cs_max};
+    m_crash_load = _max(READ_IF_EXISTS(pSettings, r_float, section, "fall_load_harm", 0.1f), 0.f);
+    m_crash_worn_share = _max(READ_IF_EXISTS(pSettings, r_float, section, "fall_worn_share", 0.25f), 0.f);
 
     set_box(section, *character_physics_support()->movement(), 2);
     set_box(section, *character_physics_support()->movement(), 1);
@@ -698,8 +701,25 @@ void CActor::SwitchOutBorder(bool new_border_state)
     m_bOutBorder = new_border_state;
 }
 
+void CActor::RenewCrashSpeeds()
+{
+    constexpr float half_of_himself = 40.f, heaviest = 160.f; // kilograms
+    const float harder = 1.f + m_crash_load * clampr(inventory().TotalWeight(), 0.f, heaviest) / half_of_himself;
+    character_physics_support()->movement()->SetCrashSpeeds(m_crash_speeds.x / harder, m_crash_speeds.y / harder);
+}
+
+// A suit meets a blow from aside in full, but it does not carry the weight of a man who comes down on the ground.
+float CActor::WornShareOf(const ICollisionDamageInfo& blow) const
+{
+    constexpr float from_below = 0.5f;
+    Fvector way;
+    blow.HitDir(way);
+    return way.y > from_below ? m_crash_worn_share : 1.f;
+}
+
 void CActor::g_Physics(Fvector& _accel, float jump, float dt)
 {
+    RenewCrashSpeeds();
     // Correct accel
     Fvector accel;
     accel.set(_accel);
@@ -752,8 +772,9 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
             {
                 const float roll_loss =
                     m_landing_roll.HealthLost(mc->GetContactSpeed(), mc->GetMinCrashSpeed(), mc->GetMaxCrashSpeed());
+                const ICollisionDamageInfo& blow = *mc->CollisionDamageInfo();
                 const float predicted =
-                    conditions().PredictHealthLoss(roll_loss, mc->CollisionDamageInfo()->HitType(), mc->ContactBone());
+                    conditions().PredictHealthLoss(roll_loss, blow.HitType(), mc->ContactBone(), WornShareOf(blow));
                 if (predicted < conditions().GetHealth() && StartFallRoll())
                 {
                     mc->gcontact_HealthLost = roll_loss;
@@ -786,6 +807,7 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
                     0.f, di->HitType(), 0.0f, b_hit_initiated);
 
                 HDS.weaponID = HDS.whoID;
+                HDS.worn_share = WornShareOf(*di);
                 Level().Post(GameEvent::Hit(ID(), HDS));
             }
         }
@@ -1116,7 +1138,7 @@ void CActor::shedule_Update(u32 DT)
             sitting().control(m_command.Intent());
         else
         {
-            if (m_command.Asked(kL_STRAFE) || m_command.Asked(kR_STRAFE))
+            if (!m_movement.InMotion() && (m_command.Asked(kL_STRAFE) || m_command.Asked(kR_STRAFE)))
                 m_movement.StopSprint();
             const u32 wish = GetWishfulBodyState();
 

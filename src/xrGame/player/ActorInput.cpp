@@ -366,12 +366,12 @@ void CActor::TurnView(float right, float down)
         right *= m_landing_roll.yaw_sensitivity;
         down = 0.f;
     }
-    else if (IsVaulting())
-    {
-        right *= m_parkour.look_share;
-        down *= m_parkour.look_share;
-    }
     CCameraBase* camera = cam_Active();
+    if (const LookLimit* const limit = LookNow(); limit && cam_active == eacFirstEye)
+    {
+        right = LookLimit::Turn(OffTheWay(camera->yaw), right, limit->aside);
+        down = LookLimit::Turn(camera->pitch, down, limit->up_and_down);
+    }
     if (!fis_zero(right))
         camera->Move(right < 0.f ? kLEFT : kRIGHT, _abs(right));
     if (!fis_zero(down))

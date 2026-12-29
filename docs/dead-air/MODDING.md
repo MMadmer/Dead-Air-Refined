@@ -3520,6 +3520,28 @@ overweight_speed_min     = 0.3
   to the engine default instead of breaking the game. The section is re-read whenever the
   outfit changes, so scripted section swaps pick the new tuning up.
 
+### The jump
+
+A man off the street gets 30-35 cm off the ground: 32-35 cm at the age of 21-35 and 27-30 cm at 36-50 over some thirty
+thousand people (Koivunen et al. 2026), 32 cm with a swing of the arms among students who do no sport (PMC9987144).
+Equipment of 10.6 kg took 20 % of it from soldiers (Sensors 2026, 10.3390/s26072217), a bar of a quarter, a half and all of
+the own weight 26, 41 and 71 % (Lake et al. 2018, 10.1519/JSC.0000000000002554).
+
+```ini
+[actor]
+jump_height_stand     = 0.35   ; metres the boots leave the ground from a stand,
+jump_height_run       = 0.6    ; and from 4 m/s on; between them by the speed. The legs are pulled up on the run
+jump_height_load_loss = 0.25   ; the share of it every 40 kg takes, a little over a half of what is measured
+```
+
+- 20 kg take 13 %, 40 kg 25 %, 60 kg 35 %, 80 kg 44 %.
+- The heights are those of `jump_speed = 6.85`, Dead Air's own. A mod that has another one, in its config or by
+  `set_actor_jump_speed`, makes the jump higher or lower by the square of the share: 8 gives 0.48 and 0.82 m. `jump_speed` of
+  a backpack is a factor of the speed as before.
+- A mod may write the heights themselves too. With both at 0 the jump is `jump_speed` alone, whatever is carried: 1.2 m with
+  6.85, as in the original.
+- What is higher than a jump is the parkour's.
+
 ## Animation blend tuning
 
 Animation transition timing can be added to `system.ltx` by an XMS config layer. Every key
@@ -4419,23 +4441,41 @@ replaces the stock one before the landing's single hit is sent, so there is no s
 death frame ahead of the tumble. When even the roll would kill, there is no roll and the stock hit
 stands (death either way; the stiff landing is what the player did not survive).
 
-The damage with a roll has two knobs, one per effect. `fall_roll_threshold_raise` (0.375) is
-the share by which the no-damage landing speed grows: `ph_crash_speed_min x (1 + raise)`, Dead
-Air's 13 m/s becoming 17.9 m/s - a fall of some sixteen metres instead of nine. Above that the
-stock slope continues, cut by `fall_roll_damage_reduction` (0.43): the roll costs `(1 - r)` of
-what a stiff landing costs per extra metre per second, measured from the raised threshold. The
-lethal speed (`ph_crash_speed_max`, 30 m/s) is not moved; a roll at 30 m/s costs 41 % of the
-crash range, so a fall that kills a stiff landing is rolled whenever the health covers that. The
-contact speed is the water-reduced one when the landing is in water (see Fall damage). The 0.43 is the force-plate result: the roll cut the peak vertical
-landing force by 43 % against a stiff two-foot landing from 0.75 m (Puddle and Maulder, J Sports
-Sci Med 2013; 90 % CI 34-51 %); trained landings cut it by 40-49 % at 0.44-0.88 m (Standing and
-Maulder, J Sports Sci Med 2015), and a kinematic study from 0.9-2.7 m found the roll's advantage
-in early deceleration narrowing with height (about 29 % at 1.8 m, parity at 2.7 m) while it still
-stretched the landing to 320-364 ms and turned the fall into 2.6 m/s of forward speed. The first
-build scaled the landing speed itself by `1 - r`, which raised the threshold to 22.8 m/s and made a
-jump from a roof free; the raise is now half that and separate from the reduction. In numbers, for
-the stock 13/30: at 20 m/s (a 20 m drop) a stiff landing loses 41 % of the crash range, the roll 7 %;
-at 25 m/s (32 m) 71 % against 24 %.
+A roll helps with a low fall and hardly with a high one. It cut the peak vertical landing force by 43 %
+against a stiff two-foot landing from 0.75 m (Puddle and Maulder, J Sports Sci Med 2013; 90 % CI
+34-51 %); trained landings cut it by 40-49 % at 0.44-0.88 m (Standing and Maulder, J Sports Sci Med
+2015); from 0.9-2.7 m its advantage in early deceleration narrows with height, about 29 % at 1.8 m
+and none at 2.7 m, while the landing still lasts 320-364 ms and becomes 2.6 m/s of forward speed.
+Among 287 people who fell in a city the median height was two floors of the survivors and five of the
+dead, with a cutoff at three (Lapostolle et al., Crit Care Med 2005). Two keys follow from that.
+`fall_roll_threshold_raise` (0.1) is the share by which the no-damage landing speed grows:
+`ph_crash_speed_min x (1 + raise)`. `fall_roll_damage_reduction` (0.43) is what the roll takes off a
+landing just above that speed; it goes down to nothing half way from there to the lethal speed
+(`ph_crash_speed_max`), which the roll does not move. The contact speed is the water-reduced one when
+the landing is in water (see Fall damage).
+
+What the player carries comes down with him. A landing counts as faster by `fall_load_harm` (0.1) for
+every 40 kg, half the weight of a man: both crash speeds are divided by `1 + harm x kg / 40`, for a
+stiff landing and for a roll, and the callbacks and the hints of the game are told those speeds. By the
+energy alone it would be 0.22, and paratroopers are hurt 2.6 times as often with their equipment as
+without; a game where everybody carries that much takes a half of it. `fall_load_harm = 0` turns it off.
+
+A suit and a helmet take off a fall only `fall_worn_share` (0.25) of their `strike_protection`: it is made for a blow, and it
+does not carry the weight of a man. Blows from aside and from above meet all of it. Dead Air's own suits have 0 there; a mod
+with 0.4 on a suit and 0.2 on a helmet made ten metres free. `fall_worn_share = 1` counts the protection in full.
+
+The gravity of the game is 19.62 m/s2, twice the real one, so a fall of `h` metres of the level ends at
+`sqrt(39.24 h)` metres a second. The share of the health lost with Dead Air's 13 and 30 m/s, before
+armour and immunities:
+
+| Fall, m | Stiff, no load | Roll, no load | Stiff, 40 kg | Roll, 40 kg |
+|---|---|---|---|---|
+| 5 | 6 % | 0 % | 14 % | 4 % |
+| 8 | 28 % | 16 % | 38 % | 28 % |
+| 10 | 40 % | 31 % | 52 % | 47 % |
+| 12 | 51 % | 46 % | 64 % | 61 % |
+| 15 | 66 % | 63 % | 81 % | 79 % |
+| 18 | 80 % | 78 % | 95 % | 95 % |
 
 The roll (`fall_roll_time`, 1.2 s) is one motion written down once, in the section `[landing_roll]` of
 `items\items\items_anm_landing_roll.ltx`: at each of its `moments` (seconds) it says where the eye, the hips, the boots
@@ -4467,12 +4507,13 @@ is no room to stand up at the end, or crouch is held, the view, the body and the
 the player goes on in it.
 
 Pitch input is ignored and yaw runs at `fall_roll_yaw_sensitivity` (0.25); every command except crouch, quit, console,
-screenshot, quick save/load and pause waits. The item in the hands and the detector are put away at once and come back
+screenshot, quick save/load and pause waits. A sprint that is switched on goes on when the roll is over. The item in the hands and the detector are put away at once and come back
 when the roll ends. The roll plays its own sound once as it begins (`fall_roll_snd`, default `actor\fall_roll`, shipped in the content
 bundles as `sounds/actor/fall_roll.ogg`, mono, X-Ray ogg comment v3 with 1/10 m and full volume;
 2D like the heavy breath; the sound object is created on the first roll, not at actor load).
 Keys in `[actor]`: `fall_roll_damage_reduction`, `fall_roll_threshold_raise`, `fall_roll_time`, `fall_roll_speed_start`,
-`fall_roll_speed_end`, `fall_roll_yaw_sensitivity`, `fall_roll_snd`. The console command
+`fall_roll_speed_end`, `fall_roll_yaw_sensitivity`, `fall_roll_snd`, `fall_load_harm`,
+`fall_worn_share`. The console command
 `fall_roll_test` starts the roll on the spot without a landing and logs one line about the sound
 (handle, bytes, length, whether an emitter plays) - the way to check the tumble on a rig that
 cannot jump, with `time_factor 0.2` and `r__screenshot_every 1` to catch its phases. Nothing about
@@ -4505,6 +4546,7 @@ fits the key is an ordinary jump. A motion fits by:
 | `heights` | of the top above his feet, from and to, metres |
 | `deepest` | it goes over what is no thicker and comes down behind it, no more than 2 m from it, where the ground is no deeper than `down_most`; without the key he stays on the top |
 | `stamina` | what it takes, and what it takes more of who carries all he can. The outfit raises or lowers it as it does for a jump. Who has not so much of it does not begin |
+| `look` | how far he may turn his view, degrees: to each side of the way of the motion, and up and down from the level. The turn gets heavier towards the edge; who looked farther as it began is brought back. Without the key 30, 60 |
 | `speed` | of who comes to it that fast the motion lasts as long as its rows say; the pace follows the real speed, 0.8 to 1.25 of it |
 
 `top` and `depth` are the obstacle the rows were written for, at a distance of the first `travel`. The engine fits the motion
@@ -4534,9 +4576,10 @@ of the obstacle. `events` is a list of moment, sign, loudness: `left_foot`, `rig
 (`sounds\dead_air_x64\parkour`).
 
 **The hands.** A motion with `hands` puts the weapon and the detector away at once, plays the clip of that name of
-`[item_anm_parkour]` and gives everything back when it is over; meanwhile the player turns his view at `look_share` of the
-usual speed, and only the keys of the movement and what a roll leaves free work. A motion without `hands` is a step: the weapon
-stays in the hands and ready. The clips (`meshes\anomaly_weapons\hud_hands_animation\parkour.omf`) are made from the same
+`[item_anm_parkour]` and gives everything back when it is over; meanwhile only the keys of the movement and what a roll leaves
+free work, and the view comes to the level. A motion without `hands` is a step: the weapon stays in the hands and ready, and
+the body he sees when he looks down keeps behind his eye, as on a walk. Who came in a sprint and still wants to go ahead leaves
+the obstacle in one, with three quarters of his speed at least. The clips (`meshes\anomaly_weapons\hud_hands_animation\parkour.omf`) are made from the same
 sections by `tools/animation/body_motion_hands.py`; run it after a change of the rows. The eye has to stay where the head of
 the body is, within 0.13 m, or the player looks out of his own chest: `GrizzlyTests parkour` says where it does not. It says where a leg or an arm is too
 short for its place and a boot is inside the obstacle, and draws each motion with `--sheet <folder>`.
@@ -4544,7 +4587,8 @@ short for its place and a boot is inside the obstacle, and draws each motion wit
 **The slide.** A crouch in a sprint, from `slide_from` metres a second on: he goes on at `slide_push` of his speed and loses
 `slide_friction` metres a second each second, less down a slope and more up one, until `slide_ends`, `slide_longest` seconds, a
 wall, water or the edge of the ground. He is as low as he gets, 1.2 m. A jump ends it early. With the key let go of he stands up
-where there is room, and a sprint that is switched on goes on.
+where there is room, and a sprint that is switched on goes on, however long the key was held. `look` of its section is the
+limit of the view.
 
 `enabled = false` in `[parkour]` turns all of it off, `slide =` with nothing after it only the slide; a module changes a key
 like any other. The console command `parkour_dbg 1` writes at every press of the key what was found, or why nothing was, and which

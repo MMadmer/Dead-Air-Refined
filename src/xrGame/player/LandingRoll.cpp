@@ -25,5 +25,9 @@ float LandingRoll::HealthLost(float speed, float safe, float lethal) const
     const float raised = safe * (1.f + threshold_raise);
     if (speed <= raised || lethal <= safe)
         return 0.f;
-    return (1.f - damage_reduction) * (speed - raised) / (lethal - safe);
+    if (raised >= lethal)
+        return 1.f;
+    // Half way to the lethal speed a roll is worth no more than a stiff landing.
+    const float way = (speed - raised) / (lethal - raised);
+    return way * (1.f - damage_reduction * _max(1.f - 2.f * way, 0.f));
 }

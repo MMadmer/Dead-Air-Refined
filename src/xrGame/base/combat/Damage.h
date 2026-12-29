@@ -76,6 +76,7 @@ struct Load
     ALife::EHitType type{ALife::eHitTypeMax};
     u16 bone{BI_NONE};
     bool wounds{true};
+    float worn_share{1.f}; // of the protection of what is worn, for hits other than a bullet
 };
 
 // How an armour counts, by the word its section uses; every one of them is in use by content.

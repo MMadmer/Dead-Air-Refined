@@ -5,6 +5,7 @@
 // before him, how long it takes him and what it costs. Knows neither the level nor the player.
 #pragma once
 
+#include "player/LookLimit.h"
 #include "player/ObstacleMotion.h"
 #include "player/ObstacleSearch.h"
 
@@ -38,6 +39,7 @@ struct ParkourMove
     float speed{}; // of who comes to it as the rows have it
     float stamina{}, stamina_by_weight{};
     shared_str hands; // their clip; without one they keep what they hold
+    LookLimit look;
     xr_vector<Event> events;
     ObstacleMotion motion;
 };
@@ -55,6 +57,7 @@ public:
     struct Slide
     {
         BodyMotion motion;
+        LookLimit look;
         float stamina{}, stamina_by_weight{};
         float from{flt_max}, push{1.f}, friction{1.f}, ends{1.f}, longest{1.f};
 
@@ -103,9 +106,8 @@ public:
     shared_str hands; // the section of their clips
     float lowest{flt_max}, highest{};
     float behind{}; // the farthest behind an obstacle any of the motions ends
-    float holds_on_from{0.9f};
+    float holds_on_from{0.45f};
     float down_most{2.5f};
-    float look_share{0.5f};
 
 private:
     bool Load(const CInifile& settings, pcstr section, ParkourMove& move) const;

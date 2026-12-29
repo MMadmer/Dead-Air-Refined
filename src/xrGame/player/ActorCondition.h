@@ -71,7 +71,7 @@ public:
     CWound* ConditionHit(SHit* pHDS) override;
     // The health a hit of this power would take, through the outfit and the immunities, without
     // dealing it. The landing roll asks before it commits: a roll into a lethal drop is no roll.
-    float PredictHealthLoss(float hit_power, ALife::EHitType hit_type, s16 element);
+    float PredictHealthLoss(float hit_power, ALife::EHitType hit_type, s16 element, float worn_share);
     void UpdateCondition() override;
     // Lets what he wears act for the time since it did last; false: that is too short yet.
     bool Wear();

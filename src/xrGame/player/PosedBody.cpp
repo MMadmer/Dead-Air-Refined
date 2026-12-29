@@ -10,7 +10,7 @@
 
 namespace
 {
-constexpr pcstr hips_bone = "bip01_pelvis";
+constexpr pcstr hips_bone = "bip01_pelvis", neck_bone = "bip01_neck";
 constexpr pcstr back[] = {"bip01_spine", "bip01_spine1", "bip01_spine2", "bip01_neck", "bip01_head"};
 constexpr pcstr feet[] = {"bip01_l_foot", "bip01_r_foot"};
 
@@ -44,6 +44,15 @@ float PosedBody::Ahead(IKinematics& skeleton, const Fmatrix& model, const Fmatri
     Fvector place;
     model.transform_tiny(place, skeleton.LL_GetTransform(hips).c);
     return place.sub(body.c).dotproduct(body.k);
+}
+
+Fvector PosedBody::NeckOverHips(IKinematics& skeleton, const Fmatrix& model)
+{
+    const u16 hips = skeleton.LL_BoneID(hips_bone), neck = skeleton.LL_BoneID(neck_bone);
+    Fvector way{};
+    if (hips != BI_NONE && neck != BI_NONE)
+        model.transform_dir(way, skeleton.LL_GetTransform(neck).c - skeleton.LL_GetTransform(hips).c);
+    return way;
 }
 
 void PosedBody::Declare(IKinematics& skeleton)

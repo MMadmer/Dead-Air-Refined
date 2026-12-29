@@ -343,6 +343,33 @@ TEST(parkour, the_higher_the_harder)
         }
 }
 
+// Every motion says how far the view turns in it. The view never passes that, is free on the way back, and comes back by
+// and by if it was beyond.
+TEST(parkour, a_motion_holds_the_view)
+{
+    for (const ParkourMove& move : parkour().Moves())
+    {
+        CHECK(move.look.aside > 0.f && move.look.aside < deg2rad(60.f) && move.look.up_and_down > 0.f);
+        CHECK(move.hands.empty() || move.look.aside < deg2rad(30.f));
+    }
+    CHECK(parkour().Sliding().look.aside < deg2rad(60.f));
+
+    const float most = deg2rad(25.f);
+    for (const float way : {1.f, -1.f})
+    {
+        CHECK_NEAR(LookLimit::Turn(0.f, way * 0.01f, most), way * 0.01f, 2e-4f);
+        CHECK_NEAR(LookLimit::Turn(-way * most, way * 0.01f, most), way * 0.01f, 1e-4f);
+        float off = 0.f;
+        for (u32 i = 0; i < 100; ++i)
+            off += LookLimit::Turn(off, way * 0.05f, most);
+        CHECK(off * way <= most && off * way > most * 0.99f);
+        CHECK(fis_zero(LookLimit::Turn(way * PI_DIV_2, way * 0.05f, most)));
+        CHECK_NEAR(LookLimit::Turn(0.f, way * PI, most), way * most, 2e-3f);
+        CHECK_NEAR(LookLimit::Back(way * PI_DIV_2, most, 0.5f), way * (most + PI_DIV_2) * 0.5f, 1e-5f);
+        CHECK_NEAR(LookLimit::Back(way * 0.1f, most, 0.f), way * 0.1f, 1e-6f);
+    }
+}
+
 // Where the eye would be, had it no place of its own: the back goes up from the hips, bent as PosedBody bends it.
 Fvector eye_of_body(const BodyPose& pose)
 {

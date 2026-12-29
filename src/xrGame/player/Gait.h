@@ -42,6 +42,11 @@ struct GaitSpeeds
     float sprint{4.f};
     std::optional<SprintGear> sprint_gear;
     float jump{}; // metres a second
+    // How far an ordinary man gets his feet off the ground from a stand and on the run, metres, with the `jump_speed` of Dead
+    // Air; another one makes it more or less. Without them the jump is the speed alone.
+    float jump_from_stand{0.35f};
+    float jump_on_run{0.6f};
+    float jump_load{0.25f}; // the share of it who carries half his own weight, 40 kg, has lost
 
     float sprint_weight_divisor{10.f};
     float sprint_weight_penalty_max{0.5f};
@@ -55,6 +60,8 @@ struct GaitSpeeds
 
     // Of `walk`. `state` is bits of EMoveCommand.
     float Share(u32 state, bool runs, const GaitLoad& load) const;
+    // What he leaves the ground with, metres a second: `pace` on the level, `carried` in kilograms.
+    float JumpSpeed(float pace, float carried, float gravity) const;
     // Of the gait he is in, for how far the stick is pushed.
     float StickShare(float push, u32 state, bool aims) const;
 

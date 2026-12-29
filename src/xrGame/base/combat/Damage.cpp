@@ -119,7 +119,7 @@ bool through_worn(Load& load, const Worn& worn)
         }
         else
         {
-            load.power -= worn.protection;
+            load.power -= worn.protection * load.worn_share;
         }
         return true;
     }
@@ -130,7 +130,7 @@ bool through_worn(Load& load, const Worn& worn)
 
     if (!bullet)
     {
-        load.power = std::max(load.power - worn.protection, 0.f);
+        load.power = std::max(load.power - worn.protection * load.worn_share, 0.f);
         return true;
     }
 

@@ -10,11 +10,11 @@
 struct LandingRoll
 {
     float time{1.2f};
-    // A roll takes 43 % off the peak force of a stiff landing (Puddle and Maulder 2013, from 0.75 m).
+    // A roll takes 43 % off the peak force of a stiff landing from 0.75 m (Puddle and Maulder 2013); the higher the fall, the
+    // less of that is left.
     float damage_reduction{0.43f};
-    // By how much the speed grows that a landing costs nothing at. It is a number of its own: the speed cut by the
-    // reduction made a jump from a roof free.
-    float threshold_raise{0.375f};
+    // By how much the speed grows that a landing costs nothing at.
+    float threshold_raise{0.1f};
     // Metres a second. The half of their sum is the mean speed of the roll, some two metres of way; how it goes from one
     // moment to the next is the motion's (RollMotion.h).
     float speed_start{2.6f};

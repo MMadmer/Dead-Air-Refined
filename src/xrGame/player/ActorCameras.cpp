@@ -349,6 +349,8 @@ void CActor::cam_Update(float dt, float fFOV)
     Fvector eye_of_act{};
     if (eye_acts)
         act->frame.transform_tiny(eye_of_act, act->pose.eye.place);
+    if (const LookLimit* const limit = LookNow())
+        HoldLook(*limit, dt);
 
     // The height keeps after the body's: at the default of 4 it loses 4 / 60 of the difference a frame at 60 frames a second.
     const float targetHeight = CameraHeight();
@@ -398,10 +400,6 @@ void CActor::cam_Update(float dt, float fFOV)
         if (IKinematics* const skeleton = smart_cast<IKinematics*>(Visual()))
             m_posed_body.Show(*skeleton, character_ik_controller(), XFORM(), xform, *roll);
     }
-    else if (act)
-        ShowAct(*act);
-    if (m_act.left > 0.f && (m_act.left -= dt) <= 0.f && !m_act.GoesOn() && !roll)
-        m_posed_body.Leave(smart_cast<IKinematics*>(Visual()), character_ik_controller());
 
     const float lean = r_torso.roll * 0.5f;
     Fvector point = head_at(CurrentHeight, lean);
@@ -412,6 +410,10 @@ void CActor::cam_Update(float dt, float fFOV)
         point = eye_of_act;
     if (!eye_rolls)
         point.add(EyeLate(dt));
+    if (act && !roll)
+        ShowAct(*act, point);
+    if (m_act.left > 0.f && (m_act.left -= dt) <= 0.f && !m_act.GoesOn() && !roll)
+        m_posed_body.Leave(smart_cast<IKinematics*>(Visual()), character_ik_controller());
     Fvector dangle = { 0.f, 0.f, -tilt_at(lean) };
 
     CCameraBase* eye = cam_FirstEye();

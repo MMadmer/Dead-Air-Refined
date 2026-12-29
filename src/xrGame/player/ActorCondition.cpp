@@ -453,9 +453,9 @@ CWound* CActorCondition::ConditionHit(SHit* pHDS)
     return wound;
 }
 
-float CActorCondition::PredictHealthLoss(float hit_power, ALife::EHitType hit_type, s16 element)
+float CActorCondition::PredictHealthLoss(float hit_power, ALife::EHitType hit_type, s16 element, float worn_share)
 {
-    combat::Load load{hit_power, 0.f, hit_type, u16(element)};
+    combat::Load load{hit_power, 0.f, hit_type, u16(element), true, worn_share};
     HitOutfitEffect(load, false);
     return HarmOf(load).health;
 }

@@ -17,6 +17,7 @@ constexpr float jump_rest_time = 0.3f;
 constexpr float jump_takeoff_time = 0.1f; // still on the feet after it, the jump has come to nothing
 constexpr float fall_after = 0.2f;
 constexpr float standstill_pace = 0.2f;
+constexpr float resume_time = 0.6f;
 
 constexpr u32 in_mode(MoveMode mode) { return 1u << u32(mode); }
 
@@ -25,6 +26,7 @@ constexpr u32 walking_modes =
     in_mode(MoveMode::Slide);
 constexpr u32 outside_modes = walking_modes | in_mode(MoveMode::Climb) | in_mode(MoveMode::Flight);
 constexpr u32 living_modes = outside_modes | in_mode(MoveMode::Seat);
+constexpr u32 motion_modes = in_mode(MoveMode::Climb) | in_mode(MoveMode::Slide) | in_mode(MoveMode::Roll);
 constexpr u32 loose_modes = in_mode(MoveMode::Ground) | in_mode(MoveMode::Air);
 
 // The first line that holds is taken.
@@ -100,6 +102,8 @@ u32 PlayerMovement::Change(MoveMode to)
         m_rolls = false;
         news |= RollEnded;
     }
+    if (in_mode(m_mode) & motion_modes)
+        m_resume_left = resume_time;
     if (to != MoveMode::Climb)
         m_climbs = m_strides = false;
     if (to != MoveMode::Slide)
@@ -297,13 +301,22 @@ void PlayerMovement::Step(u32 wish, const MoveSense& sense, StanceBody& body, fl
         !(m_ways & (mcLStrafe | mcRStrafe));
     m_ways = wish & mcAnyMove;
     m_slow = Crouches() ? m_stance == Stance::Low : !!(wish & mcAccel);
-    // A sprint that is switched on outlasts a slide, and is there again when he stands up.
-    if (m_mode == MoveMode::Slide || ((m_ways & ~mcBack) && Crouches() && !(wish & mcCrouch) && !ladder))
+    // A sprint that is switched on outlasts a motion of the whole body: it is there again when he is on his feet, though the
+    // keys be a little late or the crouch of a slide still held.
+    if (!Crouches())
+        m_resume_left = _max(m_resume_left - dt, 0.f);
+    if ((in_mode(m_mode) & motion_modes) || ((m_ways & ~mcBack) && Crouches() && !(wish & mcCrouch) && !ladder))
         m_sprint = false;
     else if (!(m_ways & ~mcBack) || Crouches() || ladder || !isActorAccelerated(wish, sense.aims))
-        m_sprint = m_sprint_on = false;
+    {
+        m_sprint = false;
+        m_sprint_on &= m_resume_left > 0.f && !ladder;
+    }
     else
+    {
         m_sprint = sprints;
+        m_resume_left = 0.f;
+    }
 
     if (!m_ways)
         return;

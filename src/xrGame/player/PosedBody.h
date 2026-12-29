@@ -16,6 +16,8 @@ class PosedBody
 public:
     // How far ahead of the feet of `body` its hips are now, metres.
     static float Ahead(IKinematics& skeleton, const Fmatrix& model, const Fmatrix& body);
+    // The way from its hips to its neck, in the world.
+    static Fvector NeckOverHips(IKinematics& skeleton, const Fmatrix& model);
     // `body` is the place the pose is told from and looks the way of the motion, `model` is the place of the model. `weight`
     // is the share of the pose, the rest is the motions'.
     void Show(IKinematics& skeleton, CIKLimbsController* limbs, const Fmatrix& model, const Fmatrix& body,

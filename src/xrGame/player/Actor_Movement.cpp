@@ -35,6 +35,7 @@
 #include "object/seats/SeatOccupant.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrPhysics/IElevatorState.h"
+#include "xrPhysics/IPHWorld.h"
 #include "base/inventory_space.h"
 #include "object/script_game_object.h"
 
@@ -152,10 +153,12 @@ void CActor::PlanMovement(u32 wish, Fvector& accel, float& jump, float dt)
     if (request.jumps)
     {
         const CBackpack* backpack = GetBackpack();
-        jump = backpack ? m_gait.jump * backpack->m_fJumpSpeed : m_gait.jump;
+        const float carried = inventory().TotalWeight();
+        const float pace = control.Frame().flat(control.GetVelocity() - control.SupportVelocity()).magnitude();
+        jump = m_gait.JumpSpeed(pace, carried, physics_world()->Gravity()) * (backpack ? backpack->m_fJumpSpeed : 1.f);
         control.SetJumpUpVelocity(jump);
         if (!GodMode())
-            conditions().ConditionJump(inventory().TotalWeight() / MaxCarryWeight());
+            conditions().ConditionJump(carried / MaxCarryWeight());
     }
     if (request.paced)
     {

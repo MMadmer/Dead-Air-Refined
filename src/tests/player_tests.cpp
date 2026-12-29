@@ -384,6 +384,53 @@ TEST(player, a_step_up_does_not_stop_a_sprint)
     CHECK(walker.movement.Mode() == MoveMode::Ground && walker.movement.Bits() == (mcFwd | mcSprint));
 }
 
+// With his hands on an obstacle he does not sprint, and behind it he does again: a key let go of or pressed on the way does
+// not take it from him, but whoever goes no farther has ended it.
+TEST(player, a_climb_gives_the_sprint_back)
+{
+    for (const u32 on_the_way : {u32(mcFwd), 0u, u32(mcFwd | mcLStrafe), u32(mcCrouch)})
+    {
+        Walker walker;
+        walker.movement.ToggleSprint();
+        walker.Updates(mcFwd, 3);
+        CHECK(walker.movement.AskClimb());
+        walker.Updates(on_the_way, 3);
+        CHECK(walker.movement.InMotion() && !(walker.movement.Bits() & mcSprint));
+        walker.movement.ToggleSprint();
+        walker.movement.EndClimb();
+        walker.Updates(0, 5);
+        walker.Updates(mcFwd, 3);
+        CHECK(walker.movement.Mode() == MoveMode::Ground && walker.movement.Bits() == (mcFwd | mcSprint));
+    }
+    Walker walker;
+    walker.movement.ToggleSprint();
+    walker.Updates(mcFwd, 3);
+    CHECK(walker.movement.AskClimb());
+    walker.Updates(mcFwd, 3);
+    walker.movement.EndClimb();
+    walker.Updates(0, u32(1.f / update_time));
+    walker.Updates(mcFwd, 3);
+    CHECK(walker.movement.Bits() == mcFwd && !walker.movement.Switched());
+}
+
+// The crouch that began a slide or a roll is let go of later than they end.
+TEST(player, a_crouch_held_on_does_not_take_the_sprint)
+{
+    for (const bool rolls : {false, true})
+    {
+        Walker walker;
+        walker.movement.ToggleSprint();
+        walker.Updates(mcFwd, 3);
+        CHECK(rolls ? walker.movement.AskRoll(1.f) : walker.movement.AskSlide());
+        walker.Updates(mcFwd | mcCrouch, u32(1.1f / update_time));
+        walker.movement.EndSlide();
+        walker.Updates(mcFwd | mcCrouch, u32(1.f / update_time));
+        CHECK(walker.movement.Mode() == MoveMode::Ground && walker.movement.Bits() == (mcFwd | mcCrouch));
+        walker.Updates(mcFwd, 3);
+        CHECK(walker.movement.Bits() == (mcFwd | mcSprint));
+    }
+}
+
 TEST(player, a_slide_is_low_and_gives_the_sprint_back)
 {
     Walker walker;
@@ -711,14 +758,40 @@ TEST(player, a_stick_paces_the_gait_it_makes)
     CHECK_NEAR(gait.StickShare(1.f, mcFwd, false), 1.f, 1e-6f);
 }
 
+// Knee-high from a stand and thigh-high on the run, less with a load; the jump_speed of a mod counts as it did.
+TEST(player, a_jump_is_that_of_an_ordinary_man)
+{
+    constexpr float gravity = 19.62f;
+    GaitSpeeds gait;
+    gait.jump = 6.85f;
+    const auto height = [&](float pace, float carried) { return _sqr(gait.JumpSpeed(pace, carried, gravity)) / (2.f * gravity); };
+    CHECK_NEAR(height(0.f, 0.f), 0.35f, 1e-4f);
+    CHECK_NEAR(height(5.f, 0.f), 0.6f, 1e-4f);
+    CHECK_NEAR(height(0.f, 40.f), 0.2625f, 1e-4f);
+    CHECK_NEAR(height(0.f, 80.f), 0.1969f, 1e-4f);
+    CHECK(height(2.f, 20.f) > height(1.f, 20.f) && height(2.f, 60.f) < height(2.f, 40.f));
+    gait.jump *= std::sqrt(2.f);
+    CHECK_NEAR(height(0.f, 0.f), 0.7f, 1e-4f);
+    gait.jump_from_stand = gait.jump_on_run = 0.f;
+    CHECK_NEAR(gait.JumpSpeed(3.f, 40.f, gravity), gait.jump, 1e-6f);
+}
+
 TEST(player, a_landing_roll_costs_less_the_more_the_faster)
 {
     const LandingRoll roll;
-    CHECK_NEAR(roll.HealthLost(17.f, 13.f, 30.f), 0.f, 1e-6f);
-    CHECK_NEAR(roll.HealthLost(20.f, 13.f, 30.f), 0.071f, 1e-3f);
-    CHECK_NEAR(roll.HealthLost(25.f, 13.f, 30.f), 0.239f, 1e-3f);
-    CHECK_NEAR(roll.HealthLost(30.f, 13.f, 30.f), 0.407f, 1e-3f);
+    CHECK_NEAR(roll.HealthLost(14.2f, 13.f, 30.f), 0.f, 1e-6f);
+    CHECK_NEAR(roll.HealthLost(17.f, 13.f, 30.f), 0.1235f, 1e-3f);
+    CHECK_NEAR(roll.HealthLost(30.f, 13.f, 30.f), 1.f, 1e-6f);
     CHECK_NEAR(roll.HealthLost(30.f, 13.f, 13.f), 0.f, 1e-6f);
+    // Never more than the stiff landing, and from the fourth floor on hardly less.
+    float before = 0.f;
+    for (float speed = 13.f; speed <= 30.f; speed += 0.5f)
+    {
+        const float stiff = (speed - 13.f) / 17.f, lost = roll.HealthLost(speed, 13.f, 30.f);
+        CHECK(lost <= stiff + 1e-5f && lost >= before);
+        CHECK(speed < 22.5f || lost > stiff * 0.9f);
+        before = lost;
+    }
     CHECK_NEAR(roll.MeanSpeed(), 1.8f, 1e-6f);
 }
 
