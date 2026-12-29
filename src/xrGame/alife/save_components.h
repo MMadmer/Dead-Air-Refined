@@ -26,8 +26,9 @@ inline constexpr Component Vehicle{1, 1};
 inline constexpr Component ShownBones{2, 1};
 inline constexpr Component Seats{3, 1};
 inline constexpr Component Torn{4, 1};
+inline constexpr Component Lessons{5, 1};
 
-inline constexpr std::array registered{Vehicle, ShownBones, Seats, Torn};
+inline constexpr std::array registered{Vehicle, ShownBones, Seats, Torn, Lessons};
 
 using SaveBytes::Reader;
 using SaveBytes::Writer;

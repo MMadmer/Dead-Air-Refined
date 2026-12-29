@@ -12,6 +12,8 @@
 #include "xrGame/alife/xrServer_Objects_ALife_Monsters.h"
 #include "xrGame/alife/xrServer_Objects_Alife_Smartcovers.h"
 #include "xrGame/player/Actor.h"
+#include "xrGame/player/LessonsTold.h"
+#include "xrInterface/Model/Lessons.h"
 #include "xrGame/item/ActorHelmet.h"
 #include "xrGame/item/Artefact.h"
 #include "xrGame/item/Weapon.h"
@@ -226,6 +228,39 @@ TEST(saved_objects, a_component_belongs_to_its_object)
         CHECK(save().empty());
     }
     clear();
+}
+
+// A new game teaches from the beginning, a save knows what its own playthrough has told.
+TEST(saved_objects, a_playthrough_keeps_the_lessons_it_has_told)
+{
+    ui::Lessons& lessons = ui::lessons();
+    const World world{{0, NobodysObject}};
+    SaveComponents::clear();
+    SaveExtensionContainer::ChunkList save;
+    {
+        lessons.Remember("roll", 1);
+        const LessonsTold player(0, "actor");
+        CHECK(lessons.Shown().empty());
+        lessons.Remember("climb", 2);
+        lessons.Learn("torch");
+        SaveExtensionGameplay::ChunkMutationList mutations;
+        SaveComponents::capture(world.objects, mutations);
+        CHECK(SaveExtensionGameplay::apply_mutations(save, std::move(mutations)));
+    }
+    SaveComponents::clear();
+    {
+        const LessonsTold another(0, "actor");
+        CHECK(lessons.Shown().empty());
+    }
+    SaveComponents::clear();
+    SaveComponents::stage(save);
+    {
+        const LessonsTold loaded(0, "actor");
+        CHECK(lessons.Shown().size() == 2 && lessons.Learnt("torch") && !lessons.Learnt("climb"));
+        CHECK(lessons.Shown().front().id == "climb" && lessons.Shown().front().shown == 2);
+    }
+    SaveComponents::clear();
+    lessons.Forget();
 }
 
 // Records of any size and version, of components this build knows and of one it does not, come back from a file as they went

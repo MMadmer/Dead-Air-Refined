@@ -11,6 +11,7 @@
 #include "object/GameObject.h"
 #include "base/message_queue.h"
 #include "object/parts/object_parts.h"
+#include "player/Actor.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/xr_object_list.h"
 #include "alife/xrServer.h"
@@ -113,6 +114,8 @@ void CLevel::MakeObject(CSE_Abstract& entity)
         if (CGameObject* current = smart_cast<CGameObject*>(CurrentEntity()))
             current->On_B_NotCurrentEntity();
         SetEntity(O); // do not switch !!!
+        if (CActor* const player = smart_cast<CActor*>(O))
+            player->TakeView();
     }
 
     if (entity.ID_Parent != 0xffff)

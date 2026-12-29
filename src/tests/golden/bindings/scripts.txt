@@ -4114,6 +4114,7 @@ game_object.sound_voice_prefix	string()
 game_object.spawn_ini	ini_file()
 game_object.special_danger_move	(bool) | bool()
 game_object.squad	number()
+game_object.standing_eye_height	number()
 game_object.start_particles	(string, string)
 game_object.start_trade	(game_object)
 game_object.start_upgrade	(game_object)
@@ -4554,10 +4555,12 @@ ledge_search.find	bool(game_object)
 ledge_search.headroom	number
 ledge_search.height	readonly number
 ledge_search.highest	number
+ledge_search.low_room	number
 ledge_search.lowest	number
 ledge_search.miss	readonly string
 ledge_search.normal	readonly vector
 ledge_search.pass	readonly vector
+ledge_search.room	readonly number
 ledge_search.steps	number
 ledge_search.top	readonly vector
 ledge_search.wall	readonly vector

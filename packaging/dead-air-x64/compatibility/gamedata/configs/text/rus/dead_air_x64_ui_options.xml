@@ -240,9 +240,6 @@
     <string id="ui_mm_da_lessons">
         <text>Подсказки обучения</text>
     </string>
-    <string id="ui_mm_da_lessons_forget">
-        <text>Показанные подсказки</text>
-    </string>
     <string id="ui_mm_da_inv_hotkeys">
         <text>Клавиши рядом с рюкзаком</text>
     </string>
@@ -296,9 +293,6 @@
     </string>
     <string id="st_opt_crosshair_dot">
         <text>Точка</text>
-    </string>
-    <string id="st_opt_lessons_again">
-        <text>Повторить</text>
     </string>
     <string id="st_opt_pad_stick_steps">
         <text>По элементам</text>
@@ -466,10 +460,7 @@
         <text>Доступно во время игры.</text>
     </string>
     <string id="ui_mm_lessons_hint">
-        <text>Короткие подсказки, когда вы делаете что-то впервые.</text>
-    </string>
-    <string id="ui_mm_lessons_forget_hint">
-        <text>Все подсказки появятся снова.</text>
+        <text>Короткие подсказки, каждая один раз за прохождение.</text>
     </string>
     <string id="ui_mm_inv_hotkeys_hint">
         <text>Ячейки с назначенными клавишами рядом с рюкзаком.</text>

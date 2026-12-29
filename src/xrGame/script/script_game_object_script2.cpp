@@ -341,6 +341,7 @@ luabind::class_<CScriptGameObject>& script_register_game_object1(luabind::class_
         .def("end_climb", (bool (CScriptGameObject::*)())&CScriptGameObject::EndClimb)
         .def("end_climb", (bool (CScriptGameObject::*)(const Fvector&))&CScriptGameObject::EndClimb)
         .def("is_climbing", &CScriptGameObject::IsClimbing)
+        .def("standing_eye_height", &CScriptGameObject::StandingEyeHeight)
         .def("set_actor_direction", (void (CScriptGameObject::*)(float))&CScriptGameObject::SetActorDirection)
         .def("set_actor_direction", (void (CScriptGameObject::*)(float, float))&CScriptGameObject::SetActorDirection)
         .def("disable_hit_marks", (void (CScriptGameObject::*)(bool)) & CScriptGameObject::DisableHitMarks)

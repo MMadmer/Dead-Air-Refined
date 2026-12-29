@@ -3668,7 +3668,8 @@ described in [`ANIMATIONS.md`](ANIMATIONS.md). What a mod can plug into:
   actor rolls, sits, flies through walls or is dead). Copy the vectors: the next search writes over them.
   `db.actor:begin_climb()` takes the body from the physics, `climb_to(pos)` places its feet and has to be called every
   update, `end_climb(pos)` puts it onto the top, crouched where the ceiling is low, and gives it back, `end_climb()` lets go of it where it is, and
-  `is_climbing()` says whether it is being carried. Each of the first three answers false when the actor cannot climb or
+  `is_climbing()` says whether it is being carried, `standing_eye_height()` how high above the feet the eyes of whoever
+  stands are. Each of the first three answers false when the actor cannot climb or
   does not climb any more (he died, took a seat, or was not placed for half a second): the scene then gives back the camera,
   the hands and the input without a landing. `set_actor_position(pos, true)` in a loop still works as it did, but the body
   falls and lands between two calls.
@@ -4825,7 +4826,7 @@ or a section without a row is not shown.
 | `step`, `min`, `max`, `int`, `zero` | of a slider; `zero` is the string written in place of its 0 |
 | `needs`, `off` | the row that has to be on, and the string that says why this one is closed |
 | `part` | `gyro`, `triggers` or `light`: closed while the gamepad has none |
-| `behind`, `tokens`, `once`, `stays`, `alone` | hides a row another one sets; leaves out a list with fewer values; closes a button once pressed; keeps the row out of the defaults of its page; shows it only where the file is a page of its own |
+| `behind`, `tokens`, `stays`, `alone` | hides a row another one sets; leaves out a list with fewer values; keeps the row out of the defaults of its page; shows it only where the file is a page of its own |
 
 The name of a row is the string `ui_mm_<row>` or the one `[captions]` gives, the words beside it are
 `st_da_x64_<page>_hint_<row>` or what `[hints]` gives, the header of a section is `ui_mm_grp_<id>`.
@@ -5324,16 +5325,17 @@ assist_off|assist_light|assist_full`, `gamepad_gyro off|gyro_aiming|gyro_always`
 
 ## Lessons and notices
 
-**A lesson** is a card with a button and a few words that comes at the moment it is of use and is over for good once the
-player has done it. The lessons lie in `ui_lessons.xml`, whose head tells every attribute; a module adds its own in
+**A lesson** is a card with a button and a few words that comes at the moment it is of use, once in a playthrough. It
+stays for five seconds at the least and goes when the player has done it or its time is over; one that a window has
+covered before that comes again. The lessons lie in `ui_lessons.xml`, whose head tells every attribute; a module adds its own in
 `ui_lessons_<name>.xml`, where a row of the same id replaces the game's. What calls for a lesson and what ends it is a fact
-of the engine or a function of a script. What was shown is kept with the settings of the player, not in a save.
+of the engine or a function of a script. What was shown is kept in the save: a new game shows all of them again.
 
 | | What it does |
 |---|---|
-| `ui_lessons.show(id)` | shows the lesson at the next calm moment; false: there is none, or it is learnt |
-| `ui_lessons.learn(id)`, `ui_lessons.is_learnt(id)` | ends it for good; whether it is learnt |
-| console `ui_lessons 0\|1`, `ui_lessons_forget` | whether lessons come at all; every lesson is new again |
+| `ui_lessons.show(id)` | shows the lesson at the next calm moment, also one that was shown; false: there is none, or the player has done it |
+| `ui_lessons.learn(id)`, `ui_lessons.is_learnt(id)` | ends it for this playthrough; whether it is over |
+| console `ui_lessons 0\|1` | whether lessons come at all |
 
 **A notice** is a node of `ui_custom_msgs.xml` that `AddCustomStatic` puts over the world. With `notice="1"` its pieces lie
 about its words: `shade` and `back` behind them, `sign` before them, `large` is the font of large captions. With

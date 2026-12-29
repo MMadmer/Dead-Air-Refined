@@ -9,7 +9,8 @@
 --     still down climbs; release the key and the actor just bumps. No immediate climb on the
 --     press, no separate bind, no double tap.
 --   * The rays are cast only while the jump key is held, and no more often than every
---     throttleCheck ms: upstream probed fifteen rays every frame all game long.
+--     throttleCheck ms: upstream probed fifteen rays every frame all game long. The lesson of the
+--     climb alone asks without the key, until it has been told (is_ledge_ahead).
 --   * The debug gizmos, the MCM pages and the Anomaly-only checks (BHS, helmet lists) are gone.
 --
 -- Engine side: game.play_hud_motion / stop_hud_motion, level.set_cam_custom_position_direction,
@@ -73,7 +74,6 @@ local savedCollisionPos
 local savedActorPos
 local savedActorDir
 local savedCamDir
-local savedCamY
 local savedSpeed = vector():set(0, 0, 0)
 local savedSpeedPos = vector():set(0, 0, 0)
 local climbActive = false
@@ -217,7 +217,6 @@ function actor_on_first_update()
 	savedActorDir = db.actor:direction()
 	savedCamDir = vector():set(device().cam_dir)
 	savedSpeedPos = db.actor:position()
-	savedCamY = device().cam_pos.y - savedActorPos.y
 	jumpHeld = false
 	climbActive = false
 
@@ -322,10 +321,23 @@ function checkClimbPrecondition()
 	return true
 end
 
+local ledgeSearch
+local function findLedge(lowest, byGaze)
+	ledgeSearch = ledgeSearch or ledge_search()
+	ledgeSearch.lowest = lowest
+	ledgeSearch.highest = getMaxClimbHeight()
+	ledgeSearch.depth = settings.climbTriggerDistance
+	ledgeSearch.steps = settings.raySteps
+	ledgeSearch.headroom = db.actor:standing_eye_height()
+	ledgeSearch.low_room = getLowRoom()
+	ledgeSearch.by_gaze = byGaze
+	ledgeSearch.wide = settings.playerWidthCheck
+	return ledgeSearch:find(db.actor)
+end
+
 -- Ray probe: only while the jump key is held, only when the view or the actor moved, and no
 -- more often than the throttle. Finds the climb point, the wall point and the pass point.
 local tg = 0
-local ledgeSearch
 function checkLedgeGrabbing()
 	if climbActive then return end
 	if not jumpHeld then return reset() end
@@ -354,16 +366,8 @@ function checkLedgeGrabbing()
 
 	-- Only a jump raises him over the place he pressed the key at: on his feet he takes it along.
 	if not (IsMoveState("mcJump") or IsMoveState("mcFall")) then jumpPressedY = realActorPos.y end
-	ledgeSearch = ledgeSearch or ledge_search()
-	ledgeSearch.lowest = clamp(getMinClimbHeight() - (realActorPos.y - jumpPressedY), 0.3, getMinClimbHeight())
-	ledgeSearch.highest = getMaxClimbHeight()
-	ledgeSearch.depth = settings.climbTriggerDistance
-	ledgeSearch.steps = settings.raySteps
-	ledgeSearch.headroom = savedCamY
-	ledgeSearch.low_room = getLowRoom()
-	ledgeSearch.by_gaze = settings.alternativeClimbDetection
-	ledgeSearch.wide = settings.playerWidthCheck
-	if not ledgeSearch:find(db.actor) then
+	local lowest = clamp(getMinClimbHeight() - (realActorPos.y - jumpPressedY), 0.3, getMinClimbHeight())
+	if not findLedge(lowest, settings.alternativeClimbDetection) then
 		dlog("%s: %s..%s m above the feet", ledgeSearch.miss, tostring(ledgeSearch.lowest), tostring(ledgeSearch.highest))
 		reset()
 		return
@@ -523,7 +527,7 @@ function canPlayGruntSound()
 end
 
 function amIStuck()
-	local ray = dgr.geometry_ray({ ray_range = savedCamY, flags = 2, ignore_object = db.actor })
+	local ray = dgr.geometry_ray({ ray_range = db.actor:standing_eye_height(), flags = 2, ignore_object = db.actor })
 	local res = ray:get(db.actor:position(), VEC_Y)
 	return res.success
 end
@@ -570,7 +574,7 @@ function tryToClimb(fromStanding)
 	local collisionPos = vector():set(savedCollisionPos)
 	local actorPos = db.actor:position()
 
-	local camY = savedCamY
+	local camY = db.actor:standing_eye_height()
 	-- Under a low ceiling he arrives crouched.
 	local endCamY = min(camY, savedRoom * 0.9)
 	local function feetUnder(camera, share)
@@ -888,6 +892,12 @@ function probe_now()
 	checkLedgeGrabbing()
 	jumpHeld = held
 	return savedClimbPos ~= nil
+end
+
+-- The fact of the lesson (configs/ui/ui_lessons.xml): he stands before a ledge a jump takes him to, wherever he looks.
+function is_ledge_ahead()
+	return settings.enable and not climbActive and checkClimbPrecondition() and not IsMoveState("mcClimb")
+		and findLedge(getMinClimbHeight(), false)
 end
 
 function on_key_press(dik)

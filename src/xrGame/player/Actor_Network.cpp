@@ -37,6 +37,7 @@
 #include "object/PHMovementControl.h"
 #include "object/PhysicsShellHolder.h"
 #include "player/Adrenaline.h"
+#include "player/LessonsTold.h"
 #include "item/HandsDirector.h"
 #include "item/HandsHold.h"
 #include "player/PdaInHands.h"
@@ -141,6 +142,7 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
         return false;
 
     m_adrenaline.take_from_save(*this, DC->ID);
+    m_lessons = std::make_unique<LessonsTold>(ID(), cNameSect().c_str());
 
     CSE_ALifeTraderAbstract* pTA = smart_cast<CSE_ALifeTraderAbstract*>(e);
     set_money(pTA->m_dwMoney, false);
@@ -231,6 +233,7 @@ void CActor::net_Destroy()
     if (m_movement.Rolls())
         EndFallRoll();
 
+    m_lessons.reset();
     inherited::net_Destroy();
 
     if (m_saved_vehicle != ALife::_OBJECT_ID(-1))

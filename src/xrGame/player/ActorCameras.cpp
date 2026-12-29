@@ -277,6 +277,8 @@ void CActor::PlaceEye(const Fmatrix& body, float height, float late)
     view.position.add(box.centre - wanted.centre);
 }
 
+void CActor::TakeView() { cam_Update(0.f, currentFOV()); }
+
 float ik_cam_shift_interpolation = 4.f;
 
 void CActor::cam_Update(float dt, float fFOV)

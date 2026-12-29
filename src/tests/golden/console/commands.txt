@@ -767,9 +767,7 @@ ui_cursor_sens	1.	float value in range [0.100,10.000]
 ui_first_choices	0	integer value in range [0,1000]
 ui_inv_hotkeys	0	integer value in range [0,1]
 ui_inv_sort	default	default/type/name/weight/price/condition
-ui_lesson_seen		a lesson of ui_lessons.xml and how often it was shown, or learnt
 ui_lessons	1	integer value in range [0,1]
-ui_lessons_forget		(no arguments)
 ui_restart		(no arguments)
 ui_scale	100	integer value in range [75,150]
 ui_style	(asks the machine or the running game)	

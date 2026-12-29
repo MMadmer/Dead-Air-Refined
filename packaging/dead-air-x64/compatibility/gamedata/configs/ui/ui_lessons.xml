@@ -1,22 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The lessons: a card with a button and a few words, shown at the moment they are of use (ui_lessons 0/1 turns them off).
+<!-- The lessons: a card with a button and a few words, shown at the moment they are of use, each once in a playthrough
+     (ui_lessons 0/1 turns them off).
      A module adds its own in ui_lessons_<name>.xml; a row of the same id replaces the one here.
 
      title, words   strings; pad_words: other words for a gamepad
      action         whose button is shown, several with a space between; pad_action: others for a gamepad. A lesson that has no
                     button on the device in use is not shown there
      sign           a pictogram beside the words, a kind of shape; picture: a picture_<name> of ui_lesson.xml, or a texture
-     when           the fact that calls for it: falling, two_weapons, corner, optics, many_things, burden, sneaking, wounded,
-                    radiation, dark, or a function of a script, script.function, that answers true. Without it only
+     when           the fact that calls for it: drop, two_weapons, corner, optics, many_things, burden, sneaking, wounded,
+                    dosimeter, dark, or a function of a script, script.function, that answers true. Without it only
                     ui_lessons.show(id) of a script shows it
-     learnt         the fact that ends it for good: rolling, climbing, wheel, leaning, steady_aim, taking_all, carrying,
+     learnt         the fact that ends the card once it could be read: rolling, climbing, wheel, leaning, steady_aim, taking_all, carrying,
                     slow_walk, torch, or a function. Without it the button is the end of it
-     shows          so many times at the most (3); seconds: how long the card stays (8) -->
+     shows          so many times in a playthrough (1); seconds: how long the card stays (8). It stays for 5 seconds whatever
+                    happens, and one that something has covered before that comes again -->
 <w>
     <lesson id="climb" title="st_lesson_climb" words="st_lesson_climb_words" action="jump" sign="runner" picture="ledge"
-            when="demonized_ledge_grabbing.probe_now" learnt="climbing"/>
+            when="demonized_ledge_grabbing.is_ledge_ahead" learnt="climbing"/>
     <lesson id="roll" title="st_lesson_roll" words="st_lesson_roll_words" action="jump" sign="runner"
-            when="falling" learnt="rolling"/>
+            when="drop" learnt="rolling"/>
     <lesson id="wheel" title="st_lesson_wheel" words="st_lesson_hold" action="weapon_wheel" sign="hand"
             when="two_weapons" learnt="wheel"/>
     <lesson id="lean" title="st_lesson_lean" words="st_lesson_lean_words" pad_words="st_lesson_lean_pad_words"

@@ -253,6 +253,7 @@ public:
     bool EndClimb();
     bool EndClimb(const Fvector& feet);
     bool IsClimbing() const;
+    float StandingEyeHeight() const; // 0: it is no actor
     void SetActorDirection(float dir);
     void SetActorDirection(float dir, float pitch);
     void SetNpcPosition(Fvector pos);

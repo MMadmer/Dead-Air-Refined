@@ -2,8 +2,8 @@
 // Released under the MIT licence, see License.txt
 //
 // The lessons: short cards that show one button at the moment it is of use. ui_lessons.xml lists them, with the
-// ui_lessons_*.xml of modules; a row of the same id replaces the one before. How often each was shown and what the
-// player has done by himself is kept with his settings, not in a save.
+// ui_lessons_*.xml of modules; a row of the same id replaces the one before. Each playthrough shows them anew, and its
+// save keeps which it has shown (LessonsTold). A card stays until it could be read; one that could not was not shown.
 #pragma once
 
 #include "xrInterface/Model/ViewModel.h"
@@ -25,8 +25,8 @@ struct Lesson
     xr_vector<int> pad_actions;  // the same for a gamepad; none: it has no others
     shared_str when;             // the fact that calls for it; none: only a script shows it
     shared_str learnt;           // the fact that ends it; none: a button of it is pressed while the card is up
-    int shows{3};
-    float seconds{8.f};
+    int shows{1};                // in one playthrough
+    float seconds{8.f};          // it stays, no fewer than it takes to read it
 };
 
 // What the game says of a fact.
@@ -50,7 +50,8 @@ struct Lessons final : Model
 
     // Of the game. A fact with a dot in its name is a function of a script.
     Query<LessonFact, const shared_str&> fact;
-    Query<bool> calm; // the player has eyes for a card: no fight, no window
+    Query<bool> calm;    // the player has eyes for a new card: no fight, no window
+    Query<bool> in_view; // a card can be seen: nothing lies over the game
     Query<bool, int> pressed; // a button of the action is down
 
     void Load();
@@ -60,6 +61,7 @@ struct Lessons final : Model
     // Shows it at the next calm moment, whatever its fact says. False: there is none of the name, or it is learnt.
     bool Show(const shared_str& id);
     void Learn(const shared_str& id);
+    // What the playthrough has told and what it was about to tell.
     void Forget();
     [[nodiscard]] bool Learnt(const shared_str& id) const;
 
@@ -77,9 +79,10 @@ private:
     [[nodiscard]] const Lesson* Find(const shared_str& id) const;
     [[nodiscard]] int TimesShown(const shared_str& id) const;
     [[nodiscard]] bool Open(const Lesson& row) const;
-    [[nodiscard]] bool Performed(const Lesson& row, const LessonCard* shown) const;
+    [[nodiscard]] bool Performed(const Lesson& row, const LessonCard& shown) const;
     bool Put(const Lesson& row, int action, float now);
-    void Close(float now);
+    void LookAtCard(float now);
+    void Drop();
 
     struct Pause
     {
@@ -90,8 +93,11 @@ private:
     xr_vector<Lesson> m_rows;
     xr_vector<Memory> m_memory;
     xr_vector<Pause> m_pauses;
-    shared_str m_asked; // by a script
-    float m_since{};
+    xr_vector<shared_str> m_asked; // by a script
+    float m_since{};    // when the card came
+    bool m_read{};      // it has been up for long enough
+    bool m_performed{}; // since it came
+    bool m_was_asked{}; // for it by a script
     float m_next{};  // when the facts are asked again
     float m_clear{}; // since when another card may come
     bool m_over{};   // nothing is left to teach

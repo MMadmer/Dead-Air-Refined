@@ -722,7 +722,7 @@ function Pages:see_what_is_closed(page)
 			reason = row.closed(row)
 		elseif (needed and not needed.enabled) then
 			reason = needed.shown_hint
-		elseif ((spec.needs and not list.is_on(needed)) or (spec.part and not interface_settings.pad_has(spec.part)) or row.pressed) then
+		elseif ((spec.needs and not list.is_on(needed)) or (spec.part and not interface_settings.pad_has(spec.part))) then
 			reason = spec.off or row.hint
 		end
 		if (reason or row.shut) then

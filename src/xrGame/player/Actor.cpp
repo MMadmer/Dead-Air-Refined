@@ -45,6 +45,7 @@
 #include "alife/location_manager.h"
 #include "item/player_hud.h"
 #include "player/hazard_sense.h"
+#include "player/LessonsTold.h"
 #include "player/CameraClearance.h"
 #include "object/presence.h"
 #include "object/da_script_cam.h"

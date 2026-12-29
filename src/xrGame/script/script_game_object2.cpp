@@ -420,6 +420,12 @@ bool CScriptGameObject::IsClimbing() const
     return actor && actor->IsClimbing();
 }
 
+float CScriptGameObject::StandingEyeHeight() const
+{
+    CActor* actor = smart_cast<CActor*>(&object());
+    return actor ? actor->StandingEyeHeight() : 0.f;
+}
+
 void CScriptGameObject::SetNpcPosition(Fvector pos)
 {
     CCustomMonster* obj = smart_cast<CCustomMonster*>(&object());

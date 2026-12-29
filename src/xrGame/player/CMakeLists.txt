@@ -60,6 +60,8 @@ xray_game_module(xrGamePlayer
     inventory_quickswitch.cpp
     LandingRoll.cpp
     LandingRoll.h
+    LessonsTold.cpp
+    LessonsTold.h
     CharacterBoxes.h
     RollMotion.cpp
     RollMotion.h

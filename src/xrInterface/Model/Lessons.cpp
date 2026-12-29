@@ -16,6 +16,7 @@ namespace
 constexpr float facts_apart = 0.25f;
 constexpr float cards_apart = 20.f;
 constexpr float same_card_apart = 300.f;
+constexpr float read_within = 5.f;
 
 xr_vector<int> actions_of(pcstr names)
 {
@@ -54,7 +55,7 @@ void read_lessons(pcstr file, xr_vector<ui::Lesson>& rows)
         row.when = text("when");
         row.learnt = text("learnt");
         row.shows = xml.ReadAttribInt("lesson", i, "shows", row.shows);
-        row.seconds = xml.ReadAttribFlt("lesson", i, "seconds", row.seconds);
+        row.seconds = std::max(xml.ReadAttribFlt("lesson", i, "seconds", row.seconds), read_within);
 
         const auto it = std::ranges::find(rows, row.id, &ui::Lesson::id);
         if (it != rows.end())
@@ -94,9 +95,14 @@ void Lessons::Load()
     for (const auto& file : files)
         read_lessons(file.name.c_str() + PathParts(file.name).folder.size(), m_rows);
 
+    Drop();
+}
+
+void Lessons::Drop()
+{
     card.Set(std::nullopt);
     m_pauses.clear();
-    m_asked = nullptr;
+    m_asked.clear();
     m_next = m_clear = 0.f;
     m_over = false;
 }
@@ -139,8 +145,7 @@ void Lessons::Learn(const shared_str& id)
 void Lessons::Forget()
 {
     m_memory.clear();
-    m_pauses.clear();
-    m_over = false;
+    Drop();
 }
 
 bool Lessons::Show(const shared_str& id)
@@ -148,16 +153,17 @@ bool Lessons::Show(const shared_str& id)
     const Lesson* const row = Find(id);
     if (!row || Learnt(id))
         return false;
-    m_asked = id;
+    if (std::ranges::find(m_asked, id) == m_asked.end())
+        m_asked.push_back(id);
     m_over = false;
     return true;
 }
 
-bool Lessons::Performed(const Lesson& row, const LessonCard* shown) const
+bool Lessons::Performed(const Lesson& row, const LessonCard& shown) const
 {
     if (row.learnt.size())
         return fact(row.learnt).so;
-    return shown && std::ranges::any_of(shown->actions, [this](int action) { return pressed(action); });
+    return std::ranges::any_of(shown.actions, [this](int action) { return pressed(action); });
 }
 
 // False: what the player holds has no button for it.
@@ -174,55 +180,61 @@ bool Lessons::Put(const Lesson& row, int action, float now)
         if (shown.actions.empty())
             return false;
     }
-    Remember(row.id, TimesShown(row.id) + 1);
-    m_pauses.push_back({row.id, now + same_card_apart});
     m_since = now;
+    m_read = m_performed = m_was_asked = false;
     card.Set(std::move(shown));
     return true;
 }
 
-void Lessons::Close(float now)
+void Lessons::LookAtCard(float now)
 {
-    card.Set(std::nullopt);
+    const LessonCard& shown = *card.Get();
+    const shared_str id = shown.id;
+    const Lesson* const row = Find(id);
+    const float stayed = now - m_since;
+    const bool gone = !row || !g_ui_lessons || !in_view();
+    m_performed = m_performed || row && Performed(*row, shown);
+    // A save made while it is up knows it as well.
+    if (!m_read && !gone && stayed >= read_within)
+    {
+        m_read = true;
+        if (!Learnt(id))
+            Remember(id, TimesShown(id) + 1);
+        m_pauses.push_back({id, now + same_card_apart});
+    }
+    if (!gone && !(m_read && (m_performed || stayed >= row->seconds || !calm())))
+        return;
+
+    if (m_read && m_performed)
+        Learn(id);
+    else if (!m_read && m_was_asked)
+        m_asked.insert(m_asked.begin(), id);
     m_clear = now + cards_apart;
+    card.Set(std::nullopt);
 }
 
 void Lessons::Look(float now)
 {
     if (card.Get())
-    {
-        const LessonCard& shown = *card.Get();
-        const Lesson* const row = Find(shown.id);
-        const bool done = row && Performed(*row, &shown);
-        if (done)
-            Learn(shown.id);
-        if (done || !row || !g_ui_lessons || now - m_since > row->seconds || !calm())
-            Close(now);
-        return;
-    }
+        return LookAtCard(now);
     if (!g_ui_lessons || m_over || now < m_next)
         return;
     m_next = now + facts_apart;
 
-    // What he does unasked needs no card.
-    m_over = m_asked.empty();
-    for (const Lesson& row : m_rows)
-    {
-        if (row.when.empty() || !Open(row))
-            continue;
-        m_over = false;
-        if (row.learnt.size() && fact(row.learnt).so)
-            Learn(row.id);
-    }
+    m_over = m_asked.empty() &&
+        std::ranges::none_of(m_rows, [this](const Lesson& row) { return row.when.size() && Open(row); });
     if (m_over || now < m_clear || !calm())
         return;
 
-    if (m_asked.size())
+    while (!m_asked.empty())
     {
-        const Lesson* const row = Find(m_asked);
-        m_asked = nullptr;
+        const Lesson* const row = Find(m_asked.front());
+        m_asked.erase(m_asked.begin());
         if (row && !Learnt(row->id) && Put(*row, row->when.size() ? fact(row->when).action : -1, now))
+        {
+            m_was_asked = true;
             return;
+        }
     }
     std::erase_if(m_pauses, [now](const Pause& pause) { return pause.until < now; });
     for (const Lesson& row : m_rows)

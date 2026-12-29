@@ -101,6 +101,7 @@ class CActorInputHandler;
 class CActorMemory;
 class CActorStatisticMgr;
 class HazardSense;
+class LessonsTold;
 
 class CLocationManager;
 
@@ -426,6 +427,8 @@ public:
 
     EActorCameras active_cam() const { return cam_active; } // KD: we need to know which cam is active outside actor methods
     virtual void cam_Set(EActorCameras style); //Alundaio: made public
+    // The view is his from the moment he is there: scripts ask for it before the first frame of his.
+    void TakeView();
 
 protected:
     void cam_Update(float dt, float fFOV);
@@ -746,6 +749,7 @@ public:
 private:
     CActorCondition* m_entity_condition;
     std::unique_ptr<HazardSense> m_hazards;
+    std::unique_ptr<LessonsTold> m_lessons;
 
 protected:
     virtual CEntityConditionSimple* create_entity_condition(CEntityConditionSimple* ec) override;

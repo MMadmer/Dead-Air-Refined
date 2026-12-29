@@ -20,7 +20,7 @@
 --                        is off, part=gyro, triggers or light while the gamepad has none, off=<string id> says why;
 --                        behind=<row> hides it: that row sets it; tokens=<n> leaves out a list with fewer values;
 --                        stays=1: the defaults of the page leave it as it is; default= of a script row, a number;
---                        once=1 closes a button that was pressed; alone=1: only where the source is a page of its own.
+--                        alone=1: only where the source is a page of its own.
 --   [captions]         <row> = string id of its name; without a line here ui_mm_<row>.
 --   [hints]            <row> = string id of what is said about it; without a line here the source's own rule.
 --   [groups] order, [group_<id>] rows   sections of the source's own, besides those of dead_air_x64_option_pages.ltx.
@@ -209,7 +209,6 @@ local function build_control(page, xml, handler, row, spec)
 		if (spec.run) then
 			handler:AddCallback(spec.command, ui_events.BUTTON_CLICKED, function()
 				get_console():execute(spec.run)
-				row.pressed = spec.once ~= nil
 			end)
 		end
 	end

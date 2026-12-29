@@ -29,6 +29,7 @@
 #include "xrEngine/Render.h"
 #include "xrEngine/xr_input.h"
 #include "xrEngine/xr_level_controller.h"
+#include "xrPhysics/IPHWorld.h"
 #include "xrScriptEngine/script_engine.hpp"
 
 class CUISequencer;
@@ -40,7 +41,7 @@ namespace
 {
 constexpr float quiet_after_fight = 20.f; // seconds
 constexpr float held_long = 0.4f;
-constexpr float falls_fast = 4.5f; // metres a second
+constexpr float over_the_edge = 1.2f; // metres
 constexpr float too_dark = 0.06f;
 constexpr pcstr dosimeter = "geiger";
 
@@ -80,11 +81,72 @@ bool is_wall(const Fvector& from, const Fvector& way, float range)
     return Level().ObjectSpace.RayTest(from, way, range, collide::rqtStatic, nullptr, nullptr);
 }
 
-ui::LessonFact is_falling(CActor& actor)
+// Hands the model its frames, and watches for a fight: whoever loses health is in one, unless a landing took it.
+class CLessonsWatch final : public pureFrame
 {
-    CPHMovementControl& body = *actor.character_physics_support()->movement();
-    const bool in_air = body.Environment() == CPHMovementControl::peInAir;
-    return {in_air && !actor.IsClimbing() && body.GetVelocity().y < -falls_fast};
+public:
+    void OnFrame() override
+    {
+        if (Device.Paused())
+            return;
+        if (load_screen_renderer.IsActive())
+            return Reset();
+        if (const CActor* const actor = learner())
+            Watch(*actor);
+        ui::lessons().Look(Device.fTimeGlobal);
+    }
+    bool Calm() const { return Since(m_fight) > quiet_after_fight; }
+    // He has just come down hard on his feet; the shock of it has passed.
+    bool HasLandedHard() const { return Since(m_hard_landing) > 0.7f && Since(m_hard_landing) < 10.f; }
+    void Reset() { *this = {}; }
+
+private:
+    static constexpr float never = -1000.f;
+    static float Since(float moment) { return Device.fTimeGlobal - moment; }
+
+    void Watch(const CActor& actor)
+    {
+        if (!fis_zero(actor.character_physics_support()->movement()->gcontact_HealthLost))
+            m_landing = m_hard_landing = Device.fTimeGlobal;
+        if (actor.IsFallRolling())
+            m_hard_landing = never;
+        const float health = actor.GetfHealth();
+        if (health < m_health - 0.01f && Since(m_landing) > 1.f)
+            m_fight = Device.fTimeGlobal;
+        m_health = health;
+    }
+
+    float m_health{};
+    float m_fight{never};
+    float m_landing{never};
+    float m_hard_landing{never};
+};
+CLessonsWatch s_lessons_watch;
+
+// He stands before a drop that hurts and does not kill, or has just come down one on his feet.
+ui::LessonFact is_at_drop(CActor& actor)
+{
+    if (s_lessons_watch.HasLandedHard())
+        return {true};
+    const CPHMovementControl& body = *actor.character_physics_support()->movement();
+    if (actor.sitting() || body.Environment() != CPHMovementControl::peOnGround)
+        return {};
+    Fvector ahead = Device.vCameraDirection;
+    ahead.y = 0.f;
+    if (ahead.magnitude() < 0.1f)
+        return {};
+    ahead.normalize();
+    const Fvector chest = actor.Position() + Fvector{0.f, 1.2f, 0.f};
+    constexpr auto solid = collide::rq_target(collide::rqtStatic | collide::rqtObject | collide::rqtObstacle);
+    if (Level().ObjectSpace.RayTest(chest, ahead, over_the_edge, solid, nullptr, &actor))
+        return {};
+    const auto fall_to = [](float speed) { return speed * speed * 0.5f / physics_world()->Gravity(); };
+    const float deepest = fall_to(body.GetMaxCrashSpeed());
+    const Fvector down{0.f, -1.f, 0.f};
+    collide::rq_result ground;
+    return {Level().ObjectSpace.RayPick(chest + ahead * over_the_edge, down, chest.y - actor.Position().y + deepest,
+                solid, ground, &actor) &&
+        ground.range - (chest.y - actor.Position().y) > fall_to(body.GetMinCrashSpeed())};
 }
 
 // He stands with a weapon at a corner: a wall before him and room beside it.
@@ -205,7 +267,7 @@ struct SLessonFact
 };
 // What a row of ui_lessons.xml may name in `when` and `learnt`.
 constexpr SLessonFact lesson_facts[] = {
-    {"falling", is_falling},
+    {"drop", is_at_drop},
     {"rolling", [](CActor& actor) { return ui::LessonFact{actor.IsFallRolling()}; }},
     {"climbing", [](CActor& actor) { return ui::LessonFact{actor.IsClimbing()}; }},
     {"two_weapons", [](CActor& actor)
@@ -252,42 +314,16 @@ ui::LessonFact tell_fact(const shared_str& name)
     return it != std::end(lesson_facts) ? it->ask(*actor) : ui::LessonFact{};
 }
 
-// Hands the model its frames, and watches for a fight: whoever loses health is in one.
-class CLessonsWatch final : public pureFrame
-{
-public:
-    void OnFrame() override
-    {
-        const CActor* const actor = learner();
-        if (!actor || Device.Paused())
-            return;
-        const float health = actor->GetfHealth();
-        if (health < m_health - 0.01f)
-            m_fight = Device.fTimeGlobal;
-        m_health = health;
-        ui::lessons().Look(Device.fTimeGlobal);
-    }
-    bool Calm() const { return Device.fTimeGlobal - m_fight > quiet_after_fight; }
-    void Reset()
-    {
-        m_health = 0.f;
-        m_fight = -quiet_after_fight;
-    }
-
-private:
-    float m_health{};
-    float m_fight{-quiet_after_fight};
-};
-CLessonsWatch s_lessons_watch;
-
-bool is_calm()
+bool is_in_view()
 {
     CGameUI* const game = CurrentGameUI();
-    if (!game || !psHUD_Flags.test(HUD_DRAW) || !s_lessons_watch.Calm() || g_tutorial || g_tutorial2 || g_bDisableAllInput)
+    if (!game || !learner() || !psHUD_Flags.test(HUD_DRAW) || g_tutorial || g_tutorial2 || g_bDisableAllInput)
         return false;
-    return game->GameIndicatorsShown() && !game->TopInputReceiver() && !game->TalkMenu->IsShown() && !is_wheel_open() &&
+    return game->GameIndicatorsShown() && !game->TopInputReceiver() && !game->TalkMenu->IsShown() &&
         !game->GetCustomStatic("hud_timer");
 }
+
+bool is_calm() { return is_in_view() && s_lessons_watch.Calm() && !is_wheel_open(); }
 } // namespace
 
 void sources::attach_lessons()
@@ -295,6 +331,7 @@ void sources::attach_lessons()
     ui::Lessons& lessons = ui::lessons();
     lessons.fact.Set(tell_fact);
     lessons.calm.Set(is_calm);
+    lessons.in_view.Set(is_in_view);
     lessons.pressed.Set(is_pressed);
     lessons.Load();
     s_lessons_watch.Reset();
@@ -307,6 +344,7 @@ void sources::detach_lessons()
     ui::Lessons& lessons = ui::lessons();
     lessons.fact.Set({});
     lessons.calm.Set({});
+    lessons.in_view.Set({});
     lessons.pressed.Set({});
     lessons.card.Set(std::nullopt);
 }

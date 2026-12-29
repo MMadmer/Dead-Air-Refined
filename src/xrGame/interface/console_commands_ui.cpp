@@ -767,47 +767,6 @@ public:
     }
 };
 
-// ui_lesson_seen <id> <n>: how often the card of a lesson was shown, or that it is learnt. A line for each in the settings.
-class CCC_UILessonSeen final : public IConsole_Command
-{
-public:
-    CCC_UILessonSeen(pcstr name) : IConsole_Command(name) {}
-
-    void Execute(pcstr args) override
-    {
-        string128 id, seen;
-        _GetItem(args, 0, id, ' ');
-        _GetItem(args, 1, seen, ' ');
-        if (_GetItemCount(args, ' ') == 2)
-            ui::lessons().Remember(id, xr_strcmp(seen, learnt) ? std::max(atoi(seen), 0) : ui::Lessons::Done);
-        else
-            InvalidSyntax();
-    }
-    void Info(TInfo& info) override { xr_strcpy(info, "a lesson of ui_lessons.xml and how often it was shown, or learnt"); }
-    void Save(IWriter* settings) override
-    {
-        for (const ui::Lessons::Memory& lesson : ui::lessons().Shown())
-        {
-            if (lesson.shown == ui::Lessons::Done)
-                settings->w_printf("%s %s %s\r\n", cName, lesson.id.c_str(), learnt);
-            else
-                settings->w_printf("%s %s %d\r\n", cName, lesson.id.c_str(), lesson.shown);
-        }
-    }
-
-private:
-    static constexpr pcstr learnt = "learnt";
-};
-
-// ui_lessons_forget: every lesson is new again.
-class CCC_UILessonsForget final : public IConsole_Command
-{
-public:
-    CCC_UILessonsForget(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
-    void Execute(pcstr) override { ui::lessons().Forget(); }
-    void Save(IWriter*) override {}
-};
-
 // dar_ui_colors: the window of the interface colours (Options -> Game -> Interface)
 class CCC_DarUiColors final : public IConsole_Command
 {
@@ -849,8 +808,6 @@ void register_ui_console_commands()
     CMD1(CCC_Contrast, "acc_contrast");
     CMD4(CCC_Integer, "ui_lessons", &g_ui_lessons, 0, 1);
     CMD4(CCC_Integer, "ui_first_choices", &g_first_choices, 0, 1000);
-    CMD1(CCC_UILessonSeen, "ui_lesson_seen");
-    CMD1(CCC_UILessonsForget, "ui_lessons_forget");
     CMD4(CCC_Integer, "ui_captions_large", &g_ui_captions_large, 0, 2);
     CMD4(CCC_Integer, "ui_captions_back", &g_ui_captions_back, 0, 1);
     CMD4(CCC_Integer, "ui_scale", &g_ui_scale, 75, 150);

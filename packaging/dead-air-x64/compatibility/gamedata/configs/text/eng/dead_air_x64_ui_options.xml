@@ -240,9 +240,6 @@
     <string id="ui_mm_da_lessons">
         <text>Tutorial tips</text>
     </string>
-    <string id="ui_mm_da_lessons_forget">
-        <text>Tips already shown</text>
-    </string>
     <string id="ui_mm_da_inv_hotkeys">
         <text>Keys next to the backpack</text>
     </string>
@@ -296,9 +293,6 @@
     </string>
     <string id="st_opt_crosshair_dot">
         <text>Dot</text>
-    </string>
-    <string id="st_opt_lessons_again">
-        <text>Show again</text>
     </string>
     <string id="st_opt_pad_stick_steps">
         <text>Moves the selection</text>
@@ -466,10 +460,7 @@
         <text>Available during the game.</text>
     </string>
     <string id="ui_mm_lessons_hint">
-        <text>Short tips when you do something for the first time.</text>
-    </string>
-    <string id="ui_mm_lessons_forget_hint">
-        <text>All the tips will be shown again.</text>
+        <text>Short tips, each once in a playthrough.</text>
     </string>
     <string id="ui_mm_inv_hotkeys_hint">
         <text>Slots with their keys next to the backpack.</text>
