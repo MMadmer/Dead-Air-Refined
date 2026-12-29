@@ -123,6 +123,25 @@ Limbs::Limb limb_of(IKinematics& model, const Cut& cut)
     return limb;
 }
 
+// An end has no form of its own on a body, and a hard blow drives any limb into the ground for a moment: what came off there
+// would fall out of the level.
+void keep_in_level(CPhysicsShell& piece, const Fvector& body, const Fvector& joint)
+{
+    const auto way_to = [](const Fvector& from, const Fvector& to, Fvector& way) {
+        const float range = way.sub(to, from).magnitude();
+        collide::rq_result met;
+        return range > EPS_L && Level().ObjectSpace.RayPick(from, way.div(range), range, collide::rqtStatic, met, nullptr) ?
+            std::optional(met.range) :
+            std::nullopt;
+    };
+    constexpr float above = 0.08f; // m, half as thick as an arm
+    const Fvector centre = piece.get_ElementByStoreOrder(0)->mass_Center();
+    Fvector way;
+    const Fvector from = way_to(body, joint, way) ? body : joint;
+    if (const std::optional<float> clear = way_to(from, centre, way))
+        piece.TransformPosition(Fmatrix().translate(Fvector().mad(from, way, std::max(*clear - above, 0.f)).sub(centre)));
+}
+
 Fvector scattered(const Fvector& way, const float by)
 {
     Fvector aside;
@@ -177,7 +196,8 @@ void Limbs::find(IKinematics& model, const Rules& rules, const float toughness, 
     for (u16 bone = 0; bone < bones; ++bone)
         whole += weighs(model.GetBoneData(bone));
 
-    const auto add = [&](Limb limb, const float share = 1.f) {
+    const auto add = [&](Limb limb, const float share = 1.f, const bool half = false) {
+        limb.half = half;
         constexpr float least = 0.5f; // cm2, less than any finger
         if (limb.area < least)
             return;
@@ -196,7 +216,7 @@ void Limbs::find(IKinematics& model, const Rules& rules, const float toughness, 
             each_of_branch(data, [&](const IBoneData& one) { hangs += weighs(one); });
             const bool half = halves && hangs > whole * rules.heaviest;
             if (!half || rules.halves > 0.f)
-                add(limb_of(model, {bone}), half ? rules.halves : 1.f);
+                add(limb_of(model, {bone}), half ? rules.halves : 1.f, half);
             continue;
         }
         // The first bone of a finger, not each of its joints.
@@ -223,26 +243,28 @@ void Limbs::find(IKinematics& model, const Rules& rules, const float toughness, 
     }
 }
 
-void Limbs::settle(const Rules& rules, const float now)
+void Limbs::settle(const Rules& rules, const float now, const bool alive)
 {
     const float left = std::exp2((m_at - now) / rules.memory);
+    const float kept = m_alive ? left : 1.f;
     m_at = now;
+    m_alive = alive;
     for (Limb& limb : m_limbs)
     {
         if (limb.gives || limb.just_gave(now))
             continue;
-        limb.borne *= left;
+        limb.borne *= kept;
         limb.push.mul(left);
     }
 }
 
 void Limbs::strike(const IKinematics& model, const Rules& rules, const SHit& hit, const Fvector& at, const float now,
-    const std::function<float()>& luck)
+    const bool alive, const std::function<float()>& luck)
 {
-    settle(rules, now);
+    settle(rules, now, alive);
     const float force = hit.power * rules.share[hit.hit_type];
-    const auto bear = [&](Limb& limb, const float share) {
-        limb.borne += force * share;
+    const auto bear = [&](Limb& limb, const float share, const float tears = 1.f) {
+        limb.borne += force * share * tears;
         limb.push.mad(hit.dir, force * share);
         if (limb.borne >= limb.strength)
             limb.gave_at = now;
@@ -266,9 +288,8 @@ void Limbs::strike(const IKinematics& model, const Rules& rules, const SHit& hit
     }
 
     // The joints the struck part hangs on and holds with; the nearest of them takes the blow.
-    u16 part = hit.boneID;
-    while (part != BI_NONE && !std::ranges::contains(m_limbs, part, [](const Limb& limb) { return limb.cut.bone; }))
-        part = model.GetBoneData(part).GetParentID();
+    const Limb* const whole = holding(model, hit.boneID);
+    const u16 part = whole ? whole->cut.bone : BI_NONE;
     Limb* nearest = nullptr;
     float range = flt_max;
     for (Limb& limb : m_limbs)
@@ -278,7 +299,7 @@ void Limbs::strike(const IKinematics& model, const Rules& rules, const SHit& hit
             continue;
         const float to = distance(limb);
         // A blow to the palm is one to a finger only at its very root.
-        if (!struck && limb.form && to > 3.f * std::sqrt(limb.area / cm2))
+        if (!struck && limb.cut.finger && to > 3.f * std::sqrt(limb.area / cm2))
             continue;
         if (to < range)
         {
@@ -294,7 +315,7 @@ void Limbs::strike(const IKinematics& model, const Rules& rules, const SHit& hit
     // The pellets of one shot leave no whole skin between them to hold.
     const bool together = nearest->struck_at == now;
     nearest->struck_at = now;
-    bear(*nearest, (together ? rules.volley : 1.f) / (1.f + sq(range / reach)));
+    bear(*nearest, 1.f / (1.f + sq(range / reach)), together ? rules.volley : 1.f);
 }
 
 bool Limbs::any_gives(const float now)
@@ -303,6 +324,15 @@ bool Limbs::any_gives(const float now)
     for (Limb& limb : m_limbs)
         any |= limb.gives |= limb.just_gave(now);
     return any;
+}
+
+const Limbs::Limb* Limbs::holding(const IKinematics& model, u16 bone) const
+{
+    for (; bone < model.LL_BoneCount(); bone = model.GetBoneData(bone).GetParentID())
+        if (const auto limb = std::ranges::find(m_limbs, bone, [](const Limb& one) { return one.cut.bone; });
+            limb != m_limbs.end())
+            return &*limb;
+    return nullptr;
 }
 
 void Limbs::forget(const IKinematics& model, const Cut& cut)
@@ -333,8 +363,10 @@ bool Body::comes_apart()
     if (m_limbs.empty())
     {
         m_limbs.find(*model(), rules(), m_toughness, m_creature);
+        // Whatever else has come off is hidden, and the first bone of a piece has a cut of its own: the piece itself.
         for (const Cut& cut : m_cuts)
-            m_limbs.forget(*model(), cut);
+            if (cut.finger)
+                m_limbs.forget(*model(), cut);
     }
     return !m_limbs.empty();
 }
@@ -349,7 +381,25 @@ void Body::strike(const SHit& hit)
         body.LL_GetTransform(hit.boneID).transform_tiny(at, hit.p_in_bone_space);
     else
         at = body.LL_GetTransform(model()->LL_GetBoneRoot()).c;
-    m_limbs.strike(body, rules(), hit, at, Device.fTimeGlobal, [] { return ::Random.randF(); });
+    const CEntityAlive* const creature = m_creature ? m_object.cast_entity_alive() : nullptr;
+    m_limbs.strike(body, rules(), hit, at, Device.fTimeGlobal, creature && creature->g_Alive(),
+        [] { return ::Random.randF(); });
+}
+
+float Body::kick(CPhysicsShell& shell, const SHit& hit)
+{
+    if (hit.hit_type == ALife::eHitTypeExplosion || !comes_apart())
+        return hit.phys_impulse();
+    const Limbs::Limb* const limb = m_limbs.holding(*model(), hit.boneID);
+    CPhysicsElement* const struck = limb && !limb->half ? shell.get_Element(hit.boneID) : nullptr;
+    if (!struck)
+        return hit.phys_impulse();
+    if (std::exchange(m_kicked_at, Device.fTimeGlobal) != Device.fTimeGlobal)
+        m_kicked = 0.f;
+    const float mass = struck->getMass();
+    const float taken = std::min(hit.phys_impulse(), mass * std::max(THROWN - m_kicked, 0.f));
+    m_kicked += taken / mass;
+    return taken;
 }
 
 bool Body::gives() { return g_gore && !m_limbs.empty() && m_limbs.any_gives(Device.fTimeGlobal); }
@@ -403,16 +453,22 @@ void Body::part(const Cut& cut, Body& piece)
     }
     const Stump kept = stump_of(cut);
     CPhysicsShell& shell = *piece.m_object.PPhysicsShell();
+    CPhysicsShell& body = *m_object.PPhysicsShell();
+    keep_in_level(shell, body.get_ElementByStoreOrder(0)->mass_Center(), kept.at);
     Fvector velocity, spin;
-    // The blow has given a light limb the speed of what weighs as much as the whole body.
-    shell.get_LinearVel(velocity);
+    // It leaves with the body and with what the blow gives a thing of its own weight: the blows of the game are made for a
+    // whole body and throw it farther than bullets do.
+    body.get_LinearVel(velocity);
     if (const float speed = velocity.magnitude(); speed > THROWN)
         velocity.mul(THROWN / speed);
-    velocity.mad(kept.out, ::Random.randF(1.f, 2.5f));
-    if (const float force = push.magnitude(); force > EPS)
-        velocity.mad(push, std::min(force * 0.6f, 5.f) / force);
+    velocity.mad(kept.out, ::Random.randF(0.2f, 0.7f));
+    const float force = push.magnitude();
+    const float thrown = std::min(force * MOMENTUM / shell.getMass(), THROWN);
+    if (force > EPS)
+        velocity.mad(push, thrown / force);
     shell.set_LinearVel(velocity);
-    spin.random_dir().mul(::Random.randF(2.f, 9.f));
+    constexpr float arm = 0.4f; // m
+    spin.random_dir().mul(::Random.randF(0.5f, 1.5f) * (0.5f + thrown) / arm);
     shell.set_AngularVel(spin);
 
     open_wound();

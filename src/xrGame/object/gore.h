@@ -26,8 +26,9 @@ extern int g_gore;
 
 namespace gore
 {
-// The speed a blow leaves a limb with, m/s.
-inline constexpr float THROWN = 6.f;
+// What a blow throws: the momentum a unit of its force has, N s, as that of a bullet and of a charge of buckshot is, and the
+// speed no limb goes beyond, m/s.
+inline constexpr float MOMENTUM = 4.f, THROWN = 5.f;
 
 // [gore] of the game's configuration.
 struct Rules
@@ -35,7 +36,7 @@ struct Rules
     float strength{4.f}; // the force that tears off a limb of 100 cm2 across
     float heaviest{0.35f}; // the share of a body beyond which a limb of it is a half
     float halves{}; // the strength of what holds the halves against that of a limb as thick; at nought they stay together
-    float memory{0.4f}; // seconds in which half of what a limb has borne is forgotten
+    float memory{0.4f}; // seconds in which the living forget half of what a limb has borne
     float volley{1.f}; // how much more tears what strikes a limb in the same instant as something else
     float blast_reach{1.2f}; // metres from the place a blast struck to where half of it is left
     float bleeds{6.f}; // seconds
@@ -72,6 +73,7 @@ public:
     {
         Cut cut;
         u16 on{BI_NONE}; // the limb it hangs on, none for one of the trunk
+        bool half{}; // it is a half of the body
         Fvector root{}; // where it begins, in the space of its bone
         std::optional<Fbox> form; // what it takes up there, when it has no joint of its own
         float area; // cm2 where it breaks
@@ -91,18 +93,22 @@ public:
     bool empty() const { return m_limbs.empty(); }
     const xr_vector<Limb>& all() const { return m_limbs; }
 
-    // `at` is the place it struck, in the space of the model as it stands; `luck` gives a number from 0 to 1.
-    void strike(const IKinematics& model, const Rules& rules, const SHit& hit, const Fvector& at, float now,
+    // `at` is the place it struck, in the space of the model as it stands; `luck` gives a number from 0 to 1. A limb of
+    // the living forgets what it has borne, one of the dead keeps it.
+    void strike(const IKinematics& model, const Rules& rules, const SHit& hit, const Fvector& at, float now, bool alive,
         const std::function<float()>& luck);
     // Whether any limb of a dead body has borne too much. What it bore well before it died is forgotten.
     bool any_gives(float now);
     void forget(const IKinematics& model, const Cut& cut);
+    // The limb the bone is a part of, none for one of the trunk.
+    const Limb* holding(const IKinematics& model, u16 bone) const;
 
 private:
-    void settle(const Rules& rules, float now);
+    void settle(const Rules& rules, float now, bool alive);
 
     xr_vector<Limb> m_limbs;
     float m_at{};
+    bool m_alive{true}; // at m_at
 };
 
 // One body, or a piece of one: where it has been cut and what it bears.
@@ -120,6 +126,8 @@ public:
     bool comes_apart();
 
     void strike(const SHit& hit);
+    // Of the impulse of a hit, which is meant for a whole body, what a limb of its weight takes.
+    float kick(CPhysicsShell& shell, const SHit& hit);
     // Whether something is to come off now.
     bool gives();
     // Breaks the joints of the limbs that give, but for one that has to wait. True when the shell has anything to split.
@@ -162,6 +170,7 @@ private:
     xr_vector<Parting> m_partings;
     std::optional<float> m_bleeds_until;
     float m_drips_at{};
+    float m_kicked{}, m_kicked_at{-1.f}; // the speed the hits of that instant have given to limbs, m/s
 };
 
 // What a level keeps of it.

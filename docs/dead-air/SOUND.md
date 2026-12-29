@@ -370,8 +370,8 @@ ricochets, replies, the weather's random sounds, the music of a level - the next
 **The states.** What the game is in for a while changes the mix as a whole: `[state_<name>]` says how loud a bus is in it
 and how much is left of its tones above 5 kHz (`bus_<name> = share, highs`, `others` for the rest of the effects), and how
 long it comes and goes (`enter`, `leave`). `[mix] states` lists them, sixteen at most. The game goes into four by itself:
-`stunned` for as long as a blast close by has a hold of the player, `psi` as deep as the psi effect has got, `pause`, and
-`talk`. The table of the game has none of them, so the standard mode sounds as it always has; the official module of the
+`stunned` for as long as a blast close by has a hold of the player, `psi` as deep as the psi effect has got beyond the first
+30 %, which may last for days, `pause` while the world is held, and `talk`. The table of the game has none of them, so the standard mode sounds as it always has; the official module of the
 new mode brings all four (`sounds\dead_air_refined.sndmix`). Whoever turns a state on is its owner
 (`ISoundManager::set_state(state, owner, share)`): of several owners the one who wants the most of it has it, and several
 states at once are multiplied. A level takes its states with it when it is left. The filter of a bus is the filter of

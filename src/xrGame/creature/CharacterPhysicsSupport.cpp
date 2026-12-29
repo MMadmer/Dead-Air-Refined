@@ -427,7 +427,8 @@ void CCharacterPhysicsSupport::in_Hit(SHit& H, bool is_killing)
     }
     else
     {
-        m_pPhysicsShell->applyHit(H.bone_space_position(), H.direction(), H.phys_impulse(), H.bone(), H.type());
+        const float impulse = m_gore ? m_gore->kick(*m_pPhysicsShell, H) : H.phys_impulse();
+        m_pPhysicsShell->applyHit(H.bone_space_position(), H.direction(), impulse, H.bone(), H.type());
     }
 }
 

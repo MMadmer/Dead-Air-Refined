@@ -948,7 +948,10 @@ void CActor::UpdateCL()
     if (this == Level().CurrentViewEntity())
     {
         GEnv.Sound->set_state(SoundStates::TALK, "player", g_Alive() && IsTalking() ? 1.f : 0.f);
-        GEnv.Sound->set_state(SoundStates::PSI, "player", g_Alive() ? conditions().GetPsy() : 0.f);
+        // A light trouble may last for days: the world is heard through it as it is.
+        constexpr float unheard = 0.3f;
+        GEnv.Sound->set_state(SoundStates::PSI, "player",
+            g_Alive() ? std::max(conditions().GetPsy() - unheard, 0.f) / (1.f - unheard) : 0.f);
     }
     if (m_sndShockEffector)
     {

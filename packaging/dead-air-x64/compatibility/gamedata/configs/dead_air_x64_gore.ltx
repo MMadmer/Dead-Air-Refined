@@ -1,6 +1,7 @@
 ; What tears a dead body apart (docs/dead-air/MODDING.md, "Dismemberment").
 ; A blow strains the joint next to the place it lands on by its power times the share below. A limb that has borne more
-; than its strength within a moment comes off once the creature is dead. The strength follows from the limb itself: from
+; than its strength comes off once the creature is dead: the dead keep all that a limb has borne, the living forget it in a
+; moment. The strength follows from the limb itself: from
 ; how thick the bodies of the model's physics are at the joint. A section of a creature may have
 ; gore_strength, by which the strength of all its limbs is multiplied; at 0 nothing comes off it.
 ; What the physics has no joint for, a hand or a foot, comes off by the name of its bone, and the fingers that a skeleton
@@ -12,7 +13,7 @@ heaviest      = 0.35  ; what is heavier than this share of the body is not a lim
 halves        = 0.35  ; the strength of the waist against that of a limb as thick; at 0 a body never comes in two
 ends          = foot, hand, finger ; limbs without a joint of their own, by a part of the name of the bone
 fingers       = finger             ; those of them whose bone may move several at once
-memory        = 0.15  ; seconds in which half of what a limb has borne is forgotten
+memory        = 0.15  ; seconds in which the living forget half of what a limb has borne
 volley        = 1.8   ; times more tears what strikes a limb in the same instant as something else: the pellets of a shot
 blast_reach   = 1.2   ; metres from the place a blast struck to where half of it is left
 bleeds        = 6.0   ; seconds
@@ -22,8 +23,8 @@ pieces        = 48    ; on a level; the farthest one goes when there are more
 fire_wound    = 1.0
 explosion     = 0.75
 strike        = 0.15
-wound         = 0.06
-wound_2       = 0.06
+wound         = 1.0
+wound_2       = 1.0
 
 bursts        = hit_fx\hit_flesh_headshot ; where a limb comes off, one of them
 spurts        = hit_fx\hit_knife_flesh_00 ; from the wounds, while they bleed

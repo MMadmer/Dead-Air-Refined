@@ -1066,16 +1066,7 @@ bool CPHShell::CutOff(const u16 bone, const Fbox& form, const u16 number)
 
     const Fmatrix from_body = Fmatrix().mul_43(
         Fmatrix().invert(m_pKinematics->LL_GetTransform(of->m_SelfID)), m_pKinematics->LL_GetTransform(bone));
-    Fmatrix place = Fmatrix().mul_43(of->stands_at(), from_body);
-    // An end has no form of its own on a body, and may be in the ground.
-    Fvector middle, thick, down;
-    form.get_CD(middle, thick);
-    place.transform_tiny(middle);
-    const Fvector from = of->mass_Center();
-    const float way = down.sub(middle, from).magnitude();
-    collide::rq_result ground;
-    if (way > EPS_L && ph_world->ObjectSpace().RayPick(from, down.div(way), way, collide::rqtStatic, ground, nullptr))
-        place.c.mad(down, ground.range - way - std::min({thick.x, thick.y, thick.z}));
+    const Fmatrix place = Fmatrix().mul_43(of->stands_at(), from_body);
     Fvector velocity, spin;
     of->GetPointVel(velocity, place.c);
     of->get_AngularVel(spin);

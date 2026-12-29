@@ -101,9 +101,10 @@ void CPhysicsSkeletonObject::TakeHit(SHit& hit)
 
 void CPhysicsSkeletonObject::PHHit(SHit& hit)
 {
-    // A blow is meant for a whole body: of its force a limb takes what throws it.
+    // The impulse of a hit is meant for a whole body.
     if (m_gore->flesh() && m_pPhysicsShell)
-        hit.impulse = std::min(hit.impulse, m_pPhysicsShell->getMass() * gore::THROWN);
+        hit.impulse =
+            std::min({hit.impulse, hit.power * gore::MOMENTUM, m_pPhysicsShell->getMass() * gore::THROWN});
     inherited::PHHit(hit);
 }
 

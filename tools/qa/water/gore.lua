@@ -3,8 +3,11 @@
 --   A blast beside a dead man and beside a dead beast, then a save and a load of the same place. What came off is told in
 --   the log: "[qa-gore] <when>: ...".
 --
---   qa_go_shots = true          instead of the blasts: a shotgun at the arm of a dead man and at the head of a living one, a
---                               rifle at the arm of a third
+--   qa_go_shots = true          instead of the blasts: a shotgun at the leg of a dead man, at the leg that has come off and at
+--                               the head of a living man, a rifle at the arm of a third
+--   qa_go_knife = true          and after that a knife at a hand
+--   qa_go_counts = true         instead of the blasts: how many blows of each weapon every limb stands, on a body and on
+--                               what has come off it, and what the mix is in before and after the menu
 --   qa_go_beast = "snork_weak"  the creature the second blast is for, else the first the game has of a list
 --   qa_go_states = true         the states of the mix are gone through as well
 --   qa_go_cuts = "bip01_head"   instead of the blasts: the joints given are broken, and every piece is looked at
@@ -13,6 +16,7 @@
 local steps, at_step, since, frames = {}, 1, 0, 0
 local people, beast, living, watched, aimed, held = {}, nil, nil, nil, nil, nil
 local worst, last = 0, nil
+local free = false -- the scenario does not hold the pause off
 
 local function cmd(s) get_console():execute(s) end
 local function say(...) printf("%s", "[qa-gore] " .. string.format(...)) cmd("flush") end
@@ -35,7 +39,9 @@ end
 local known = {}
 local function told(when)
 	local new = {}
+	local body = object(people[1])
 	for _, o in ipairs(pieces()) do
+		if body and o:position().y < body:position().y - 4 then say("FAIL: %d has fallen out of the level", o:id()) end
 		if not known[o:id()] then
 			known[o:id()] = true
 			local p = o:position()
@@ -179,6 +185,14 @@ if qa_go_states then
 	end
 end
 
+local function states(when)
+	local told_of = {}
+	for _, name in ipairs({ "pause", "psi", "stunned", "talk" }) do
+		told_of[#told_of + 1] = string.format("%s %s %.2f", name, tostring(level.has_sound_state(name)), level.get_sound_state(name))
+	end
+	say("the mix %s: %s", when, table.concat(told_of, ", "))
+end
+
 -- The dead a part of the scenario needs.
 local function bodies(men, with_beast)
 	step(500, function()
@@ -191,7 +205,7 @@ local function bodies(men, with_beast)
 				say("the beast is %s", kind)
 			end
 		end
-		for _, thing in ipairs({ "wpn_toz34", "ammo_12x70_buck", "ammo_12x70_buck", "wpn_ak74", "ammo_5.45x39_fmj" }) do
+		for _, thing in ipairs({ "wpn_saiga12s", "ammo_12x70_buck", "ammo_12x70_buck", "wpn_ak74", "ammo_5.45x39_fmj", "wpn_knife" }) do
 			alife():create(thing, db.actor:position(), db.actor:level_vertex_id(), db.actor:game_vertex_id(), db.actor:id())
 		end
 	end)
@@ -238,43 +252,161 @@ local function shots()
 			say("in the hands: %s", gun:section())
 		end)
 	end
-	local function strike(what, who, bone, milliseconds, times)
+	-- `who` is one of the people, or a function that gives the object.
+	local struck_at
+	local function strike(what, who, bone, metres, milliseconds, times)
+		local function struck() return type(who) == "function" and who() or object(people[who]) end
 		step(200, function()
-			local o = object(people[who])
-			-- Of two arms the one that does not lie under the body.
+			local o = struck()
+			if not o then return say("FAIL: nothing to strike, %s", what) end
+			-- Of two limbs the one that does not lie under the body.
 			local other = string.gsub(bone, "_l_", "_r_")
-			if o:bone_position(other).y > o:bone_position(bone).y then bone = other end
-			aim(o, bone, 1.8)
+			local whole = type(who) == "number"
+			if whole and o:bone_position(other).y > o:bone_position(bone).y or not whole and not o:bone_visible(bone) then
+				bone = other
+			end
+			aim(o, bone, metres)
+			struck_at = vector():set(o:bone_position(bone))
 		end)
 		for i = 1, times do
 			step(900, function()
 				worst = 0
 				local gun = db.actor:active_item()
-				gun:set_ammo_elapsed(gun:section() == "wpn_toz34" and 2 or 30)
-				if i == 1 then shoot("gore_aim_" .. who) end
+				if gun:section() ~= "wpn_knife" then gun:set_ammo_elapsed(gun:section() == "wpn_saiga12s" and 8 or 30) end
+				if i == 1 then shoot("gore_aim") end
 			end)
 			step(300, function() fire(milliseconds) end)
-			step(1200, function()
-				local o = object(people[who])
-				told(string.format("%s, %d, he is %s, left %d", what, i, o:alive() and "alive" or "dead",
-					db.actor:active_item():get_ammo_in_magazine()))
-			end)
+			step(1200, function() told(string.format("%s, %d", what, i)) end)
 		end
 		step(100, function()
+			local o = struck()
 			aimed = nil
-			watch(object(people[who]), 1.6, 1.3)
+			for _, piece in ipairs(pieces()) do
+				if piece:bone_visible(bone) then o = piece end
+			end
+			if not o then return end
+			say("%s: it lies %.1f m from where it was struck", what, o:bone_position(bone):distance_to(struck_at))
+			watch(o, 1.9, 1.5)
 		end)
-		step(500, function() shoot("gore_shot_" .. who) end)
+		step(500, function() shoot("gore_shot") end)
 	end
-	arm("wpn_toz34", 2)
-	strike("buckshot at an arm", 1, "bip01_l_forearm", 150, 2)
-	strike("buckshot at the head of a living one", 2, "eye_left", 150, 1)
+	-- What has come off a leg.
+	local function leg()
+		for _, o in ipairs(pieces()) do
+			if o:bone_visible("bip01_l_foot") or o:bone_visible("bip01_r_foot") then return o end
+		end
+	end
+	arm("wpn_saiga12s", 2)
+	strike("buckshot at a leg", 1, "bip01_l_calf", 1.2, 150, 3)
+	strike("buckshot at the leg that is off", leg, "bip01_l_foot", 1.2, 150, 3)
+	strike("buckshot at the head of a living one", 2, "eye_left", 1.8, 150, 2)
 	arm("wpn_ak74", 3)
-	strike("a burst of a rifle at an arm", 3, "bip01_l_forearm", 350, 2)
+	strike("a burst of a rifle at an arm", 3, "bip01_l_forearm", 1.8, 350, 2)
+	if qa_go_knife then
+		arm("wpn_knife", 1)
+		strike("a knife at a hand", 1, "bip01_l_hand", 0.8, 100, 7)
+	end
 	step(500, function() printf("DA_WATER_PROBE_DONE") cmd("flush") end)
 end
 
-if qa_go_cuts then cuts() elseif qa_go_shots then shots() else blasts() end
+-- Every line is a body: what strikes it, by its force and how many at once, and where.
+local function counts()
+	local ways = {
+		pistol = { hit.fire_wound, 0.22, 1 }, rifle = { hit.fire_wound, 0.65, 1 }, groza = { hit.fire_wound, 0.54, 1 },
+		buckshot = { hit.fire_wound, 0.237, 12 }, knife = { hit.wound, 0.3, 1 },
+	}
+	local rows = {
+		{ "rifle bip01_head", "pistol bip01_l_hand", "knife bip01_r_hand", "groza bip01_l_thigh", "buckshot bip01_r_upperarm" },
+		{ "groza bip01_head", "rifle bip01_l_upperarm", "pistol bip01_r_calf", "knife bip01_r_forearm", "buckshot bip01_l_thigh" },
+		{ "knife bip01_head", "groza bip01_l_foot", "knife bip01_r_upperarm", "rifle bip01_r_thigh", "rifle bip01_spine1" },
+	}
+	local function blow(id, way, bone)
+		local o, w = object(id), ways[way]
+		if not o then return end
+		for _ = 1, w[3] do
+			local h = hit()
+			h.type, h.power, h.impulse, h.draftsman = w[1], w[2], 30, db.actor
+			h.direction = vector():set(0.3, 0.1, 0.9):normalize()
+			h:bone(bone)
+			o:hit(h)
+		end
+	end
+	-- All the bodies are struck at once, each until the bone is no longer on it, then at the next.
+	local function strike_all(rows_of, on)
+		local at, blows, left = {}, {}, #rows_of
+		for i = 1, #rows_of do at[i], blows[i] = 1, 0 end
+		local function again()
+			for i, row in ipairs(rows_of) do
+				local what = row[at[i]]
+				local way, bone = string.match(what or "", "(%S+) (%S+)")
+				local id = what and row.id()
+				id = id and object(id) and id
+				local gone = id and not object(id):bone_visible(bone)
+				if what and (not id or gone or blows[i] >= 45) then
+					say("%s: %s %s %s after %d", on, way, not id and "FAIL, nothing has" or gone and "takes" or
+						"FAIL, never takes", bone, blows[i])
+					at[i], blows[i] = at[i] + 1, 0
+					if not row[at[i]] then left = left - 1 end
+				elseif what then
+					blows[i] = blows[i] + 1
+					blow(id, way, bone)
+				end
+			end
+			if left > 0 then table.insert(steps, at_step, { 150, again }) end
+		end
+		step(150, again)
+	end
+	step(500, function()
+		states("after the load")
+		before = {}
+		for _, o in ipairs(pieces()) do before[o:id()] = true end
+		for i = 1, #rows do people[i] = make("stalker_sim_squad_novice", 1, 9, (i - (#rows + 1) / 2) * 4)[1] end
+	end)
+	step(3500, function()
+		for i = 1, #rows do
+			local o = object(people[i])
+			if o then o:kill(o) else say("FAIL: nobody is there, %d", i) end
+		end
+	end)
+	step(3500, function() end)
+	for i, row in ipairs(rows) do row.id = function() return people[i] end end
+	strike_all(rows, "a body")
+	step(600, function() told("the bodies") end)
+	local function limb(root, first, ...)
+		local row, chosen = { ... }, nil
+		row.id = function()
+			for _, o in ipairs(pieces()) do
+				if not chosen and o:bone_visible(root) and o:bone_visible(first) and not o:bone_visible("bip01_pelvis") and
+					not o:bone_visible("bip01_neck") then chosen = o:id() end
+			end
+			return chosen
+		end
+		return row
+	end
+	strike_all({
+		limb("bip01_l_thigh", "bip01_l_calf", "groza bip01_l_calf"),
+		limb("bip01_r_thigh", "bip01_r_calf", "buckshot bip01_r_calf"),
+		limb("bip01_l_upperarm", "bip01_l_forearm", "knife bip01_l_forearm"),
+		limb("bip01_r_upperarm", "bip01_r_forearm", "rifle bip01_r_hand", "groza bip01_r_forearm"),
+	}, "a piece")
+	step(600, function() told("the pieces") end)
+	strike_all({ limb("bip01_l_calf", "bip01_l_foot", "pistol bip01_l_foot") }, "a piece of a piece")
+	step(600, function() told("the pieces of pieces") end)
+	step(500, function()
+		free = true
+		states("before the menu")
+		cmd("main_menu on")
+		states("in the menu")
+		cmd("main_menu off")
+	end)
+	step(1500, function()
+		states("after the menu")
+		printf("DA_WATER_PROBE_DONE")
+		cmd("flush")
+	end)
+end
+
+if qa_go_cuts then cuts() elseif qa_go_counts then counts() elseif qa_go_shots then shots() else blasts() end
 
 -- After the load: the same bodies and their pieces.
 local again = {}
@@ -290,7 +422,7 @@ end
 local loaded
 local function on_update()
 	if not db.actor then return end
-	device():pause(false)
+	if not free then device():pause(false) end
 	frames = frames + 1
 	if frames < 60 then return end
 	local now = time_global()

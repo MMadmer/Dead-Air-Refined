@@ -692,11 +692,12 @@ void CRenderDevice::Pause(bool bOn, bool bTimer, bool bSound, [[maybe_unused]] p
         }
         if (bSound && GEnv.Sound)
         {
-            // Pauses are counted: one that ends within another leaves the world held.
             if (snd_emitters_ > 0)
                 snd_emitters_ = GEnv.Sound->pause_emitters(false);
-            GEnv.Sound->set_state(SoundStates::PAUSE, "game", snd_emitters_ > 0 ? 1.f : 0.f);
         }
+        // One that ends within another leaves the world held; while the world runs it is heard in full.
+        if (GEnv.Sound && !Paused())
+            GEnv.Sound->set_state(SoundStates::PAUSE, "game", 0.f);
     }
 }
 

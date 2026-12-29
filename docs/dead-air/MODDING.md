@@ -2962,11 +2962,19 @@ model with a skeleton and bodies of the physics on it; a mod has nothing to do f
 in Options, Gameplay (`g_gore`), and then bodies stay whole.
 
 **How it comes about.** A blow strains the joint next to the place it lands on by its raw power, before armour and
-immunities, times the share of its type. A limb that has borne more than its strength within a moment comes off when the
-creature is dead, at once if it dies of that blow; the living lose nothing. The strength follows from the model: from how
+immunities, times the share of its type. A limb that has borne more than its strength comes off when the creature is dead,
+at once if it dies of that blow; the living lose nothing and forget the strain in a moment, the dead keep all of it, so any
+weapon takes a limb off in the end: a rifle a head in four or five bullets, a plain knife in nine blows, and what has come
+off is taken further apart the same way. The strength follows from the model: from how
 thick the bodies of the physics are at the joint. A blast strains all limbs, by their distance from the place it struck and by chance; it replaces
 the skeleton of bones the game put in the place of a body torn by a strong blast, and what the dead carried stays on him.
 The hand that holds the weapon opens before it comes off.
+
+**How it flies.** The impulses of the game's hits are made for a whole body: every pellet of a charge of buckshot has that of
+five rifle bullets. What comes off leaves with the body and with 4 N s for every unit of the force that tore it, by its own
+mass, which is that of its bones in the model, and never faster than 5 m/s; a hit on it later has as much. The hits of one
+instant give the limbs of a dead body no more than that speed either, but for a blast. What a hard blow has driven into the ground
+comes off above it.
 
 **Which parts.** Of a man the head, the upper arms, the forearms, the hands, every finger, the thighs, the calves and the
 feet, and the trunk comes in two at the waist. Of any creature:
