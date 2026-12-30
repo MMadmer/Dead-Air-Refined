@@ -290,7 +290,7 @@ u32 listen(pcstr channel, const luabind::functor<void>& says)
 {
     s_listeners.push_back({++s_last_listener, channel, says});
     if (effects::Player* const of = player())
-        of->listen([](const effects::Heard& heard) {
+        of->listen(effects::Ear::Script, [](const effects::Heard& heard) {
             if (std::ranges::contains(s_listeners, heard.channel, [](const Listener& one) { return std::string_view(one.channel); }))
                 s_said.push_back({xr_string(heard.channel), {heard.numbers.begin(), heard.numbers.end()}, heard.by});
         });
@@ -398,7 +398,7 @@ void Reset()
     {
         for (const effects::Handle effect : theirs)
             of->remove(effect);
-        of->listen({});
+        of->listen(effects::Ear::Script, {});
     }
 }
 } // namespace EffectsScript

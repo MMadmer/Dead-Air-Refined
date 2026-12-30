@@ -129,6 +129,7 @@ CBulletManager::SLaunch CBulletManager::Prepare(const SVolley& volley)
     shot.tracer = cartridge.m_flags.test(CCartridge::cfTracer) &&
         (!cartridge.m_flags.test(CCartridge::cf4to1Tracer) || volley.number % 5 == 0);
     shot.explosive = cartridge.m_flags.test(CCartridge::cfExplosive);
+    shot.dust = volley.dust;
     shot.hit_type = volley.hit_type;
     shot.power = volley.power * cartridge.param_s.kHit;
     shot.impulse = volley.impulse * cartridge.param_s.kImpulse;

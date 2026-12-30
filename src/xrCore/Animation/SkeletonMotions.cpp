@@ -281,6 +281,10 @@ private:
     // Of every stored track the one of its bone's parent, for a motion that has them all.
     void find_parents()
     {
+        m_parents.assign(m_stored.size(), none);
+        // Read for no model, they move whatever has those bones.
+        if (m_skeleton.empty())
+            return;
         xr_vector<u16> bones(m_stored.size(), BI_NONE), stored_of(m_skeleton.size(), none);
         for (u16 track = 0; track < u16(m_set.m_tracks.size()); ++track)
         {
@@ -295,7 +299,6 @@ private:
                 stored_of[bone] = u16(i);
             }
         }
-        m_parents.assign(m_stored.size(), none);
         for (size_t i = 0; i < m_stored.size(); ++i)
         {
             if (bones[i] == BI_NONE)

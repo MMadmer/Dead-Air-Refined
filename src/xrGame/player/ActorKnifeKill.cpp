@@ -13,10 +13,12 @@
 #include "creature/stalker_movement_manager_smart_cover.h"
 #include "item/Inventory.h"
 #include "item/WeaponKnife.h"
+#include "item/da_gamepad_feedback.h"
 #include "item/player_hud.h"
 #include "object/CharacterPhysicsSupport.h"
 #include "object/Level.h"
 #include "object/PHMovementControl.h"
+#include "object/gore.h"
 #include "player/ParkourAct.h"
 #include "xrCDB/xr_area.h"
 #include "xrEngine/CameraBase.h"
@@ -35,6 +37,12 @@ Fvector place_of(CAI_Stalker& man, u16 bone)
     Fvector place;
     man.XFORM().transform_tiny(place, smart_cast<IKinematics*>(man.Visual())->LL_GetTransform(bone).c);
     return place;
+}
+
+CAI_Stalker* man_of(u16 id)
+{
+    IGameObject* const object = id == u16(-1) ? nullptr : Level().Objects.net_Find(id);
+    return object ? object->cast_stalker() : nullptr;
 }
 
 Fvector flat(Fvector way)
@@ -144,11 +152,10 @@ std::optional<CActor::KillPlan> CActor::PlanKill(float chance, pcstr& why)
         plan.his = standing(man.Position(), turned_aside(prey->way, KnifeKill::Heading(prey->side)));
         if (prey->how == KnifeKill::Man::Low)
         {
-            BodyPose sits = kill->man.Pose(kill->man.At(0.f));
+            Fvector from_hips = kill->man_hips;
             if (plan.mirrored)
-                sits.Mirror();
-            Fvector from_hips;
-            plan.his.transform_dir(from_hips, sits.hips.place);
+                from_hips.x = -from_hips.x;
+            plan.his.transform_dir(from_hips);
             plan.his.c.sub(place_of(man, smart_cast<IKinematics*>(man.Visual())->LL_BoneID(pelvis_bone)), from_hips);
         }
         Fvector there = plan.his.c;
@@ -216,6 +223,7 @@ bool CActor::KillByKnife(const CWeaponKnife* struck_with)
     m_act.seconds = kill->motion.Seconds();
     m_act.ends = Stance::Upright;
     m_act.heard = 0;
+    m_act.bled = 0;
     m_act.from = frame;
     m_act.came_with = 0.f;
     m_act.comes_in = m_knife_kills.comes_in;
@@ -241,8 +249,7 @@ bool CActor::KillByKnife(const CWeaponKnife* struck_with)
 
 CAI_Stalker* CActor::HeldPrey() const
 {
-    IGameObject* const object = m_act.prey == u16(-1) ? nullptr : Level().Objects.net_Find(m_act.prey);
-    CAI_Stalker* const man = object ? object->cast_stalker() : nullptr;
+    CAI_Stalker* const man = man_of(m_act.prey);
     return man && man->held() && man->g_Alive() ? man : nullptr;
 }
 
@@ -251,13 +258,17 @@ void CActor::GoOnKilling(u32 wish)
     const KnifeKill& kill = *m_act.kill;
     m_act.time = float(Device.dwTimeGlobal - m_act.began) * 0.001f;
     CAI_Stalker* man = HeldPrey();
-    for (; man && m_act.heard < kill.enters.size() && m_act.time >= kill.enters[m_act.heard]; ++m_act.heard)
+    for (; man && m_act.heard < kill.blows.size() && m_act.time >= kill.blows[m_act.heard].enters; ++m_act.heard)
         StickKnife(*man);
+    for (; man && m_act.bled < m_act.heard && m_act.time >= kill.blows[m_act.bled].leaves; ++m_act.bled)
+        PullKnife(*man);
     if (man && m_act.time >= kill.lets_go)
         FinishPrey(*man);
 
     // Somebody else has killed him, or has taken him away.
     const bool lost = !man && m_act.time < kill.lets_go;
+    if (CAI_Stalker* const gone = lost ? man_of(m_act.prey) : nullptr)
+        PullKnifeOut(*gone);
     const bool walks_off = (wish & mcAnyMove) && m_act.time > kill.lets_go + walks_off_after;
     Fvector feet;
     m_act.from.transform_tiny(feet, m_act.off * m_act.Late());
@@ -271,24 +282,49 @@ void CActor::StickKnife(CAI_Stalker& man)
 {
     const KnifeKill& kill = *m_act.kill;
     const std::optional<ActPose> act = PoseOfAct();
-    const u16 bone = smart_cast<IKinematics*>(man.Visual())->LL_BoneID(kill.wounds[m_act.heard]);
+    const gore::Stab stab = kill.blows[m_act.heard].On(*smart_cast<IKinematics*>(man.Visual()), g_hud_mirror < 0.f);
     CWeaponKnife* const knife = smart_cast<CWeaponKnife*>(inventory().ItemFromSlot(KNIFE_SLOT));
     man.doom();
-    if (bone == BI_NONE || !knife)
+    if (stab.bone == BI_NONE || !knife)
         return;
     Fvector fist;
     act->frame.transform_tiny(fist, act->pose.hands[g_hud_mirror < 0.f ? BodyPose::Left : BodyPose::Right]);
-    const Fvector wound = place_of(man, bone);
+    const Fvector wound = place_of(man, stab.bone);
     Fvector way = wound - fist;
     way.normalize_safe();
-    knife->StickInto(Fvector(wound).mad(way, -before_the_wound), way, !m_act.heard);
+    // The blade stops the wound it sits in: the blood comes as it leaves.
+    const bool splash = Level().m_gore->rules().stab.empty();
+    knife->StickInto(Fvector(wound).mad(way, -before_the_wound), way, !m_act.heard, splash);
+    man.character_physics_support()->stabs()->strike(stab);
+}
+
+void CActor::PullKnife(CAI_Stalker& man)
+{
+    const std::optional<ActPose> act = PoseOfAct();
+    const gore::Stab stab = m_act.kill->blows[m_act.bled].On(*smart_cast<IKinematics*>(man.Visual()), g_hud_mirror < 0.f);
+    if (stab.bone == BI_NONE)
+        return;
+    Fvector way;
+    act->frame.transform_tiny(way, act->pose.hands[g_hud_mirror < 0.f ? BodyPose::Left : BodyPose::Right]);
+    Fvector wound;
+    Fmatrix().mul_43(man.XFORM(), smart_cast<IKinematics*>(man.Visual())->LL_GetTransform(stab.bone)).transform_tiny(wound, stab.at);
+    way.sub(wound).normalize_safe();
+    man.character_physics_support()->stabs()->open(stab, way);
+    GamepadFeel::KnifeBlow(0.5f);
+}
+
+void CActor::PullKnifeOut(CAI_Stalker& man)
+{
+    for (; m_act.bled < m_act.heard; ++m_act.bled)
+        PullKnife(man);
 }
 
 void CActor::FinishPrey(CAI_Stalker& man)
 {
+    PullKnifeOut(man);
     m_act.prey = u16(-1);
     CInventoryItem* const knife = inventory().ItemFromSlot(KNIFE_SLOT);
-    const u16 bone = smart_cast<IKinematics*>(man.Visual())->LL_BoneID(m_act.kill->wounds.back());
+    const u16 bone = m_act.kill->blows.back().On(*smart_cast<IKinematics*>(man.Visual()), g_hud_mirror < 0.f).bone;
     // He is let down rather than thrown: the blow has been struck long ago.
     Fvector down = m_act.from.k;
     down.y = -1.f;

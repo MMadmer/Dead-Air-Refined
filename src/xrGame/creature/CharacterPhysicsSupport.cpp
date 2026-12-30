@@ -489,6 +489,8 @@ void CCharacterPhysicsSupport::ComeApart()
     m_gore->bleed();
 }
 
+gore::Stabs* CCharacterPhysicsSupport::stabs() { return m_gore ? &m_gore->stabs() : nullptr; }
+
 void CCharacterPhysicsSupport::in_UpdateCL()
 {
     if (m_eState == esRemoved)
@@ -496,6 +498,8 @@ void CCharacterPhysicsSupport::in_UpdateCL()
         return;
     }
     update_animation_collision();
+    if (m_gore)
+        m_gore->stabs().update();
     if (m_pPhysicsShell)
     {
         VERIFY(m_pPhysicsShell->isFullActive());

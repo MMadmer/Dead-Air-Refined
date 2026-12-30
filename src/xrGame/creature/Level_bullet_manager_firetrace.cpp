@@ -437,7 +437,7 @@ void CBulletManager::FireShotmark(
         if (PairSounds& sounds = material_sounds.of(*mtl_pair); !sounds.collisions.empty())
             PlaySoundAt(sounds.next_collision(), shot.parent_id, vEnd, show.loudness);
 
-    if (!show.dust)
+    if (!show.dust || !shot.dust)
         return;
 
     LPCSTR ps_name = (!mtl_pair || mtl_pair->CollideParticles.empty()) ?

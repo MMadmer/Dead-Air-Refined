@@ -105,30 +105,18 @@ void PosedBody::Show(IKinematics& skeleton, CIKLimbsController* limbs, const Fma
         Declare(skeleton);
 
     const Fmatrix in_model = Fmatrix().mul_43(Fmatrix().invert(model), body);
-    const Fmatrix hips = put(in_model, pose.hips, m_hips_stand);
-    skeleton.SetLayer(m_hips, hips);
-    skeleton.WeighLayer(m_hips, pose.sits ? 0.f : weight);
+    skeleton.SetLayer(m_hips, put(in_model, pose.hips, m_hips_stand));
+    skeleton.WeighLayer(m_hips, weight);
     constexpr float share = 1.f / float(back_bones);
     for (size_t i = 0; i < back_bones; ++i)
     {
         const Vertebra& bone = m_back[i];
         if (!bone.layer)
             continue;
-        const Fmatrix bend = turned(pose.curl * share + pose.nod * of_head[i], pose.lean * share + pose.tilt * of_head[i],
-            pose.twist * share + pose.shake * of_head[i]);
+        const Fmatrix bend = turned(pose.curl * share + pose.nod * of_head[i], 0.f, pose.twist * share);
         Fmatrix bent = Fmatrix().mul_43(bend, bone.stand);
         bent.c = bone.stand.c;
-        Fmatrix place = Fmatrix().mul_43(bone.below, bent);
-        // The hips are left to his motions, and the back stands on them as if they were those of the pose.
-        if (!i && pose.sits)
-        {
-            Fmatrix under = Fmatrix().invert(skeleton.LL_GetTransform(skeleton.LL_BoneID(hips_bone)));
-            under.mulB_43(hips);
-            under.c = {};
-            const Fvector joint = place.c;
-            place = Fmatrix().mul_43(under, place);
-            place.c = joint;
-        }
+        const Fmatrix place = Fmatrix().mul_43(bone.below, bent);
         skeleton.SetLayer(bone.layer, place);
         // Hands that hold something hang on the back of the motion that holds it.
         skeleton.WeighLayer(bone.layer, pose.hands_are_free ? weight : 0.f);
@@ -145,11 +133,8 @@ void PosedBody::Show(IKinematics& skeleton, CIKLimbsController* limbs, const Fma
     for (const auto& [side, foot, hand] : {std::tuple{BodyPose::Left, LimbHolds::LeftFoot, LimbHolds::LeftHand},
              std::tuple{BodyPose::Right, LimbHolds::RightFoot, LimbHolds::RightHand}})
     {
-        if (!pose.sits)
-        {
-            hold(foot, put(body, pose.feet[side], m_feet_stand[side]));
-            holds.turned |= u8(1 << foot);
-        }
+        hold(foot, put(body, pose.feet[side], m_feet_stand[side]));
+        holds.turned |= u8(1 << foot);
         if (pose.hands_are_free)
         {
             hold(hand, put(body, {pose.hands[side]}, Fidentity));

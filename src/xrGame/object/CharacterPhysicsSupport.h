@@ -123,6 +123,8 @@ protected:
     virtual bool CanRemoveObject();
 
 public:
+    // The wounds of a blade; none when nothing of him bleeds.
+    gore::Stabs* stabs();
     IC CPHMovementControl* movement() { return m_PhysicMovementControl; }
     IC const CPHMovementControl* movement() const { return m_PhysicMovementControl; }
     IC CPHSoundPlayer* ph_sound_player() { return &m_ph_sound_player; }

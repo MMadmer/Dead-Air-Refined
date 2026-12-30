@@ -33,13 +33,12 @@ struct BodyPose
     Part eye;
     Part hips;
     float curl{}; // of the back, from the hips up to the neck
-    float lean{}, twist{}; // of the back too, to the right
-    float nod{}, tilt{}, shake{}; // of the head on it: forward, on to the right shoulder, and to look to the right
+    float twist{}; // of the back too, to the right
+    float nod{}; // of the head on it, forward
     Part feet[Sides];
     Fvector hands[Sides]{};
     bool hands_are_free{true}; // of what they hold: only then the places of the hands count
     bool wrists_follow{}; // the hands go on from the forearms, or else they stay turned as his motions have them
-    bool sits{}; // the legs and the place of the hips are those of his motions
 
     void Move(const Fvector& way);
     // The body of who does it the other way round.
@@ -66,11 +65,8 @@ public:
         HipsBank,
         HipsYaw,
         Curl,
-        BackLean,
         BackTwist,
         HeadNod,
-        HeadTilt,
-        HeadShake,
         LeftFootHeight,
         LeftFootWay,
         LeftFootAside,

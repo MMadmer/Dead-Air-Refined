@@ -151,7 +151,7 @@ void CWeaponKnife::MakeShot(Fvector const& pos, Fvector const& dir, float const 
     Level().BulletManager().AddBullets(volley, 1, [&](u32) { return dir; });
 }
 
-void CWeaponKnife::StickInto(const Fvector& pos, const Fvector& dir, bool first)
+void CWeaponKnife::StickInto(const Fvector& pos, const Fvector& dir, bool first, bool splash)
 {
     constexpr float scratch = 0.01f, reach = 0.7f;
     const CCartridge cartridge = Blade(1.f);
@@ -168,6 +168,7 @@ void CWeaponKnife::StickInto(const Fvector& pos, const Fvector& dir, bool first)
         .parent_id = H_Parent()->ID(),
         .weapon_id = ID(),
         .hit_type = m_knife->light.type,
+        .dust = splash,
     };
     Level().BulletManager().AddBullets(volley, 1, [&](u32) { return dir; });
 }

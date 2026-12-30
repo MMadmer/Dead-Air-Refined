@@ -1,598 +1,727 @@
-"""Makes the paired kills with a knife: the table both bodies move by, and the clips of the first person hands.
+"""Makes the paired kills with a knife: how both bodies move, and the clips of the first person hands.
 
-    python tools/animation/knife_kills.py [--only knife_behind_throat] [--sheet folder]
+    python tools/animation/knife_kills.py --meshes <folder> [--only knife_behind_throat] [--sheet folder]
 
-The motions themselves are in knife_kills_moves.py. A motion there says what the hands do to the man and when: the palm on
-his mouth, the blade into the side of his neck; and what his body does. This tool stands both bodies before each other,
-finds where the hands are at every moment, and writes
-  configs/items/items/items_anm_knife_kills.ltx   the rows of the two bodies (docs/dead-air/MODDING.md, "Knife kills"),
-  meshes/anomaly_weapons/hud_hands_animation/knife_kills.omf   the hands and the knife before the eye.
-It names the arms that are too short for what they are to reach and the bodies that are bent as no body is. --sheet draws every
-motion: what the eye sees, and both bodies from the side.
+The poses of both people and the places the blade goes into are measured ones (data/knife_kills_poses.json, written by
+knife_kills_measure.py); knife_kills_moves.py says when the blade is in the man. This tool keeps the hands, the forearms and the
+blade out of our man where the measured ones graze him, brings the blade all the way into its wound, moves the view and the body
+of the one with the knife, and writes
+  configs/items/items/items_anm_knife_kills.ltx   the kills and the rows of the body of the one with the knife
+                                                  (docs/dead-air/MODDING.md, "Knife kills"),
+  meshes/anomaly_weapons/hud_hands_animation/knife_kills.omf   his hands and the knife before his eye,
+  meshes/actors/knife_kills/men.omf   the whole body of the man; the hands take every clip of their own folder, so not there.
+It names what is still wrong. --sheet draws every motion with the models of the game: what the eye sees, and both from the side.
 
-Places are to the right, up and ahead, in metres. The space of the pair begins on the ground under the one with the knife and
-looks at the man; the space of the man begins under him and looks where he looks.
+--meshes: a folder with the game's stalker_neutral_2_face_2_new.ogf, and for the pictures wpn_hand_01.ogf and wpn_knife_5_hud.ogf.
+
+Places are to the right, up and ahead, in metres. The space of the pair begins on the ground under the man and looks where the
+one with the knife looks; the space of the man looks where he looks.
 """
 import argparse
+import functools
 import json
 import math
 import multiprocessing
 import os
+import struct
 
 import numpy as np
+from scipy.ndimage import gaussian_filter1d
+from scipy.spatial import cKDTree
 
-import body_motion_hands as clips
-from body_motion_hands import CLIPS, FPS, HERE, LEG, RIG, TABLES, Arms, Faults, Keys, unit
+import body_motion_hands as hands_clips
+import measured
+from bodies import Model, Picture, looks
+from body_motion_hands import CLIPS, FPS, HERE, LEG, RIG, TABLES, Arms, Faults, unit
+from knife_kills_moves import CUT, MOVES
 from ogf_bones import set_hpb
-from pda_hands_da import fk, load_rig, mat_to_quat, quat_to_mat, rot_axis, twist, wrap
+from pda_hands_da import encode_motion, fk, load_rig, mat_to_quat, rot_axis, write_omf
 
 TABLE = os.path.join(TABLES, "items_anm_knife_kills.ltx")
-OMF = os.path.join(CLIPS, "knife_kills.omf")
+HANDS_OMF = os.path.join(CLIPS, "knife_kills.omf")
+MEN_OMF = os.path.join(os.path.dirname(os.path.dirname(CLIPS)), "actors", "knife_kills", "men.omf")
+POSES = os.path.join(HERE, "data", "knife_kills_poses.json")
+MAN_MESH, HANDS_MESH, KNIFE_MESH = "stalker_neutral_2_face_2_new.ogf", "wpn_hand_01.ogf", "wpn_knife_5_hud.ogf"
 
-STANDS = {k: np.array(v) for k, v in json.load(open(os.path.join(HERE, "data", "person_stands.json"))).items()}
 GRIP = json.load(open(os.path.join(HERE, "data", "da_knife_grip.json")))
 GUN_R = np.array(GRIP["gun_in_hand"]["R"]).reshape(3, 3)
 GUN_T = np.array(GRIP["gun_in_hand"]["T"])
 FINGERS = {name: np.array(R).reshape(3, 3) for name, R in GRIP["fingers"].items()}
 IN_GUN = set_hpb(math.radians(10), 0, 0)  # item_orientation of the knives
+TURNED_OVER = np.diag((-1.0, 1.0, -1.0))
 
 TIP = 0.171  # of the blade of the shortest knife, from its guard
 HANDLE = -0.040  # the middle of the handle, that lies in the palm, from there too
 EYE = 1.656
-FACE = 0.37  # from the eye to the middle of his head at the least
-SLEEVE = 0.34  # and to the bone of his upper arm
-FOREARM = 0.20  # and to those between his elbow and his fingers
-NECK = STANDS["bip01_neck"][1]
+NEAREST = 0.50  # between the two on the ground: who comes nearer bends over
 HEADING = {"behind": 0.0, "front": 180.0, "left": -90.0, "right": 90.0}  # where the man looks
-
-# On a man that stands: the bone, the place and what looks out of him there.
-CONTACTS = {
-    "mouth": ("bip01_head", (0, 1.690, 0.105), (0, 0, 1)),
-    "chin": ("bip01_head", (0, 1.650, 0.095), (0, -0.4, 0.9)),
-    "forehead": ("bip01_head", (0, 1.800, 0.100), (0, 0.25, 1)),
-    "crown": ("bip01_head", (0, 1.860, -0.01), (0, 1, 0)),
-    "hind": ("bip01_head", (0, 1.750, -0.105), (0, 0.1, -1)),
-    "skull": ("bip01_head", (0, 1.665, -0.085), (0, -0.5, -1)),
-    "nape": ("bip01_neck", (0, 1.625, -0.080), (0, 0, -1)),
-    "throat": ("bip01_neck", (0, 1.600, 0.055), (0, 0, 1)),
-    "throat_l": ("bip01_neck", (-0.055, 1.605, 0.030), (-0.8, 0, 0.6)),
-    "throat_r": ("bip01_neck", (0.055, 1.605, 0.030), (0.8, 0, 0.6)),
-    "neck_l": ("bip01_neck", (-0.070, 1.620, -0.005), (-1, 0, 0)),
-    "neck_r": ("bip01_neck", (0.070, 1.620, -0.005), (1, 0, 0)),
-    "collar_l": ("bip01_spine2", (-0.095, 1.545, 0.030), (0, 1, 0)),
-    "collar_r": ("bip01_spine2", (0.095, 1.545, 0.030), (0, 1, 0)),
-    "shoulder_l": ("bip01_neck", (-0.190, 1.575, -0.010), (-0.3, 1, 0)),
-    "shoulder_r": ("bip01_neck", (0.190, 1.575, -0.010), (0.3, 1, 0)),
-    "side_l": ("bip01_neck", (-0.260, 1.470, 0.000), (-1, 0, 0)),
-    "side_r": ("bip01_neck", (0.260, 1.470, 0.000), (1, 0, 0)),
-    "chest": ("bip01_spine1", (0, 1.430, 0.130), (0, 0, 1)),
-    "heart": ("bip01_spine1", (-0.060, 1.360, 0.130), (0, 0, 1)),
-    "solar": ("bip01_spine1", (-0.010, 1.230, 0.130), (0, 0, 1)),
-    "belly": ("bip01_spine", (0, 1.110, 0.130), (0, 0, 1)),
-    "back": ("bip01_spine1", (0, 1.420, -0.140), (0, 0, -1)),
-    "back_l": ("bip01_spine1", (-0.080, 1.400, -0.140), (0, 0, -1)),
-    "back_r": ("bip01_spine1", (0.080, 1.400, -0.140), (0, 0, -1)),
-    "kidney_l": ("bip01_spine", (-0.100, 1.140, -0.115), (-0.4, 0, -1)),
-    "kidney_r": ("bip01_spine", (0.100, 1.140, -0.115), (0.4, 0, -1)),
-    "ribs_l": ("bip01_spine1", (-0.165, 1.290, 0.010), (-1, 0, 0)),
-    "ribs_r": ("bip01_spine1", (0.165, 1.290, 0.010), (1, 0, 0)),
-    "armpit_l": ("bip01_spine1", (-0.165, 1.420, 0.000), (-1, 0, 0)),
-    "armpit_r": ("bip01_spine1", (0.165, 1.420, 0.000), (1, 0, 0)),
-}
-
-# How his body stands: the same rows the engine reads, and where his hands are, by name or by place.
-CALM = dict(hips=(0, 0.950, 0), turn=0, bank=0, yaw=0, curl=0, lean=0, twist=0, nod=0, tilt=0, shake=0,
-            feet=((-0.12, 0.12, -0.02), (0.13, 0.12, 0.02)), feet_turn=(0, 0), hands=("hang", "hang"))
-ALERT = dict(CALM, hips=(0, 0.900, 0), turn=4, curl=10, twist=12, nod=-4,
-             feet=((-0.13, 0.12, 0.20), (0.15, 0.12, -0.20)), feet_turn=(0, 8), hands=("gun", "gun"))
-# Sits or squats: only what is above his hips is his to give.
-LOW = dict(CALM, hips=(0, 0.480, -0.12), turn=10, curl=16, nod=-14, feet=((-0.16, 0.12, 0.16), (0.16, 0.12, -0.16)),
-           hands=("knees", "knees"))
-BACK = ("bip01_spine", "bip01_spine1", "bip01_spine2", "bip01_neck", "bip01_head")
-OF_HEAD = {"bip01_neck": 0.4, "bip01_head": 0.6}
-
-
-def turned(forward=0.0, bank=0.0, yaw=0.0):
-    """Degrees. The top goes forward, then to the right, and then the whole turns to the right."""
-    return (rot_axis((1, 0, 0), math.radians(forward)) @ rot_axis((0, 0, 1), -math.radians(bank))
-            @ rot_axis((0, 1, 0), math.radians(yaw)))
+SIDES = {"left": "l", "right": "r"}
+LOW_LOOK = 15.0  # degrees down, at one who sits
+FACE = 0.19  # from the eye to anything of the man at the least
+CLEAR, CLEAR_OF_BLADE = 0.15, 0.20  # from the eye to his own hands and forearms, and to the blade
+HOLDS = 0.20  # seconds the blade is held by the place it went into
+LEAST_IN = 0.06  # of the blade that goes in
+ENTERS_IN, LEAVES_IN = 0.06, 0.10  # seconds in which a blade comes to its wound and leaves it
+COMES = 0.34  # seconds in which a hand leaves the eye for the man, and returns to it
+ALONG_ARM = (0.15, 0.35, 0.55, 0.75, 0.95)  # the places of the forearm that are kept out of him, from the wrist to the elbow
+ARM_THICK = (0.028, 0.034, 0.038, 0.042, 0.044)
+VIEW = math.tan(math.radians(75) / 2)  # half the height of what is seen, a metre ahead, with a wide field of view
+WIDE = 16 / 9
+BESIDE = np.array([0.18, -0.19, -0.04])  # the shoulder of one who stands still, from his eye
+SLEEVE = 0.085  # metres the end of the sleeve is kept out of the view by
+JAW = 1.70  # metres: above it is what a blade does not go into
+SPIN = 0.03  # square metres that a hand turned by a radian is as bad as
+WOUND = 0.015  # metres the blade may go into him beside the wound
+DEEPEST = 0.12
+OF_THE_NECK = 0.12, 0.24  # metres from the line of the neck: up to the one a wound is of an artery, from the other on of the trunk
+TRUNK_BLEEDS = 0.4  # of what an artery gives
+SKIN_APART = 0.022  # metres between the places on his skin that say what is in him
+FEW = 30  # of the places of the shoulder that are weighed at every swing of the elbow
+SWINGS = np.radians((0, -20, 20, -40, 40, -65, 65, -90, 90))  # about the line from the shoulder to the wrist
+MEN_BONES = 44  # the bones of a man that move; those of the face are left to his face
+MEN_STAND_AFTER = 0.5  # seconds his motion goes on after he is let go of
 
 
 def smooth(s):
+    s = np.clip(s, 0.0, 1.0)
     return s * s * (3 - 2 * s)
 
 
-EASES = {"smooth": smooth, "hit": lambda s: s ** 2.2, "out": lambda s: 1 - (1 - s) ** 2.2, "even": lambda s: s}
+def yaw(angle):
+    return rot_axis((0.0, 1.0, 0.0), math.radians(angle))
+
+
+def arc(a, b, most=math.pi):
+    """The shortest turn that takes the one direction to the other, or as far as it may."""
+    a, b = unit(a), unit(b)
+    axis = np.cross(a, b)
+    size = np.linalg.norm(axis)
+    return np.eye(3) if size < 1e-7 else rot_axis(axis / size, min(math.atan2(size, a @ b), most))
+
+
+def share_of(turn, share):
+    """Of a turn."""
+    from scipy.spatial.transform import Rotation
+
+    return Rotation.from_rotvec(Rotation.from_matrix(turn).as_rotvec() * share).as_matrix()
+
+
+def joint_between(a, b, upper, lower, pole):
+    """-> the joint and the end of a limb of two bones that goes from the one place to the other, bent towards the pole"""
+    way = b - a
+    length = np.linalg.norm(way)
+    along = way / length
+    length = min(length, (upper + lower) * 0.9995)
+    x = (upper * upper + length * length - lower * lower) / (2 * length)
+    pole = unit(pole - (pole @ along) * along)
+    return a + along * x + pole * math.sqrt(max(upper * upper - x * x, 0.0)), a + along * length
+
+
+def settle(count, wants, stiff=16.0, home=0.002, rounds=16, most=0.05, turns=0.0):
+    """The smoothest way aside, count frames of it, on which everything wanted holds as well as it can. wants(aside) ->
+    [(frame, direction, how far to go along it, weight)] from where the way is by now. With `turns`, the square of the metres
+    that a radian is as bad as, it is wants(aside, spin), every want has the place it is about against the middle of the turn
+    as well, and -> the way aside, the turns."""
+    size = 6 if turns else 3
+    worth = np.diag([1.0] * 3 + [turns] * (size - 3))
+    aside = np.zeros((count, size))
+    second = np.diff(np.eye(count), 2, axis=0)
+    calm = np.kron(stiff * second.T @ second + home * np.eye(count), worth)
+    for _ in range(rounds):
+        A, b = calm.copy(), -(calm @ aside.reshape(-1))
+        for frame, way, far, weight, *lever in (wants(aside[:, :3], aside[:, 3:]) if turns else wants(aside)):
+            at = slice(frame * size, frame * size + size)
+            way = np.concatenate([way, np.cross(lever[0], way)]) if turns else way
+            A[at, at] += weight * np.outer(way, way)
+            b[at] += weight * far * way
+        step = np.linalg.solve(A, b).reshape(count, size)
+        longest = np.linalg.norm(step[:, :3], axis=1).max() + 0.1 * np.linalg.norm(step[:, 3:], axis=1).max()
+        aside = aside + step * min(1.0, most / max(longest, 1e-9))
+        if longest < 0.0015:
+            break
+    return (aside[:, :3], aside[:, 3:]) if turns else aside
+
+
+def spun(turns, spins):
+    """Each turn turned by a rotation vector of the world."""
+    return np.array([turn @ rot_axis(unit(spin), np.linalg.norm(spin)) if np.linalg.norm(spin) > 1e-9 else turn for turn, spin in zip(turns, spins)])
+
+
+def unit_rows(v):
+    return v / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-12)
+
+
+def normals_of(places, faces):
+    n = np.cross(places[faces[:, 1]] - places[faces[:, 0]], places[faces[:, 2]] - places[faces[:, 0]])
+    out = np.zeros_like(places)
+    for i in range(3):
+        np.add.at(out, faces[:, i], n)
+    out /= np.linalg.norm(out, axis=1, keepdims=True) + 1e-12
+    return out if ((places - places.mean(0)) * out).sum() > 0 else -out
+
+
+def strewn(places, faces, apart):
+    """-> the face and the shares of its corners of places all over a surface, no farther from one another than that"""
+    of, shares = [], []
+    longest = np.linalg.norm(places[faces] - places[np.roll(faces, 1, axis=1)], axis=2).max(1)
+    for n in np.unique(cuts := np.ceil(longest / apart).astype(int)):
+        if n:
+            grid = np.array([(i, j, n - 1 - i - j) for i in range(n) for j in range(n - i)], float)
+            these = np.flatnonzero(cuts == n)
+            of.append(np.repeat(these, len(grid)))
+            shares.append(np.tile((grid + 1 / 3) / n, (len(these), 1)))
+    return np.concatenate(of), np.concatenate(shares)
+
+
+def windings(points, places, faces):
+    """-> how many times a surface goes round each point: 1 in it, 0 out of it"""
+    found = []
+    for some in np.array_split(points, max(len(points) // 200, 1)):
+        a, b, c = (places[faces[:, i]][None] - some[:, None] for i in range(3))
+        la, lb, lc = (np.linalg.norm(v, axis=2) for v in (a, b, c))
+        solid = np.arctan2((a * np.cross(b, c)).sum(2), la * lb * lc + (a * b).sum(2) * lc + (b * c).sum(2) * la + (c * a).sum(2) * lb)
+        found.append(np.abs(solid.sum(1)) / (2 * math.pi))
+    return np.concatenate(found)
+
+
+@functools.lru_cache(None)
+def the_man(path):
+    """The model, and `outer`: 1 at every face that is his skin and looks out, -1 where it is turned in, 0 at what lies within
+    him and at what has no inside, such as hair."""
+    model = Model(path)
+    corners = model.places[model.triangles].astype(np.float32)
+    ways = unit_rows(np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]))
+    before, behind = (windings(corners.mean(1) + ways * side, model.places.astype(np.float32), model.triangles) > 0.5 for side in (0.006, -0.006))
+    model.outer = behind.astype(int) - before.astype(int)
+    return model
 
 
 class Man:
-    """The one who is killed, by the rows of his keys."""
+    """The one who is killed: his pose at any moment, his skin, and what touches it."""
 
-    def __init__(self, move):
-        self.at = np.array([0.0, 0.0, move.distance])
-        self.faces = turned(yaw=HEADING[move.side])
-        self.low = move.low
-        keys, now = [], dict(LOW if move.low else ALERT if move.alert else CALM)
-        for t, change in move.man:
-            now = {**now, **change}
-            keys.append((t, now))
-        if keys[0][0] > 0:
-            keys.insert(0, (0.0, dict(LOW if move.low else ALERT if move.alert else CALM)))
-        self.keys = keys
-        self.moments = [t for t, _ in keys]
-        rows = {name: [k[name] for _, k in keys]
-                for name in ("turn", "bank", "yaw", "curl", "lean", "twist", "nod", "tilt", "shake")}
-        for i, axis in enumerate(("aside", "height", "way")):
-            rows[f"hips_{axis}"] = [k["hips"][i] for _, k in keys]
-            for side, name in enumerate(("left", "right")):
-                rows[f"{name}_foot_{axis}"] = [k["feet"][side][i] for _, k in keys]
-        for side, name in enumerate(("left", "right")):
-            rows[f"{name}_foot_turn"] = [k["feet_turn"][side] for _, k in keys]
-        self.rows = rows
-        self.curves = {name: Keys(self.moments, values) for name, values in rows.items()}
+    def __init__(self, model, known, side, low):
+        self.model, self.poses, self.wounds, self.low = model, known["limbs"], [], low
+        self.by_name = {b["name"]: b for b in model.bones}
+        self.faces = yaw(HEADING[side])
+        self.legs = {}
+        for s in "lr":
+            hip, knee, ankle = (model.bind[f"bip01_{s}_{n}"][1] for n in ("thigh", "calf", "foot"))
+            self.legs[s] = np.linalg.norm(knee - hip), np.linalg.norm(ankle - knee)
+        self.known = {}
+        self.strewn, self.shares = strewn(model.places, model.triangles, SKIN_APART)
+        skin = model.outer[self.strewn] != 0
+        self.strewn, self.shares = self.strewn[skin], self.shares[skin]
+        on = np.array(model.names)[model.links[np.arange(len(model.links)), model.share.argmax(1)]]
+        trunk = np.isin(on, [f"bip01_{b}" for b in ("spine", "spine1", "spine2", "neck", "head", "l_clavicle", "r_clavicle")])
+        self.soft = np.flatnonzero(trunk & (model.places[:, 1] < JAW) & (np.abs(model.places[:, 0]) < 0.20))
 
-    def value(self, name, t):
-        return self.curves[name](min(t, self.moments[-1]))
+    def own(self, t):
+        """{bone: (R, P)} in his own space."""
+        g = {name: limb.at(np.array([t])) for name, limb in self.poses.items() if not name.startswith("own")}
+        if self.low:  # his hips are where he sits, whatever befalls him
+            g["hips"]["pelvis"] = self.poses["hips"].at(np.array([0.0]))["pelvis"]
+        hips = g["hips"]["pelvis_turn"][0], g["hips"]["pelvis"][0]
+        world = {"root_stalker": (np.eye(3), np.zeros(3)), "bip01": hips, "bip01_pelvis": hips}
+
+        def put(bone, R):
+            Rp, Pp = world[self.by_name[bone]["parent"]]
+            world[bone] = R @ Rp, self.by_name[bone]["bind_T"] @ Rp + Pp
+
+        for bone in ("spine", "spine1", "spine2", "neck", "head"):
+            put(f"bip01_{bone}", g["back"][bone][0])
+        for s in "lr":
+            for bone in ("clavicle", "upperarm", "forearm", "hand"):
+                put(f"bip01_{s}_{bone}", g[f"{s}_arm"][bone][0])
+            for finger, turns in g[f"{s}_fingers"].items():
+                put(f"bip01_{s}_{finger}", turns[0])
+            leg = g[f"{s}_leg"]
+            thigh, calf, foot, toe = (f"bip01_{s}_{n}" for n in ("thigh", "calf", "foot", "toe0"))
+            put(thigh, leg["thigh"][0])
+            put(calf, leg["calf"][0])
+            (R, hip), (Rc, knee) = world[thigh], world[calf]
+            ankle = self.by_name[foot]["bind_T"] @ Rc + knee
+            # The feet stand where they were measured, however the keys of the hips and the legs differ.
+            bent, stands = joint_between(hip, leg["ankle"][0], *self.legs[s], knee - (hip + ankle) / 2 + 1e-4 * R[2])
+            world[thigh] = R @ arc(knee - hip, bent - hip), hip
+            world[calf] = Rc @ arc(ankle - knee, stands - bent), bent
+            world[foot] = leg["foot"][0], stands
+            world[toe] = leg["toe0"][0] @ leg["foot"][0], self.by_name[toe]["bind_T"] @ leg["foot"][0] + stands
+        return world
 
     def bones(self, t):
-        """-> {bone: (R, P)}: R turns what is told of a man that stands. In his own space."""
-        v = lambda name: self.value(name, t)
-        R = turned(v("turn"), v("bank"), v("yaw"))
-        P = np.array([v("hips_aside"), v("hips_height"), v("hips_way")])
-        out, below = {"bip01_pelvis": (R, P)}, "bip01_pelvis"
-        for bone in BACK:
-            P = P + (STANDS[bone] - STANDS[below]) @ R
-            own = OF_HEAD.get(bone, 0.0)
-            R = turned((v("curl")) / 5 + v("nod") * own, v("lean") / 5 + v("tilt") * own,
-                       v("twist") / 5 + v("shake") * own) @ R
-            out[bone] = (R, P)
-            below = bone
-        return out
+        """In the space of the pair."""
+        key = round(t, 4)
+        if key not in self.known:
+            self.known[key] = {bone: (R @ self.faces, P @ self.faces) for bone, (R, P) in self.own(t).items()}
+        return self.known[key]
 
-    def contact(self, name, t):
-        """-> (the place, what looks out there, how the bone is turned), in the space of the pair."""
-        bone, place, out = CONTACTS[name]
-        R, P = self.bones(t)[bone]
-        p = P + (np.array(place, float) - STANDS[bone]) @ R
-        return p @ self.faces + self.at, unit(out) @ R @ self.faces, R @ self.faces
+    def skin(self, t):
+        key = "skin", round(t, 4)
+        if key not in self.known:
+            places = self.model.skin(self.bones(t))
+            normals = normals_of(places, self.model.triangles)
+            corners = self.model.triangles[self.strewn]
+            spots = (places[corners] * self.shares[..., None]).sum(1)
+            flat = unit_rows(np.cross(places[corners[:, 1]] - places[corners[:, 0]], places[corners[:, 2]] - places[corners[:, 0]]))
+            flat *= self.model.outer[self.strewn][:, None]
+            self.known[key] = places, normals, spots, flat, cKDTree(spots)
+        return self.known[key]
 
-    def own(self, p):
-        return (np.asarray(p, float) - self.at) @ self.faces.T
+    def outside(self, points, t):
+        """-> how far each point is out of him, below zero when it is in him; and the way out"""
+        _, _, spots, flat, tree = self.skin(t)
+        far, near = tree.query(points, k=6)
+        share = 1 / (far + 1e-3) ** 2
+        share /= share.sum(1, keepdims=True)
+        out = (flat[near] * share[..., None]).sum(1)
+        out /= np.linalg.norm(out, axis=1, keepdims=True) + 1e-9
+        away = points - (spots[near] * share[..., None]).sum(1)
+        # Nobody is so thick that a hand gets deeper into him.
+        depth = np.where(((away * out).sum(1) < 0) & (far[:, 0] < DEEPEST), -far[:, 0], far[:, 0])
+        # Out of him the way out is from the nearest of the skin, what lies on it goes along its normal.
+        off = (points - spots[near[:, 0]]) * np.sign(depth)[:, None]
+        clear = np.abs(depth) > 0.012
+        return depth, np.where(clear[:, None], off / (np.abs(depth) + 1e-9)[:, None], out)
 
-    def shoulder(self, side, t):
-        R, P = self.bones(t)["bip01_neck"]
-        return P + (STANDS[f"bip01_{'lr'[side]}_upperarm"] - STANDS["bip01_neck"]) @ R, R
+    def wound(self, number, t):
+        """-> the place on his skin the blade goes into, and what looks out of him there"""
+        places, normals = self.skin(t)[:2]
+        return places[self.wounds[number]], normals[self.wounds[number]]
 
-    def from_sleeve(self, eye, t):
-        """How the eye stands to the nearest of his upper arms, as they hang, flat, and how far."""
-        t = min(t, self.moments[-1])
-        eye, best = self.own(eye), None
-        for side in (0, 1):
-            shoulder, R = self.shoulder(side, t)
-            along = np.array([(-0.08, 0.08)[side], -0.26, 0.0]) @ R
-            place = shoulder + along * np.clip((eye - shoulder) @ along / (along @ along), 0, 1)
-            way = eye - place
-            if best is None or np.linalg.norm(way) < best[1]:
-                best = way, np.linalg.norm(way)
-        return unit(best[0] * (1, 0, 1)) @ self.faces, best[1]
-
-    def from_forearm(self, eye, t):
-        """How far the eye is from the nearest of his forearms and hands."""
-        t = min(t, self.moments[-1])
-        eye, flat, best = self.own(eye), turned(yaw=self.value("yaw", t)), math.inf
-        for side, name in enumerate(("left", "right")):
-            shoulder, _ = self.shoulder(side, t)
-            wrist = np.array([self.value(f"{name}_hand_{axis}", t) for axis in ("aside", "height", "way")])
-            along = wrist - shoulder
-            far = np.linalg.norm(along)
-            along /= far
-            # The elbow hangs down and out of the line between the two.
-            out = np.array([(-0.5, 0.5)[side], -0.85, 0.0]) @ flat
-            out = unit(out - along * (out @ along))
-            elbow = shoulder + along * far / 2 + out * math.sqrt(max(0.27 ** 2 - (far / 2) ** 2, 0.0))
-            fore = (wrist - elbow) * 1.35
-            place = elbow + fore * np.clip((eye - elbow) @ fore / (fore @ fore), 0, 1)
-            best = min(best, np.linalg.norm(eye - place))
-        return best
-
-    def hand(self, side, spec, t, hands):
-        """Where the hand is at a key, in his own space."""
-        s = (-1, 1)[side]
-        shoulder, R = self.shoulder(side, t)
-        flat = turned(yaw=self.value("yaw", t))
-        if isinstance(spec, tuple):  # from between the shoulders, along the chest
-            p = self.bones(t)["bip01_neck"][1] + np.array(spec, float) @ R
-        elif spec == "hang":
-            p = shoulder + np.array([0.07 * s, -0.50, 0.08]) @ flat
-        elif spec == "gun":
-            p = self.bones(t)["bip01_neck"][1] + np.array([(-0.07, 0.13)[side], (-0.24, -0.30)[side], (0.46, 0.22)[side]]) @ R
-        elif spec == "knees":
-            p = np.array([0.20 * s, 0.50, 0.24])
-        elif spec == "floor":
-            p = np.array([shoulder[0] + 0.06 * s, 0.10, shoulder[2] + 0.20])
-        elif spec in ("arm", "knife"):  # of the other: what holds him, or what cuts him
-            p = self.own(hands(("left", "right")[spec == "knife"], t)) + np.array([0.0, -0.05, 0.0])
-        else:
-            place, out, _ = self.contact(spec, t)
-            p = self.own(place + out * 0.05) + np.array([0.035 * s, -0.02 * side, 0]) @ flat
-        way = p - shoulder
-        far = np.linalg.norm(way)
-        return shoulder + way * min(far, 0.50) / far
+    def bone_at(self, place, t):
+        spot = self.skin(t)[4].query(place)[1]
+        nearest = self.model.triangles[self.strewn[spot]][self.shares[spot].argmax()]
+        bone = self.model.names[self.model.links[nearest][self.model.share[nearest].argmax()]]
+        while bone not in self.bones(t):  # those of a face differ from head to head
+            bone = self.by_name[bone]["parent"]
+        return bone
 
 
-class Spec:
-    """What a hand does at a key; the place lives with what it is told from."""
+class Own:
+    """The hands of the one with the knife as they were measured, in the space of the pair."""
 
-    touches = False
+    def __init__(self, known, rig, faces):
+        self.poses, self.touches, self.faces = known["limbs"], known["touches"], faces
+        self.eye = np.array(known["eye"]) @ faces
+        self.by_name = {b["name"]: b for b in rig}
+        self.last = min(self.poses[f"own_{s}_hand"].moments[-1] for s in "lr")
 
+    def hand(self, s, t):
+        """-> the wrist, the turn of the hand, the elbow, the shoulder"""
+        at = self.poses[f"own_{s}_hand"].at(np.array([min(t, self.last)]))
+        return tuple(at[name][0] @ self.faces for name in ("wrist", "turn", "elbow", "shoulder"))
 
-class Rest(Spec):
-    """Before the eye: where the wrist is, where the fingers point, where the palm looks."""
+    def fingers(self, s, t):
+        """{bone: the turn on the bone it hangs on}"""
+        at = self.poses[f"own_{s}_fingers"].at(np.array([min(t, self.last)]))
+        name = lambda finger: f"{s}_{finger}" if finger[6] == "0" else f"bip01_{s}_{finger}"
+        return {name(finger): turns[0] for finger, turns in at.items()}
 
-    def __init__(self, place, fingers=(-0.2, 0.5, 0.85), palm=(-0.9, -0.3, 0.2), bend=0.8):
-        self.place, self.fingers, self.palm, self.bend = map(np.array, (place, fingers, palm, bend))
-
-    def __call__(self, scene, t):
-        eye, R = scene.eye(t)
-        return eye + self.place @ R, scene.arms.turn_of("left", unit(self.fingers) @ R, unit(self.palm) @ R), float(self.bend)
-
-
-class On(Spec):
-    """The palm lies on him. `fingers`: where they point, in the space of the pair as he stands."""
-
-    touches = True
-
-    def __init__(self, contact, fingers, bend=0.8, off=(0, 0, 0), gap=0.03, palm=None):
-        self.contact, self.fingers, self.bend, self.off, self.gap, self.palm = contact, fingers, bend, off, gap, palm
-
-    def __call__(self, scene, t):
-        place, out, R = scene.man.contact(self.contact, t)
-        to_pair = scene.man.faces.T @ R  # from the pair with a man that stands to the pair as he is bent now
-        fingers = unit(self.fingers) @ to_pair
-        out = out if self.palm is None else -unit(self.palm) @ to_pair
-        fingers = unit(fingers - (fingers @ out) * out)
-        wrist = place + np.array(self.off, float) @ to_pair + out * self.gap - fingers * 0.085
-        return wrist, scene.arms.turn_of("left", fingers, -out), self.bend
-
-
-class Held(Spec):
-    """The knife before the eye: the place of the fist, and where the blade looks."""
-
-    def __init__(self, place, blade=(-0.25, 0.75, 0.6)):
-        self.place, self.blade, self.turn = np.array(place, float), unit(blade), None
-
-    def __call__(self, scene, t):
-        eye, R = scene.eye(t)
-        if self.turn is None:
-            self.turn = scene.roll(eye + self.place @ R, self.blade @ R, t) @ R.T
-        return eye + self.place @ R, self.turn @ R
+    def flesh(self, s, turn, fingers):
+        """-> the places in the palm and in the fingers against the wrist, and how thick the hand is there"""
+        places, thick, tips = [], [], []
+        for number in "01234":
+            root = f"{s}_finger0" if number == "0" else f"bip01_{s}_finger{number}"
+            R, P = turn, np.zeros(3)
+            for joint in ("", "1", "2"):
+                bone = self.by_name[root + joint]
+                P = bone["bind_T"] @ R + P
+                R = fingers[root + joint] @ R
+                places.append(P)
+                thick.append(0.013 if joint else 0.017)
+            tips.append(P + self.by_name[root + "2"]["bind_T"] @ R * 0.8)
+        knuckles = np.array([places[i] for i in (3, 6, 9, 12)])
+        places += tips + [knuckles.mean(0) * 0.45, knuckles.mean(0) * 0.8, np.zeros(3)]
+        return np.array(places), np.array(thick + [0.010] * 5 + [0.021, 0.021, 0.026])
 
 
-class Blade(Spec):
-    """The knife at him: `at` is so far along the blade, `way` is where the blade looks in the space of the pair at the moment
-    `ref`; from then on it goes along with him. `edge`: where the edge looks, otherwise the arm decides."""
-
-    def __init__(self, contact, way, at, ref, edge=None, off=(0, 0, 0)):
-        self.contact, self.way, self.at, self.ref, self.edge, self.off, self.turn = contact, unit(way), at, ref, edge, off, None
-        self.touches = at < TIP
-
-    def __call__(self, scene, t):
-        if self.turn is None:
-            place, _, R = scene.man.contact(self.contact, self.ref)
-            fist = place - self.way * self.at
-            turn = (scene.roll(fist, self.way, self.ref) if self.edge is None else scene.edged(self.way, unit(self.edge)))
-            self.turn = turn @ R.T
-        place, _, R = scene.man.contact(self.contact, t)
-        turn = self.turn @ R
-        return place + np.array(self.off, float) @ scene.man.faces.T @ R - turn[2] * self.at, turn
-
-
-LEFT_LOW = Rest((-0.24, -0.62, 0.18))
-RIGHT_LOW = Held((0.27, -0.62, 0.16))
-
-
-def stab(wind, enters, holds, leaves, contact, way, depth=0.13, back=0.24, off=(0, 0, 0), out=0.16):
-    """The keys of a thrust: drawn back, in, held there, out again."""
-    at = lambda far: Blade(contact, way, far, enters, off=off)
-    keys = [(wind, at(TIP + back)), (enters, at(TIP - depth), "hit")]
-    if holds > enters:
-        keys.append((holds, at(TIP - depth)))
-    if leaves:
-        keys.append((leaves, at(TIP + out), "out"))
-    return keys
+def knife_in(wrist, turn, reverse):
+    """-> the guard and the turn of the knife in that hand"""
+    K = IN_GUN @ GUN_R @ turn
+    guard = wrist + GUN_T @ turn
+    # Turned over, the handle lies in the palm as before: it is the blade that goes to the other side of the fist.
+    return (guard - 2 * HANDLE * (TURNED_OVER @ K)[2], TURNED_OVER @ K) if reverse else (guard, K)
 
 
 class Scene:
-    """Both bodies of one motion."""
+    """Both people of one motion at every frame of its clip."""
 
-    def __init__(self, rig, move):
+    def __init__(self, rig, model, move):
+        known = measured.read(POSES)[move.name]
         self.rig, self.move, self.arms = rig, move, Arms(rig)
-        self.man = Man(move)
-        self.reverse = move.reverse
-        self.lean = {}
-        self.strikes_low = CONTACTS[move.wounds[0]][1][1] < 1.35
+        self.man = Man(model, known, move.side, move.low)
+        self.own = Own(known, rig, self.man.faces)
+        self.times = np.arange(int(round(move.ends * FPS)) + 1) / FPS
+        self.enters = [first for _, first, _ in move.blows]
+        self.fingers = [self.own.fingers("l", t) for t in self.times]
+        self.apart = max(-self.own.eye[2], NEAREST)
         self.make_eye()
-        self.keys = {side: [(k[0], k[1], k[2] if len(k) > 2 else "smooth") for k in getattr(move, side)]
-                     for side in ("left", "right")}
-        for side, low in (("left", LEFT_LOW), ("right", RIGHT_LOW)):
-            if self.keys[side][0][0] > 0:
-                self.keys[side].insert(0, (0.0, low, "smooth"))
-            if self.keys[side][-1][0] < move.seconds:
-                self.keys[side].append((move.seconds, low, "smooth"))
-        for _ in range(9):
-            self.lean_to_hands()
-            self.make_eye()
-        self.make_hands_of_man()
+        self.make_hands()
 
-    # ---- the eye and the body of the one with the knife
+    # ---- the view
 
     def make_eye(self):
-        """The view comes along with what is done: near as he takes hold, down as the man sinks, and back."""
-        move, man = self.move, self.man
-        extra = {name: Keys([t for t, _ in move.eye], [v.get(name, 0.0) for _, v in move.eye]) if len(move.eye) > 1 else None
-                 for name in ("way", "height", "aside", "bank", "turn")}
-        fine = np.arange(0, move.seconds + 0.001, 0.01)
-        neck0 = man.contact("nape", 0)[0][1]
-        first, blow, go = move.takes, move.enters[0], move.lets_go
-        leaves = max(move.seconds - 0.42, go)
-        lines = {name: [] for name in ("way", "height", "aside", "bank", "turn")}
-        for t in fine:
-            back = smooth(min(max((t - leaves) / max(move.seconds - leaves, 0.01), 0), 1))
-            comes = smooth(min(t / first, 1))
-            sinks = max(neck0 - man.contact("nape", min(t, go))[0][1], 0)
-            low = 0.40 if move.low else 0.0
-            height = EYE - low * comes - 0.035 * comes - 0.42 * sinks
-            way = 0.07 * comes
-            for at in move.enters:
-                push = math.exp(-((t - at) / 0.07) ** 2)
-                way += 0.035 * push
-                height -= 0.012 * push
-            value = {"way": way, "height": height, "aside": 0.0,
-                     "bank": sum(2.4 * math.exp(-((t - at) / 0.09) ** 2) for at in move.enters)}
-            for name in value:
-                value[name] += extra[name](t) if extra[name] else 0.0
-            goal = man.contact(move.looks, min(t, go))[0]
-            eye = np.array([value["aside"], value["height"], value["way"]])
-            down = math.degrees(math.atan2(eye[1] - goal[1], max(goal[2] - eye[2], 0.25)))
-            value["turn"] = min(max(down, -10), 48) * 0.8 * comes + (extra["turn"](t) if extra["turn"] else 0.0)
-            rests = {"way": 0.0, "height": EYE, "aside": 0.0, "bank": 0.0, "turn": 0.0}
-            for name in lines:
-                lines[name].append(value[name] + (rests[name] - value[name]) * back)
-        kernel = np.exp(-(np.arange(-15, 16) / 6.0) ** 2)
-        kernel /= kernel.sum()
-        for name in ("turn", "height"):
-            lines[name] = np.convolve(np.pad(lines[name], 15, "edge"), kernel, "valid")
-        for name, more in self.lean.items():
-            lines[name] = np.asarray(lines[name]) + more
-        # The moments of the rows: evenly, and the blows themselves.
-        count = max(int(round(move.seconds / 0.11)), 8)
-        moments = sorted({round(float(t), 2) for t in np.linspace(0, move.seconds, count + 1)} | {round(t, 2) for t in move.enters})
-        moments = [t for i, t in enumerate(moments) if i == 0 or t in move.enters or t - moments[i - 1] > 0.035]
-        moments[-1] = round(move.seconds, 2)
-        self.moments = moments
-        at = lambda name: [round(float(np.interp(t, fine, lines[name])), 4) for t in moments]
-        self.rows = {"eye_height": at("height"), "eye_way": at("way"), "eye_aside": at("aside"),
-                     "eye_turn": [round(v, 1) for v in at("turn")], "eye_bank": [round(v, 1) for v in at("bank")]}
-        self.curves = {name: Keys(moments, values) for name, values in self.rows.items()}
+        """The view of the measured motion stands still: here it comes to its place, goes a little with every blow, looks after
+        the man as he sinks, and returns."""
+        move, times, seat = self.move, self.times, self.own.eye
+        first, go, end = max(min(self.enters) - 0.25, 0.2), move.lets_go, times[-1]
+        comes, back = smooth(times / first), smooth((times - go) / max(end - go, 0.01))
+        # He comes up from where the arms of a man who fights do not reach him.
+        start = np.array([seat[0] * 0.3, EYE, min(seat[2] - 0.05, -NEAREST - (0.12 if move.state == "alert" and move.side != "behind" else 0.0))])
+        place = start + (seat - start) * (comes * (1 - back))[:, None]
+        sunk = np.array([self.man.bones(min(t, go))["bip01_neck"][1][1] for t in times])
+        sunk = gaussian_filter1d(np.maximum(sunk[0] - sunk, 0.0), 3, mode="nearest") * (1 - back)
+        place[:, 1] -= 0.30 * sunk
+        bank, nod = np.zeros(len(times)), np.zeros(len(times))
+        for at in self.enters:
+            struck = np.exp(-((times - at - 0.03) / 0.075) ** 2)
+            wound = np.exp(-((times - at + 0.16) / 0.10) ** 2)
+            place[:, 2] += 0.025 * struck - 0.018 * wound
+            place[:, 1] -= 0.012 * struck
+            bank += 2.2 * struck - 1.0 * wound
+            nod += 1.8 * struck - 0.8 * wound
 
-        # His legs and his hips keep under the eye; nobody but his shadow shows them.
-        rows = self.rows
-        steps = [smooth(min(t / 0.25, 1)) * (1 - smooth(min(max((t - leaves) / (move.seconds - leaves + 0.01), 0), 1)))
-                 for t in moments]
-        rows["travel"] = [0.0 for _ in moments]
-        rows["hips_height"] = [round(0.93 - (EYE - h) * 0.72 - 0.02 * s, 3) for h, s in zip(rows["eye_height"], steps)]
-        rows["hips_way"] = [round(w - 0.10 - 0.55 * max(EYE - h, 0) * 0.5 * s, 3)
-                            for w, h, s in zip(rows["eye_way"], rows["eye_height"], steps)]
-        rows["hips_turn"] = [round(6 * s + 30 * max(EYE - h, 0), 1) for h, s in zip(rows["eye_height"], steps)]
-        rows["curl"] = [round(10 * s + 20 * max(EYE - h, 0), 1) for h, s in zip(rows["eye_height"], steps)]
-        rows["left_foot_height"] = [round(0.10 + 0.10 * math.sin(math.pi * min(t / 0.25, 1)), 3) for t in moments]
-        rows["left_foot_way"] = [round(max(w, 0) * 0.8 + 0.20 * s, 3) for w, s in zip(rows["hips_way"], steps)]
-        rows["right_foot_height"] = [0.10 for _ in moments]
-        rows["right_foot_way"] = [round(max(w, 0) * 0.8 - 0.20 * s, 3) for w, s in zip(rows["hips_way"], steps)]
+        # Nothing of the man comes into his face.
+        def wants(aside):
+            for f in np.flatnonzero(times <= go):
+                gap, out = self.man.outside(place[f:f + 1] + aside[f], times[f])
+                if gap[0] < FACE:
+                    yield f, out[0], FACE - gap[0], 0.5
 
-    def eye(self, t):
-        t = min(max(t, 0), self.move.seconds)
-        v = lambda name: self.curves[name](t)
-        R = rot_axis((0, 0, 1), -math.radians(v("eye_bank"))) @ rot_axis((1, 0, 0), math.radians(v("eye_turn")))
-        return np.array([v("eye_aside"), v("eye_height"), v("eye_way")]), R
-
-    def lean_to_hands(self):
-        """The body goes as far as the arms ask it to, keeps the face out of the eye, and the look keeps the hands in sight."""
-        fine = np.arange(0, self.move.seconds + 0.001, 0.01)
-        for keys in self.keys.values():
-            for key in keys:
-                key[1].turn = None
-        shift, down = np.zeros((len(fine), 3)), np.zeros(len(fine))
-        at = np.arange(0, len(fine), 3)
-        ends = np.clip(np.minimum(fine / 0.12, (self.move.seconds - fine) / 0.25), 0, 1)
-        for i in at:
-            t = fine[i]
-            eye, R = self.eye(t)
-            for side in ("left", "right"):
-                m = self.arms.sides[side]
-                keys = self.keys[side]
-                wrist = self.hand(side, t)[0]
-                shoulder = eye + shift[i] + (clips.SHOULDERS + self.arms.bind[f"{m['prefix']}_upperarm"][1]
-                                             - self.arms.bind["bip01"][1]) @ R
-                way = wrist - shoulder
-                far = np.linalg.norm(way)
-                over = far - (m["upper"] + m["lower"]) * 0.97 - 0.03
-                if over > 0:
-                    shift[i] += way / far * over
-                touches = any(key[1].touches
-                              for key in keys if abs(key[0] - t) < 0.12)
-                if touches:
-                    way = wrist - eye
-                    low = math.degrees(math.atan2(-way[1], max(math.hypot(way[0], way[2]), 0.05)))
-                    down[i] = max(down[i], low - 25 - self.curves["eye_turn"](t))
-            way = self.man.contact("mouth", t)[0] - eye - shift[i]
-            face_low = math.degrees(math.atan2(-way[1], max(math.hypot(way[0], way[2]), 0.05)))
-            down[i] = min(down[i], max(face_low + (30 if self.strikes_low else 23) - self.curves["eye_turn"](t), -4))
-            face = self.man.contact("crown", t)[0] - np.array([0, 0.12, 0]) - eye - shift[i]
-            near = np.linalg.norm(face)
-            if t < self.move.lets_go and near < FACE:
-                shift[i] -= face / near * (FACE - near)
-            if t < self.move.lets_go:
-                away, near = self.man.from_sleeve(eye + shift[i], t)
-                shift[i] += away * max(SLEEVE - near, 0.0)
-        kernel = np.exp(-(np.arange(-18, 19) / 8.0) ** 2)
-        kernel /= kernel.sum()
-        for name, values in (("aside", shift[at, 0]), ("height", shift[at, 1]), ("way", shift[at, 2]), ("turn", down[at])):
-            line = np.interp(fine, fine[at], values)
-            line = np.convolve(np.pad(line, 18, "edge"), kernel, "valid") * 1.1
-            self.lean[name] = (self.lean.get(name, 0.0) + line) * ends ** 0.2
-        self.lean["height"] = np.clip(self.lean["height"], -0.62, 0.12)
-        self.lean["aside"] = np.clip(self.lean["aside"], -0.13, 0.13)
-        self.lean["way"] = np.clip(self.lean["way"], -0.25, 0.34)
-        self.lean["turn"] = np.clip(self.lean["turn"], -10, 30)
+        place = place + settle(len(times), wants, stiff=80.0, rounds=6)
+        turn, before = np.zeros(len(times)), None
+        for i, t in enumerate(times):
+            head = self.man.bones(min(t, go))["bip01_neck"][1]
+            down = math.degrees(math.atan2(place[i][1] - head[1], max(np.hypot(*(head - place[i])[[0, 2]]), 0.35)))
+            before = down if before is None else before
+            turn[i] = (LOW_LOOK if move.low else 0.0) + 0.6 * min(max(down - before, 0.0), 45.0)
+        turn = gaussian_filter1d(turn, 3, mode="nearest") * comes * (1 - back) + nod
+        self.eye_place, self.eye_turn, self.eye_bank, self.comes = place, turn, bank, comes
+        self.eye_frame = [rot_axis((0, 0, 1), -math.radians(b)) @ rot_axis((1, 0, 0), math.radians(a)) for a, b in zip(turn, bank)]
 
     # ---- the hands
 
-    def hold_of(self, turn):
-        """The turn of the hand that holds a knife turned so: the other way up in a fist with the blade under the little
-        finger."""
-        if self.reverse:
-            turn = np.diag((-1.0, 1.0, -1.0)) @ turn
-        return GUN_R.T @ IN_GUN.T @ turn
+    def acts(self, side):
+        """[(from, to)] of the moments a hand touches him"""
+        acts = sorted([tuple(a) for a in self.own.touches[SIDES[side]]] + ([(a, b) for _, a, b in self.move.blows] if side == "right" else []))
+        joined = acts[:1]
+        for first, last in acts[1:]:  # it does not leave him for a moment
+            if first - joined[-1][1] < 2 * COMES:
+                joined[-1] = joined[-1][0], max(last, joined[-1][1])
+            else:
+                joined.append((first, last))
+        return joined
 
-    def wrist_of(self, fist, turn):
-        """Turned over, the handle lies in the palm as before: it is the blade that goes to the other side of the fist."""
-        if self.reverse:
-            fist = fist + 2 * HANDLE * turn[2]
-        return fist - GUN_T @ self.hold_of(turn)
+    def make_hands(self):
+        """A hand is where it was measured, next to the man; away from him it goes along with the eye."""
+        count = len(self.times)
+        self.wrists, self.turns, self.elbows, self.shoulders = {}, {}, {}, {}
+        for side, s in SIDES.items():
+            acts = self.acts(side)
+            held = np.array([max([1.0 - smooth(max(first - t, t - last, 0.0) / COMES) for first, last in acts], default=0.0) for t in self.times]) * self.comes
+            wrists, turns, elbows, shoulders = np.zeros((count, 3)), np.zeros((count, 3, 3)), np.zeros((count, 3)), np.zeros((count, 3))
+            look = rot_axis((1, 0, 0), math.radians(LOW_LOOK if self.move.low else 0.0))
+            for f, t in enumerate(self.times):
+                wrist, turn, elbow, shoulder = self.own.hand(s, t)
+                R = share_of(look.T @ self.eye_frame[f], 1.0 - held[f])
+                stands = self.own.eye + (self.eye_place[f] - self.own.eye) * (1.0 - held[f])
+                wrists[f], turns[f] = (wrist - self.own.eye) @ R + stands, turn @ R
+                elbows[f], shoulders[f] = (elbow - wrist) @ R, (shoulder - wrist) @ R
+            self.turns[side], self.elbows[side], self.shoulders[side] = turns, elbows, shoulders
+            if side == "right":
+                self.man.wounds = [self.find_wound(*blow, wrists) for blow in self.move.blows]
+            # The hand makes room for the arm and the arm for the hand.
+            for _ in range(2):
+                aside, spin = settle(count, lambda aside, spin: self.wanted(side, wrists + aside, spun(turns, spin)), home=0.02, turns=SPIN)
+                self.wrists[side], self.turns[side] = wrists + aside, spun(turns, spin)
+                self.make_arm(side, elbows, shoulders)
 
-    def edged(self, blade, edge):
-        """The knife whose blade looks there and whose edge, its lower side, there."""
-        k = unit(blade)
-        j = -(edge - (edge @ k) * k)
-        j = unit(j)
-        return np.stack([np.cross(j, k), j, k])
+    def way_in(self, how, place, guard, way):
+        """What brings the blade into that place: aside, and so far along that he has at least its end and at most the whole of it."""
+        along = ((place - guard) @ way)[..., None]
+        off = place - guard - way * along
+        if how == CUT:
+            return off + way * (np.minimum(along - 0.02, 0.0) + np.maximum(along - TIP, 0.0))
+        return off + way * (np.minimum(along - 0.004, 0.0) + np.maximum(along - (TIP - LEAST_IN), 0.0))
 
-    def roll(self, fist, blade, t):
-        """How the knife is turned about its blade so that the wrist is straight and the forearm not wrung."""
-        eye, R = self.eye(t)
-        k = unit(blade)
-        side = unit(np.cross((0.0, 1.0, 0.0), k) if abs(k[1]) < 0.95 else np.cross((0.0, 0.0, 1.0), k))
-        best, turn = 1e9, None
-        m = self.arms.sides["right"]
-        shoulder = eye + (clips.SHOULDERS + np.array([0.19, -0.03, 0.0])) @ R
-        for angle in np.radians(np.arange(0, 360, 5)):
-            i = side @ rot_axis(k, angle)
-            K = np.stack([i, np.cross(k, i), k])
-            hand = self.hold_of(K)
-            wrist = self.wrist_of(fist, K)
-            way = wrist - shoulder
-            length = np.linalg.norm(way)
-            along, reach = way / length, min(length, m["upper"] + m["lower"] - 0.01)
-            pole = np.array([0.75, -0.65, -0.15]) @ R
-            pole = unit(pole - (pole @ along) * along)
-            x = (m["upper"] ** 2 + reach ** 2 - m["lower"] ** 2) / (2 * reach)
-            elbow = shoulder + along * x + pole * math.sqrt(max(m["upper"] ** 2 - x * x, 0))
-            forearm = unit(wrist - elbow)
-            bent = math.degrees(math.acos(max(min(-hand[0] @ forearm, 1), -1)))
-            # The forearm by itself, then what the hand is turned about it by.
-            lower = self.arms.bind["r_forearm"][0] @ m["lower_frame"].T @ clips.frame(wrist - elbow, shoulder - elbow)
-            axis = np.array([1.0, 0.0, 0.0])
-            wrung = math.degrees(abs(wrap(twist(hand @ lower.T, axis) - twist(self.arms.by_name["r_hand"]["bind_R"], axis))))
-            cost = bent + max(wrung - 60, 0) * 0.9 + wrung * 0.1
-            if cost < best:
-                best, turn = cost, K
-        return turn
+    def find_wound(self, how, first, last, wrists):
+        """The place the measured blade is nearest to, all the while it is in him, and where the hand is not in him then."""
+        frames = np.unique(np.linspace(first * FPS + 1, min(last, first + HOLDS) * FPS - 1, 5).round().astype(int)) if how != CUT else [int(round((first + last) / 2 * FPS))]
+        soft, ways, worth = self.man.soft, [], 0.0
+        for f in frames:
+            places, normals = self.man.skin(self.times[f])[:2]
+            guard, K = knife_in(wrists[f], self.turns["right"][f], self.move.reverse)
+            ways.append(self.way_in(how, places[soft], guard, K[2]))
+            facing = np.abs(normals[soft] @ K[2]) if how == CUT else np.maximum(0.5 + normals[soft] @ K[2], 0)
+            worth = worth + ((ways[-1] ** 2).sum(1) + 0.02 * facing) / len(frames)
+        best = np.argsort(worth)[:250]
+        for i, f in enumerate(frames):
+            flesh, thick = self.flesh("right", f, wrists[f])
+            gap = self.man.outside((flesh + ways[i][best][:, None]).reshape(-1, 3), self.times[f])[0].reshape(len(best), -1) - thick
+            worth[best] += 25 * (np.minimum(gap + 0.004, 0) ** 2).max(1) / len(frames)
+        return int(soft[best[worth[best].argmin()]])
 
-    def hand(self, side, t):
-        """-> (the wrist, the turn of the hand, the bend or the turn of the knife), in the space of the pair."""
-        keys = self.keys[side]
-        k = max(min(sum(1 for key in keys if key[0] <= t) - 1, len(keys) - 2), 0)
-        (ta, a, _), (tb, b, ease) = keys[k], keys[k + 1]
-        s = EASES[ease](min(max((t - ta) / (tb - ta), 0.0), 1.0))
-        A, B = a(self, t), b(self, t)
-        if side == "left":
-            (pa, ra, fa), (pb, rb, fb) = A, B
-            return pa + (pb - pa) * s, between(ra, rb, s), fa + (fb - fa) * s
-        (pa, ra), (pb, rb) = A, B
-        turn = between(ra, rb, s)
-        fist = pa + (pb - pa) * s
-        return self.wrist_of(fist, turn), self.hold_of(turn), (fist, turn)
+    def blade_wanted(self, number, how, first, last, t, guard, way):
+        """-> [(direction, how far along it, weight)] that bring the blade to its wound"""
+        place, out = self.man.wound(number, t)
+        # It goes in at the wound. How it goes on, twisted or torn out as he turns, is the measured hand's.
+        there = smooth((t - first + ENTERS_IN) / ENTERS_IN) * (1 - smooth((t - last) / LEAVES_IN)) * (1 - 0.93 * smooth((t - first - HOLDS) / HOLDS))
+        along = float((place - guard) @ way)
+        off = place - guard - way * along
+        if how == CUT:  # drawn along him: only so deep as the skin, and through the wound itself in the middle
+            off = place - guard - way * min(max(along, 0.02), TIP)
+            middle = math.exp(-((t - (first + last) / 2) / 0.03) ** 2)
+            return [(out, off @ out - 0.012, 4.0 * there), (unit(off - (off @ out) * out), np.linalg.norm(off - (off @ out) * out), 2.0 * middle)]
+        aside = unit(np.cross(way, (0.3, 0.9, 0.1)))
+        up = np.cross(way, aside)
+        # From the guard at the skin to a blade that is in him by its least. Where exactly it goes in matters less than that.
+        deep = min(along - 0.004, 0.0) + max(along - (TIP - LEAST_IN), 0.0)
+        off = off * max(1.0 - WOUND / max(np.linalg.norm(off), 1e-9), 0.0)
+        return [(aside, off @ aside, 4.0 * there), (up, off @ up, 4.0 * there), (way, deep, 3.0 * there)]
 
-    def make_hands_of_man(self):
-        """His hands at his keys: by then it is known what holds him."""
-        man = self.man
-        for side, name in enumerate(("left", "right")):
-            places = [man.hand(side, key["hands"][side], t, lambda who, when: self.hand(who, when)[0]) for t, key in man.keys]
-            for i, axis in enumerate(("aside", "height", "way")):
-                man.rows[f"{name}_hand_{axis}"] = [p[i] for p in places]
-                man.curves[f"{name}_hand_{axis}"] = Keys(man.moments, man.rows[f"{name}_hand_{axis}"])
+    def wanted(self, side, wrists, turns):
+        """What settle() has to bring about for a hand: the blade in the wound, the palm on the skin, and nothing of the hand,
+        the forearm or the blade in the man."""
+        eye_at, lies = self.eye_place, self.own.touches[SIDES[side]]
+        for f, t in enumerate(self.times):
+            in_wound = False
+            places, thick = self.flesh(side, f, wrists[f], turns[f])
+            palms = len(places) - len(ALONG_ARM)
+            if side == "right":
+                guard, K = knife_in(wrists[f], turns[f], self.move.reverse)
+                for number, (how, first, last) in enumerate(self.move.blows):
+                    if first - ENTERS_IN <= t <= last + LEAVES_IN:
+                        in_wound = True
+                        for way, far, weight in self.blade_wanted(number, how, first, last, t, guard, K[2]):
+                            place = self.man.wound(number, t)[0]
+                            yield f, way, far, weight, guard + K[2] * min(max((place - guard) @ K[2], 0.0), TIP) - wrists[f]
+                if not in_wound:
+                    blade = self.blade(wrists[f], turns[f])
+                    places, thick = np.vstack([places, blade]), np.concatenate([thick, np.full(len(blade), 0.004)])
+            gap, out = self.man.outside(places, t)
+            gap = gap - thick
+            for i in np.argsort(gap)[:5]:
+                if gap[i] < 0.002:
+                    if self.move.around:
+                        back = unit(eye_at[f] - places[i])
+                        out[i] = unit(out[i] + back * min(max(-gap[i] - 0.03, 0.0) / 0.02, 3.0))
+                    yield f, out[i], min(0.002 - gap[i], 0.06), 5.0, places[i] - wrists[f]
+            if side == "left" and any(first <= t <= last for first, last in lies):
+                i = int(np.argmin(gap[:palms]))
+                if gap[i] > 0.004:
+                    yield f, -out[i], min(gap[i] - 0.004, 0.05), 1.0, places[i] - wrists[f]
+            for near, clear in [(places[:palms + len(ALONG_ARM)] - eye_at[f], CLEAR)] + ([(self.blade(wrists[f], turns[f]) - eye_at[f], CLEAR_OF_BLADE)] if side == "right" else []):
+                far = np.linalg.norm(near, axis=1)
+                i = int(np.argmin(far))
+                if far[i] < clear:
+                    yield f, near[i] / far[i], clear - far[i], 0.4, near[i] + eye_at[f] - wrists[f]
+
+    def make_arm(self, side, usual_elbows, usual_shoulders):
+        """The sleeves end at the shoulders, so those stay out of the view, as near to where they were measured as the arm
+        lets them; the elbow bends where it was measured to."""
+        upper, lower = self.arms.sides[side]["upper"], self.arms.sides[side]["lower"]
+        out = 1.0 if side == "right" else -1.0
+        x, y, z = (v.ravel() for v in np.meshgrid(np.arange(0.04, 0.46, 0.04) * out, np.arange(-0.60, 0.13, 0.04), np.arange(-0.20, 0.36, 0.04)))
+        may = np.stack([x, y, z], 1)
+        may = may[(z < -0.02) | (-y > VIEW * z + SLEEVE) | (np.abs(x) > WIDE * VIEW * z + SLEEVE)]
+        count = len(self.times)
+        shoulders, elbows, choices = np.zeros((count, 3)), np.zeros((count, 3)), []
+        for f in range(count):
+            eye, R = self.eye_place[f], self.eye_frame[f]
+            wrist = (self.wrists[side][f] - eye) @ R.T
+            measured = unit(usual_elbows[f]) @ R.T * lower
+            usual = wrist + measured + unit((usual_shoulders[f] - usual_elbows[f]) @ R.T) * upper
+            way = wrist - may
+            far = np.linalg.norm(way, axis=1)
+            worst = ((may - usual) ** 2).sum(1) + 0.3 * ((may - BESIDE * [out, 1, 1]) ** 2).sum(1)
+            worst += 40 * np.maximum(far - 0.97 * (upper + lower), 0) ** 2 + 40 * np.maximum(0.12 - far, 0) ** 2
+            # The elbow of each of them, and turned about the line to the wrist.
+            along = way / far[:, None]
+            length = np.minimum(far, (upper + lower) * 0.9995)
+            x = (upper * upper + length * length - lower * lower) / (2 * length)
+            high = np.sqrt(np.maximum(upper * upper - x * x, 0.0))[:, None]
+            pole = measured + way / 2
+            pole = unit(pole - (pole * along).sum(1)[:, None] * along)
+            beside = np.cross(along, pole)
+            joints = np.stack([may + along * x[:, None] + high * (pole * math.cos(a) + beside * math.sin(a)) for a in SWINGS])
+            worst = worst + 0.03 * SWINGS[:, None] ** 2
+            # What of the sleeve would fill the view.
+            for a, b, share in [(may, joints, 0.4), (may, joints, 0.6), (may, joints, 0.8), (may, joints, 1.0), (joints, wrist, 0.3), (joints, wrist, 0.6)]:
+                place = a + (b - a) * share
+                seen = (place[..., 2] > -0.02) & (np.abs(place[..., 1]) < VIEW * place[..., 2] + 0.08) & (np.abs(place[..., 0]) < WIDE * VIEW * place[..., 2] + 0.08)
+                worst = worst + 1.0 * seen * np.minimum((0.05 / np.linalg.norm(place, axis=-1)) ** 2, 0.4)
+            best = np.argpartition(worst, FEW, axis=1)[:, :FEW]
+            swing, at = np.repeat(np.arange(len(SWINGS)), FEW), best.ravel()
+            places = np.concatenate([wrist + (joints[swing, at] - wrist) * share for share in ALONG_ARM[1:]] + [may[at] + (joints[swing, at] - may[at]) * share for share in (0.5, 0.75)])
+            gap = self.man.outside(places @ R + eye, self.times[f])[0].reshape(-1, len(at)) - np.array(ARM_THICK[1:] + (0.05, 0.045))[:, None]
+            choices.append((worst[swing, at] + 200 * (np.minimum(gap, 0) ** 2).sum(0), np.hstack([may[at], joints[swing, at]])))
+        # Of all the ways the arm may go through the motion the best one that does not jump.
+        whole, came = choices[0][0], []
+        for (_, before), (worst, here) in zip(choices, choices[1:]):
+            far = whole[:, None] + 12.0 * ((before[:, None] - here[None]) ** 2).sum(-1)
+            came.append(far.argmin(0))
+            whole = far.min(0) + worst
+        i = int(whole.argmin())
+        for f in range(count - 1, -1, -1):
+            shoulders[f], elbows[f] = choices[f][1][i][:3], choices[f][1][i][3:]
+            i = came[f - 1][i] if f else i
+        shoulders, elbows = (gaussian_filter1d(v, 2.0, axis=0, mode="nearest") for v in (shoulders, elbows))
+        for f in range(count):
+            eye, R = self.eye_place[f], self.eye_frame[f]
+            shoulders[f], elbows[f] = (v @ R + eye - self.wrists[side][f] for v in (shoulders[f], elbows[f]))
+            elbows[f] = joint_between(shoulders[f], np.zeros(3), upper, lower, elbows[f] - shoulders[f] / 2)[0]
+        self.shoulders[side] = shoulders
+        self.elbows[side] = elbows + settle(count, lambda aside: self.elbow_wanted(side, elbows + aside), stiff=8.0)
+
+    def elbow_wanted(self, side, elbows):
+        """The arm goes round what of the man is in its way."""
+        upper, lower = self.arms.sides[side]["upper"], self.arms.sides[side]["lower"]
+        shares = np.array(ALONG_ARM[1:] + (0.75, 0.5))
+        thick = np.array(ARM_THICK[1:] + (0.045, 0.05))
+        below = len(ALONG_ARM) - 1
+        for f, t in enumerate(self.times):
+            elbow, shoulder = elbows[f], self.shoulders[side][f]
+            places = np.vstack([elbow * shares[:below, None], shoulder + (elbow - shoulder) * shares[below:, None]])
+            gap, out = self.man.outside(self.wrists[side][f] + places, t)
+            gap = gap - thick
+            for i in np.argsort(gap)[:3]:
+                if gap[i] < 0.004:
+                    yield f, out[i], min((0.004 - gap[i]) / shares[i], 0.08), 6.0 * shares[i]
+            near = self.wrists[side][f] + places - self.eye_place[f]
+            far = np.linalg.norm(near, axis=1)
+            i = int(np.argmin(far))
+            if far[i] < CLEAR:
+                yield f, near[i] / far[i], (CLEAR - far[i]) / shares[i], 3.0 * shares[i]
+            for way, long in ((elbow, lower), (elbow - shoulder, upper)):
+                yield f, unit(way), long - np.linalg.norm(way), 2.0
+
+    def flesh(self, side, f, wrist, turn=None):
+        """-> the places of a hand and its forearm, and how thick they are"""
+        s = SIDES[side]
+        flesh, thick = self.own.flesh(s, self.turns[side][f] if turn is None else turn, self.fingers[f] if s == "l" else FINGERS)
+        way = unit(self.elbows[side][f]) * self.arms.sides[side]["lower"]
+        return np.vstack([wrist + flesh, [wrist + way * share for share in ALONG_ARM]]), np.concatenate([thick, ARM_THICK])
+
+    def blade(self, wrist, turn):
+        guard, K = knife_in(wrist, turn, self.move.reverse)
+        return guard + K[2] * np.linspace(0.01, TIP, 8)[:, None]
+
+    def inside(self, side, f):
+        """-> how far the hand and the forearm are in him, and the bone of his they are in"""
+        places, thick = self.flesh(side, f, self.wrists[side][f])
+        gap = self.man.outside(places, self.times[f])[0] - thick
+        i = int(gap.argmin())
+        return -gap[i], f"{'forearm' if i >= len(places) - len(ALONG_ARM) else 'hand'} is in his {self.man.bone_at(places[i], self.times[f])[6:]}"
+
+    def target(self, side, f):
+        eye, R = self.eye_place[f], self.eye_frame[f]
+        fingers = self.fingers[f] if side == "left" else FINGERS
+        return ((self.wrists[side][f] - eye) @ R.T, self.turns[side][f] @ R.T, fingers, self.elbows[side][f] @ R.T,
+                (self.wrists[side][f] + self.shoulders[side][f] - eye) @ R.T)
 
 
-def between(a, b, s):
-    p, q = mat_to_quat(a), mat_to_quat(b)
-    if p @ q < 0:
-        q = -q
-    m = p + (q - p) * s
-    return quat_to_mat(m / np.linalg.norm(m))
+# ---- the clips
 
-
-def make(scene, faults):
-    rig, move, arms = scene.rig, scene.move, scene.arms
-    frames = int(round(move.seconds * FPS)) + 1
-    Q = {b["name"]: np.zeros((frames, 4)) for b in rig}
-    T = {b["name"]: np.zeros((frames, 3)) for b in rig}
-    root = arms.bind["bip01"][0]
+def clip(frames, names, local_of):
+    """-> frames, {bone: (turns, places)} of what local_of(frame) has as {bone: (R, T)}"""
+    Q, T = {n: np.zeros((frames, 4)) for n in names}, {n: np.zeros((frames, 3)) for n in names}
     for f in range(frames):
-        t = f / FPS
-        eye, R = scene.eye(t)
-        lw, lr, bend = scene.hand("left", t)
-        rw, rr, (fist, turn) = scene.hand("right", t)
-        targets = {"left": ((lw - eye) @ R.T, lr @ R.T, bend), "right": ((rw - eye) @ R.T, rr @ R.T, FINGERS)}
-        for side, (wrist, _, _) in targets.items():
-            local, short = arms.pose({side: targets[side]})
-            if short > 0.04:
-                faults.add(t, f"the {side} arm is short", short)
+        for name, (R, P) in local_of(f).items():
+            q = mat_to_quat(R)
+            Q[name][f], T[name][f] = -q if f and q @ Q[name][f - 1] < 0 else q, P
+    return frames, {name: (Q[name], T[name]) for name in names}
+
+
+def hands_clip(scene, faults):
+    arms = scene.arms
+    root = arms.bind["bip01"][0]
+
+    def local_of(f):
+        targets = {side: scene.target(side, f) for side in SIDES}
+        for side in SIDES:
+            _, short = arms.pose({side: targets[side]})
+            if short > 0.03:
+                faults.add(scene.times[f], f"the {side} arm is short", short)
         local, _ = arms.pose(targets)
         # The bone the knife hangs on goes with the fist.
-        local["lead_gun"] = (IN_GUN.T @ turn @ R.T @ root.T, ((fist - eye) @ R.T - clips.SHOULDERS) @ root.T)
-        for name, (Rl, Tl) in local.items():
-            q = mat_to_quat(Rl)
-            if f and q @ Q[name][f - 1] < 0:
-                q = -q
-            Q[name][f], T[name][f] = q, Tl
-    return frames, {name: (Q[name], T[name]) for name in Q}
+        guard, K = knife_in(scene.wrists["right"][f], scene.turns["right"][f], scene.move.reverse)
+        eye, R = scene.eye_place[f], scene.eye_frame[f]
+        local["lead_gun"] = IN_GUN.T @ K @ R.T @ root.T, ((guard - eye) @ R.T - hands_clips.SHOULDERS) @ root.T
+        return local
 
+    return clip(len(scene.times), [b["name"] for b in scene.rig], local_of)
+
+
+def men_names(model):
+    names = [b["name"] for b in model.bones]
+    return [n for n in names if n.startswith("bip01") and n != "bip01_tail"]
+
+
+def man_clip(scene):
+    """The first bone stands in the man's own space, every other one on the bone it hangs on."""
+    man, move = scene.man, scene.move
+    names = men_names(man.model)
+
+    def local_of(f):
+        world = man.own(f / FPS)
+        local = {"bip01": world["bip01"]}
+        for name in names[1:]:
+            Rp, Pp = world[man.by_name[name]["parent"]]
+            R, P = world[name]
+            local[name] = R @ Rp.T, (P - Pp) @ Rp.T
+        return local
+
+    return clip(int(round((move.lets_go + MEN_STAND_AFTER) * FPS)) + 1, names, local_of)
+
+
+def write_men(path, names, clips):
+    blob = struct.pack("<IHH4fI", 2, 0, 0, 1.0, 0.0, 8.0, 8.0, 0)
+    size = write_omf(path, 4, names, [{"name": move.name, "blob": blob} for move, _, _ in clips],
+                     [encode_motion(move.name, frames, [made[n] for n in names]) for move, frames, made in clips])
+    print(f"{os.path.relpath(path)}: {len(clips)} clips, {size} bytes")
+
+
+# ---- what is wrong
 
 def check(scene, faults):
-    man, move = scene.man, scene.move
-    for t in np.arange(0, man.moments[-1] + 0.001, 0.02):
-        hips = np.array([man.value(f"hips_{a}", t) for a in ("aside", "height", "way")])
-        yaw = turned(yaw=man.value("yaw", t))
-        for side, sign in (("left", -1), ("right", 1)):
-            foot = np.array([man.value(f"{side}_foot_{a}", t) for a in ("aside", "height", "way")])
-            leg = np.linalg.norm(foot - hips - np.array([0.12 * sign, 0, 0]) @ yaw)
-            if not move.low and leg > 0.90:
-                faults.add(t, f"his {side} leg is short", leg - 0.90)
-    for t in np.arange(0, move.lets_go, 0.02):
-        eye, _ = scene.eye(t)
-        near = np.linalg.norm(man.contact("crown", t)[0] - np.array([0, 0.12, 0]) - eye)
-        if near < FACE - 0.06:
-            faults.add(t, "his head is in the eye", FACE - 0.06 - near)
-        near = man.from_sleeve(eye, t)[1]
-        if near < SLEEVE - 0.06:
-            faults.add(t, "his arm is in the eye", SLEEVE - 0.06 - near)
-        near = man.from_forearm(eye, t)
-        if near < FOREARM:
-            faults.add(t, "his forearm is in the eye", FOREARM - near)
-    for t in np.arange(0, move.seconds, 0.02):
-        hips = np.array([0, Keys(scene.moments, scene.rows["hips_height"])(t), Keys(scene.moments, scene.rows["hips_way"])(t)])
-        for side, sign in (("left", -1), ("right", 1)):
-            foot = np.array([0.11 * sign, 0.1, Keys(scene.moments, scene.rows[f"{side}_foot_way"])(t)])
-            leg = np.linalg.norm(foot - hips - np.array([0.1 * sign, 0, 0]))
-            if leg > LEG:
-                faults.add(t, f"the {side} leg is short", leg - LEG)
+    man, move, times = scene.man, scene.move, scene.times
+    for side, s in SIDES.items():
+        for f, time in enumerate(times):
+            deep, where = scene.inside(side, f)
+            if deep > 0.015 and time <= move.lets_go:
+                faults.add(time, f"the {side} {where}", deep)
+        # Against the same hand as it was measured: a blow is sharp by itself.
+        jerk = lambda places: np.linalg.norm(np.diff(places, 3, axis=0), axis=1)
+        more = jerk(scene.wrists[side]) - 1.3 * jerk(np.array([scene.own.hand(s, t)[0] for t in times]))
+        if more.max() > 0.04:
+            faults.add(times[int(more.argmax())], f"the {side} hand jerks", more.max())
+    for number, (how, first, last) in enumerate(move.blows):
+        for f in np.unique(np.linspace(first * FPS + 1, min(last, first + HOLDS) * FPS - 1, 4).round().astype(int)) if how != CUT else [int(round((first + last) / 2 * FPS))]:
+            guard, K = knife_in(scene.wrists["right"][f], scene.turns["right"][f], move.reverse)
+            place, _ = man.wound(number, times[f])
+            off = np.linalg.norm(guard + K[2] * min(max((place - guard) @ K[2], 0.0), TIP) - place)
+            if off > WOUND + 0.02:
+                faults.add(times[f], "the blade misses the wound", off)
+    for f, time in enumerate(times):
+        for side in SIDES:
+            eye, R = scene.eye_place[f], scene.eye_frame[f]
+            joint, end = (((scene.wrists[side][f] + v[side][f]) - eye) @ R.T for v in (scene.elbows, scene.shoulders))
+            sleeve = end + (joint - end) * np.linspace(0.2, 1.0, 5)[:, None]
+            seen = (sleeve[:, 2] > 0) & (np.abs(sleeve[:, 1]) < VIEW * sleeve[:, 2]) & (np.abs(sleeve[:, 0]) < WIDE * VIEW * sleeve[:, 2])
+            near = np.linalg.norm(sleeve, axis=1)[seen].min(initial=1.0)
+            if near < CLEAR:
+                faults.add(time, f"the {side} sleeve is before the eye", CLEAR - near)
+        if time <= move.lets_go:
+            near = man.outside(scene.eye_place[f][None], time)[0][0]
+            if near < FACE - 0.04:
+                faults.add(time, "he is in the eye", FACE - 0.04 - near)
 
 
 # ---- the table
 
-HEAD = """; The paired kills with a knife (docs/dead-air/MODDING.md, "Knife kills"): the motions of the one with the knife and of the man
-; he kills. Written by tools/animation/knife_kills.py from knife_kills_moves.py, together with the clips of the hands.
+HEAD = """; The paired kills with a knife (docs/dead-air/MODDING.md, "Knife kills"): where the blade goes and when, and how the body of the
+; one with the knife moves. Written by tools/animation/knife_kills.py from knife_kills_moves.py, together with the clips of his
+; hands and of the man he kills.
 
 [item_anm_knife_kills]
 hands_position      = 0, 0, 0
@@ -603,6 +732,7 @@ COMMON = """
 [knife_kills]
 enabled             = true
 hands               = item_anm_knife_kills
+men                 = actors\\knife_kills\\men.omf
 reach               = 1.75       ; metres between the two at the most
 aside               = 40         ; degrees between the look and the way to the man
 steps               = 0.35       ; metres one may stand higher than the other
@@ -615,202 +745,165 @@ kills               = {kills}
 
 ; Each motion: `side`: on which side of the man he is; `man`: how the man is taken by surprise (calm), stands ready to fight (alert),
 ; sits or squats (low). `distance`: between them, metres. `enters`: the moments the blade goes in; `lets_go`: the man dies and falls.
-; `wound`: the bone the blade goes into each time. The clip of the hands is anm_ and the name.
-; `look`: how far the view may be turned aside, up and down. The rows are those of the parkour; the man has his own section, told
-; from where he stands and looks, with these besides: hips_yaw, back_twist to the right, back_lean to the right, head_nod
-; forward, head_shake and head_tilt to the right. A man that sits keeps his legs and his hips.
+; `leaves`: when it has left again. `wound`: the bone the blade goes into each time; `wound_at`, `wound_out`: the place on the
+; skin and the way out of it, in the space of the bone; `wound_flow`: how it bleeds, 1 is an artery. The clip of the hands is anm_
+; and the name, that of the man in the file of `men` is the name. `look`: how far the view may be turned aside, up and down. The
+; rows are those of the parkour.
 """
 
 ORDER = ["travel", "eye_turn", "eye_height", "eye_way", "eye_aside", "eye_bank", "hips_turn", "hips_height", "hips_way", "hips_aside",
-         "hips_bank", "hips_yaw", "curl", "back_twist", "back_lean", "head_nod", "head_shake", "head_tilt",
-         "left_foot_height", "left_foot_way", "left_foot_aside", "left_foot_turn",
+         "hips_yaw", "curl", "back_twist", "head_nod", "left_foot_height", "left_foot_way", "left_foot_aside", "left_foot_turn",
          "right_foot_height", "right_foot_way", "right_foot_aside", "right_foot_turn",
          "left_hand_aside", "left_hand_height", "left_hand_way", "right_hand_aside", "right_hand_height", "right_hand_way"]
 NEEDED = {"travel", "eye_height", "eye_way", "hips_height", "hips_way", "left_foot_height", "left_foot_way", "right_foot_height",
           "right_foot_way"}
-OF_MAN = {"turn": "hips_turn", "bank": "hips_bank", "yaw": "hips_yaw", "lean": "back_lean", "twist": "back_twist",
-          "nod": "head_nod", "tilt": "head_tilt", "shake": "head_shake"}
-OTHERWISE = {"left_foot_aside": -0.11, "right_foot_aside": 0.11}
+
+
+def rows_of(scene):
+    """The rows of the body of the one with the knife, from the ground under where he stands."""
+    move, times = scene.move, scene.times
+    ground = np.array([0.0, 0.0, -scene.apart])
+    count = max(int(round(move.ends / 0.11)), 8)
+    moments = sorted({round(float(t), 2) for t in np.linspace(0, times[-1], count + 1)} | {round(t, 2) for t in scene.enters})
+    moments = [t for i, t in enumerate(moments) if not i or t in {round(e, 2) for e in scene.enters} or t - moments[i - 1] > 0.035]
+    moments[-1] = round(float(times[-1]), 2)
+    at = lambda values: np.interp(moments, times, values)
+    eye = np.stack([at(scene.eye_place[:, i] - ground[i]) for i in range(3)], 1)
+    rows = {"travel": [0.0] * len(moments), "eye_turn": at(scene.eye_turn), "eye_bank": at(scene.eye_bank),
+            "eye_height": eye[:, 1], "eye_way": eye[:, 2], "eye_aside": eye[:, 0]}
+
+    # The body goes under the eye: a step in with the left foot, the weight on it at the blow, and the step back.
+    first, go = scene.enters[0], move.lets_go
+    t = np.array(moments)
+    step = smooth((t - first + 0.30) / 0.26) * (1 - smooth((t - go) / max(times[-1] - go, 0.05)))
+    sinks = np.maximum(EYE - eye[:, 1], 0.0)
+    struck = sum(np.exp(-((t - at_blow - 0.03) / 0.10) ** 2) for at_blow in scene.enters)
+    wound = sum(np.exp(-((t - at_blow + 0.18) / 0.12) ** 2) for at_blow in scene.enters)
+    ahead = np.maximum(eye[:, 2], 0.0)
+    turn = 6 * step + 34 * sinks + 4 * struck + 60 * ahead
+    curl = 8 * step + 26 * sinks + 3 * struck + 40 * ahead
+    # From the hips to the eye goes the back, bent forward by both.
+    bent = np.radians(turn + curl * 0.6)
+    rows["hips_turn"], rows["curl"] = turn, curl
+    rows["hips_height"] = np.minimum(eye[:, 1] - 0.70 * np.cos(bent), 0.95)
+    rows["hips_way"] = eye[:, 2] - 0.70 * np.sin(bent) - 0.05
+    rows["hips_aside"] = eye[:, 0] * 0.8
+    rows["hips_yaw"] = 9 * wound - 14 * struck + 5 * step
+    rows["back_twist"] = 12 * wound - 18 * struck
+    rows["head_nod"] = rows["eye_turn"] - turn - curl
+    lifts = np.sin(np.pi * np.clip((t - first + 0.30) / 0.26, 0, 1))
+    rows["left_foot_height"], rows["right_foot_height"] = 0.10 + 0.07 * lifts, 0.10 + 0.05 * sinks
+    rows["left_foot_way"], rows["right_foot_way"] = 0.22 * step + 0.02, -0.20 * step - 0.02
+    rows["left_foot_aside"], rows["right_foot_aside"] = eye[:, 0] * 0.6 - 0.12, eye[:, 0] * 0.6 + 0.13
+    rows["left_foot_turn"], rows["right_foot_turn"] = [0.0] * len(t), 18 * step
+    for side in SIDES:
+        for i, axis in enumerate(("aside", "height", "way")):
+            rows[f"{side}_hand_{axis}"] = at(scene.wrists[side][:, i] - ground[i])
+    return moments, rows
 
 
 def number(v, digits):
-    text = f"{v:.{digits}f}".rstrip("0").rstrip(".")
+    text = f"{v:.{digits}f}".rstrip("0").rstrip(".") if digits else f"{v:.0f}"
     return "0" if text in ("-0", "") else text
 
 
-def rows_text(moments, rows):
-    lines = ["moments             = " + ", ".join(number(t, 2) for t in moments)]
-    for name in ORDER:
-        if name not in rows:
-            continue
-        digits = 1 if name.endswith(("turn", "bank", "yaw", "curl", "twist", "lean", "nod", "shake", "tilt")) else 3
-        values = [number(v, digits) for v in rows[name]]
-        if name not in NEEDED and all(abs(float(v) - OTHERWISE.get(name, 0.0)) < 1e-6 for v in values):
-            continue
-        lines.append(f"{name:<19} = " + ", ".join(values))
-    return "\n".join(lines)
+def wounds_of(scene):
+    """Where the blade goes in: the bone, the place on the skin and the way out of it, both in the space of the bone, and how much
+    of an artery there is."""
+    man, bones, places, ways, flows = scene.man, [], [], [], []
+    neck, head = (man.bones(0.0)[bone][1] for bone in ("bip01_neck", "bip01_head"))
+    for i in range(len(scene.move.blows)):
+        place, out = man.wound(i, 0.0)
+        bones.append(man.bone_at(place, 0.0))
+        R, P = man.bones(0.0)[bones[-1]]
+        places.append(":".join(number(v, 3) for v in (place - P) @ R.T))
+        ways.append(":".join(number(v, 2) for v in out @ R.T))
+        up = min(max((place - neck) @ (head - neck) / ((head - neck) @ (head - neck)), -0.4), 1.6)
+        flows.append(number(np.interp(np.linalg.norm(place - neck - up * (head - neck)), OF_THE_NECK, (1.0, TRUNK_BLEEDS)), 2))
+    return [f"{name:<19} = {', '.join(of)}" for name, of in (("wound", bones), ("wound_at", places), ("wound_out", ways), ("wound_flow", flows))]
 
 
 def section(scene):
-    move, man = scene.move, scene.man
-    rows = dict(scene.rows)
-    for side in ("left", "right"):
-        places = [scene.hand(side, t)[0] for t in scene.moments]
-        for i, axis in enumerate(("aside", "height", "way")):
-            rows[f"{side}_hand_{axis}"] = [p[i] for p in places]
-    head = [f"side                = {move.side}", f"man                 = {', '.join(move.states)}",
-            f"distance            = {number(move.distance, 2)}",
-            f"enters              = {', '.join(number(t, 2) for t in move.enters)}",
-            f"lets_go             = {number(move.lets_go, 2)}",
-            f"wound               = {', '.join(CONTACTS[c][0] for c in move.wounds)}",
-            f"look                = {move.look[0]}, {move.look[1]}"]
-    his = {OF_MAN.get(name, name): values for name, values in man.rows.items()}
-    his["travel"] = [0.0] * len(man.moments)
-    his["eye_height"], his["eye_way"] = his["travel"], his["travel"]
-    text = f"\n; {move.what}\n[{move.name}]\n" + "\n".join(head) + "\n" + rows_text(scene.moments, rows)
-    return text + f"\n\n[{move.name}_man]\n" + rows_text(man.moments, his) + "\n"
+    move = scene.move
+    moments, rows = rows_of(scene)
+    lines = [f"\n; {move.what}", f"[{move.name}]", f"side                = {move.side}", f"man                 = {move.state}",
+             f"distance            = {number(scene.apart, 2)}", f"enters              = {', '.join(number(t, 2) for t in scene.enters)}",
+             f"lets_go             = {number(move.lets_go, 2)}",
+             f"leaves              = {', '.join(number(min(last if how != CUT else (first + last) / 2, move.lets_go), 2) for how, first, last in move.blows)}",
+             *wounds_of(scene),
+             f"look                = {move.look[0]}, {move.look[1]}", "moments             = " + ", ".join(number(t, 2) for t in moments)]
+    for name in ORDER:
+        digits = 1 if name.endswith(("turn", "bank", "yaw", "curl", "twist", "nod")) else 3
+        values = [number(v, digits) for v in rows[name]]
+        if name in NEEDED or any(v != "0" for v in values):
+            lines.append(f"{name:<19} = " + ", ".join(values))
+    return "\n".join(lines) + "\n"
 
 
 # ---- the pictures
 
-def sheet(path, scene, frames, made):
+def sheet(path, scene, hands, meshes, columns=12, wide=356, high=200):
     from PIL import Image, ImageDraw
 
-    move, man, rig = scene.move, scene.man, scene.rig
-    columns, wide, high, tall = 6, 330, 220, 190
-    times = sorted(set(np.linspace(0, move.seconds, 13 - len(move.enters)).tolist() + list(move.enters)))[:12]
-    picture = Image.new("RGB", (columns * wide, 2 * (high + tall)), "white")
-    f = high / 2 / math.tan(math.radians(62) / 2)
-    BONE = {"l": "#4d7ba6", "r": "#b0713c"}
-
-    def limb(a, b, length, pole):
-        way = b - a
-        along = unit(way)
-        pole = unit(pole - (pole @ along) * along)
-        return a + way / 2 + pole * math.sqrt(max(length ** 2 - (way @ way) / 4, 0))
-
-    def body(t):
-        bones = man.bones(min(t, man.moments[-1]))
-        pair = lambda p: p @ man.faces + man.at
-        lines = []
-        R0, P0 = bones["bip01_pelvis"]
-        ahead = R0[2]
-        for side, s in enumerate("lr"):
-            sign = (-1, 1)[side]
-            hip = P0 + np.array([0.12 * sign, 0, 0]) @ R0
-            name = ("left", "right")[side]
-            foot = np.array([man.value(f"{name}_foot_{a}", t) for a in ("aside", "height", "way")])
-            lines.append(([pair(p) for p in (hip, limb(hip, foot, 0.43, ahead + np.array([0.15 * sign, 0, 0])), foot)], BONE[s], 0.13))
-        lines.append(([pair(P0), pair(bones["bip01_spine1"][1])], "#7a7a70", 0.30))
-        lines.append(([pair(bones["bip01_spine1"][1]), pair(bones["bip01_neck"][1])], "#8b8b80", 0.34))
-        for side, s in enumerate("lr"):
-            name = ("left", "right")[side]
-            shoulder, R = man.shoulder(side, min(t, man.moments[-1]))
-            hand = np.array([man.value(f"{name}_hand_{a}", t) for a in ("aside", "height", "way")])
-            elbow = limb(shoulder, hand, 0.27, np.array([0.5 * (-1, 1)[side], -0.8, -0.4]) @ R)
-            lines.append(([pair(p) for p in (shoulder, elbow, hand)], BONE[s], 0.09))
-        R, P = bones["bip01_head"]
-        head = [pair(P + (np.array(p) - STANDS["bip01_head"]) @ R) for p in ((0, 1.75, 0.0), (0, 1.72, 0.12))]
-        return lines, head
-
-    for number_, t in enumerate(times):
-        left, up = number_ % columns * wide, number_ // columns * (high + tall)
-        shot = Image.new("RGB", (wide - 2, high - 2), (214, 218, 222))
-        draw = ImageDraw.Draw(shot)
-        eye, R = scene.eye(t)
-
-        def seen(p):
-            return (wide / 2 + p[0] / p[2] * f, high / 2 - p[1] / p[2] * f)
-
-        def line(points, color, width):
-            for a, b in zip(points, points[1:]):
-                steps = [a + (b - a) * s for s in np.linspace(0, 1, 9)]
-                for p, q in zip(steps, steps[1:]):
-                    if p[2] > 0.06 and q[2] > 0.06:
-                        thick = max(int(width * f / min(p[2], q[2])), 1)
-                        draw.line([seen(p), seen(q)], fill=color, width=min(thick, 170))
-                        r = min(thick, 170) / 2 - 0.5
-                        draw.ellipse([seen(q)[0] - r, seen(q)[1] - r, seen(q)[0] + r, seen(q)[1] + r], fill=color)
-
-        lines, head = body(t)
-        look = lambda p: (p - eye) @ R.T
-        for points, color, width in sorted(lines, key=lambda l: -np.mean([look(p)[2] for p in l[0]])):
-            line([look(p) for p in points], color, width)
-        c, nose = look(head[0]), look(head[1])
-        for p, size, color in sorted(((c, 0.115, "#d9b38c"), (nose, 0.03, "#8a2b2b")), key=lambda v: -v[0][2]):
-            if p[2] > 0.1:
-                r = size * f / p[2]
-                draw.ellipse([seen(p)[0] - r, seen(p)[1] - r * 1.2, seen(p)[0] + r, seen(p)[1] + r * 1.2], fill=color, outline="#444")
-        W = fk(rig, made, min(int(round(t * FPS)), frames - 1))
-        Rg, Pg = W["lead_gun"]
-        K = IN_GUN @ Rg
-        parts = []
-        for s, color in (("l", "#2060c0"), ("r", "#c02020")):
-            parts.append((W[f"{s}_hand"][1][2], [([W[f"{s}_{n}"][1] for n in ("upperarm", "forearm", "hand")], color, 0.075)]
-                          + [([W[n][1] for n in [f"{s}_hand"] + [f"bip01_{s}_finger{i}{j}" for j in ("", "1", "2")]], color, 0.02)
-                             for i in (1, 2, 3, 4)]
-                          + [([W[n][1] for n in (f"{s}_hand", f"{s}_finger0", f"{s}_finger01", f"{s}_finger02")], "black", 0.02)]))
-        for depth, drawn in sorted(parts, key=lambda p: -p[0]):
-            for points, color, width in drawn:
-                line(points, color, width)
-            if drawn[0][1] == "#c02020":
-                line([Pg - K[2] * 0.09, Pg + K[2] * 0.03], "#222222", 0.025)
-                line([Pg + K[2] * 0.03, Pg + K[2] * TIP], "#f4f4f4", 0.02)
-                line([Pg + K[2] * 0.03 - K[1] * 0.008, Pg + K[2] * TIP - K[1] * 0.008], "#ff30ff", 0.004)
-        label = f"{t:.2f}" + (" ENTERS" if t in move.enters else "") + (f" {move.name}" if not number_ else "")
-        draw.text((4, 2), label, fill="black")
-        picture.paste(shot, (left, up))
-
-        shot = Image.new("RGB", (wide - 2, tall - 2), (244, 244, 240))
-        draw = ImageDraw.Draw(shot)
-        flat = lambda p: (90 + p[2] * 92, tall - 10 - p[1] * 92)
-        draw.line([(0, tall - 10), (wide, tall - 10)], fill="#777777")
-        for points, color, width in lines:
-            draw.line([flat(p) for p in points], fill=color, width=max(int(width * 40), 2))
-        r = 9
-        draw.ellipse([flat(head[0])[0] - r, flat(head[0])[1] - r - 2, flat(head[0])[0] + r, flat(head[0])[1] + r + 2], outline="black")
-        draw.line([flat(head[0]), flat(head[1])], fill="#8a2b2b", width=3)
-        draw.line([flat(eye), flat(eye + R[2] * 0.2)], fill="#ff7f0e", width=3)
-        for s, color in (("l", "#2060c0"), ("r", "#c02020")):
-            draw.line([flat(W[f"{s}_{n}"][1] @ R + eye) for n in ("upperarm", "forearm", "hand")], fill=color, width=3)
-        draw.line([flat((Pg + K[2] * z) @ R + eye) for z in (-0.09, TIP)], fill="#ff30ff", width=2)
-        picture.paste(shot, (left, up + high))
-    picture.save(path)
+    move, man = scene.move, scene.man
+    hands_mesh, knife = Model(os.path.join(meshes, HANDS_MESH)), Model(os.path.join(meshes, KNIFE_MESH))
+    frames = np.unique(np.concatenate([np.linspace(0, len(scene.times) - 1, columns - len(scene.enters)).round(),
+                                       np.round((np.array(scene.enters) + 0.08) * FPS)]).astype(int))
+    picture = Image.new("RGB", (len(frames) * wide, 3 * high), "white")
+    draw = ImageDraw.Draw(picture)
+    for column, f in enumerate(frames):
+        t, eye, R = scene.times[f], scene.eye_place[f], scene.eye_frame[f]
+        skin = man.skin(min(t, move.lets_go + 0.2))[0]
+        world = {name: (Rb @ R, Pb @ R + eye) for name, (Rb, Pb) in fk(scene.rig, hands, f).items()}
+        arms = hands_mesh.skin(world)
+        guard, K = knife_in(scene.wrists["right"][f], scene.turns["right"][f], move.reverse)
+        blade = knife.places @ K + guard
+        middle = np.array([0.0, 1.05 if not move.low else 0.80, -scene.apart / 2])
+        for row, (stand, look, fov) in enumerate(((eye, R, 75), (middle + [1.75, 0.3, 0.1], None, 54), (middle + [-1.75, 0.3, 0.1], None, 48))):
+            view = Picture(wide, high, stand, looks(stand, middle) if look is None else look, fov, scale=2)
+            view.draw(skin, man.model.triangles, (150, 150, 125))
+            view.draw(arms, hands_mesh.triangles, (205, 140, 105))
+            view.draw(blade, knife.triangles, (215, 225, 240))
+            picture.paste(view.image(), (column * wide, row * high))
+        struck = any(a <= t <= b for _, a, b in move.blows)
+        held = any(a <= t <= b for a, b in scene.own.touches["l"])
+        draw.text((column * wide + 4, 3), f"{scene.times[f]:.2f} {'BLADE ' if struck else ''}{'HAND' if held else ''}", fill="black")
+    picture.save(path, quality=88)
 
 
 def work(job):
     """One motion by itself, so that the motions are made side by side."""
-    from knife_kills_moves import MOVES
-
-    index, folder = job
-    move, faults = MOVES[index], Faults()
-    scene = Scene(load_rig(RIG), move)
+    index, meshes, folder = job
+    move, faults, rig = MOVES[index], Faults(), load_rig(RIG)
+    scene = Scene(rig, the_man(os.path.join(meshes, MAN_MESH)), move)
     check(scene, faults)
-    frames, made = make(scene, faults)
+    frames, made = hands_clip(scene, faults)
     if folder:
-        sheet(os.path.join(folder, f"{move.name}.png"), scene, frames, made)
-    return index, frames, made, section(scene), faults
+        sheet(os.path.join(folder, f"{move.name}.jpg"), scene, made, meshes)
+    return index, (frames, made), man_clip(scene), section(scene), faults, scene.own.eye
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--only", help="look at the motions whose names have this in them, and write nothing")
+    parser.add_argument("--meshes", required=True, help="the folder with the models of the game")
+    parser.add_argument("--only", help="look at the motions whose names have one of these in them, and write nothing")
     parser.add_argument("--sheet", help="the folder for the pictures")
     asked = parser.parse_args()
-    from knife_kills_moves import MOVES
 
-    jobs = [(i, asked.sheet) for i, move in enumerate(MOVES) if not asked.only or asked.only in move.name]
-    with multiprocessing.Pool(min(len(jobs), 10)) as pool:
+    jobs = [(i, asked.meshes, asked.sheet) for i, move in enumerate(MOVES)
+            if not asked.only or any(part in move.name for part in asked.only.split(","))]
+    with multiprocessing.Pool(min(len(jobs), 13)) as pool:
         done = pool.map(work, jobs, 1)
-    for index, _, _, _, faults in done:
-        if faults.of:
-            print(MOVES[index].name)
+    for index, *_, faults, seat in done:
+        if faults.of or asked.only:
+            print(MOVES[index].name, "from the man:", np.round(seat, 2))
             faults.tell()
     if not asked.only:
         names = [MOVES[index].name for index, *_ in done]
         text = HEAD + "".join(f"anm_{n[6:]:<15} = {n}\n" for n in names) + COMMON.format(kills=", ".join(names))
-        text += "".join(part for _, _, _, part, _ in done)
+        text += "".join(part for _, _, _, part, _, _ in done)
         with open(TABLE, "w", encoding="utf-8", newline="\n") as file:
             file.write(text)
         print(f"{os.path.relpath(TABLE)}: {len(names)} motions, {len(text)} bytes")
-        clips.write(load_rig(RIG), OMF, [(MOVES[index], frames, made) for index, frames, made, _, _ in done])
+        hands_clips.write(load_rig(RIG), HANDS_OMF, [(MOVES[index], *hands) for index, hands, *_ in done])
+        write_men(MEN_OMF, men_names(Model(os.path.join(asked.meshes, MAN_MESH))), [(MOVES[index], *man) for index, _, man, *_ in done])

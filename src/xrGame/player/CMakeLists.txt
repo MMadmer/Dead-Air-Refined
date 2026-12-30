@@ -67,7 +67,9 @@ xray_game_module(xrGamePlayer
     RollMotion.cpp
     LookLimit.h
     RollMotion.h
+    BodyClips.cpp
     BodyMotion.cpp
+    BodyClips.h
     BodyMotion.h
     ObstacleMotion.cpp
     ObstacleMotion.h

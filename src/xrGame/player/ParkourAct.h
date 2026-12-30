@@ -30,6 +30,7 @@ struct ParkourAct
     float seconds{1.f};
     Stance ends{Stance::Upright};
     size_t heard{}; // of its events, or of the blows of a kill
+    size_t bled{}; // of the blows of a kill, those the blade has left
     float comes_in{begins_in}; // where he stood is left behind in so many seconds
     Fmatrix from{Fidentity}; // at his feet as it began, ahead is the way
     Fvector off{}; // from where the motion begins to where he stood, in that frame

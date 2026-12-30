@@ -729,7 +729,10 @@ motion: the reach of all arms and legs, the eye against the body of the man, the
 | Check | How | Result |
 |---|---|---|
 | A motion for every man | `knife_kills.table_has_a_choice_for_every_man` | Pass: 40 motions; from each of the four sides at least one for a calm, an alert and a low man |
-| The reach | The generator, all 40 motions, both people | Six places are 1 to 5 cm out of the reach of an arm or a leg, none is seen in the frames |
+| The motions against the measured ones | The generator, all 40 motions, both people on the meshes of the game: what is in what, the reach, jumps, the blade against its wound | Failed before (poses written by hand: a hand through the neck, an arm through an arm, the blade beside the wound). Now the poses are measured; what is left is grazes of 1 to 3 cm, drawn on a sheet of every motion and looked at |
+| The motions in the game | The rig, from the eye and from aside: `behind_throat`, `behind_neck`, `front_over`, `front_chin`, `left_kidney`, `low_behind_throat` | Pass: the hand is on the face, the blade goes into the neck or the side, no arm is in an arm; the man goes on from the last pose into his fall |
+| The blood of a stab | `knife_kills.blood_of_a_stab_leaves_its_marks`; the same runs with the count of the drops at every picture | Pass: it starts as the blade leaves, at most 143 drops and 0.1 ms, dies down within the 5 s; marks on the ground and on the clothes; the second kill of a session bleeds as the first one does. Failed before: a bright red splash of the old particle as the blade went in |
+| The hitch of the first kill | The log of the run | Failed before: 40 ms for the reading of the effect. Pass: read with the level |
 | Dies where he is held | The heights of the neck, the hips and a knee every 50 ms, from behind and from the side | Failed before: the body was lifted by 25 to 35 cm as the man died, out of the box of the player. Pass: it goes down without a step |
 | Falls | Frames of the death of every motion the runs have met | Failed before: a man went on standing for a frame of his stock death. Pass |
 | By the key, a rifle in the hands | T pressed in the window, behind and before a man | Pass: the rifle goes, the knife is there, the man dies, the rifle is back |

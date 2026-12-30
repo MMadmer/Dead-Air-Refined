@@ -215,8 +215,9 @@ class Arms:
         return self.bind[f"{m['prefix']}_hand"][0] @ m["hand_frame"].T @ frame(fingers, palm)
 
     def pose(self, targets):
-        """targets: {side: (wrist, turn, fingers)} before the eye -> {bone: (local R, local T)}, left short by. The fingers
-        are how far they are bent against the rig's own pose, or the turn of each joint."""
+        """targets: {side: (wrist, turn, fingers[, where the elbow is from the wrist[, the shoulder]])} before the eye ->
+        {bone: (local R, local T)}, left short by. The fingers are how far they are bent against the rig's own pose, or the
+        turn of each joint. A shoulder that is given goes where the arm needs it, so that the elbow is where it is told."""
         world, local, short = {}, {}, 0.0
         for b in self.rig:
             local[b["name"]] = (b["bind_R"], b["bind_T"])
@@ -232,15 +233,23 @@ class Arms:
             world[name] = (R, T @ Rp + Pp)
             local[name] = (R @ Rp.T, T)
 
-        for side, (wrist, turn, bend) in targets.items():
+        for side, (wrist, turn, bend, *known) in targets.items():
             m = self.sides[side]
             s, a, b = m["prefix"], m["upper"], m["lower"]
             out = 1.0 if side == "right" else -1.0
             # The shoulder goes along with an arm that reaches far.
             clavicle = f"{s}_clavicle"
+            if len(known) == 2:
+                elbow = wrist + unit(known[0]) * b
+                moved = elbow + unit(known[1] - elbow) * a - world[f"{s}_upperarm"][1]
+                Rc, Pc = world[clavicle]
+                world[clavicle] = Rc, Pc + moved
+                Rp, Pp = world[self.by_name[clavicle]["parent"]]
+                local[clavicle] = local[clavicle][0], (Pc + moved - Pp) @ Rp.T
+                world[f"{s}_upperarm"] = world[f"{s}_upperarm"][0], world[f"{s}_upperarm"][1] + moved
             shoulder = world[f"{s}_upperarm"][1]
             far = np.linalg.norm(wrist - shoulder) - (a + b) * 0.9
-            if far > 0:
+            if far > 0 and len(known) < 2:
                 root = world[clavicle][1]
                 was, now = unit(shoulder - root), shoulder + unit(wrist - shoulder) * min(far, 0.08) - root
                 axis = np.cross(was, unit(now))
@@ -254,7 +263,7 @@ class Arms:
             reach = min(max(length, 0.12), (a + b) * REACH)
             short = max(short, length - reach)
             along = way / length
-            pole = np.array([0.75 * out, -0.65, -0.15])
+            pole = known[0] + way if known else np.array([0.75 * out, -0.65, -0.15])
             pole = unit(pole - (pole @ along) * along)
             x = (a * a + reach * reach - b * b) / (2 * reach)
             elbow = shoulder + along * x + pole * math.sqrt(max(a * a - x * x, 0.0))

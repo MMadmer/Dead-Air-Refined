@@ -8,6 +8,7 @@
 
 #include "alife/save_components.h"
 #include "Common/world/HitType.h"
+#include "object/stabs.h"
 #include "xrCore/BoneSet.h"
 #include "xrCore/xrCore.h"
 #include "xrSound/Sound.h"
@@ -46,6 +47,10 @@ struct Rules
     // fingers on one bone.
     xr_vector<shared_str> ends, fingers;
     xr_vector<shared_str> bursts, spurts, sounds;
+    // The wounds of a blade: the effect of the blood, how long it comes, how much of it out of anything but an artery, and
+    // the parts of the names of the bones that have one.
+    shared_str stab;
+    float stab_bleeds{6.f}; // seconds
 
     Rules() = default;
     explicit Rules(const CInifile& settings);
@@ -137,6 +142,7 @@ public:
     // The model is drawn as it is cut.
     void show();
     void bleed();
+    Stabs& stabs() { return m_stabs; }
     // It has another model, a whole one.
     void forget();
 
@@ -168,6 +174,7 @@ private:
     xr_vector<Cut> m_cuts; // what has come off; of a piece the one of its own first bone is the piece itself
     Limbs m_limbs;
     xr_vector<Parting> m_partings;
+    Stabs m_stabs;
     std::optional<float> m_bleeds_until;
     float m_drips_at{};
     float m_kicked{}, m_kicked_at{-1.f}; // the speed the hits of that instant have given to limbs, m/s
@@ -178,6 +185,7 @@ class Scene
 {
 public:
     Scene();
+    ~Scene();
 
     const Rules& rules() const { return m_rules; }
     ref_sound& sound();

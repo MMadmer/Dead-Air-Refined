@@ -13,6 +13,7 @@ class NET_Packet;
 namespace gore
 {
 class Body;
+class Stabs;
 }
 class CPHSkeleton : public CPHDestroyableNotificate
 {

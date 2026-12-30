@@ -579,7 +579,7 @@ void Player::tick(const Moment& moment)
         channel.next.clear();
         channel.next_from.clear();
     }
-    if (m_listener)
+    if (std::ranges::any_of(m_ears, [](const auto& ear) { return bool(ear); }))
         // (Who listens may play another effect, and with it come other channels.)
         for (u32 number = 0; number < m_channels.size(); ++number)
         {
@@ -587,9 +587,13 @@ void Player::tick(const Moment& moment)
             for (u32 i = 0; i < m_channels[number].now_from.size(); ++i)
                 for (const Channel::Origin from = m_channels[number].now_from[i]; row < from.rows; ++row)
                 {
-                    const Channel& channel = m_channels[number];
-                    m_listener({channel.name, &channel.record, std::span(channel.now.numbers).subspan(size_t(row) * channel.now.width, channel.now.width),
-                        from.by, from.emitter});
+                    for (const auto& ear : m_ears)
+                    {
+                        const Channel& channel = m_channels[number];
+                        if (ear)
+                            ear({channel.name, &channel.record, std::span(channel.now.numbers).subspan(size_t(row) * channel.now.width, channel.now.width),
+                                from.by, from.emitter});
+                    }
                 }
         }
 

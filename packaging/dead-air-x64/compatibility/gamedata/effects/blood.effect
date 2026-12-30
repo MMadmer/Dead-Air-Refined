@@ -1,0 +1,101 @@
+// The blood the game sheds (docs/dead-air/MODDING.md, "The blood of a stab").
+
+// Where a drop has come down: the game leaves a mark there.
+channel blood_lands {
+    position = (0, 0, 0)
+    normal = (0, 1, 0)
+    size = 0.1      // metres
+}
+
+// Flies until it meets the level. `marks` of them leave a mark.
+module falls {
+    stages particle.update
+    input float marks = 0.5
+    input float mark = 0.06
+    code {
+        gravity()
+        drag(amount = 0.5)
+        solve()
+        let found = ray(particle.previous.position, particle.position)
+        event(blood_lands, position = found.position, normal = found.normal, size = mark * random(0.6, 1.5)) when found.hit && random() < marks
+        kill() when found.hit
+    }
+}
+
+// A wound a blade has just left. Its z is the way out of it, and the game moves it with the body.
+effect stab {
+    distance = 45
+    most = 12
+    margin = 0.3
+    user.flow = 1           // 1 is an artery
+    user.lasts = 5          // seconds
+    user.pull = (0, 0, 1)   // where the blade has gone, in the world
+
+    // In the beats of the heart, weaker with each, and at last it only drips.
+    emitter comes {
+        most = 900
+        emitter.update {
+            life_cycle(loops = once, duration = user.lasts)
+            let left = saturate(1 - emitter.age / user.lasts)
+            let beat = sqrt(saturate(0.2 + sin(emitter.age * 11 + 0.6)))
+            emitter.pressure = user.flow * left * left * (0.2 + 0.8 * beat)
+            spawn_rate(per_second = 420 * emitter.pressure + 9 * left)
+        }
+        particle.spawn {
+            place_in_ball(radius = 0.007)
+            velocity_in_cone(axis = (0, 0, 1), angle = 12, speed = 0.2 + 1.9 * emitter.pressure * random(0.7, 1.15))
+            random_frame(first = 0, count = 8)
+            particle.lifetime = 1.6
+            particle.size = 0.009 + 0.026 * pow(random(), 2)
+        }
+        particle.update { falls(marks = 0.07, mark = 0.065) }
+        sprites { texture = "pfx\pfx_blood_drops"  frames = (4, 16)  align = velocity  stretch = 0.004 }
+    }
+    // What the blade lets out as it leaves.
+    emitter bursts {
+        most = 40
+        emitter.update { life_cycle(loops = once, duration = 0.1) spawn_burst(count = 14 + 12 * user.flow) }
+        particle.spawn {
+            place_in_ball(radius = 0.012)
+            velocity_in_cone(axis = (0, 0, 1), angle = 75, speed = random(0.5, 2))
+            random_frame(first = 0, count = 8)
+            particle.lifetime = 1.4
+            particle.size = 0.009 + 0.034 * pow(random(), 2)
+        }
+        particle.update { falls(marks = 0.4, mark = 0.05) }
+        sprites { texture = "pfx\pfx_blood_drops"  frames = (4, 16)  align = velocity  stretch = 0.005 }
+    }
+    // What it takes along.
+    emitter thrown {
+        most = 20
+        emitter.update { life_cycle(loops = once, duration = 0.1) spawn_burst(count = 12) }
+        particle.spawn {
+            place_in_ball(radius = 0.02)
+            velocity_in_cone(axis = user.pull, angle = 26, speed = random(1.2, 3.2), world = true)
+            random_frame(first = 0, count = 8)
+            particle.lifetime = 1.4
+            particle.size = 0.009 + 0.022 * pow(random(), 2)
+        }
+        particle.update { falls(marks = 0.6, mark = 0.05) }
+        sprites { texture = "pfx\pfx_blood_drops"  frames = (4, 16)  align = velocity  stretch = 0.005 }
+    }
+    // Torn sheets of it, for a moment.
+    emitter sheets {
+        most = 4
+        emitter.update { life_cycle(loops = once, duration = 0.12) spawn_burst(count = 1 + 2 * user.flow) }
+        particle.spawn {
+            velocity_in_cone(axis = (0, 0, 1), angle = 50, speed = random(0.4, 1))
+            random_frame(first = 8, count = 8)
+            spin_sprite()
+            particle.lifetime = random(0.16, 0.26)
+            particle.size = random(0.07, 0.12)
+        }
+        particle.update {
+            gravity()
+            let grown = 0.5 + 0.9 * sqrt(particle.normalized_age)
+            scale_size(by = (grown, grown))
+            fade(rise = 0.05, fall = 0.35)
+        }
+        sprites { texture = "pfx\pfx_blood_drops"  frames = (4, 16) }
+    }
+}

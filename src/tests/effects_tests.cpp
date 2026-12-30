@@ -398,7 +398,7 @@ effect ear {
     const Handle ear = stage.player.play("ear", {});
     u32 told = 0;
     float loudness = 0;
-    stage.player.listen([&](const Heard& heard) {
+    stage.player.listen(Ear::Script, [&](const Heard& heard) {
         ++told;
         loudness = heard.numbers[heard.record->find("loudness")->slot];
     });

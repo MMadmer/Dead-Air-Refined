@@ -122,7 +122,7 @@ public:
 };
 
 // The motions of one file, shared by the models that name it. What it holds is the file's alone: the skeleton it is loaded
-// with only says which bone hangs on which, to close a loop.
+// with only says which bone hangs on which, to close a loop; without one the motions are read for whoever has the bones.
 struct motions_value
 {
     accel_map m_motion_map; // motion associations

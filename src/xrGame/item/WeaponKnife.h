@@ -60,7 +60,8 @@ public:
     void FireStart() override;
     // The blade goes into a body in a motion of the whole body, which deals the blow itself: here is what is seen and heard.
     // Of several blows the ears of the others are told of the first one, as of a single stab.
-    void StickInto(const Fvector& pos, const Fvector& dir, bool first);
+    // `splash`: the particles of the material it hits.
+    void StickInto(const Fvector& pos, const Fvector& dir, bool first, bool splash);
 
     bool Action(u16 cmd, u32 flags) override;
 

@@ -13,6 +13,7 @@
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "xrCore/Animation/Bone.hpp"
 #include "xrEngine/device.h"
+#include "xrEngine/EffectStage.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrPhysics/PhysicsShell.h"
 
@@ -176,6 +177,9 @@ Rules::Rules(const CInifile& settings)
     read_list(settings, "bursts", bursts);
     read_list(settings, "spurts", spurts);
     read_list(settings, "sounds", sounds);
+    if (settings.line_exist(SECTION, "stab"))
+        stab = settings.r_string(SECTION, "stab");
+    number("stab_bleeds", stab_bleeds, 0.f);
 }
 
 BoneSet branch(const IKinematics& model, const u16 bone)
@@ -341,7 +345,7 @@ void Limbs::forget(const IKinematics& model, const Cut& cut)
     std::erase_if(m_limbs, [&](const Limb& limb) { return cut.finger ? limb.cut == cut : gone.test(limb.cut.bone); });
 }
 
-Body::Body(CPhysicsShellHolder& object, const bool creature) : m_object(object), m_creature(creature)
+Body::Body(CPhysicsShellHolder& object, const bool creature) : m_object(object), m_creature(creature), m_stabs(object)
 {
     const pcstr section = object.cNameSect().c_str();
     m_toughness = pSettings->read_if_exists<float>(section, "gore_strength", 1.f);
@@ -636,6 +640,7 @@ void Body::bleed()
 
 void Body::forget()
 {
+    m_stabs.forget();
     m_cuts.clear();
     m_partings.clear();
     m_limbs = {};
@@ -669,6 +674,33 @@ Scene::Scene() : m_rules(*pSettings)
 {
     for (const shared_str& name : m_rules.sounds)
         m_sounds.emplace_back().create(name.c_str(), st_Effect, sg_SourceType);
+    if (!g_pGamePersistent || !g_pGamePersistent->HasEffects())
+        return;
+    if (!m_rules.stab.empty())
+        g_pGamePersistent->Effects().bank().prepare(m_rules.stab.c_str());
+    // Where the drops of the effects of blood come down there is a mark.
+    g_pGamePersistent->Effects().player().listen(effects::Ear::Game, [](const effects::Heard& heard) {
+        if (heard.channel != "blood_lands")
+            return;
+        const auto numbers = [&](const pcstr name, const int count) {
+            const auto* const field = heard.record->find(name);
+            return field && field->type.width == count ? &heard.numbers[field->slot] : nullptr;
+        };
+        const float *const at = numbers("position", 3), *const up = numbers("normal", 3), *const wide = numbers("size", 1);
+        // An effect of a mod may have a channel of its own by this name.
+        if (!at || !up || !wide)
+            return;
+        constexpr float above = 0.1f, drop = 0.09f;
+        const float size = *wide;
+        const Fvector normal{up[0], up[1], up[2]};
+        CEntityAlive::MarkBlood(nullptr, Fvector(normal).invert(), Fvector{at[0], at[1], at[2]}.mad(normal, above), size, size < drop);
+    });
+}
+
+Scene::~Scene()
+{
+    if (g_pGamePersistent && g_pGamePersistent->HasEffects())
+        g_pGamePersistent->Effects().player().listen(effects::Ear::Game, {});
 }
 
 bool Scene::pools(const Fvector& at)

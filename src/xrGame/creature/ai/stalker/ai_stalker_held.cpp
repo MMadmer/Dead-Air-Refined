@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 //
 // A man in the hands of who kills him with a knife. While he is held nothing of his own moves him: neither the brain nor the
-// legs nor the sight. His body stands in the pose of the kill, over whatever motion he was in, and dies out of that pose.
+// legs nor the sight. His body goes through the clip of the kill, over whatever motion he was in, and dies out of that pose.
 #include "StdAfx.h"
 
 #include "creature/ai/stalker/stalker_held_body.h"
@@ -12,13 +12,116 @@
 #include "creature/stalker_animation_manager.h"
 #include "item/Inventory.h"
 #include "object/CharacterPhysicsSupport.h"
+#include "object/IKLimbsController.h"
 #include "object/Level.h"
 #include "object/PHMovementControl.h"
+#include "player/BodyClips.h"
+#include "player/BodyMotion.h"
+#include "player/KnifeKills.h"
 #include "xrEngine/xr_level_controller.h"
 
 namespace
 {
 constexpr float taken_in = 0.2f, freed_in = 0.3f; // seconds
+constexpr u16 nobody = u16(-1);
+constexpr pcstr spine_bone = "bip01_spine", feet_bones[] = {"bip01_l_foot", "bip01_r_foot"};
+constexpr LimbHolds::Limb feet_limbs[] = {LimbHolds::LeftFoot, LimbHolds::RightFoot};
+
+bool hangs_on(IKinematics& skeleton, u16 bone, u16 what)
+{
+    while (bone != BI_NONE && bone != what)
+        bone = skeleton.LL_GetData(bone).GetParentID();
+    return bone == what;
+}
+} // namespace
+
+void CAI_Stalker::HeldBody::Declare(IKinematics& skeleton)
+{
+    const xr_vector<shared_str>& bones = grip.kill->men_clips->Bones();
+    places.resize(bones.size());
+    joints.assign(bones.size(), {});
+    for (size_t i = 0; i < joints.size(); ++i)
+        joints[i].bone = skeleton.LL_BoneID(bones[i]);
+    const auto joint_of = [&](u16 bone) {
+        const auto found = std::ranges::find(joints, bone, &Joint::bone);
+        return bone == BI_NONE || found == joints.end() ? nobody : u16(found - joints.begin());
+    };
+    const u16 spine_of_model = skeleton.LL_BoneID(spine_bone);
+    spine = joint_of(spine_of_model);
+    for (size_t side = 0; side < std::size(feet); ++side)
+        feet[side] = joint_of(skeleton.LL_BoneID(feet_bones[side]));
+    for (Joint& joint : joints)
+    {
+        if (joint.bone == BI_NONE)
+            continue;
+        joint.below = joint_of(skeleton.LL_GetData(joint.bone).GetParentID());
+        // Who sits or squats does it in a way of his own: only what is over his hips is the clip's.
+        if (grip.low && !hangs_on(skeleton, joint.bone, spine_of_model))
+            continue;
+        joint.layer = skeleton.AddLayer({.bone = joint.bone,
+            .kind = joint.below == nobody ? poses::LayerKind::ModelPlace : poses::LayerKind::ParentPlace});
+    }
+}
+
+Fmatrix CAI_Stalker::HeldBody::WhereIs(u16 joint) const
+{
+    Fmatrix place = places[joint];
+    for (u16 below = joints[joint].below; below != nobody; below = joints[below].below)
+        place.mulA_43(places[below]);
+    return place;
+}
+
+void CAI_Stalker::HeldBody::Show(IKinematics& skeleton, CIKLimbsController* limbs, const Fmatrix& model, float seconds)
+{
+    if (joints.empty())
+        Declare(skeleton);
+    grip.kill->men_clips->Pose(grip.kill->man_clip, seconds, grip.mirrored, places);
+    const Fmatrix in_model = Fmatrix().mul_43(Fmatrix().invert(model), grip.place);
+    for (size_t i = 0; i < joints.size(); ++i)
+    {
+        const Joint& joint = joints[i];
+        if (!joint.layer)
+            continue;
+        Fmatrix place = places[i];
+        if (joint.below == nobody)
+            place.mulA_43(in_model);
+        else if (grip.low && i == spine)
+        {
+            // It turns as it does over the hips of the clip, and stands on his own.
+            place = Fmatrix().mul_43(in_model, WhereIs(spine));
+            place.mulA_43(Fmatrix().invert(skeleton.LL_GetTransform(joints[joint.below].bone)));
+            place.c = places[i].c;
+        }
+        skeleton.SetLayer(joint.layer, place);
+        skeleton.WeighLayer(joint.layer, weight);
+    }
+
+    if (!limbs || grip.low)
+        return;
+    // The feet stand where the clip has them, and not where they would come down by his motions.
+    LimbHolds holds;
+    holds.weight = weight;
+    for (size_t side = 0; side < std::size(feet); ++side)
+    {
+        if (feet[side] == nobody)
+            continue;
+        const u8 bit = u8(1 << feet_limbs[side]);
+        holds.places[feet_limbs[side]] = Fmatrix().mul_43(grip.place, WhereIs(feet[side]));
+        holds.held |= bit;
+        holds.turned |= bit;
+    }
+    limbs->Hold(holds);
+}
+
+void CAI_Stalker::HeldBody::Leave(IKinematics* skeleton, CIKLimbsController* limbs)
+{
+    if (limbs)
+        limbs->Hold({});
+    if (!skeleton)
+        return;
+    for (Joint& joint : joints)
+        skeleton->RemoveLayer(joint.layer);
+    joints.clear();
 }
 
 bool CAI_Stalker::held() const { return m_held && m_held->leaves <= 0.f; }
@@ -92,8 +195,13 @@ void CAI_Stalker::pose_held()
     }
     HeldBody& body = *m_held;
     IKinematics* const skeleton = smart_cast<IKinematics*>(Visual());
-    if (held() && !Level().Objects.net_Find(body.grip.by))
-        let_go();
+    // The clips are his who holds: they are gone with him.
+    if (!Level().Objects.net_Find(body.grip.by))
+    {
+        body.Leave(skeleton, character_ik_controller());
+        lose_hold();
+        return;
+    }
     const float time = float(Device.dwTimeGlobal - body.grip.began) * 0.001f;
     if (held())
         body.weight = motion::rises(time, 0.f, taken_in);
@@ -101,16 +209,9 @@ void CAI_Stalker::pose_held()
         body.weight = _min(body.weight, motion::rises(body.leaves, 0.f, freed_in));
     else
     {
-        body.posed.Leave(skeleton, character_ik_controller());
+        body.Leave(skeleton, character_ik_controller());
         m_held.reset();
         return;
     }
-
-    const BodyMotion& motion = body.grip.kill->man;
-    BodyPose pose = motion.Pose(motion.At(time / motion.Seconds()));
-    pose.sits = body.grip.low;
-    pose.wrists_follow = true;
-    if (body.grip.mirrored)
-        pose.Mirror();
-    body.posed.Show(*skeleton, character_ik_controller(), XFORM(), body.grip.place, pose, body.weight);
+    body.Show(*skeleton, character_ik_controller(), XFORM(), time);
 }

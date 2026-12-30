@@ -604,6 +604,9 @@ protected:
     CAI_Stalker* HeldPrey() const;
     void GoOnKilling(u32 wish);
     void StickKnife(CAI_Stalker& man);
+    void PullKnife(CAI_Stalker& man);
+    // Out of every wound it is still in.
+    void PullKnifeOut(CAI_Stalker& man);
     void FinishPrey(CAI_Stalker& man);
     // Whoever has the blade in him already dies, another one is free.
     void LetPreyGo();

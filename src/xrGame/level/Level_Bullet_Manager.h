@@ -29,6 +29,7 @@ struct SShot
     u8 color_id{};
     bool tracer{};
     bool explosive{};
+    bool dust{ true }; // the particles of the material it hits
     bool aimed{}; // the first one after the weapon has been silent for long enough
     ALife::EHitType hit_type{};
     float power{};
@@ -95,6 +96,7 @@ struct SVolley
     int number{}; // of the shot in the magazine
     float late{}; // by how many seconds the shot left before the end of the frame it is fired in (combat::FireClock::age)
     float shiver{ 25.f }; // how far along its way the plants shiver, at most
+    bool dust{ true }; // the particles of the material they hit
 };
 
 class CLevel;

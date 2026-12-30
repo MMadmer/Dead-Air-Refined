@@ -4616,25 +4616,43 @@ and the last one played only when no other fits. A motion fits by `side`, where 
 | Key of a motion | Meaning |
 |---|---|
 | `distance` | between the two, metres; `comes_in` of `[knife_kills]` is the time until both stand so |
-| `enters` | the moments the blade goes in, one or several; `wound` is the bone each time |
+| `enters`, `leaves` | the moments the blade goes in, one or several, and those it has left again |
+| `wound`, `wound_at`, `wound_out` | each time the bone it goes into, the place on the skin and the way out of it there, `x:y:z` in the space of the bone |
+| `wound_flow` | each time how it bleeds, from 0 to 1, which is an artery |
 | `lets_go` | the moment the man dies and is let go of. From then on a key of the movement ends the motion |
 | `look` | how far the player may turn his view, degrees: to each side, and up and down |
 
-**The rows** are those of the parkour. The section with `_man` at the end of its name is the man's, by the same clock: his `*_way`
-goes where he looks, and `head_nod`, `head_tilt` and `head_shake` turn his head. What the section does not say his own motions do.
+**The rows** are those of the parkour, and of the player.
+
+**The man** goes by the same clock through a clip of his whole body. The clips lie in the file `men` of `[knife_kills]`, an ordinary
+file of motions under the folder of the meshes, each under the name of the section of its kill. Its first bone, `bip01`, stands in the space
+of the man, who is at zero and looks along z; every other bone stands on the one it hangs on. A bone the clip has not does what his own motions do. Of a
+man who sits or squats only what is over the hips goes by the clip. The left hand of a man who is held lets go of his weapon.
 
 **The death.** At the first of `enters` the man is done for: he does not get away even if the player is killed or the motion is broken off
 after it. At `lets_go` he takes one blow of `power` lives by the ordinary way of a hit, so the callbacks of scripts, the
 relations, the statistics and the immunities work as for any other blow, and who is proof against it is let go of alive. Nothing protects the player
 meanwhile, and who is killed before the blade has gone in lets the man go.
 
+**The blood of a stab.** While the blade is in, it holds the blood back, and only the clothes round it are soaked. When it
+leaves, the effect `stab` of `[gore]` (`dead_air_x64_gore.ltx`) plays out of the wound, in the place of the particles which the
+knife raises from a body as it goes in (an empty `stab` gives those back): a splash, what the blade takes along, and
+a stream in the beats of the heart that dies down within `stab_bleeds` seconds. The effect goes with the body, on the ground as
+well; the clothes under the wound get soaked, and under a body that has come to rest there is a pool. `wound_flow` of the kill
+says how strong it is, from 0 to 1, which is an artery. The effect is given `user.flow`, `user.lasts` and `user.pull`, the way of
+the blade in the world. Whatever an effect tells on the channel `blood_lands` (`effects\blood.effect`) with a `position`, a
+`normal` and a `size` in metres leaves a mark of blood there, so the drops of an effect of a mod mark the level as well when it
+says `use "blood.effect"`.
+
 **The noise.** A man taken from behind, or one who suspects nothing, makes no sound. One who stands ready to fight cries out unless he is taken
 from behind. Others learn of the kill as of any death by a knife: by seeing it.
 
-**The hands.** The clips (`meshes\anomaly_weapons\hud_hands_animation\knife_kills.omf`) and the sections are written by
-`tools/animation/knife_kills.py` from `knife_kills_moves.py`, where a motion is a list of what holds what: a hand the mouth, the
-blade the neck. It says where an arm or a leg is too short, where the eye is inside the man and where the knife is not held by its
-handle; `--only <name> --sheet <folder>` draws one motion. The knife that is drawn is the one that lies in the slot.
+**The clips** of the hands and of the men (`knife_kills.omf` in
+`meshes\anomaly_weapons\hud_hands_animation`, `meshes\actors\knife_kills\men.omf`) and the sections are written by `tools/animation/knife_kills.py`. The poses of both people
+are measured ones (`tools/animation/data/knife_kills_poses.json`); `knife_kills_moves.py` says of each motion which of them it takes, when and
+where the blade goes in and what the left hand holds. The tool then leads each hand along one smooth way on which the blade is in the wound, the
+palm lies on the skin and nothing goes through the man, and says where it could not. `--meshes <folder>` is where the models of a man and of
+the hands lie, `--only <name> --sheet <folder>` draws one motion with them. The knife that is drawn is the one that lies in the slot.
 
 `enabled = false` in `[knife_kills]` turns the kills off and leaves the ordinary strikes. `parkour_dbg 1` writes which motion was taken, or why
 none was. The game saved in the middle of a motion begins where the motion began.
@@ -5461,6 +5479,9 @@ what Options -> Controls says -, in the theme's colours `pad_fill`, `pad_line`, 
 night vision, the lamp and the binoculars. A grenade that lies in the slot of the binoculars, as Dead Air's do, is shown in the
 place of the grenades. An item in it is the inventory's own cell (the lamp is its sign: Dead Air's item has no picture), so an icon, its layers and its attachments are the ones
 the inventory shows. A place always holds the same thing; an empty one shows a pale sign.
+
+**A dose of radiation** is a faint tick of the light motor however strong it is, and only for who carries the item `geiger`: without a
+dosimeter neither the vibration nor the light of the gamepad tells of radiation.
 
 **Functions.**
 

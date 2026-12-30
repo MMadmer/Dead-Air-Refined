@@ -78,6 +78,14 @@ struct Sounding
 };
 
 // An event of the whole world with its record, as the game hears it.
+// Who outside the effects listens to their channels.
+enum class Ear : u8
+{
+    Game,
+    Script,
+    Count,
+};
+
 struct Heard
 {
     std::string_view channel;
@@ -208,7 +216,7 @@ private:
     PlayerCount m_count;
     card::Keeper m_keeper;
     bool m_card_goes_on = true;
-    std::function<void(const Heard&)> m_listener;
+    std::array<std::function<void(const Heard&)>, size_t(Ear::Count)> m_ears;
 
     Troupe& troupe_of(const std::shared_ptr<const Effect>& effect);
     u32 channel_named(std::string_view name, const Layout& record);
@@ -291,7 +299,7 @@ public:
     const Layout* record_of(std::string_view channel) const;
     // To one alone.
     bool tell(Handle handle, std::string_view channel, std::span<const float> numbers);
-    void listen(std::function<void(const Heard&)> listener) { m_listener = std::move(listener); }
+    void listen(Ear ear, std::function<void(const Heard&)> listener) { m_ears[size_t(ear)] = std::move(listener); }
 
     // ---- Crowds: particles that stay and are known by their numbers. In Agents.cpp.
     // no_slot when there is none of this name.

@@ -18,7 +18,9 @@
 --   qa_kk_proof = 0               1: nothing kills him
 --   qa_kk_anim = "prisoner_0_sit_idle_0"    the motion he is in: this one sits
 --   qa_kk_bones = 0               1: how high his neck, his hips and a knee of his are, all along
---   qa_kk_view = 1|2              1: his own eyes, 2: from behind (the bodies)
+--   qa_kk_view = 1|2              1: his own eyes, 2: from aside (the bodies)
+--   qa_kk_says = "effects_list blood"   a command of the console with each picture
+--   qa_kk_from = 80, qa_kk_away = 1.9   that view: degrees to the right of the way he looks, metres
 --
 --   tools\qa\stand\Invoke-Stand.ps1 -Name kills -Scenario knife_kills -WindowShots -Globals 'qa_kk_at = "..."'
 local stage, t0, frames, way, shots, ways, man, spot, last, told, aside = "boot", 0, 0, 0, 0, {}, nil, nil, nil, 0
@@ -169,20 +171,25 @@ local function on_update()
 		end
 		if qa_kk_view == 2 then
 			local d = db.actor:direction()
-			aside = math.atan2(d.x, d.z) + 1.1
+			aside = math.atan2(d.x, d.z) + math.rad(qa_kk_from or 80)
 		end
 		shots = 0
 		if (qa_kk_shots or 6) > 0 then cmd("time_factor " .. (qa_kk_slow or 0.12)) end
 		go("kill")
 	elseif stage == "kill" then
 		notices()
-		-- From aside the player does not hide the man.
-		if aside then db.actor:set_actor_direction(aside, -0.15) end
+		if aside then
+			local neck, away = man:bone_position("bip01_neck"), qa_kk_away or 1.9
+			local eye = vector():set(neck.x + math.sin(aside) * away, math.max(neck.y, spot.y + 0.7) + 0.25, neck.z + math.cos(aside) * away)
+			local to = vector():set(neck):sub(eye)
+			level.set_cam_custom_position_direction(eye, vector():set(to:getH(), to:getP(), 0), 0, false, false)
+		end
 		if shots < (qa_kk_shots or 6) and now - t0 > shots * (qa_kk_every or 330) + 60 then
 			shots = shots + 1
 			if shots == (qa_kk_shots or 6) then last = now end
 			local eye, neck = device().cam_pos, man:bone_position("bip01_neck")
 			say(string.format("[qa] %d ms, his neck %.2f from the eye, alive %s", now - t0, eye:distance_to(neck), tostring(man:alive())))
+			if qa_kk_says then cmd(qa_kk_says) end
 			say(string.format("[qa] SHOT %02d_%s_%d", way, ways[way], shots))
 		end
 		if qa_kk_bones == 1 and now - (told or 0) >= 50 then
@@ -196,6 +203,7 @@ local function on_update()
 			last = nil
 		end
 		if now - t0 > 3600 then
+			if aside then level.remove_cam_custom_position_direction() aside = nil end
 			local p = db.actor:position()
 			say(string.format("[qa] %s ends, alive %s, player at %.2f %.2f %.2f, health %.2f", ways[way], tostring(man:alive()), p.x - spot.x,
 				p.y - spot.y, p.z - spot.z, db.actor.health))
