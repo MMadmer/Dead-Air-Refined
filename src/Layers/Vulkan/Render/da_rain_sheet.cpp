@@ -126,13 +126,13 @@ public:
         if (C.iElement > 0)
             return;
         C.r_ComputePass("da_rain_sheet");
-        C.r_dx11Texture("s_rain_cover", r2_RT_smap_rain_cover);
-        C.r_dx11Texture("s_da_snow_fine", "$user$da_snow_fine");
-        C.r_dx11Texture("s_da_snow_level", "$user$da_snow_level");
-        C.r_dx11Texture("s_water_field", r2_RT_water_field);
-        C.r_dx11Texture("s_water_class", "$user$water_class");
-        C.r_dx11Texture("s_wind_air", "$user$wind_air");
-        C.r_dx11Sampler("smp_linear");
+        C.r_Texture("s_rain_cover", r2_RT_smap_rain_cover);
+        C.r_Texture("s_da_snow_fine", "$user$da_snow_fine");
+        C.r_Texture("s_da_snow_level", "$user$da_snow_level");
+        C.r_Texture("s_water_field", r2_RT_water_field);
+        C.r_Texture("s_water_class", "$user$water_class");
+        C.r_Texture("s_wind_air", "$user$wind_air");
+        C.r_SamplerState("smp_linear");
         C.r_End();
     }
 };

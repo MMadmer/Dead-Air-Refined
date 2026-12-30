@@ -747,7 +747,7 @@ def uber_deffer(tree, hq, vspec, pspec, aref, tessellated, origin, variant=()):
                             for method in TESS_METHODS:
                                 extras = method + (("USE_LM_HEMI",) if lmap else ()) + \
                                     (("USE_TDETAIL",) if dd else ()) + (("USE_TDETAIL_BUMP",) if db else ()) + variant
-                                yield Pipeline({"vs": f"deffer_{vspec}_bump", "hs": "dx11\\tess", "ds": "dx11\\tess",
+                                yield Pipeline({"vs": f"deffer_{vspec}_bump", "hs": "tess", "ds": "tess",
                                                 "ps": f"deffer_{pspec}{'_aref' if aref else ''}_bump"},
                                                extras, origin + " [tessellated]", True)
 
@@ -760,7 +760,7 @@ def uber_shadow(tree, vspec, tessellated, origin):
                 for method in TESS_METHODS:
                     extras = method + (("USE_LM_HEMI",) if lmap else ()) + \
                         (("USE_TDETAIL",) if dd else ()) + (("USE_TDETAIL_BUMP",) if db else ())
-                    yield Pipeline({"vs": f"deffer_{vspec}_bump", "hs": "dx11\\tess", "ds": "dx11\\tess_shadow",
+                    yield Pipeline({"vs": f"deffer_{vspec}_bump", "hs": "tess", "ds": "tess",
                                     "ps": "dumb"}, extras, origin + " [tessellated]", True)
 
 

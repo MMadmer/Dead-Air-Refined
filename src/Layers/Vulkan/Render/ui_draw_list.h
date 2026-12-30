@@ -3,7 +3,7 @@
 //
 // The order of what the interface draws. A primitive joins an earlier run of the same key when nothing drawn between
 // them covers any of its pixels; a run is one draw call. The list knows rectangles and keys only: what a shader is and
-// where the vertices lie is its owner's (dxUIRender).
+// where the vertices lie is its owner's (CUIRender).
 #pragma once
 
 #include "xrCore/_rect.h"

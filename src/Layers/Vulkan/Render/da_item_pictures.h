@@ -9,11 +9,11 @@ struct UIModelPicture;
 
 namespace xray::render
 {
-class dxUIShader;
+class CUIShader;
 
 struct ItemPictureAnswer
 {
-    const dxUIShader* shader{}; // null: there is no picture
+    const CUIShader* shader{}; // null: there is no picture
     u32 number{};               // of the picture, from one
     bool coming{};              // it is being made; else no picture can show the model
 };

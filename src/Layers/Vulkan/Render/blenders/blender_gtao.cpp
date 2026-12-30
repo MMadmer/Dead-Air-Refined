@@ -16,10 +16,10 @@ void CBlender_gtao::Compile(CBlender_Compile& C)
         C.r_Pass("da_fullscreen", "gtao_render", FALSE, FALSE, FALSE);
         C.r_CullMode(gvk::LEGACY_CULL_NONE);
 
-        C.r_dx11Texture("s_position", r2_RT_P);
-        C.r_dx11Texture("s_blue_noise", r2_blue_noise);
+        C.r_Texture("s_position", r2_RT_P);
+        C.r_Texture("s_blue_noise", r2_blue_noise);
 
-        C.r_dx11Sampler("smp_nofilter");
+        C.r_SamplerState("smp_nofilter");
 
         C.r_End();
         break;
@@ -27,9 +27,9 @@ void CBlender_gtao::Compile(CBlender_Compile& C)
         C.r_Pass("da_fullscreen", "gtao_filter", FALSE, FALSE, FALSE);
         C.r_CullMode(gvk::LEGACY_CULL_NONE);
 
-        C.r_dx11Texture("t_gtao_packed", r2_RT_gtao);
+        C.r_Texture("t_gtao_packed", r2_RT_gtao);
 
-        C.r_dx11Sampler("smp_nofilter");
+        C.r_SamplerState("smp_nofilter");
 
         C.r_End();
         break;
@@ -37,10 +37,10 @@ void CBlender_gtao::Compile(CBlender_Compile& C)
     case 3: // reading history 1 (into history 0)
         C.r_Pass("da_fullscreen", "gtao_temporal", FALSE, FALSE, FALSE);
         C.r_CullMode(gvk::LEGACY_CULL_NONE);
-        C.r_dx11Texture("s_position", r2_RT_P);
-        C.r_dx11Texture("t_gtao_cur", r2_RT_gtao_cur);
-        C.r_dx11Texture("t_gtao_hist", C.iElement == 2 ? r2_RT_gtao_hist0 : r2_RT_gtao_hist1);
-        C.r_dx11Sampler("smp_nofilter");
+        C.r_Texture("s_position", r2_RT_P);
+        C.r_Texture("t_gtao_cur", r2_RT_gtao_cur);
+        C.r_Texture("t_gtao_hist", C.iElement == 2 ? r2_RT_gtao_hist0 : r2_RT_gtao_hist1);
+        C.r_SamplerState("smp_nofilter");
         C.r_End();
         break;
     }

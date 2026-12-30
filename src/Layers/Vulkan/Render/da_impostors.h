@@ -39,7 +39,7 @@ struct Impostor
 };
 
 // Of an instance, made when it is first nearly small enough.
-class ImpostorCard final : public dxRender_Visual
+class ImpostorCard final : public CRenderVisual
 {
     CSkeletonX& m_part; // whose bone it stands on
     const Impostor& m_of;
@@ -49,13 +49,13 @@ public:
     std::atomic<bool> stands{}; // for the model, by the main view's word
     std::atomic<u32> judged{u32(-1)}; // the frame of that word
 
-    ImpostorCard(const dxRender_Visual& model, CSkeletonX& part, const Impostor& of);
+    ImpostorCard(const CRenderVisual& model, CSkeletonX& part, const Impostor& of);
     void Render(CBackend& cmd, float lod, bool use_fast_geo) override;
 };
 
 // For a model that has just been read and may have one: its parts are rigid and ride one bone, no other model stands for it
 // far away, and its user data do not refuse it ([lod] impostor = off). None for any other.
-std::unique_ptr<Impostor> da_impostor_begin(dxRender_Visual* visual);
+std::unique_ptr<Impostor> da_impostor_begin(CRenderVisual* visual);
 
 // The model's card when a view may draw it: the main view judges the size and asks for the pictures, any other one
 // follows it. centre: of the model where it stands.

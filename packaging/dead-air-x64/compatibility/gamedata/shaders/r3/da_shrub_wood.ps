@@ -2,10 +2,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Procedural shrubs, the G-buffer pixel shader of the wood (docs/dead-air/SHRUBS.md): opaque tubes; a twig the
-// wire rule widened to the pixel floor keeps only its true share of the pixels (cut against interleaved gradient
-// noise, the temporal resolve averages it), so a crown's thousands of shoots do not paint over its leaves. The
-// species' bark texture (tools/shrubs/textures: albedo, cavity, relief, gloss) without its tile's repeat (hex tiling)
+// The G-buffer pixel shader of the SpeedTree models' wood (da_tree_mesh_wood_vs.h; da_shrub_wood_solid.ps draws it, the
+// billboards' bake takes it whole through da_tree_bake_wood.ps): opaque. The species' bark texture (tools/shrubs/textures: albedo, cavity, relief, gloss) without its tile's repeat
+// (hex tiling)
 // on the old wood in the species' tint and contrast, fading to the young twig colour and a smoother skin on the current
 // shoots (the species' share of the bark's relief and detail kept: a warty spindle's warts on its green twigs); a tree's
 // upper bark breaking through its lower in patches over its zone; near a junction the parent's bark (a second mapping,
@@ -267,22 +266,12 @@ shrub_bark_px	shrub_bark_at	(p_shrub_wood I, float a, float v, float wa, float w
 	return B;
 }
 
-// SHRUB_WOOD_SOLID (da_shrub_wood_solid.ps): the draw's elements are whole, none widened to the floor - no cut, and
-// with no discard in the shader the depth test stands before it.
+// SHRUB_WOOD_SOLID (da_shrub_wood_solid.ps): with no discard in the shader the depth test stands before it.
 #ifdef SHRUB_WOOD_SOLID
 [earlydepthstencil]
 #endif
 f_deffer	main	(p_shrub_wood I)
 {
-#ifndef SHRUB_WOOD_SOLID
-	// A widened twig: the square root of its true width over the floor's (the vertex shader stood its axis by the same
-	// share: the two make the ratio).
-	[branch] if (I.misc.w < 0.999f && da_dither_resolved())
-	{
-		const float2 q = I.hpos.xy + float2(29.0f, 7.0f) + 7.13f * (da_shrub_time.z > 0.5f ? da_shrub_fwd.w : 0.0f);
-		clip(sqrt(saturate(I.misc.w)) - da_dither_cut(q) - 1e-3f);
-	}
-#endif
 	const float twig = I.misc.y;
 	const float young_k = I.bark2.x;
 	// The young growth keeps the species' share of the bark's relief and detail; the old wood all of it.

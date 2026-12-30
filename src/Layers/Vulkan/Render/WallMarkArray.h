@@ -4,17 +4,17 @@
 
 namespace xray::render
 {
-class dxWallMarkArray : public IWallMarkArray
+class CWallMarkArray : public IWallMarkArray
 {
 public:
-    ~dxWallMarkArray() override;
+    ~CWallMarkArray() override;
     void Copy(IWallMarkArray& _in) override;
 
     void AppendMark(LPCSTR s_textures) override;
     void clear() override;
     bool empty() override;
 
-    ref_shader* dxGenerateWallmark();
+    ref_shader* GenerateWallmark();
 
 private:
     using ShaderVec = xr_vector<ref_shader>;

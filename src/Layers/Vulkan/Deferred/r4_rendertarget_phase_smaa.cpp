@@ -15,7 +15,7 @@ void CRenderTarget::phase_smaa()
 {
     if (!rt_smaa_edges->pRT || !rt_smaa_blend->pRT)
         return;
-    PIX_EVENT(phase_smaa);
+    GPU_MARK(phase_smaa);
     scene_for(*s_smaa->E[0]);
 
     u32 Offset = 0;

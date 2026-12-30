@@ -14,14 +14,14 @@ namespace
 {
 constexpr float longest = 30; // seconds of a motion
 
-void parts_of(dxRender_Visual* const visual, std::vector<dxRender_Visual*>& parts)
+void parts_of(CRenderVisual* const visual, std::vector<CRenderVisual*>& parts)
 {
     switch (visual->Type)
     {
     case MT_HIERRARHY:
     case MT_SKELETON_ANIM:
     case MT_SKELETON_RIGID:
-        for (dxRender_Visual* const child : static_cast<FHierrarhyVisual*>(visual)->children)
+        for (CRenderVisual* const child : static_cast<FHierrarhyVisual*>(visual)->children)
             parts_of(child, parts);
         return;
     default:
@@ -31,7 +31,7 @@ void parts_of(dxRender_Visual* const visual, std::vector<dxRender_Visual*>& part
 }
 } // namespace
 
-MeshPoses::MeshPoses(dxRender_Visual* const whole, const std::string_view name, std::string_view motions) : m_whole(whole)
+MeshPoses::MeshPoses(CRenderVisual* const whole, const std::string_view name, std::string_view motions) : m_whole(whole)
 {
     parts_of(whole, m_parts);
     if (whole->Type != MT_SKELETON_ANIM && whole->Type != MT_SKELETON_RIGID)

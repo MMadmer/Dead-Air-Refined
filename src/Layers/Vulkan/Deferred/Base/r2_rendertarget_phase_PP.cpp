@@ -7,7 +7,7 @@ void CRenderTarget::u_calc_tc_noise(Fvector2& p0, Fvector2& p1)
     R_constant* C = RCache.get_c("s_noise"); // get texture
     VERIFY2(C, "s_noise texture in noise shader should be set");
     VERIFY(RC_dest_sampler == C->destination);
-    VERIFY(RC_dx11texture == C->type);
+    VERIFY(RC_texture == C->type);
 
     CTexture* T = RCache.get_ActiveTexture(u32(C->samp.index));
     VERIFY2(T, "s_noise texture in noise shader should be set");

@@ -416,7 +416,7 @@ void CKinematics::LL_Validate()
     }
 }
 
-void CKinematics::Copy(dxRender_Visual* P)
+void CKinematics::Copy(CRenderVisual* P)
 {
     inherited::Copy(P);
 
@@ -577,10 +577,10 @@ void CKinematics::Visibility_Invalidate()
 void CKinematics::Visibility_Update()
 {
     Update_Visibility = FALSE;
-    const auto shown = [](dxRender_Visual* child) { return skeleton_part(child)->has_visible_bones(); };
+    const auto shown = [](CRenderVisual* child) { return skeleton_part(child)->has_visible_bones(); };
     const auto hidden = std::stable_partition(children.begin(), children.end(), shown);
     const auto returned = std::stable_partition(children_invisible.begin(), children_invisible.end(), std::not_fn(shown));
-    const xr_vector<dxRender_Visual*> leaving(hidden, children.end());
+    const xr_vector<CRenderVisual*> leaving(hidden, children.end());
     children.erase(hidden, children.end());
     children.insert(children.end(), returned, children_invisible.end());
     children_invisible.erase(returned, children_invisible.end());
@@ -617,7 +617,7 @@ std::shared_ptr<const xr_vector<IKinematics::SkinPoint>> CKinematics::SkinPoints
         xr_vector<SkinVertex> corners;
         // Whole, whoever asks first: the points are the model's.
         for (const auto* const parts : {&children, &children_invisible, &m_whole_parts})
-            for (dxRender_Visual* const part : *parts)
+            for (CRenderVisual* const part : *parts)
                 if (CSkeletonX* const skin = skeleton_part(part); skin && !std::ranges::contains(m_torn_parts, part))
                     skin->TakeFaces(corners);
         for (size_t i = 0; i < corners.size(); i += 3)

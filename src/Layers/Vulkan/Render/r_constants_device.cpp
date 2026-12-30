@@ -80,7 +80,7 @@ BOOL R_constant_table::parseConstants(const gs::ConstantBuffer& buffer, u32 dest
         }
         break;
         case gs::TypeClass::MatrixColumns: fatal("Pclass MATRIX_COLUMNS unsupported"); break;
-        case gs::TypeClass::Struct: fatal("Pclass D3DXPC_STRUCT unsupported"); break;
+        case gs::TypeClass::Struct: fatal("Pclass STRUCT unsupported"); break;
         default: continue;
         }
 
@@ -123,10 +123,10 @@ BOOL R_constant_table::parseResources(const gs::Reflection& reflection, u32 dest
         {
         case gs::ResourceKind::Texture:
         case gs::ResourceKind::TypedBuffer:
-        case gs::ResourceKind::StructuredBuffer: type = RC_dx11texture; break;
+        case gs::ResourceKind::StructuredBuffer: type = RC_texture; break;
         case gs::ResourceKind::Sampler: type = RC_sampler; break;
         case gs::ResourceKind::RWTexture:
-        case gs::ResourceKind::RWTypedBuffer: type = RC_dx11UAV; break;
+        case gs::ResourceKind::RWTypedBuffer: type = RC_UAV; break;
         default: continue;
         }
 

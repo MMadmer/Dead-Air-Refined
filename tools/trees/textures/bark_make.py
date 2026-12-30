@@ -156,11 +156,9 @@ def slopes(nrm):
     return -nrm[..., 0] / nz, -nrm[..., 1] / nz
 
 
-def normals_from_height(h, mm_px):
-    gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2.0 * mm_px)
-    gy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / (2.0 * mm_px)
-    n = np.dstack([-gx, -gy, np.ones_like(h)])
-    return n / np.linalg.norm(n, axis=-1, keepdims=True)
+def central_slopes(h, mm_px):
+    """The periodic relief's slopes (d/dcol, d/drow) by central differences, as integrate_periodic inverts them."""
+    return (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2.0 * mm_px), (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / (2.0 * mm_px)
 
 
 def horizon_ao(h, mm_px, radius_mm, dirs=12):
@@ -476,9 +474,16 @@ def build(t, rng_seed=0, ktx=True, inspect=False):
         h = integrate_periodic(gx * mm, gy * mm)
     else:
         h = tile[..., 3] * max(float(h.std()), 1e-3)
-        q = normals_from_height(h, mm)
-    # Bark has no relief wider than its plates: what the integration leaves at larger scales is the normals' bias.
-    h = h - gauss(h, t.get('h_hp_mm', 40.0) / mm, True)
+        gx, gy = central_slopes(h, mm)
+    # Bark has no relief wider than its plates: what the integration leaves at larger scales is the normals' bias. It
+    # leaves the relief and the normals alike, and so does the slopes' mean, a tilt no periodic relief has: the
+    # tile's normals average to flat, and the normals and the relief stay one surface.
+    low = gauss(h, t.get('h_hp_mm', 40.0) / mm, True)
+    h = h - low
+    lx, ly = central_slopes(low, mm)
+    gx, gy = gx - float(gx.mean()) - lx, gy - float(gy.mean()) - ly
+    q = np.dstack([-gx, -gy, np.ones_like(gx)])
+    q = (q / np.linalg.norm(q, axis=-1, keepdims=True)).astype(np.float32)
     return finish(t, c, q, h, mm, mm_src, n, cx, cy, side_src, stats, t0, rng_seed, ktx, inspect)
 
 

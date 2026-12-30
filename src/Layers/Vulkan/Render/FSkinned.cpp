@@ -9,12 +9,12 @@ namespace xray::render
 //////////////////////////////////////////////////////////////////////
 // Body Part
 //////////////////////////////////////////////////////////////////////
-void CSkeletonX_PM::Copy(dxRender_Visual* V)
+void CSkeletonX_PM::Copy(CRenderVisual* V)
 {
     inherited1::Copy(V);
     _Copy(static_cast<CSkeletonX_PM*>(V));
 }
-void CSkeletonX_ST::Copy(dxRender_Visual* P)
+void CSkeletonX_ST::Copy(CRenderVisual* P)
 {
     inherited1::Copy(P);
     auto* X = static_cast<CSkeletonX_ST*>(P);

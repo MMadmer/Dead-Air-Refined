@@ -105,7 +105,7 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
     // -vkdebug: validation layer (needs the Vulkan SDK), -vksync: synchronization validation as well,
     // -vkstats: the layer's work counters, -vklabels: debug labels for capture tools.
     gvk::Result created;
-    auto& pContext = d3d_contexts_pool[CHW::IMM_CTX_ID];
+    auto& pContext = device_contexts[CHW::IMM_CTX_ID];
     {
         // The driver's pipeline binaries persist next to the shader cache.
         string_path pipelineCache;
@@ -201,7 +201,7 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
     {
         for (int id = 0; id < R__NUM_PARALLEL_CONTEXTS; ++id)
         {
-            created = pDevice->CreateDeferredContext(0, &d3d_contexts_pool[id]);
+            created = pDevice->CreateDeferredContext(0, &device_contexts[id]);
             VERIFY(gvk::Succeeded(created));
         }
     }
@@ -395,8 +395,8 @@ void CHW::DestroyDevice()
 
     for (int id = 0; id < R__NUM_CONTEXTS; ++id)
     {
-        _SHOW_REF("refCount:pContext", d3d_contexts_pool[id]);
-        _RELEASE(d3d_contexts_pool[id]);
+        _SHOW_REF("refCount:pContext", device_contexts[id]);
+        _RELEASE(device_contexts[id]);
     }
 
     _SHOW_REF("refCount:pDevice:", pDevice);

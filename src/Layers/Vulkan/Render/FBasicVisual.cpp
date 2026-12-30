@@ -1,4 +1,4 @@
-// dxRender_Visual.cpp: implementation of the dxRender_Visual class.
+// CRenderVisual.cpp: implementation of the CRenderVisual class.
 //
 //////////////////////////////////////////////////////////////////////
 
@@ -24,17 +24,17 @@ IRender_Mesh::~IRender_Mesh()
     _RELEASE(p_rm_Indices);
 }
 
-dxRender_Visual::dxRender_Visual()
+CRenderVisual::CRenderVisual()
 {
     Type = 0;
     shader = nullptr;
     vis.clear();
 }
 
-dxRender_Visual::~dxRender_Visual() {}
-void dxRender_Visual::Release() {}
+CRenderVisual::~CRenderVisual() {}
+void CRenderVisual::Release() {}
 
-void dxRender_Visual::Load(const char* N, IReader* data, u32)
+void CRenderVisual::Load(const char* N, IReader* data, u32)
 {
     // header
     VERIFY(data);
@@ -75,7 +75,7 @@ void dxRender_Visual::Load(const char* N, IReader* data, u32)
 }
 
 #define PCOPY(a) a = pFrom->a
-void dxRender_Visual::Copy(dxRender_Visual* pFrom)
+void CRenderVisual::Copy(CRenderVisual* pFrom)
 {
     PCOPY(Type);
     PCOPY(shader);

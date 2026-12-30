@@ -418,7 +418,7 @@ struct Placement
     float width{};
     u32 candidate{};
     FHierrarhyVisual* parent{};
-    dxRender_Visual* flod{};
+    CRenderVisual* flod{};
     u64 kind{};
     const Kind* k{};
     const FTreeVisual* wind{};
@@ -1056,7 +1056,7 @@ public:
         for (const Mesh& M : meshes)
         {
             const MeshLevel &wood = M.lv[M.bb_level()], &leaves = M.lv[0];
-            const float cover = std::clamp(g_data.species[M.species].leaf_fit[3] * M.card_tri / kOval, 0.f, 1.f);
+            const float cover = std::clamp(g_data.species[M.species].leaf_cover * M.card_tri / kOval, 0.f, 1.f);
             const u32 n = std::min(u32(std::ceil(float(M.leaf_n) * cover)), M.leaf_n);
             out.models.push_back({{wood.vbase[0], wood.vcount[0], wood.ifirst, wood.icount},
                 {leaves.vbase[1], leaves.vcount[1], M.tri_first, n * 3}, M.leaf0});
@@ -2538,14 +2538,14 @@ public:
                 C.r_CullMode(gvk::LEGACY_CULL_NONE);
                 C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
                 C.r_StencilRef(0x01);
-                C.r_dx11Texture("s_base", kBbAlbedo);
-                C.r_dx11Texture("s_hemi", kBbNormal);
-                C.r_dx11Texture("s_tree_mtl", kBbMaterial);
-                C.r_dx11Texture("env_s0", r2_T_envs0);
-                C.r_dx11Texture("env_s1", r2_T_envs1);
-                C.r_dx11Sampler("smp_base");
-                C.r_dx11Sampler("smp_linear");
-                C.r_dx11Sampler("smp_rtlinear");
+                C.r_Texture("s_base", kBbAlbedo);
+                C.r_Texture("s_hemi", kBbNormal);
+                C.r_Texture("s_tree_mtl", kBbMaterial);
+                C.r_Texture("env_s0", r2_T_envs0);
+                C.r_Texture("env_s1", r2_T_envs1);
+                C.r_SamplerState("smp_base");
+                C.r_SamplerState("smp_linear");
+                C.r_SamplerState("smp_rtlinear");
                 C.r_End();
             }
         } b_bb;

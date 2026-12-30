@@ -1,5 +1,5 @@
 #include "stdafx.h"
-#include "dxLensFlareRender.h"
+#include "LensFlareRender.h"
 #include "xrEngine/xr_efflensflare.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
@@ -9,16 +9,16 @@
 
 namespace xray::render
 {
-void dxFlareRender::Copy(IFlareRender& _in) { *this = *(dxFlareRender*)&_in; }
-void dxFlareRender::CreateShader(LPCSTR sh_name, LPCSTR tex_name)
+void CFlareRender::Copy(IFlareRender& _in) { *this = *(CFlareRender*)&_in; }
+void CFlareRender::CreateShader(LPCSTR sh_name, LPCSTR tex_name)
 {
     if (tex_name && tex_name[0])
         hShader.create(sh_name, tex_name);
 }
 
-void dxFlareRender::DestroyShader() { hShader.destroy(); }
-void dxLensFlareRender::Copy(ILensFlareRender& _in) { *this = *(dxLensFlareRender*)&_in; }
-void dxLensFlareRender::Render(CLensFlare& owner, BOOL bSun, BOOL bFlares, BOOL bGradient)
+void CFlareRender::DestroyShader() { hShader.destroy(); }
+void CLensFlareRender::Copy(ILensFlareRender& _in) { *this = *(CLensFlareRender*)&_in; }
+void CLensFlareRender::Render(CLensFlare& owner, BOOL bSun, BOOL bFlares, BOOL bGradient)
 {
     Fcolor dwLight;
     Fcolor color;
@@ -58,7 +58,7 @@ void dxLensFlareRender::Render(CLensFlare& owner, BOOL bSun, BOOL bFlares, BOOL 
             pv->set(owner.vecLight.x - vecSx.x + vecSy.x, owner.vecLight.y - vecSx.y + vecSy.y,
                 owner.vecLight.z - vecSx.z + vecSy.z, c, 1, 1);
             pv++;
-            _2render.push_back(((dxFlareRender*)&*owner.m_Current->m_Source.m_pRender)->hShader);
+            _2render.push_back(((CFlareRender*)&*owner.m_Current->m_Source.m_pRender)->hShader);
         }
     }
     if (owner.fBlend >= EPS_L)
@@ -90,7 +90,7 @@ void dxLensFlareRender::Render(CLensFlare& owner, BOOL bSun, BOOL bFlares, BOOL 
                     pv++;
                     pv->set(vec.x - vecSx.x + vecSy.x, vec.y - vecSx.y + vecSy.y, vec.z - vecSx.z + vecSy.z, c, 1, 1);
                     pv++;
-                    _2render.push_back(((dxFlareRender*)&*it->m_pRender)->hShader);
+                    _2render.push_back(((CFlareRender*)&*it->m_pRender)->hShader);
                 }
             }
         }
@@ -121,7 +121,7 @@ void dxLensFlareRender::Render(CLensFlare& owner, BOOL bSun, BOOL bFlares, BOOL 
                 pv->set(owner.vecLight.x - vecSx.x + vecSy.x, owner.vecLight.y - vecSx.y + vecSy.y,
                     owner.vecLight.z - vecSx.z + vecSy.z, c, 1, 1);
                 pv++;
-                _2render.push_back(((dxFlareRender*)&*owner.m_Current->m_Gradient.m_pRender)->hShader);
+                _2render.push_back(((CFlareRender*)&*owner.m_Current->m_Gradient.m_pRender)->hShader);
             }
         }
     }
@@ -140,6 +140,6 @@ void dxLensFlareRender::Render(CLensFlare& owner, BOOL bSun, BOOL bFlares, BOOL 
     }
 }
 
-void dxLensFlareRender::OnDeviceCreate() { hGeom.create(FVF::F_LIT, RImplementation.Vertex.Buffer(), RImplementation.QuadIB); }
-void dxLensFlareRender::OnDeviceDestroy() { hGeom.destroy(); }
+void CLensFlareRender::OnDeviceCreate() { hGeom.create(FVF::F_LIT, RImplementation.Vertex.Buffer(), RImplementation.QuadIB); }
+void CLensFlareRender::OnDeviceDestroy() { hGeom.destroy(); }
 } // namespace xray::render

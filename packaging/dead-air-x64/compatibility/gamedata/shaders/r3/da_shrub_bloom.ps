@@ -2,11 +2,11 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Procedural shrubs, the G-buffer pixel shader of the flowers, fruits and catkins (docs/dead-air/SHRUBS.md),
+// The SpeedTree trees' and bushes' G-buffer pixel shader of the flowers, fruits and catkins (docs/dead-air/SHRUBS.md),
 // each cut out of its quad by its shape: a single flower's petals round a centre of stamens; the florets of a
 // flat-topped corymb or umbel, of a raceme or a panicle, each a flower of its real size with its own petals; a lacecap's ring of large flat sterile flowers round its
 // small fertile ones; a catkin's rows of scales, fluffy and yellow once open. A group of fruits is laid out in
-// three dimensions in the quad's own frame (da_shrub_bloom.vs passes its axis, its stalk's base and its sizes):
+// three dimensions in the quad's own frame (da_shrub_bloom_vs.h passes its axis, its stalk's base and its sizes):
 // exactly the species' count of fruits - a corymb's flat-topped disc, an elder's dome on five rays, a raceme's or a
 // panicle's spiral round its axis (a false indigo's spike of small pods), a spindle's one to a few capsules forking
 // from the end of a long thin stalk, a single hip (its sepals bent back over its shoulders, the dark scar at its
@@ -277,7 +277,7 @@ floret_hit	floret_head	(float2 q, float px, float r, bool sprays, float petals, 
 }
 
 // ---- Fruit groups ------------------------------------------------------------------------------------------
-// Layouts (da_shrub_bloom.vs FL_*) and fruit shapes (da_shrubs.cpp fruit_shape).
+// Layouts (da_shrub_bloom_vs.h FL_*) and fruit shapes (da_shrubs.cpp fruit_shape).
 #define FL_SINGLE	0u
 #define FL_BUNCH	1u
 #define FL_FLAT		2u
@@ -962,7 +962,7 @@ f_deffer	main	(p_shrub_bloom I)
 		{
 			// A broom's pod (a legume), one to a site, turned to the eye about its length from the site at the quad's
 			// end (q.y = -1): small, flat, six times as long as wide, a little curved, on a short stalk; green while it
-			// grows, darkening to brown-black - each pod on its own day (da_shrub_bloom.vs) -, as long as the fruit
+			// grows, darkening to brown-black - each pod on its own day (da_shrub_bloom_vs.h) -, as long as the fruit
 			// size (the quad 1.2 times it). Wider pods in pairs, their pale hairy margins, read as moths. (A false
 			// indigo's spike of pods is a raceme group.)
 			const float hp = shrub_b_hash(float2(0.0f, 3.0f), hsh);
@@ -1272,7 +1272,7 @@ f_deffer	main	(p_shrub_bloom I)
 					}
 					else if (G.shape == FS_NUT)
 					{
-						// A hazelnut: its husk leafy and matte (da_shrub_bloom.vs: the leaves' fresh green, browning after
+						// A hazelnut: its husk leafy and matte (da_shrub_bloom_vs.h: the leaves' fresh green, browning after
 						// the nut ripens), the veins along its lobes fine stripes round the cup where they show, its inside
 						// in its own shade; the nut pale while green, a glossy brown once ripe.
 						[flatten] if (top_part == 2u)

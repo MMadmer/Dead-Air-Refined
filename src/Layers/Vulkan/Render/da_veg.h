@@ -15,7 +15,7 @@ class Graph;
 namespace xray::render
 {
 class CBackend;
-class dxRender_Visual;
+class CRenderVisual;
 
 // The plants stand on this level (its data names stock models, their switch is on).
 bool da_veg_active();

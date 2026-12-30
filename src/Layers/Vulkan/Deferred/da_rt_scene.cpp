@@ -246,7 +246,7 @@ ref_texture da_rt_albedo(ShaderElement* element)
     u32 stage = kNone;
     if (pass->constants)
     {
-        if (const ref_constant c = pass->constants->get("s_base", RC_dx11texture))
+        if (const ref_constant c = pass->constants->get("s_base", RC_texture))
             stage = c->samp.index;
     }
     for (const auto& [slot, texture] : *pass->T)
@@ -272,7 +272,7 @@ bool da_rt_alpha_tested(ShaderElement* element)
 
 // The element that shades the G-buffer; null for what no ray may see (glass, water, decals,
 // wallmarks, distortion).
-ShaderElement* da_rt_scene_element(dxRender_Visual* visual)
+ShaderElement* da_rt_scene_element(CRenderVisual* visual)
 {
     Shader* shader = visual->shader._get();
     if (!shader)
@@ -285,7 +285,7 @@ ShaderElement* da_rt_scene_element(dxRender_Visual* visual)
     return e;
 }
 
-bool da_rt_casts_sun_shadow(dxRender_Visual* visual)
+bool da_rt_casts_sun_shadow(CRenderVisual* visual)
 {
     Shader* shader = visual->shader._get();
     return shader && shader->E[SE_R2_SHADOW]._get();
@@ -530,7 +530,7 @@ struct DaRtScene
 
     // Moving objects.
     xr_node_hash_map<DaRtMeshKey, DaRtDynBlas, DaRtMeshKeyHash> dyn_blas;
-    xr_node_hash_map<dxRender_Visual*, DaRtSkinned> skinned;
+    xr_node_hash_map<CRenderVisual*, DaRtSkinned> skinned;
     xr_flat_hash_map<CTexture*, DaRtDynTexture> dyn_textures;
     bool dyn_textures_added{}; // a texture joined this frame: its read state is required
     DaRtTerrain terrain;
@@ -605,7 +605,7 @@ gvk::ShaderResourceView* da_rt_texture_view(CTexture* t)
 
 // ---- collection ---------------------------------------------------------------------------------
 
-void da_rt_collect_visual(dxRender_Visual* visual, xr_flat_hash_set<dxRender_Visual*>& visited)
+void da_rt_collect_visual(CRenderVisual* visual, xr_flat_hash_set<CRenderVisual*>& visited)
 {
     if (!visual || !visited.insert(visual).second)
         return;
@@ -613,7 +613,7 @@ void da_rt_collect_visual(dxRender_Visual* visual, xr_flat_hash_set<dxRender_Vis
     {
     case MT_HIERRARHY:
     case MT_LOD: // the billboard facets are the FLOD itself; its children are the models
-        for (dxRender_Visual* child : static_cast<FHierrarhyVisual*>(visual)->children)
+        for (CRenderVisual* child : static_cast<FHierrarhyVisual*>(visual)->children)
             da_rt_collect_visual(child, visited);
         return;
     case MT_NORMAL:
@@ -767,7 +767,7 @@ void da_rt_collect()
     CTimer timer;
     timer.Start();
     auto& dsgraph = RImplementation.get_imm_context();
-    xr_flat_hash_set<dxRender_Visual*> visited;
+    xr_flat_hash_set<CRenderVisual*> visited;
     for (IRender_Sector* s : dsgraph.Sectors)
     {
         auto* sector = static_cast<CSector*>(s);
@@ -1535,13 +1535,13 @@ void da_rt_collect_dynamic(xr_vector<DaRtRigidCandidate>& rigid, xr_vector<DaRtS
         u32 root;
         bool complete{true};
 
-        void lost(dxRender_Visual* v)
+        void lost(CRenderVisual* v)
         {
             if (da_rt_casts_sun_shadow(v))
                 complete = false;
         }
 
-        void mesh(dxRender_Visual* v, const Fmatrix& world)
+        void mesh(CRenderVisual* v, const Fmatrix& world)
         {
             auto* f = smart_cast<Fvisual*>(v);
             ShaderElement* element = da_rt_scene_element(v);
@@ -1561,7 +1561,7 @@ void da_rt_collect_dynamic(xr_vector<DaRtRigidCandidate>& rigid, xr_vector<DaRtS
             rigid.push_back(std::move(c));
         }
 
-        void part(dxRender_Visual* child, CKinematics* parent, const Fmatrix& world)
+        void part(CRenderVisual* child, CKinematics* parent, const Fmatrix& world)
         {
             CSkeletonX* skeleton = skeleton_part(child);
             auto* f = smart_cast<Fvisual*>(child);
@@ -1599,12 +1599,12 @@ void da_rt_collect_dynamic(xr_vector<DaRtRigidCandidate>& rigid, xr_vector<DaRtS
             rigid.push_back(std::move(c));
         }
 
-        void visual(dxRender_Visual* v, const Fmatrix& world)
+        void visual(CRenderVisual* v, const Fmatrix& world)
         {
             switch (v->Type)
             {
             case MT_HIERRARHY:
-                for (dxRender_Visual* child : static_cast<FHierrarhyVisual*>(v)->children)
+                for (CRenderVisual* child : static_cast<FHierrarhyVisual*>(v)->children)
                     visual(child, world);
                 return;
             case MT_SKELETON_ANIM:
@@ -1613,7 +1613,7 @@ void da_rt_collect_dynamic(xr_vector<DaRtRigidCandidate>& rigid, xr_vector<DaRtS
                 CKinematics* k = PCKinematics(v);
                 if (!k)
                     return;
-                for (dxRender_Visual* child : k->children)
+                for (CRenderVisual* child : k->children)
                     part(child, k, world);
                 return;
             }
@@ -1629,7 +1629,7 @@ void da_rt_collect_dynamic(xr_vector<DaRtRigidCandidate>& rigid, xr_vector<DaRtS
     {
         const DaRtSelection::Root& r = g_rt_sel.roots[i];
         Walk walk{rigid, skinned, r.hemi, i};
-        walk.visual(static_cast<dxRender_Visual*>(r.visual), r.xform);
+        walk.visual(static_cast<CRenderVisual*>(r.visual), r.xform);
         complete[i] = walk.complete ? 1 : 0;
     }
 }
@@ -1637,7 +1637,7 @@ void da_rt_collect_dynamic(xr_vector<DaRtRigidCandidate>& rigid, xr_vector<DaRtS
 // What the rays can meet of the moving scene.
 bool da_rt_traceable(const IRenderVisual* visual)
 {
-    switch (static_cast<const dxRender_Visual*>(visual)->Type)
+    switch (static_cast<const CRenderVisual*>(visual)->Type)
     {
     case MT_HIERRARHY:
     case MT_SKELETON_ANIM:
@@ -1651,10 +1651,10 @@ bool da_rt_traceable(const IRenderVisual* visual)
 // The skeletons of a visual at this frame's pose: one that no view has walked still holds the pose it was last drawn at.
 void da_rt_pose(IRenderVisual* visual)
 {
-    auto* v = static_cast<dxRender_Visual*>(visual);
+    auto* v = static_cast<CRenderVisual*>(visual);
     if (v->Type == MT_HIERRARHY)
     {
-        for (dxRender_Visual* child : static_cast<FHierrarhyVisual*>(v)->children)
+        for (CRenderVisual* child : static_cast<FHierrarhyVisual*>(v)->children)
             da_rt_pose(child);
     }
     else if (CKinematics* skeleton = PCKinematics(v))
@@ -1690,7 +1690,7 @@ void da_rt_select_moving(const DaRtTier& tier, bool shadows)
         if (!data.visual || !da_rt_traceable(data.visual))
             continue;
         const float distance = camera.distance_to(data.xform.c);
-        const bool character = static_cast<dxRender_Visual*>(data.visual)->Type == MT_SKELETON_ANIM;
+        const bool character = static_cast<CRenderVisual*>(data.visual)->Type == MT_SKELETON_ANIM;
         if (distance > tier.rigid_radius || (character && distance > tier.skinned_radius))
             continue;
         reached.push_back({renderable, distance, character});

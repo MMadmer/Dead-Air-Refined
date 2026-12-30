@@ -1,7 +1,7 @@
 #include "stdafx.h"
 
 #include "RenderBase.h"
-#include "dxUIRender.h"
+#include "UIRender.h"
 #include "xrEngine/GameFont.h"
 #include "xrEngine/PerformanceAlert.hpp"
 #include "xrEngine/da_loading_presenter.h"

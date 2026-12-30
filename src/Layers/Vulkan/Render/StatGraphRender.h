@@ -5,7 +5,7 @@
 
 namespace xray::render
 {
-class dxStatGraphRender : public IStatGraphRender
+class CStatGraphRender : public IStatGraphRender
 {
 public:
     void Copy(IStatGraphRender& _in) override;

@@ -21,9 +21,9 @@ struct MeshInstance
 };
 static_assert(sizeof(MeshInstance) == 112);
 
-class MeshCloud final : public dxRender_Visual
+class MeshCloud final : public CRenderVisual
 {
-    dxRender_Visual* m_part = nullptr; // of a model that outlives this
+    CRenderVisual* m_part = nullptr; // of a model that outlives this
     VisualDraw m_draw;
     SkinPlace m_skin; // of a part that is posed anew every frame
     Fmatrix m_about;  // of the part in the model
@@ -39,8 +39,8 @@ public:
     MeshCloud() { Type = MT_PARTICLE_EFFECT; }
     // For this frame, with a share of its detail. A part of a skeleton stands in a pose (skinning_pose) with these bones.
     // False for one this does not know how to draw.
-    bool show(dxRender_Visual& part, float detail, const xr_vector<Fmatrix>* bones, u32 pose);
-    dxRender_Visual* part() const { return m_part; }
+    bool show(CRenderVisual& part, float detail, const xr_vector<Fmatrix>* bones, u32 pose);
+    CRenderVisual* part() const { return m_part; }
     // The triangles, for the arguments of the video card.
     const VisualDraw& window() const { return m_draw; }
 

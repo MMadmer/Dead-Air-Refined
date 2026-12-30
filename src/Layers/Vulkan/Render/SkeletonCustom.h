@@ -42,12 +42,12 @@ public:
     virtual void OnCalculateBones() {}
 
 public:
-    dxRender_Visual* m_lod;
+    CRenderVisual* m_lod;
 
 protected:
-    xr_vector<dxRender_Visual*> children_invisible;
+    xr_vector<CRenderVisual*> children_invisible;
     // Of a torn model (SkeletonTear.cpp): the parts cut for it, which are among its children, and those they stand for.
-    xr_vector<dxRender_Visual*> m_torn_parts, m_whole_parts;
+    xr_vector<CRenderVisual*> m_torn_parts, m_whole_parts;
 
     // Globals
     CInifile* pUserData;
@@ -282,7 +282,7 @@ public:
 // debug
 
     // General "Visual" stuff
-    void Copy(dxRender_Visual* pFrom) override;
+    void Copy(CRenderVisual* pFrom) override;
     void Load(const char* N, IReader* data, u32 dwFlags) override;
     void Spawn() override;
     void Depart() override;
@@ -330,5 +330,5 @@ private:
     SkinPose m_skin_pose;
 };
 
-IC CKinematics* PCKinematics(dxRender_Visual* V) { return V ? (CKinematics*)V->dcast_PKinematics() : nullptr; }
+IC CKinematics* PCKinematics(CRenderVisual* V) { return V ? (CKinematics*)V->dcast_PKinematics() : nullptr; }
 } // namespace xray::render

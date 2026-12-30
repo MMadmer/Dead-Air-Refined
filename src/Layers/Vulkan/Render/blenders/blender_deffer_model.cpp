@@ -84,8 +84,8 @@ void CBlender_deffer_model::Compile(CBlender_Compile& C)
             C.r_Pass(
                 vsname, psname, TRUE, TRUE, FALSE, TRUE, gvk::LEGACY_BLEND_SRCALPHA, gvk::LEGACY_BLEND_INVSRCALPHA, TRUE, oAREF.value);
             // C.r_Sampler			("s_base",	C.L_textures[0]);
-            C.r_dx11Texture("s_base", C.L_textures[0]);
-            C.r_dx11Sampler("smp_base");
+            C.r_Texture("s_base", C.L_textures[0]);
+            C.r_SamplerState("smp_base");
             C.r_End();
             break;
         default: break;
@@ -119,9 +119,9 @@ void CBlender_deffer_model::Compile(CBlender_Compile& C)
             {
                 C.r_Pass("shadow_direct_model_aref", "shadow_direct_base_aref", FALSE, TRUE, TRUE, FALSE, gvk::LEGACY_BLEND_ZERO,
                     gvk::LEGACY_BLEND_ONE, TRUE, 220);
-                C.r_dx11Texture("s_base", C.L_textures[0]);
-                C.r_dx11Sampler("smp_base");
-                C.r_dx11Sampler("smp_linear");
+                C.r_Texture("s_base", C.L_textures[0]);
+                C.r_SamplerState("smp_base");
+                C.r_SamplerState("smp_linear");
                 C.r_ColorWriteEnable(false, false, false, false);
                 C.r_End();
                 break;
@@ -130,9 +130,9 @@ void CBlender_deffer_model::Compile(CBlender_Compile& C)
             {
                 C.r_Pass("shadow_direct_model", "dumb", FALSE, TRUE, TRUE, FALSE);
                 // C.r_Sampler		("s_base",C.L_textures[0]);
-                C.r_dx11Texture("s_base", C.L_textures[0]);
-                C.r_dx11Sampler("smp_base");
-                C.r_dx11Sampler("smp_linear");
+                C.r_Texture("s_base", C.L_textures[0]);
+                C.r_SamplerState("smp_base");
+                C.r_SamplerState("smp_linear");
                 C.r_ColorWriteEnable(false, false, false, false);
                 C.r_End();
                 break;

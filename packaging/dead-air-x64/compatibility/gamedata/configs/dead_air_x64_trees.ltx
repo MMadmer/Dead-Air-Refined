@@ -6,7 +6,6 @@
 name = pin_syl
 ; Pinus sylvestris L.
 height = 15, 30
-width = 0.25, 0.5
 classes = TREE, YOUNG
 st_models = pin_syl_st2.st9, pin_syl_st3.st9, pin_syl_st4.st9
 st_stand = pin_syl_st1.st9, pin_syl_st5.st9
@@ -14,10 +13,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.5
 leaf_kind = needles
-leaf_per_node = 2
-leaf_phyllo = 137.5
-leaf_angle = 35, 55
-leaf_droop = 0.04
 bloom_place = tip
 bloom_share = 0.1
 bloom_size = 0.03
@@ -28,12 +23,9 @@ catkin_share = 0
 bloom_floret = 0.006
 bloom_width = 0.45
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = narrow
-leaflet_ratio = 0.836
 translucency = 0.1
 gloss = 0.15
 flutter = 0.04
-fold = 0
 underside = 1.2, 0.15
 jitter = 0.15, 0.06
 bloom_shape = cone
@@ -41,10 +33,8 @@ petals = 0
 fruit_shape = cone
 fruits = 1
 catkin_shape = none
-bark = 0.85, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 1
-lobes = 0
 autumn_mix = 0.3, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -54,23 +44,19 @@ autumn_order = 0.1, 0.7
 ; bark on its limbs, its twigs dark)
 twig_r = 0.01
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 94, 95, 96, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 66, 67
 bark_tex = 19
 bark_tex_upper = 20
 bark_zone = 0.1556, 0.3556
 bark_zone_mode = share
 bark_zone_order = fissures
 lichen = 0.25
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.2281
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.2281
 young_relief = 0.25
 bark_scale = 8.3333
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.3796
 ; the upper bark's own tile scale
 bark_scale_upper = 8
 ; season keys (day of year: value; colours sRGB)
@@ -102,7 +88,6 @@ c_catkin = 133:#B6AE88
 name = pic_abi
 ; Picea abies (L.) H.Karst.
 height = 18, 30
-width = 0.3, 0.4
 classes = TREE, YOUNG
 st_models = pic_abi_st1.st9, pic_abi_st2.st9, pic_abi_st3.st9
 st_stand = pic_abi_st4.st9
@@ -110,10 +95,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.7
 leaf_kind = needles
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 55, 75
-leaf_droop = 0.04
 bloom_place = tip
 bloom_share = 0.018
 bloom_size = 0.02
@@ -124,12 +105,9 @@ catkin_share = 0
 bloom_floret = 0.004
 bloom_width = 0.5
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = narrow
-leaflet_ratio = 0.521
 translucency = 0.08
 gloss = 0.35
 flutter = 0.03
-fold = 0
 underside = 1.15, 0.05
 jitter = 0.15, 0.06
 bloom_shape = cone
@@ -137,10 +115,8 @@ petals = 0
 fruit_shape = cone
 fruits = 1
 catkin_shape = none
-bark = 0.5, 0.15, 0
-needle_density = 1.2
+twig_gloss = 0.15
 evergreen = 1
-lobes = 0
 autumn_mix = 0.3, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -150,23 +126,19 @@ autumn_order = 0.1, 0.6
 ; bark on its limbs, its twigs dark)
 twig_r = 0.008
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 97, 98, 99, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 68, 69
 bark_tex = 21
 bark_tex_upper = 21
 bark_zone = 0.0833, 0.3333
 bark_zone_mode = share
 bark_zone_order = fissures
 lichen = 0.4
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.2361
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.2361
 young_relief = 0.25
 bark_scale = 4.1667
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.2824
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 1:1
 leaf_grow = 1:1
@@ -196,7 +168,6 @@ c_catkin = 128:#BFAE58
 name = bet_pen
 ; Betula pendula Roth
 height = 16, 25
-width = 0.35, 0.55
 classes = TREE, YOUNG
 st_models = bet_pen_st1.st9, bet_pen_st2.st9, bet_pen_st3.st9
 st_stand = bet_pen_st4.st9, bet_pen_st5.st9
@@ -204,10 +175,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.5
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 150
-leaf_angle = 45, 65
-leaf_droop = 0.1
 bloom_place = axil
 bloom_share = 0.03
 bloom_size = 0.02
@@ -217,12 +184,9 @@ catkin_share = 0.06
 catkin_len = 0.06
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.714
 translucency = 0.6
 gloss = 0.2
 flutter = 0.25
-fold = 0.1
 underside = 1.25, 0.05
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -230,10 +194,8 @@ petals = 5
 fruit_shape = cone
 fruits = 1
 catkin_shape = hanging
-bark = 0.3, 0.2, 0.9
-needle_density = 1
+twig_gloss = 0.2
 evergreen = 0
-lobes = 0
 autumn_mix = 0.25, 0.5, 0.3, 0.1
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -243,23 +205,19 @@ autumn_order = 0.45, 0.4
 ; bark on its limbs, its twigs dark)
 twig_r = 0.012
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 100, 102, 103, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 70, 72
 bark_tex = 23
 bark_tex_upper = 22
 bark_zone = 0.0244, 0.1707
 bark_zone_mode = share
 bark_zone_order = fissures
 lichen = 0.2
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.408
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.408
 young_relief = 0.25
 bark_scale = 5.8333
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.443
 ; the upper bark's own tile scale
 bark_scale_upper = 2.1667
 ; season keys (day of year: value; colours sRGB)
@@ -293,7 +251,6 @@ c_catkin = 104:#BEAD74
 name = bet_pub
 ; Betula pubescens Ehrh.
 height = 12, 20
-width = 0.45, 0.7
 classes = TREE, YOUNG
 st_models = bet_pub_st1.st9, bet_pub_st2.st9
 st_stand = bet_pub_st3.st9
@@ -301,10 +258,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.5
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 150
-leaf_angle = 45, 65
-leaf_droop = 0.1
 bloom_place = axil
 bloom_share = 0.03
 bloom_size = 0.02
@@ -314,12 +267,9 @@ catkin_share = 0.06
 catkin_len = 0.05
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.778
 translucency = 0.55
 gloss = 0.08
 flutter = 0.2
-fold = 0.1
 underside = 1.3, 0.06
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -327,10 +277,8 @@ petals = 5
 fruit_shape = cone
 fruits = 1
 catkin_shape = hanging
-bark = 0.3, 0.15, 0.8
-needle_density = 1
+twig_gloss = 0.15
 evergreen = 0
-lobes = 0
 autumn_mix = 0.25, 0.5, 0.3, 0.1
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -340,23 +288,19 @@ autumn_order = 0.45, 0.4
 ; bark on its limbs, its twigs dark)
 twig_r = 0.01
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 104, 106, 107, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 73, 75
 bark_tex = 24
 bark_tex_upper = 22
 bark_zone = 0.0187, 0.075
 bark_zone_mode = share
 bark_zone_order = fissures
 lichen = 0.3
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.3715
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.3715
 young_relief = 0.25
 bark_scale = 7.5
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4547
 ; the upper bark's own tile scale
 bark_scale_upper = 2.1667
 ; season keys (day of year: value; colours sRGB)
@@ -390,7 +334,6 @@ c_catkin = 113:#D6C1A6
 name = pop_tre
 ; Populus tremula L.
 height = 18, 25
-width = 0.3, 0.45
 classes = TREE, YOUNG
 st_models = pop_tre_st1.st9, pop_tre_st2.st9, pop_tre_st3.st9
 st_stand = pop_tre_st4.st9, pop_tre_st5.st9
@@ -398,10 +341,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.95
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 50, 75
-leaf_droop = 0.15
 bloom_place = axil
 bloom_share = 0.05
 bloom_size = 0.03
@@ -411,12 +350,9 @@ catkin_share = 0.07
 catkin_len = 0.07
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = round
-leaflet_ratio = 1
 translucency = 0.55
 gloss = 0.08
 flutter = 0.5
-fold = 0.06
 underside = 1.3, 0.1
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -424,10 +360,8 @@ petals = 5
 fruit_shape = cotton
 fruits = 1
 catkin_shape = hanging
-bark = 0.2, 0.3, 0.6
-needle_density = 1
+twig_gloss = 0.3
 evergreen = 0
-lobes = 0
 autumn_mix = 0.35, 0.5, 0.3, 0.1
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -437,23 +371,19 @@ autumn_order = 0.45, 0.4
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 108, 111, 112, -1
-leaf_hull = 0.5258, 0.25, 0.2268, 0.3125, 0.9477, 0.9654
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 76, 79
 bark_tex = 29
 bark_tex_upper = 25
 bark_zone = 0.0186, 0.0837
 bark_zone_mode = share
 bark_zone_order = ridges
 lichen = 0.35
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.328
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.328
 young_relief = 0.25
 bark_scale = 5.6667
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4469
 ; the upper bark's own tile scale
 bark_scale_upper = 2.1667
 ; season keys (day of year: value; colours sRGB)
@@ -487,7 +417,6 @@ c_catkin = 85:#CCC4A7
 name = que_rob
 ; Quercus robur L.
 height = 20, 28
-width = 0.55, 0.9
 classes = TREE, YOUNG
 st_models = que_rob_st1.st9, que_rob_st2.st9, que_rob_st3.st9, que_rob_st4.st9, que_rob_st5.st9
 st_stand = que_rob_st6.st9, que_rob_st7.st9
@@ -495,10 +424,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.8
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 144
-leaf_angle = 40, 70
-leaf_droop = 0.08
 bloom_place = axil
 bloom_share = 0.015
 bloom_size = 0.01
@@ -509,12 +434,9 @@ catkin_share = 0.05
 catkin_len = 0.05
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lobed
-leaflet_ratio = 0.579
 translucency = 0.45
 gloss = 0.15
 flutter = 0.1
-fold = 0.2
 underside = 1.25, 0.08
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -522,10 +444,8 @@ petals = 5
 fruit_shape = nut
 fruits = 2
 catkin_shape = hanging
-bark = 0.9, 0.15, 0.1
-needle_density = 1
+twig_gloss = 0.15
 evergreen = 0
-lobes = 7
 autumn_mix = 0.378, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -538,23 +458,19 @@ twig_r = 0.006
 ; fall (an old tree a twelfth of it: the engine scales it by the tree's youth)
 marcescent = 0.6
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 113, 116, 117, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 80, 83
 bark_tex = 31
 bark_tex_upper = 38
 bark_zone = 0.1667, 0.4167
 bark_zone_mode = share
 bark_zone_order = fissures
 lichen = 0.3
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.3719
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.3719
 young_relief = 0.25
 bark_scale = 4.5
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4699
 ; the upper bark's own tile scale
 bark_scale_upper = 3.6667
 ; season keys (day of year: value; colours sRGB)
@@ -576,7 +492,7 @@ c_autumn_a = 268:#816F2F, 299:#816F2F, 308:#6B5942
 c_autumn_b = 268:#614427, 299:#614427, 308:#6E4A2A
 c_dead = 320:#6B5D52
 c_under = 196.5:#485441
-c_bark = 15.5:#8B8981
+c_bark = 15.5:#939189
 c_twig = 15.5:#543E37
 c_petal = 126:#B8B150
 c_centre = 126:#D8B040
@@ -588,7 +504,6 @@ c_catkin = 126:#B8B150
 name = car_bet
 ; Carpinus betulus L.
 height = 15, 20
-width = 0.6, 0.8
 classes = TREE, YOUNG
 st_models = car_bet_st1.st9, car_bet_st2.st9, car_bet_st3.st9
 st_stand = car_bet_st4.st9
@@ -596,10 +511,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.6
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 180
-leaf_angle = 50, 70
-leaf_droop = 0.1
 bloom_place = tip
 bloom_share = 0.03
 bloom_size = 0.02
@@ -610,12 +521,9 @@ catkin_share = 0.04
 catkin_len = 0.04
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = elliptic
-leaflet_ratio = 0.533
 translucency = 0.6
 gloss = 0.1
 flutter = 0.1
-fold = 0.18
 underside = 1.2, 0.05
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -623,10 +531,8 @@ petals = 5
 fruit_shape = pod
 fruits = 8
 catkin_shape = hanging
-bark = 0.15, 0.2, 0.2
-needle_density = 1
+twig_gloss = 0.2
 evergreen = 0
-lobes = 0
 autumn_mix = 0.375, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -639,23 +545,19 @@ twig_r = 0.006
 ; fall (an old tree a twelfth of it: the engine scales it by the tree's youth)
 marcescent = 0.4
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 118, 121, 122, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 84, 87
 bark_tex = 39
 bark_tex_upper = -1
 bark_zone = 0, 0
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.35
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.5176
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.5176
 young_relief = 0.25
 bark_scale = 2.5
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4852
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 109:1, 110:0, 111:0, 118:0.45, 140:1
 leaf_grow = 109:1, 110:0.3, 140:0.85, 160:1
@@ -687,7 +589,6 @@ c_catkin = 110:#AEB26E
 name = ace_pla
 ; Acer platanoides L.
 height = 15, 25
-width = 0.6, 0.85
 classes = TREE, YOUNG
 st_models = ace_pla_st1.st9, ace_pla_st2.st9, ace_pla_st3.st9
 st_stand = ace_pla_st4.st9, ace_pla_st5.st9
@@ -695,10 +596,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.6
 leaf_kind = simple
-leaf_per_node = 2
-leaf_phyllo = 90
-leaf_angle = 45, 65
-leaf_droop = 0.08
 bloom_place = tip
 bloom_share = 0.08
 bloom_size = 0.07
@@ -708,12 +605,9 @@ fruit_size = 0.08
 catkin_share = 0
 bloom_floret = 0.009
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lobed
-leaflet_ratio = 1.238
 translucency = 0.6
 gloss = 0.2
 flutter = 0.1
-fold = 0.2
 underside = 1.2, 0.05
 jitter = 0.15, 0.06
 bloom_shape = corymb
@@ -721,10 +615,8 @@ petals = 5
 fruit_shape = pod
 fruits = 6
 catkin_shape = none
-bark = 0.6, 0.15, 0.05
-needle_density = 1
+twig_gloss = 0.15
 evergreen = 0
-lobes = 5
 autumn_mix = 0.468, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -734,23 +626,19 @@ autumn_order = 0.45, -0.35
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 123, 125, 126, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 88, 90
 bark_tex = 33
 bark_tex_upper = 33
 bark_zone = 0.1, 0.3
 bark_zone_mode = share
 bark_zone_order = fissures
 lichen = 0.25
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.4119
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.4119
 young_relief = 0.25
 bark_scale = 6.6667
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.5247
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 107:1, 108:0, 109:0, 115:0.45, 138:1
 leaf_grow = 107:1, 108:0.3, 138:0.85, 158:1
@@ -780,7 +668,6 @@ c_catkin = 103:#A4B741
 name = til_cor
 ; Tilia cordata Mill.
 height = 15, 25
-width = 0.55, 0.75
 classes = TREE, YOUNG
 st_models = til_cor_st1.st9, til_cor_st2.st9, til_cor_st3.st9
 st_stand = til_cor_st4.st9
@@ -788,10 +675,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.5
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 180
-leaf_angle = 50, 70
-leaf_droop = 0.1
 bloom_place = axil
 bloom_share = 0.09
 bloom_size = 0.06
@@ -801,12 +684,9 @@ fruit_size = 0.06
 catkin_share = 0
 bloom_floret = 0.011
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = round
-leaflet_ratio = 0.909
 translucency = 0.55
 gloss = 0.1
 flutter = 0.12
-fold = 0.08
 underside = 1.5, 0.25
 jitter = 0.15, 0.06
 bloom_shape = corymb
@@ -814,10 +694,8 @@ petals = 5
 fruit_shape = nut
 fruits = 4
 catkin_shape = none
-bark = 0.5, 0.2, 0.1
-needle_density = 1
+twig_gloss = 0.2
 evergreen = 0
-lobes = 0
 autumn_mix = 0.41, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -827,23 +705,19 @@ autumn_order = 0.45, -0.2
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 127, 129, 130, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 91, 93
 bark_tex = 35
 bark_tex_upper = 35
 bark_zone = 0.1, 0.3
 bark_zone_mode = share
 bark_zone_order = fissures
 lichen = 0.3
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.4576
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.4576
 young_relief = 0.25
 bark_scale = 8.3333
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.5038
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 110:1, 111:0, 112:0, 120:0.45, 142:1
 leaf_grow = 110:1, 111:0.3, 142:0.85, 162:1
@@ -873,7 +747,6 @@ c_catkin = 168:#C1C080
 name = fra_exc
 ; Fraxinus excelsior L.
 height = 15, 25
-width = 0.45, 0.65
 classes = TREE, YOUNG
 st_models = fra_exc_st1.st9, fra_exc_st2.st9, fra_exc_st3.st9
 st_stand = fra_exc_st4.st9
@@ -881,10 +754,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.9
 leaf_kind = simple
-leaf_per_node = 2
-leaf_phyllo = 90
-leaf_angle = 45, 65
-leaf_droop = 0.15
 bloom_place = axil
 bloom_share = 0.04
 bloom_size = 0.05
@@ -895,12 +764,9 @@ catkin_share = 0
 bloom_floret = 0.004
 bloom_width = 0.6
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lanceolate
-leaflet_ratio = 0.3
 translucency = 0.55
 gloss = 0.3
 flutter = 0.15
-fold = 0.25
 underside = 1.2, 0.05
 jitter = 0.15, 0.06
 bloom_shape = panicle
@@ -908,10 +774,8 @@ petals = 0
 fruit_shape = pod
 fruits = 12
 catkin_shape = none
-bark = 0.55, 0.25, 0.05
-needle_density = 1
+twig_gloss = 0.25
 evergreen = 0
-lobes = 0
 autumn_mix = 0.333, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -921,23 +785,19 @@ autumn_order = 0.4, 0
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 131, 132, 133, -1
-leaf_hull = 0.1593, 0.0938, 0.2167, 0.1562, 0.9543, 0.9595
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 94, 95
 bark_tex = 36
 bark_tex_upper = 38
 bark_zone = 0.1, 0.3
 bark_zone_mode = share
 bark_zone_order = fissures
 lichen = 0.3
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.1779
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.1779
 young_relief = 0.25
 bark_scale = 9.1667
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.3112
 ; the upper bark's own tile scale
 bark_scale_upper = 3.6667
 ; season keys (day of year: value; colours sRGB)
@@ -957,7 +817,7 @@ c_autumn_a = 295:#737533
 c_autumn_b = 295:#574827
 c_dead = 310:#7E6B58
 c_under = 196.5:#424A3B
-c_bark = 15.5:#8B8981
+c_bark = 15.5:#939189
 c_twig = 15.5:#64543F
 c_petal = 105:#2E2226
 c_centre = 105:#D8B040
@@ -969,17 +829,12 @@ c_catkin = 105:#C8C3BE
 name = ulm_lae
 ; Ulmus laevis Pall.
 height = 15, 25
-width = 0.6, 0.9
 classes = TREE, YOUNG
 st_models = ulm_lae_st1.st9, ulm_lae_st2.st9, ulm_lae_st3.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.5
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 180
-leaf_angle = 50, 70
-leaf_droop = 0.1
 bloom_place = old_wood
 bloom_share = 0.1
 bloom_size = 0.04
@@ -989,12 +844,9 @@ fruit_size = 0.05
 catkin_share = 0
 bloom_floret = 0.005
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = elliptic
-leaflet_ratio = 0.559
 translucency = 0.5
 gloss = 0.08
 flutter = 0.1
-fold = 0.12
 underside = 1.2, 0.05
 jitter = 0.15, 0.06
 bloom_shape = umbel
@@ -1002,10 +854,8 @@ petals = 0
 fruit_shape = pod
 fruits = 12
 catkin_shape = none
-bark = 0.6, 0.1, 0.05
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.447, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -1015,23 +865,19 @@ autumn_order = 0.45, 0
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 134, 136, 137, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 96, 98
 bark_tex = 40
 bark_tex_upper = -1
 bark_zone = 0, 0
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.3
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.5359
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.5359
 young_relief = 0.25
 bark_scale = 6.3333
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.5082
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 107:1, 108:0, 109:0, 117:0.45, 140:1
 leaf_grow = 107:1, 108:0.3, 140:0.85, 160:1
@@ -1061,17 +907,12 @@ c_catkin = 82:#7F443F
 name = ulm_min
 ; Ulmus minor Mill.
 height = 5, 15
-width = 0.5, 0.8
 classes = TREE, YOUNG
 st_models = ulm_min_st1.st9, ulm_min_st2.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.5
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 180
-leaf_angle = 50, 70
-leaf_droop = 0.1
 bloom_place = old_wood
 bloom_share = 0.12
 bloom_size = 0.03
@@ -1081,12 +922,9 @@ fruit_size = 0.04
 catkin_share = 0
 bloom_floret = 0.004
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = elliptic
-leaflet_ratio = 0.558
 translucency = 0.5
 gloss = 0.3
 flutter = 0.1
-fold = 0.12
 underside = 1.2, 0.05
 jitter = 0.15, 0.06
 bloom_shape = umbel
@@ -1094,10 +932,8 @@ petals = 0
 fruit_shape = pod
 fruits = 10
 catkin_shape = none
-bark = 0.65, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.375, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -1107,23 +943,19 @@ autumn_order = 0.45, 0
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 138, 140, 141, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 99, 101
 bark_tex = 41
 bark_tex_upper = -1
 bark_zone = 0, 0
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.3
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.5588
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.5588
 young_relief = 0.25
 bark_scale = 5
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4715
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 109:1, 110:0, 111:0, 120:0.45, 142:1
 leaf_grow = 109:1, 110:0.3, 142:0.85, 162:1
@@ -1153,17 +985,12 @@ c_catkin = 88:#7E434D
 name = sor_auc
 ; Sorbus aucuparia L.
 height = 5, 12
-width = 0.5, 0.7
 classes = TREE, YOUNG
 st_models = sor_auc_st1.st9, sor_auc_st2.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.6
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 40, 60
-leaf_droop = 0.1
 bloom_place = tip
 bloom_share = 0.05
 bloom_size = 0.1
@@ -1173,12 +1000,9 @@ fruit_size = 0.1
 catkin_share = 0
 bloom_floret = 0.009
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lanceolate
-leaflet_ratio = 0.329
 translucency = 0.55
 gloss = 0.06
 flutter = 0.12
-fold = 0.25
 underside = 1.25, 0.1
 jitter = 0.15, 0.06
 bloom_shape = corymb
@@ -1186,10 +1010,8 @@ petals = 5
 fruit_shape = berry
 fruits = 30
 catkin_shape = none
-bark = 0.15, 0.4, 0.6
-needle_density = 1
+twig_gloss = 0.4
 evergreen = 0
-lobes = 0
 autumn_mix = 0.463, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -1199,23 +1021,19 @@ autumn_order = 0.4, 0.2
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 142, 143, 144, -1
-leaf_hull = 0.1898, 0.0625, 0.1611, 0.125, 0.9276, 0.9564
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 102, 103
 bark_tex = 43
 bark_tex_upper = 42
 bark_zone = 0.0588, 0.1765
 bark_zone_mode = share
 bark_zone_order = fissures
 lichen = 0.3
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.4596
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.4596
 young_relief = 0.25
 bark_scale = 5.8333
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4459
 ; the upper bark's own tile scale
 bark_scale_upper = 1.8333
 ; season keys (day of year: value; colours sRGB)
@@ -1247,7 +1065,6 @@ c_catkin = 135:#CEDFCE
 name = aln_glu
 ; Alnus glutinosa (L.) Gaertn.
 height = 18, 25
-width = 0.4, 0.55
 classes = TREE, YOUNG
 st_models = aln_glu_st1.st9, aln_glu_st2.st9, aln_glu_st3.st9
 st_stand = aln_glu_st4.st9, aln_glu_st5.st9
@@ -1255,10 +1072,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.4
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 120
-leaf_angle = 45, 70
-leaf_droop = 0.1
 bloom_place = axil
 bloom_share = 0.05
 bloom_size = 0.01
@@ -1268,12 +1081,9 @@ catkin_share = 0.05
 catkin_len = 0.08
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = round
-leaflet_ratio = 0.846
 translucency = 0.45
 gloss = 0.35
 flutter = 0.1
-fold = 0.06
 underside = 1.2, 0.04
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -1281,10 +1091,8 @@ petals = 5
 fruit_shape = cone
 fruits = 4
 catkin_shape = hanging
-bark = 0.6, 0.35, 0.5
-needle_density = 1
+twig_gloss = 0.35
 evergreen = 0
-lobes = 0
 autumn_mix = 0.433, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -1294,23 +1102,19 @@ autumn_order = 0.3, 0.2
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 145, 148, 149, -1
-leaf_hull = 0.311, 0.125, 0.3365, 0.1875, 0.9169, 0.9969
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 104, 107
 bark_tex = 45
 bark_tex_upper = 44
 bark_zone = 0.1395, 0.3721
 bark_zone_mode = share
 bark_zone_order = fissures
 lichen = 0.35
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.5378
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.5378
 young_relief = 0.25
 bark_scale = 5
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4866
 ; the upper bark's own tile scale
 bark_scale_upper = 3.3333
 ; season keys (day of year: value; colours sRGB)
@@ -1344,17 +1148,12 @@ c_catkin = 65:#7A5A48
 name = sal_alb
 ; Salix alba L.
 height = 15, 25
-width = 0.7, 1
 classes = TREE, YOUNG
 st_models = sal_alb_st1.st9, sal_alb_st2.st9, sal_alb_st3.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.95
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 30, 50
-leaf_droop = 0.15
 bloom_place = axil
 bloom_share = 0.05
 bloom_size = 0.03
@@ -1364,12 +1163,9 @@ catkin_share = 0.07
 catkin_len = 0.05
 catkin_droop = -0.3
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lanceolate
-leaflet_ratio = 0.175
 translucency = 0.55
 gloss = 0.1
 flutter = 0.22
-fold = 0.15
 underside = 2, 0.18
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -1377,10 +1173,8 @@ petals = 5
 fruit_shape = cotton
 fruits = 1
 catkin_shape = upright
-bark = 0.85, 0.3, 0
-needle_density = 1
+twig_gloss = 0.3
 evergreen = 0
-lobes = 0
 autumn_mix = 0.4, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -1390,23 +1184,19 @@ autumn_order = 0.45, 0.4
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 150, 152, 153, -1
-leaf_hull = 0.5662, 0.0625, 0.8677, 0.1562, 0.9889, 0.9061
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 108, 110
 bark_tex = 46
 bark_tex_upper = 46
 bark_zone = 0.2, 0.5
 bark_zone_mode = share
 bark_zone_order = fissures
 lichen = 0.4
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.4455
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.4455
 young_relief = 0.25
 bark_scale = 7.5
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.418
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 102:1, 103:0, 104:0, 112:0.45, 135:1
 leaf_grow = 102:1, 103:0.3, 135:0.85, 155:1
@@ -1438,17 +1228,12 @@ c_catkin = 108:#B3B073
 name = sal_fra
 ; Salix x fragilis L.
 height = 15, 22
-width = 0.7, 1
 classes = TREE, YOUNG
 st_models = sal_fra_st1.st9, sal_fra_st2.st9, sal_fra_st3.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.95
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 35, 55
-leaf_droop = 0.12
 bloom_place = axil
 bloom_share = 0.05
 bloom_size = 0.03
@@ -1458,12 +1243,9 @@ catkin_share = 0.07
 catkin_len = 0.05
 catkin_droop = -0.3
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lanceolate
-leaflet_ratio = 0.188
 translucency = 0.5
 gloss = 0.35
 flutter = 0.18
-fold = 0.12
 underside = 1.25, 0.08
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -1471,10 +1253,8 @@ petals = 5
 fruit_shape = cotton
 fruits = 1
 catkin_shape = upright
-bark = 0.85, 0.35, 0
-needle_density = 1
+twig_gloss = 0.35
 evergreen = 0
-lobes = 0
 autumn_mix = 0.294, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -1484,23 +1264,19 @@ autumn_order = 0.45, 0.4
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 154, 155, 156, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 111, 112
 bark_tex = 47
 bark_tex_upper = 47
 bark_zone = 0.2162, 0.5405
 bark_zone_mode = share
 bark_zone_order = fissures
 lichen = 0.4
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.5587
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.5587
 young_relief = 0.25
 bark_scale = 7.5
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4641
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 101:1, 102:0, 103:0, 110:0.45, 133:1
 leaf_grow = 101:1, 102:0.3, 133:0.85, 153:1
@@ -1532,17 +1308,12 @@ c_catkin = 105:#B8AF71
 name = pop_nig
 ; Populus nigra L. (incl. var. italica)
 height = 20, 30
-width = 0.2, 0.5
 classes = TREE, YOUNG
 st_models = pop_nig_st1.st9, pop_nig_st2.st9, pop_nig_st3.st9, pop_nig_st4.st9, pop_nig_st5.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.95
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 45, 70
-leaf_droop = 0.15
 bloom_place = axil
 bloom_share = 0.05
 bloom_size = 0.03
@@ -1552,12 +1323,9 @@ catkin_share = 0.07
 catkin_len = 0.07
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.929
 translucency = 0.5
 gloss = 0.3
 flutter = 0.35
-fold = 0.06
 underside = 1.2, 0.05
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -1565,10 +1333,8 @@ petals = 5
 fruit_shape = cotton
 fruits = 1
 catkin_shape = hanging
-bark = 0.85, 0.2, 0.1
-needle_density = 1
+twig_gloss = 0.2
 evergreen = 0
-lobes = 0
 autumn_mix = 0.469, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -1578,23 +1344,19 @@ autumn_order = 0.45, 0.4
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 157, 160, 161, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 113, 116
 bark_tex = 27
 bark_tex_upper = 27
 bark_zone = 0.12, 0.36
 bark_zone_mode = share
 bark_zone_order = fissures
 lichen = 0.25
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.2974
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.2974
 young_relief = 0.25
 bark_scale = 9.1667
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4749
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 110:1, 111:0, 112:0, 120:0.45, 142:1
 leaf_grow = 110:1, 111:0.3, 142:0.85, 162:1
@@ -1626,17 +1388,12 @@ c_catkin = 88:#7A2E2A
 name = pop_alb
 ; Populus alba L.
 height = 20, 30
-width = 0.6, 0.9
 classes = TREE, YOUNG
 st_models = pop_alb_st1.st9, pop_alb_st2.st9, pop_alb_st3.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.95
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 45, 70
-leaf_droop = 0.1
 bloom_place = axil
 bloom_share = 0.04
 bloom_size = 0.03
@@ -1646,12 +1403,9 @@ catkin_share = 0.07
 catkin_len = 0.07
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lobed
-leaflet_ratio = 0.9
 translucency = 0.3
 gloss = 0.15
 flutter = 0.3
-fold = 0.2
 underside = 1.6, 0.08
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -1659,10 +1413,8 @@ petals = 5
 fruit_shape = cotton
 fruits = 1
 catkin_shape = hanging
-bark = 0.25, 0.3, 0.7
-needle_density = 1
+twig_gloss = 0.3
 evergreen = 0
-lobes = 5
 autumn_mix = 0.407, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -1672,23 +1424,19 @@ autumn_order = 0.45, 0.4
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 162, 165, 166, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 117, 120
 bark_tex = 30
 bark_tex_upper = 26
 bark_zone = 0.04, 0.16
 bark_zone_mode = share
 bark_zone_order = ridges
 lichen = 0.25
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.3474
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.3474
 young_relief = 0.25
 bark_scale = 9.1667
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4775
 ; the upper bark's own tile scale
 bark_scale_upper = 5.8333
 ; season keys (day of year: value; colours sRGB)
@@ -1710,7 +1458,7 @@ c_autumn_a = 300:#766E2F
 c_autumn_b = 300:#76572F
 c_dead = 320:#756555
 c_under = 196.5:#87917F
-c_bark = 15.5:#9C978B
+c_bark = 15.5:#AFA99C
 c_twig = 15.5:#574D3E
 c_petal = 85:#B4AF84
 c_centre = 85:#D8B040
@@ -1722,29 +1470,21 @@ c_catkin = 85:#B3AE83
 name = pop_can
 ; Populus x canadensis Moench
 height = 25, 35
-width = 0.5, 0.8
 classes = TREE, YOUNG
 st_models = pop_can_st1.st9, pop_can_st2.st9, pop_can_st3.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 45, 70
-leaf_droop = 0.12
 bloom_share = 0
 bloom_from = 0.15
 catkin_share = 0.07
 catkin_len = 0.08
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.941
 translucency = 0.5
 gloss = 0.3
 flutter = 0.35
-fold = 0.05
 underside = 1.15, 0.03
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -1752,10 +1492,8 @@ petals = 5
 fruit_shape = none
 fruits = 1
 catkin_shape = hanging
-bark = 0.8, 0.2, 0.1
-needle_density = 1
+twig_gloss = 0.2
 evergreen = 0
-lobes = 0
 autumn_mix = 0.375, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -1765,23 +1503,19 @@ autumn_order = 0.45, 0.35
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 167, 168, 169, -1
-leaf_hull = 0.2493, 0.0625, 1, 0.75, 0.7976, 0.0938
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 121, 122
 bark_tex = 28
 bark_tex_upper = 28
 bark_zone = 0.1, 0.3
 bark_zone_mode = share
 bark_zone_order = fissures
 lichen = 0.2
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.3377
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.3377
 young_relief = 0.25
 bark_scale = 9.1667
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.5225
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 117:1, 118:0, 119:0, 128:0.45, 150:1
 leaf_grow = 117:1, 118:0.3, 150:0.85, 170:1
@@ -1813,7 +1547,6 @@ c_catkin = 95:#7A2E2E
 name = rob_pse
 ; Robinia pseudoacacia L.
 height = 10, 20
-width = 0.5, 0.8
 classes = TREE, YOUNG
 st_models = rob_pse_st1.st9, rob_pse_st2.st9, rob_pse_st3.st9
 st_stand = rob_pse_st4.st9
@@ -1821,10 +1554,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.6
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 40, 65
-leaf_droop = 0.15
 bloom_place = axil
 bloom_share = 0.045
 bloom_size = 0.15
@@ -1835,12 +1564,9 @@ catkin_share = 0
 bloom_floret = 0.018
 bloom_width = 0.36
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = elliptic
-leaflet_ratio = 0.557
 translucency = 0.55
 gloss = 0.06
 flutter = 0.15
-fold = 0.25
 underside = 1.2, 0.05
 jitter = 0.15, 0.06
 bloom_shape = raceme
@@ -1848,10 +1574,8 @@ petals = 5
 fruit_shape = pod
 fruits = 3
 catkin_shape = none
-bark = 0.9, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.391, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -1861,23 +1585,19 @@ autumn_order = 0.4, 0.2
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 170, 171, 172, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 123, 124
 bark_tex = 51
 bark_tex_upper = -1
 bark_zone = 0, 0
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.15
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.3083
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.3083
 young_relief = 0.25
 bark_scale = 6.6667
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4024
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 127:1, 128:0, 129:0, 137:0.45, 160:1
 leaf_grow = 127:1, 128:0.3, 160:0.85, 180:1
@@ -1907,17 +1627,12 @@ c_catkin = 146:#C5C8BD
 name = ace_neg
 ; Acer negundo L.
 height = 9, 17
-width = 0.7, 1.1
 classes = TREE, YOUNG
 st_models = ace_neg_st1.st9, ace_neg_st2.st9, ace_neg_st3.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.95
 leaf_kind = simple
-leaf_per_node = 2
-leaf_phyllo = 90
-leaf_angle = 45, 65
-leaf_droop = 0.1
 bloom_place = axil
 bloom_share = 0.05
 bloom_size = 0.1
@@ -1928,12 +1643,9 @@ catkin_share = 0
 bloom_floret = 0.004
 bloom_width = 0.35
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.581
 translucency = 0.55
 gloss = 0.06
 flutter = 0.12
-fold = 0.25
 underside = 1.2, 0.05
 jitter = 0.15, 0.06
 bloom_shape = raceme
@@ -1941,10 +1653,8 @@ petals = 0
 fruit_shape = pod
 fruits = 10
 catkin_shape = none
-bark = 0.45, 0.3, 0.1
-needle_density = 1
+twig_gloss = 0.3
 evergreen = 0
-lobes = 0
 autumn_mix = 0.395, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -1954,23 +1664,19 @@ autumn_order = 0.4, 0.1
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 173, 175, 176, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 125, 127
 bark_tex = 52
 bark_tex_upper = 52
 bark_zone = 0.0769, 0.2308
 bark_zone_mode = share
 bark_zone_order = fissures
 lichen = 0.15
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.4457
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.4457
 young_relief = 0.25
 bark_scale = 4.1667
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.3256
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 100:1, 101:0, 102:0, 110:0.45, 135:1
 leaf_grow = 100:1, 101:0.3, 135:0.85, 155:1
@@ -2000,17 +1706,12 @@ c_catkin = 98:#B6AF7D
 name = ace_pse
 ; Acer pseudoplatanus L.
 height = 20, 30
-width = 0.6, 0.85
 classes = TREE, YOUNG
 st_models = ace_pse_st1.st9, ace_pse_st2.st9, ace_pse_st3.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.6
 leaf_kind = simple
-leaf_per_node = 2
-leaf_phyllo = 90
-leaf_angle = 45, 65
-leaf_droop = 0.08
 bloom_place = tip
 bloom_share = 0.05
 bloom_size = 0.1
@@ -2021,12 +1722,9 @@ catkin_share = 0
 bloom_floret = 0.007
 bloom_width = 0.26
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lobed
-leaflet_ratio = 1.143
 translucency = 0.5
 gloss = 0.12
 flutter = 0.1
-fold = 0.2
 underside = 1.4, 0.2
 jitter = 0.15, 0.06
 bloom_shape = raceme
@@ -2034,10 +1732,8 @@ petals = 5
 fruit_shape = pod
 fruits = 8
 catkin_shape = none
-bark = 0.55, 0.15, 0.05
-needle_density = 1
+twig_gloss = 0.15
 evergreen = 0
-lobes = 5
 autumn_mix = 0.39, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -2047,23 +1743,19 @@ autumn_order = 0.45, -0.35
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 177, 179, 180, -1
-leaf_hull = 0.4724, 0.0625, 0.3559, 0.125, 0.9731, 0.9333
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 128, 130
 bark_tex = 34
 bark_tex_upper = 34
 bark_zone = 0.08, 0.2
 bark_zone_mode = share
 bark_zone_order = fissures
 lichen = 0.25
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.3278
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.3278
 young_relief = 0.25
 bark_scale = 8.3333
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4854
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 109:1, 110:0, 111:0, 118:0.45, 140:1
 leaf_grow = 109:1, 110:0.3, 140:0.85, 160:1
@@ -2093,17 +1785,12 @@ c_catkin = 128:#87A63E
 name = aes_hip
 ; Aesculus hippocastanum L.
 height = 20, 25
-width = 0.6, 0.85
 classes = TREE, YOUNG
 st_models = aes_hip_st1.st9, aes_hip_st2.st9, aes_hip_st3.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.5
 leaf_kind = simple
-leaf_per_node = 2
-leaf_phyllo = 90
-leaf_angle = 50, 70
-leaf_droop = 0.1
 bloom_place = tip
 bloom_share = 0.022
 bloom_size = 0.22
@@ -2114,12 +1801,9 @@ catkin_share = 0
 bloom_floret = 0.02
 bloom_width = 0.45
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.35
 translucency = 0.5
 gloss = 0.1
 flutter = 0.08
-fold = 0.2
 underside = 1.2, 0.04
 jitter = 0.15, 0.06
 bloom_shape = panicle
@@ -2127,10 +1811,8 @@ petals = 5
 fruit_shape = capsule
 fruits = 2
 catkin_shape = none
-bark = 0.6, 0.3, 0.05
-needle_density = 1
+twig_gloss = 0.3
 evergreen = 0
-lobes = 0
 autumn_mix = 0.45, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -2140,23 +1822,19 @@ autumn_order = 0.45, -0.2
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 181, 182, 183, -1
-leaf_hull = 0.7092, 0.1875, 0.7697, 0.25, 0.983, 0.942
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 131, 132
 bark_tex = 48
 bark_tex_upper = 49
 bark_zone = 0.0889, 0.2222
 bark_zone_mode = share
 bark_zone_order = fissures
 lichen = 0.2
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.4569
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.4569
 young_relief = 0.25
 bark_scale = 7.5
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4617
 ; the upper bark's own tile scale
 bark_scale_upper = 2.1667
 ; season keys (day of year: value; colours sRGB)
@@ -2176,7 +1854,7 @@ c_autumn_a = 290:#6C5946
 c_autumn_b = 290:#A18A30
 c_dead = 305:#7D6751
 c_under = 196.5:#4A5543
-c_bark = 15.5:#5F4E3B
+c_bark = 15.5:#594937
 c_twig = 15.5:#7B5A46
 c_petal = 125:#ECE8E0
 c_centre = 125:#D8A040
@@ -2188,17 +1866,12 @@ c_catkin = 125:#D8CECB
 name = que_rub
 ; Quercus rubra L.
 height = 20, 25
-width = 0.7, 0.9
 classes = TREE, YOUNG
 st_models = que_rub_st1.st9, que_rub_st2.st9, que_rub_st3.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.8
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 144
-leaf_angle = 40, 70
-leaf_droop = 0.1
 bloom_place = axil
 bloom_share = 0.012
 bloom_size = 0.01
@@ -2208,12 +1881,9 @@ catkin_share = 0.05
 catkin_len = 0.06
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lobed
-leaflet_ratio = 0.656
 translucency = 0.5
 gloss = 0.2
 flutter = 0.1
-fold = 0.2
 underside = 1.2, 0.05
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -2221,10 +1891,8 @@ petals = 5
 fruit_shape = nut
 fruits = 1
 catkin_shape = hanging
-bark = 0.45, 0.2, 0.05
-needle_density = 1
+twig_gloss = 0.2
 evergreen = 0
-lobes = 7
 autumn_mix = 0.389, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -2237,23 +1905,19 @@ twig_r = 0.006
 ; fall (an old tree a twelfth of it: the engine scales it by the tree's youth)
 marcescent = 0.5
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 184, 186, 187, -1
-leaf_hull = 0.7316, 0.1562, 0.6177, 0.2188, 0.9571, 0.9499
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 133, 135
 bark_tex = 32
 bark_tex_upper = 32
 bark_zone = 0.1333, 0.3556
 bark_zone_mode = share
 bark_zone_order = fissures
 lichen = 0.2
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.3552
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.3552
 young_relief = 0.25
 bark_scale = 8.3333
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4646
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 122:1, 123:0, 124:0, 132:0.45, 155:1
 leaf_grow = 122:1, 123:0.3, 155:0.85, 175:1
@@ -2285,17 +1949,12 @@ c_catkin = 120:#B7B057
 name = fra_pen
 ; Fraxinus pennsylvanica Marshall
 height = 15, 20
-width = 0.5, 0.75
 classes = TREE, YOUNG
 st_models = fra_pen_st1.st9, fra_pen_st2.st9, fra_pen_st3.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.95
 leaf_kind = simple
-leaf_per_node = 2
-leaf_phyllo = 90
-leaf_angle = 45, 65
-leaf_droop = 0.12
 bloom_place = axil
 bloom_share = 0.04
 bloom_size = 0.04
@@ -2306,12 +1965,9 @@ catkin_share = 0
 bloom_floret = 0.003
 bloom_width = 0.6
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lanceolate
-leaflet_ratio = 0.353
 translucency = 0.55
 gloss = 0.2
 flutter = 0.15
-fold = 0.25
 underside = 1.2, 0.05
 jitter = 0.15, 0.06
 bloom_shape = panicle
@@ -2319,10 +1975,8 @@ petals = 0
 fruit_shape = pod
 fruits = 10
 catkin_shape = none
-bark = 0.7, 0.15, 0
-needle_density = 1
+twig_gloss = 0.15
 evergreen = 0
-lobes = 0
 autumn_mix = 0.441, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -2332,23 +1986,19 @@ autumn_order = 0.4, 0.1
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 188, 189, 190, -1
-leaf_hull = 0.1444, 0.0938, 0.1238, 0.1562, 0.9711, 0.9487
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 136, 137
 bark_tex = 37
 bark_tex_upper = -1
 bark_zone = 0, 0
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.25
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.1877
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.1877
 young_relief = 0.25
 bark_scale = 9.1667
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.3701
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 112:1, 113:0, 114:0, 122:0.45, 145:1
 leaf_grow = 112:1, 113:0.3, 145:0.85, 165:1
@@ -2378,17 +2028,12 @@ c_catkin = 100:#C8B860
 name = mal_dom
 ; Malus domestica Borkh.
 height = 5, 10
-width = 0.9, 1.3
 classes = TREE, YOUNG
 st_models = mal_dom_st1.st9, mal_dom_st2.st9, mal_dom_st3.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.8
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 144
-leaf_angle = 40, 65
-leaf_droop = 0.1
 bloom_place = old_wood
 bloom_share = 0.25
 bloom_size = 0.06
@@ -2398,12 +2043,9 @@ fruit_size = 0.06
 catkin_share = 0
 bloom_floret = 0.034
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.63
 translucency = 0.45
 gloss = 0.1
 flutter = 0.08
-fold = 0.1
 underside = 1.35, 0.1
 jitter = 0.15, 0.06
 bloom_shape = corymb
@@ -2411,10 +2053,8 @@ petals = 5
 fruit_shape = pome
 fruits = 1
 catkin_shape = none
-bark = 0.7, 0.15, 0.05
-needle_density = 1
+twig_gloss = 0.15
 evergreen = 0
-lobes = 0
 autumn_mix = 0.438, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -2424,23 +2064,19 @@ autumn_order = 0.4, -0.1
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 191, 194, 195, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 138, 141
 bark_tex = 53
 bark_tex_upper = -1
 bark_zone = 0, 0
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.4
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.4272
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.4272
 young_relief = 0.25
 bark_scale = 5
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4734
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 105:1, 106:0, 107:0, 115:0.45, 138:1
 leaf_grow = 105:1, 106:0.3, 138:0.85, 158:1
@@ -2470,17 +2106,12 @@ c_catkin = 118:#CAC9C2
 name = pyr_com
 ; Pyrus communis L. (incl. P. pyraster)
 height = 10, 20
-width = 0.45, 0.65
 classes = TREE, YOUNG
 st_models = pyr_com_st1.st9, pyr_com_st2.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.8
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 144
-leaf_angle = 40, 65
-leaf_droop = 0.1
 bloom_place = old_wood
 bloom_share = 0.11
 bloom_size = 0.06
@@ -2489,12 +2120,9 @@ fruit_size = 0.04
 catkin_share = 0
 bloom_floret = 0.028
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = round
-leaflet_ratio = 0.682
 translucency = 0.4
 gloss = 0.4
 flutter = 0.15
-fold = 0.08
 underside = 1.15, 0.03
 jitter = 0.15, 0.06
 bloom_shape = corymb
@@ -2502,10 +2130,8 @@ petals = 5
 fruit_shape = pome
 fruits = 2
 catkin_shape = none
-bark = 0.8, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.455, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -2515,23 +2141,19 @@ autumn_order = 0.4, -0.1
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 196, 198, 199, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 142, 144
 bark_tex = 54
 bark_tex_upper = -1
 bark_zone = 0, 0
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.35
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.3433
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.3433
 young_relief = 0.25
 bark_scale = 4.5
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4739
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 102:1, 103:0, 104:0, 112:0.45, 135:1
 leaf_grow = 102:1, 103:0.3, 135:0.85, 155:1
@@ -2561,17 +2183,12 @@ c_catkin = 108:#DCDCC9
 name = t_pru_cer
 ; Prunus cerasus L.
 height = 3, 20
-width = 0.85, 1.15
 classes = TREE, YOUNG
 st_models = t_pru_cer_st1.st9, t_pru_cer_st2.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.7
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 45, 70
-leaf_droop = 0.1
 bloom_place = old_wood
 bloom_share = 0.35
 bloom_size = 0.03
@@ -2581,12 +2198,9 @@ fruit_size = 0.02
 catkin_share = 0
 bloom_floret = 0.02
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = elliptic
-leaflet_ratio = 0.591
 translucency = 0.45
 gloss = 0.35
 flutter = 0.1
-fold = 0.12
 underside = 1.2, 0.03
 jitter = 0.15, 0.06
 bloom_shape = umbel
@@ -2594,10 +2208,8 @@ petals = 5
 fruit_shape = drupe
 fruits = 2
 catkin_shape = none
-bark = 0.15, 0.4, 0.7
-needle_density = 1
+twig_gloss = 0.4
 evergreen = 0
-lobes = 0
 autumn_mix = 0.375, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -2607,23 +2219,19 @@ autumn_order = 0.4, -0.2
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 78, 79, 80, -1
-leaf_hull = 0.1102, 0.1875, 0.9978, 0.7188, 0.9266, 0.0664
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 56, 57
 bark_tex = 50
 bark_tex_upper = -1
 bark_zone = 0, 0
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.25
-leaf_fit = 1.2715, 1.104, 0.2385, 0.488
-card_fit = 1.073, 0.9587, 0.0064
+leaf_cover = 0.4948
 young_relief = 0.25
 bark_scale = 6.6667
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.2439
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 99:1, 100:0, 101:0, 110:0.45, 132:1
 leaf_grow = 99:1, 100:0.3, 132:0.85, 152:1
@@ -2653,17 +2261,12 @@ c_catkin = 110:#D9DAD2
 name = pru_dom
 ; Prunus domestica L.
 height = 4, 12
-width = 0.7, 1
 classes = TREE, YOUNG
 st_models = pru_dom_st1.st9, pru_dom_st2.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.8
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 40, 65
-leaf_droop = 0.1
 bloom_place = old_wood
 bloom_share = 0.3
 bloom_size = 0.04
@@ -2672,12 +2275,9 @@ fruit_size = 0.035
 catkin_share = 0
 bloom_floret = 0.021
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = elliptic
-leaflet_ratio = 0.536
 translucency = 0.45
 gloss = 0.08
 flutter = 0.08
-fold = 0.12
 underside = 1.25, 0.05
 jitter = 0.15, 0.06
 bloom_shape = umbel
@@ -2685,10 +2285,8 @@ petals = 5
 fruit_shape = drupe
 fruits = 1
 catkin_shape = none
-bark = 0.45, 0.2, 0.3
-needle_density = 1
+twig_gloss = 0.2
 evergreen = 0
-lobes = 0
 autumn_mix = 0.45, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -2698,23 +2296,19 @@ autumn_order = 0.4, -0.1
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 200, 202, 203, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 145, 147
 bark_tex = 55
 bark_tex_upper = 55
 bark_zone = 0.125, 0.375
 bark_zone_mode = share
 bark_zone_order = fissures
 lichen = 0.35
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.5072
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.5072
 young_relief = 0.25
 bark_scale = 2
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4879
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 100:1, 101:0, 102:0, 110:0.45, 133:1
 leaf_grow = 100:1, 101:0.3, 133:0.85, 153:1
@@ -2744,17 +2338,12 @@ c_catkin = 108:#D8DCD0
 name = jug_reg
 ; Juglans regia L.
 height = 15, 25
-width = 0.8, 1.1
 classes = TREE, YOUNG
 st_models = jug_reg_st1.st9, jug_reg_st2.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.7
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 45, 65
-leaf_droop = 0.12
 bloom_place = tip
 bloom_share = 0.009
 bloom_size = 0.01
@@ -2764,12 +2353,9 @@ catkin_share = 0.04
 catkin_len = 0.1
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = elliptic
-leaflet_ratio = 0.476
 translucency = 0.5
 gloss = 0.08
 flutter = 0.1
-fold = 0.25
 underside = 1.15, 0.03
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -2777,10 +2363,8 @@ petals = 5
 fruit_shape = nut
 fruits = 2
 catkin_shape = hanging
-bark = 0.7, 0.2, 0.05
-needle_density = 1
+twig_gloss = 0.2
 evergreen = 0
-lobes = 0
 autumn_mix = 0.355, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -2790,23 +2374,19 @@ autumn_order = 0.4, 0
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 204, 206, 207, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 148, 150
 bark_tex = 56
 bark_tex_upper = 57
 bark_zone = 0.1, 0.3
 bark_zone_mode = share
 bark_zone_order = fissures
 lichen = 0.2
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.5811
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.5811
 young_relief = 0.25
 bark_scale = 3.8333
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4321
 ; the upper bark's own tile scale
 bark_scale_upper = 2.3333
 ; season keys (day of year: value; colours sRGB)
@@ -2840,7 +2420,6 @@ c_catkin = 128:#7A7A50
 name = aln_glu_brn
 ; Alnus glutinosa (L.) Gaertn. - burnt: a charred base
 height = 18, 25
-width = 0.4, 0.55
 classes = TREE, YOUNG
 st_models = aln_glu_st1.st9, aln_glu_st2.st9, aln_glu_st3.st9
 st_stand = aln_glu_st4.st9, aln_glu_st5.st9
@@ -2848,10 +2427,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.4
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 120
-leaf_angle = 45, 70
-leaf_droop = 0.1
 bloom_place = axil
 bloom_share = 0.05
 bloom_size = 0.01
@@ -2861,12 +2436,9 @@ catkin_share = 0.05
 catkin_len = 0.08
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = round
-leaflet_ratio = 0.846
 translucency = 0.45
 gloss = 0.35
 flutter = 0.1
-fold = 0.06
 underside = 1.2, 0.04
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -2874,10 +2446,8 @@ petals = 5
 fruit_shape = cone
 fruits = 4
 catkin_shape = hanging
-bark = 0.6, 0.35, 0.5
-needle_density = 1
+twig_gloss = 0.35
 evergreen = 0
-lobes = 0
 autumn_mix = 0.433, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -2887,25 +2457,21 @@ autumn_order = 0.3, 0.2
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: the char layer,
 ; the species' main bark above the scorch line
-leaf_tex = 145, 148, 149, -1
-leaf_hull = 0.311, 0.125, 0.3365, 0.1875, 0.9169, 0.9969
+leaf_tex = 104, 107
 bark_tex = 60
 bark_tex_upper = 45
 bark_zone = 0.82, 1.42
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.35
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.5378
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.5378
 young_relief = 0.25
 bark_scale = 8.3333
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4866
 ; the upper bark's own tile scale
 bark_scale_upper = 5
 ; season keys (day of year: value; colours sRGB)
@@ -2939,7 +2505,6 @@ c_catkin = 65:#7A5A48
 name = bet_pen_brn
 ; Betula pendula Roth - burnt: a charred base
 height = 16, 25
-width = 0.35, 0.55
 classes = TREE, YOUNG
 st_models = bet_pen_st1.st9, bet_pen_st2.st9, bet_pen_st3.st9
 st_stand = bet_pen_st4.st9, bet_pen_st5.st9
@@ -2947,10 +2512,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.5
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 150
-leaf_angle = 45, 65
-leaf_droop = 0.1
 bloom_place = axil
 bloom_share = 0.03
 bloom_size = 0.02
@@ -2960,12 +2521,9 @@ catkin_share = 0.06
 catkin_len = 0.06
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.714
 translucency = 0.6
 gloss = 0.2
 flutter = 0.25
-fold = 0.1
 underside = 1.25, 0.05
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -2973,10 +2531,8 @@ petals = 5
 fruit_shape = cone
 fruits = 1
 catkin_shape = hanging
-bark = 0.3, 0.2, 0.9
-needle_density = 1
+twig_gloss = 0.2
 evergreen = 0
-lobes = 0
 autumn_mix = 0.25, 0.5, 0.3, 0.1
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -2986,25 +2542,21 @@ autumn_order = 0.45, 0.4
 ; bark on its limbs, its twigs dark)
 twig_r = 0.012
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: the char layer,
 ; the species' main bark above the scorch line
-leaf_tex = 100, 102, 103, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+leaf_tex = 70, 72
 bark_tex = 60
 bark_tex_upper = 22
 bark_zone = 0.7, 1.3
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.2
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.408
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.408
 young_relief = 0.25
 bark_scale = 8.3333
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.443
 ; the upper bark's own tile scale
 bark_scale_upper = 2.1667
 ; season keys (day of year: value; colours sRGB)
@@ -3038,7 +2590,6 @@ c_catkin = 104:#BEAD74
 name = bet_pen_char
 ; Betula pendula Roth - burnt: charred all the way up
 height = 16, 25
-width = 0.35, 0.55
 classes = TREE, YOUNG
 st_models = bet_pen_st1.st9, bet_pen_st2.st9, bet_pen_st3.st9
 st_stand = bet_pen_st4.st9, bet_pen_st5.st9
@@ -3046,10 +2597,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.5
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 150
-leaf_angle = 45, 65
-leaf_droop = 0.1
 bloom_place = axil
 bloom_share = 0.03
 bloom_size = 0.02
@@ -3059,12 +2606,9 @@ catkin_share = 0.06
 catkin_len = 0.06
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.714
 translucency = 0.6
 gloss = 0.2
 flutter = 0.25
-fold = 0.1
 underside = 1.25, 0.05
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -3072,10 +2616,8 @@ petals = 5
 fruit_shape = cone
 fruits = 1
 catkin_shape = hanging
-bark = 0.3, 0.2, 0.9
-needle_density = 1
+twig_gloss = 0.2
 evergreen = 0
-lobes = 0
 autumn_mix = 0.25, 0.5, 0.3, 0.1
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -3085,25 +2627,21 @@ autumn_order = 0.45, 0.4
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: the char layer,
 ; all the way up
-leaf_tex = 100, 102, 103, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+leaf_tex = 70, 72
 bark_tex = 60
 bark_tex_upper = -1
 bark_zone = 0, 0
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.2
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.408
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.408
 young_relief = 0.25
 bark_scale = 8.3333
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.443
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 101:1, 102:0, 103:0, 110:0.45, 135:1
 leaf_grow = 101:1, 102:0.3, 135:0.85, 155:1
@@ -3123,7 +2661,7 @@ c_autumn_a = 279:#92792A, 297:#92792A, 308:#7F6C3C
 c_autumn_b = 279:#8E6917, 297:#8E6917, 308:#7D6437
 c_dead = 305:#6D5F47
 c_under = 196.5:#44503A
-c_bark = 15.5:#454444
+c_bark = 15.5:#454443
 c_twig = 15.5:#54463C
 c_petal = 104:#BEAD74
 c_centre = 104:#D8B040
@@ -3135,7 +2673,6 @@ c_catkin = 104:#BEAD74
 name = bet_pub_brn
 ; Betula pubescens Ehrh. - burnt: a charred base
 height = 12, 20
-width = 0.45, 0.7
 classes = TREE, YOUNG
 st_models = bet_pub_st1.st9, bet_pub_st2.st9
 st_stand = bet_pub_st3.st9
@@ -3143,10 +2680,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.5
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 150
-leaf_angle = 45, 65
-leaf_droop = 0.1
 bloom_place = axil
 bloom_share = 0.03
 bloom_size = 0.02
@@ -3156,12 +2689,9 @@ catkin_share = 0.06
 catkin_len = 0.05
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.778
 translucency = 0.55
 gloss = 0.08
 flutter = 0.2
-fold = 0.1
 underside = 1.3, 0.06
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -3169,10 +2699,8 @@ petals = 5
 fruit_shape = cone
 fruits = 1
 catkin_shape = hanging
-bark = 0.3, 0.15, 0.8
-needle_density = 1
+twig_gloss = 0.15
 evergreen = 0
-lobes = 0
 autumn_mix = 0.25, 0.5, 0.3, 0.1
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -3182,25 +2710,21 @@ autumn_order = 0.45, 0.4
 ; bark on its limbs, its twigs dark)
 twig_r = 0.01
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: the char layer,
 ; the species' main bark above the scorch line
-leaf_tex = 104, 106, 107, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+leaf_tex = 73, 75
 bark_tex = 60
 bark_tex_upper = 22
 bark_zone = 0.7, 1.3
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.3
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.3715
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.3715
 young_relief = 0.25
 bark_scale = 8.3333
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4547
 ; the upper bark's own tile scale
 bark_scale_upper = 2.1667
 ; season keys (day of year: value; colours sRGB)
@@ -3234,17 +2758,12 @@ c_catkin = 113:#D6C1A6
 name = fra_pen_brn
 ; Fraxinus pennsylvanica Marshall - burnt: a charred base
 height = 15, 20
-width = 0.5, 0.75
 classes = TREE, YOUNG
 st_models = fra_pen_st1.st9, fra_pen_st2.st9, fra_pen_st3.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.95
 leaf_kind = simple
-leaf_per_node = 2
-leaf_phyllo = 90
-leaf_angle = 45, 65
-leaf_droop = 0.12
 bloom_place = axil
 bloom_share = 0.04
 bloom_size = 0.04
@@ -3255,12 +2774,9 @@ catkin_share = 0
 bloom_floret = 0.003
 bloom_width = 0.6
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lanceolate
-leaflet_ratio = 0.353
 translucency = 0.55
 gloss = 0.2
 flutter = 0.15
-fold = 0.25
 underside = 1.2, 0.05
 jitter = 0.15, 0.06
 bloom_shape = panicle
@@ -3268,10 +2784,8 @@ petals = 0
 fruit_shape = pod
 fruits = 10
 catkin_shape = none
-bark = 0.7, 0.15, 0
-needle_density = 1
+twig_gloss = 0.15
 evergreen = 0
-lobes = 0
 autumn_mix = 0.441, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -3281,25 +2795,21 @@ autumn_order = 0.4, 0.1
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: the char layer,
 ; the species' main bark above the scorch line
-leaf_tex = 188, 189, 190, -1
-leaf_hull = 0.1444, 0.0938, 0.1238, 0.1562, 0.9711, 0.9487
+leaf_tex = 136, 137
 bark_tex = 60
 bark_tex_upper = 37
 bark_zone = 0.82, 1.42
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.25
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.1877
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.1877
 young_relief = 0.25
 bark_scale = 8.3333
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.3701
 ; the upper bark's own tile scale
 bark_scale_upper = 9.1667
 ; season keys (day of year: value; colours sRGB)
@@ -3331,17 +2841,12 @@ c_catkin = 100:#C8B860
 name = pop_alb_brn
 ; Populus alba L. - burnt: a charred base
 height = 20, 30
-width = 0.6, 0.9
 classes = TREE, YOUNG
 st_models = pop_alb_st1.st9, pop_alb_st2.st9, pop_alb_st3.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.95
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 45, 70
-leaf_droop = 0.1
 bloom_place = axil
 bloom_share = 0.04
 bloom_size = 0.03
@@ -3351,12 +2856,9 @@ catkin_share = 0.07
 catkin_len = 0.07
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lobed
-leaflet_ratio = 0.9
 translucency = 0.3
 gloss = 0.15
 flutter = 0.3
-fold = 0.2
 underside = 1.6, 0.08
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -3364,10 +2866,8 @@ petals = 5
 fruit_shape = cotton
 fruits = 1
 catkin_shape = hanging
-bark = 0.25, 0.3, 0.7
-needle_density = 1
+twig_gloss = 0.3
 evergreen = 0
-lobes = 5
 autumn_mix = 0.407, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -3377,25 +2877,21 @@ autumn_order = 0.45, 0.4
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: the char layer,
 ; the species' main bark above the scorch line
-leaf_tex = 162, 165, 166, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+leaf_tex = 117, 120
 bark_tex = 60
 bark_tex_upper = 30
 bark_zone = 0.82, 1.42
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.25
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.3474
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.3474
 young_relief = 0.25
 bark_scale = 8.3333
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4775
 ; the upper bark's own tile scale
 bark_scale_upper = 9.1667
 ; season keys (day of year: value; colours sRGB)
@@ -3429,17 +2925,12 @@ c_catkin = 85:#B3AE83
 name = pop_nig_brn
 ; Populus nigra L. (incl. var. italica) - burnt: a charred base
 height = 20, 30
-width = 0.2, 0.5
 classes = TREE, YOUNG
 st_models = pop_nig_st1.st9, pop_nig_st2.st9, pop_nig_st3.st9, pop_nig_st4.st9, pop_nig_st5.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.95
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 45, 70
-leaf_droop = 0.15
 bloom_place = axil
 bloom_share = 0.05
 bloom_size = 0.03
@@ -3449,12 +2940,9 @@ catkin_share = 0.07
 catkin_len = 0.07
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.929
 translucency = 0.5
 gloss = 0.3
 flutter = 0.35
-fold = 0.06
 underside = 1.2, 0.05
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -3462,10 +2950,8 @@ petals = 5
 fruit_shape = cotton
 fruits = 1
 catkin_shape = hanging
-bark = 0.85, 0.2, 0.1
-needle_density = 1
+twig_gloss = 0.2
 evergreen = 0
-lobes = 0
 autumn_mix = 0.469, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -3475,25 +2961,21 @@ autumn_order = 0.45, 0.4
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: the char layer,
 ; the species' main bark above the scorch line
-leaf_tex = 157, 160, 161, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+leaf_tex = 113, 116
 bark_tex = 60
 bark_tex_upper = 27
 bark_zone = 0.82, 1.42
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.25
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.2974
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.2974
 young_relief = 0.25
 bark_scale = 8.3333
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4749
 ; the upper bark's own tile scale
 bark_scale_upper = 9.1667
 ; season keys (day of year: value; colours sRGB)
@@ -3527,7 +3009,6 @@ c_catkin = 88:#7A2E2A
 name = pop_tre_brn
 ; Populus tremula L. - burnt: a charred base
 height = 18, 25
-width = 0.3, 0.45
 classes = TREE, YOUNG
 st_models = pop_tre_st1.st9, pop_tre_st2.st9, pop_tre_st3.st9
 st_stand = pop_tre_st4.st9, pop_tre_st5.st9
@@ -3535,10 +3016,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.95
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 50, 75
-leaf_droop = 0.15
 bloom_place = axil
 bloom_share = 0.05
 bloom_size = 0.03
@@ -3548,12 +3025,9 @@ catkin_share = 0.07
 catkin_len = 0.07
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = round
-leaflet_ratio = 1
 translucency = 0.55
 gloss = 0.08
 flutter = 0.5
-fold = 0.06
 underside = 1.3, 0.1
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -3561,10 +3035,8 @@ petals = 5
 fruit_shape = cotton
 fruits = 1
 catkin_shape = hanging
-bark = 0.2, 0.3, 0.6
-needle_density = 1
+twig_gloss = 0.3
 evergreen = 0
-lobes = 0
 autumn_mix = 0.35, 0.5, 0.3, 0.1
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -3574,25 +3046,21 @@ autumn_order = 0.45, 0.4
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: the char layer,
 ; the species' main bark above the scorch line
-leaf_tex = 108, 111, 112, -1
-leaf_hull = 0.5258, 0.25, 0.2268, 0.3125, 0.9477, 0.9654
+leaf_tex = 76, 79
 bark_tex = 60
 bark_tex_upper = 25
 bark_zone = 0.7, 1.3
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.35
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.328
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.328
 young_relief = 0.25
 bark_scale = 8.3333
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4469
 ; the upper bark's own tile scale
 bark_scale_upper = 2.1667
 ; season keys (day of year: value; colours sRGB)
@@ -3626,7 +3094,6 @@ c_catkin = 85:#CCC4A7
 name = que_rob_brn
 ; Quercus robur L. - burnt: a charred base
 height = 20, 28
-width = 0.55, 0.9
 classes = TREE, YOUNG
 st_models = que_rob_st1.st9, que_rob_st2.st9, que_rob_st3.st9, que_rob_st4.st9, que_rob_st5.st9
 st_stand = que_rob_st6.st9, que_rob_st7.st9
@@ -3634,10 +3101,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.8
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 144
-leaf_angle = 40, 70
-leaf_droop = 0.08
 bloom_place = axil
 bloom_share = 0.015
 bloom_size = 0.01
@@ -3648,12 +3111,9 @@ catkin_share = 0.05
 catkin_len = 0.05
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lobed
-leaflet_ratio = 0.579
 translucency = 0.45
 gloss = 0.15
 flutter = 0.1
-fold = 0.2
 underside = 1.25, 0.08
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -3661,10 +3121,8 @@ petals = 5
 fruit_shape = nut
 fruits = 2
 catkin_shape = hanging
-bark = 0.9, 0.15, 0.1
-needle_density = 1
+twig_gloss = 0.15
 evergreen = 0
-lobes = 7
 autumn_mix = 0.378, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -3677,25 +3135,21 @@ twig_r = 0.006
 ; fall (an old tree a twelfth of it: the engine scales it by the tree's youth)
 marcescent = 0.6
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: the char layer,
 ; the species' main bark above the scorch line
-leaf_tex = 113, 116, 117, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+leaf_tex = 80, 83
 bark_tex = 60
 bark_tex_upper = 31
 bark_zone = 0.82, 1.42
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.3
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.3719
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.3719
 young_relief = 0.25
 bark_scale = 8.3333
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4699
 ; the upper bark's own tile scale
 bark_scale_upper = 4.5
 ; season keys (day of year: value; colours sRGB)
@@ -3729,17 +3183,12 @@ c_catkin = 126:#B8B150
 name = sal_alb_brn
 ; Salix alba L. - burnt: a charred base
 height = 15, 25
-width = 0.7, 1
 classes = TREE, YOUNG
 st_models = sal_alb_st1.st9, sal_alb_st2.st9, sal_alb_st3.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.95
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 30, 50
-leaf_droop = 0.15
 bloom_place = axil
 bloom_share = 0.05
 bloom_size = 0.03
@@ -3749,12 +3198,9 @@ catkin_share = 0.07
 catkin_len = 0.05
 catkin_droop = -0.3
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lanceolate
-leaflet_ratio = 0.175
 translucency = 0.55
 gloss = 0.1
 flutter = 0.22
-fold = 0.15
 underside = 2, 0.18
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -3762,10 +3208,8 @@ petals = 5
 fruit_shape = cotton
 fruits = 1
 catkin_shape = upright
-bark = 0.85, 0.3, 0
-needle_density = 1
+twig_gloss = 0.3
 evergreen = 0
-lobes = 0
 autumn_mix = 0.4, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -3775,25 +3219,21 @@ autumn_order = 0.45, 0.4
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: the char layer,
 ; the species' main bark above the scorch line
-leaf_tex = 150, 152, 153, -1
-leaf_hull = 0.5662, 0.0625, 0.8677, 0.1562, 0.9889, 0.9061
+leaf_tex = 108, 110
 bark_tex = 60
 bark_tex_upper = 46
 bark_zone = 0.82, 1.42
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.4
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.4455
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.4455
 young_relief = 0.25
 bark_scale = 8.3333
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.418
 ; the upper bark's own tile scale
 bark_scale_upper = 7.5
 ; season keys (day of year: value; colours sRGB)
@@ -3827,17 +3267,12 @@ c_catkin = 108:#B3B073
 name = sal_fra_brn
 ; Salix x fragilis L. - burnt: a charred base
 height = 15, 22
-width = 0.7, 1
 classes = TREE, YOUNG
 st_models = sal_fra_st1.st9, sal_fra_st2.st9, sal_fra_st3.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.95
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 35, 55
-leaf_droop = 0.12
 bloom_place = axil
 bloom_share = 0.05
 bloom_size = 0.03
@@ -3847,12 +3282,9 @@ catkin_share = 0.07
 catkin_len = 0.05
 catkin_droop = -0.3
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lanceolate
-leaflet_ratio = 0.188
 translucency = 0.5
 gloss = 0.35
 flutter = 0.18
-fold = 0.12
 underside = 1.25, 0.08
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -3860,10 +3292,8 @@ petals = 5
 fruit_shape = cotton
 fruits = 1
 catkin_shape = upright
-bark = 0.85, 0.35, 0
-needle_density = 1
+twig_gloss = 0.35
 evergreen = 0
-lobes = 0
 autumn_mix = 0.294, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -3873,25 +3303,21 @@ autumn_order = 0.45, 0.4
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: the char layer,
 ; the species' main bark above the scorch line
-leaf_tex = 154, 155, 156, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+leaf_tex = 111, 112
 bark_tex = 60
 bark_tex_upper = 47
 bark_zone = 0.7, 1.3
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.4
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.5587
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.5587
 young_relief = 0.25
 bark_scale = 8.3333
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4641
 ; the upper bark's own tile scale
 bark_scale_upper = 7.5
 ; season keys (day of year: value; colours sRGB)
@@ -3925,17 +3351,12 @@ c_catkin = 105:#B8AF71
 name = sor_auc_brn
 ; Sorbus aucuparia L. - burnt: a charred base
 height = 5, 12
-width = 0.5, 0.7
 classes = TREE, YOUNG
 st_models = sor_auc_st1.st9, sor_auc_st2.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.6
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 40, 60
-leaf_droop = 0.1
 bloom_place = tip
 bloom_share = 0.05
 bloom_size = 0.1
@@ -3945,12 +3366,9 @@ fruit_size = 0.1
 catkin_share = 0
 bloom_floret = 0.009
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lanceolate
-leaflet_ratio = 0.329
 translucency = 0.55
 gloss = 0.06
 flutter = 0.12
-fold = 0.25
 underside = 1.25, 0.1
 jitter = 0.15, 0.06
 bloom_shape = corymb
@@ -3958,10 +3376,8 @@ petals = 5
 fruit_shape = berry
 fruits = 30
 catkin_shape = none
-bark = 0.15, 0.4, 0.6
-needle_density = 1
+twig_gloss = 0.4
 evergreen = 0
-lobes = 0
 autumn_mix = 0.463, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -3971,25 +3387,21 @@ autumn_order = 0.4, 0.2
 ; bark on its limbs, its twigs dark)
 twig_r = 0.006
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: the char layer,
 ; the species' main bark above the scorch line
-leaf_tex = 142, 143, 144, -1
-leaf_hull = 0.1898, 0.0625, 0.1611, 0.125, 0.9276, 0.9564
+leaf_tex = 102, 103
 bark_tex = 60
 bark_tex_upper = 42
 bark_zone = 0.7, 1.3
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.3
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.4596
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.4596
 young_relief = 0.25
 bark_scale = 8.3333
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4459
 ; the upper bark's own tile scale
 bark_scale_upper = 1.8333
 ; season keys (day of year: value; colours sRGB)
@@ -4021,17 +3433,12 @@ c_catkin = 135:#CEDFCE
 name = ace_neg_dead
 ; Acer negundo L. - dead: the dead barks
 height = 9, 17
-width = 0.7, 1.1
 classes = TREE, YOUNG
 st_models = ace_neg_st1.st9, ace_neg_st2.st9, ace_neg_st3.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.95
 leaf_kind = simple
-leaf_per_node = 2
-leaf_phyllo = 90
-leaf_angle = 45, 65
-leaf_droop = 0.1
 bloom_place = axil
 bloom_share = 0.05
 bloom_size = 0.1
@@ -4042,12 +3449,9 @@ catkin_share = 0
 bloom_floret = 0.004
 bloom_width = 0.35
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.581
 translucency = 0.55
 gloss = 0.06
 flutter = 0.12
-fold = 0.25
 underside = 1.2, 0.05
 jitter = 0.15, 0.06
 bloom_shape = raceme
@@ -4055,10 +3459,8 @@ petals = 0
 fruit_shape = pod
 fruits = 10
 catkin_shape = none
-bark = 0.45, 0.3, 0.1
-needle_density = 1
+twig_gloss = 0.3
 evergreen = 0
-lobes = 0
 autumn_mix = 0.395, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -4068,24 +3470,20 @@ autumn_order = 0.4, 0.1
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 173, 175, 176, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+leaf_tex = 125, 127
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3, 6
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.15
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.4457
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.4457
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.3256
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -4117,7 +3515,6 @@ c_catkin = 98:#B6AF7D
 name = ace_pla_dead
 ; Acer platanoides L. - dead: the dead barks
 height = 15, 25
-width = 0.6, 0.85
 classes = TREE, YOUNG
 st_models = ace_pla_st1.st9, ace_pla_st2.st9, ace_pla_st3.st9
 st_stand = ace_pla_st4.st9, ace_pla_st5.st9
@@ -4125,10 +3522,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.6
 leaf_kind = simple
-leaf_per_node = 2
-leaf_phyllo = 90
-leaf_angle = 45, 65
-leaf_droop = 0.08
 bloom_place = tip
 bloom_share = 0.08
 bloom_size = 0.07
@@ -4138,12 +3531,9 @@ fruit_size = 0.08
 catkin_share = 0
 bloom_floret = 0.009
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lobed
-leaflet_ratio = 1.238
 translucency = 0.6
 gloss = 0.2
 flutter = 0.1
-fold = 0.2
 underside = 1.2, 0.05
 jitter = 0.15, 0.06
 bloom_shape = corymb
@@ -4151,10 +3541,8 @@ petals = 5
 fruit_shape = pod
 fruits = 6
 catkin_shape = none
-bark = 0.6, 0.15, 0.05
-needle_density = 1
+twig_gloss = 0.15
 evergreen = 0
-lobes = 5
 autumn_mix = 0.468, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -4164,24 +3552,20 @@ autumn_order = 0.45, -0.35
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 123, 125, 126, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+leaf_tex = 88, 90
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3, 6
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.25
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.4119
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.4119
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.5247
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -4213,17 +3597,12 @@ c_catkin = 103:#A4B741
 name = ace_pse_dead
 ; Acer pseudoplatanus L. - dead: the dead barks
 height = 20, 30
-width = 0.6, 0.85
 classes = TREE, YOUNG
 st_models = ace_pse_st1.st9, ace_pse_st2.st9, ace_pse_st3.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.6
 leaf_kind = simple
-leaf_per_node = 2
-leaf_phyllo = 90
-leaf_angle = 45, 65
-leaf_droop = 0.08
 bloom_place = tip
 bloom_share = 0.05
 bloom_size = 0.1
@@ -4234,12 +3613,9 @@ catkin_share = 0
 bloom_floret = 0.007
 bloom_width = 0.26
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lobed
-leaflet_ratio = 1.143
 translucency = 0.5
 gloss = 0.12
 flutter = 0.1
-fold = 0.2
 underside = 1.4, 0.2
 jitter = 0.15, 0.06
 bloom_shape = raceme
@@ -4247,10 +3623,8 @@ petals = 5
 fruit_shape = pod
 fruits = 8
 catkin_shape = none
-bark = 0.55, 0.15, 0.05
-needle_density = 1
+twig_gloss = 0.15
 evergreen = 0
-lobes = 5
 autumn_mix = 0.39, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -4260,24 +3634,20 @@ autumn_order = 0.45, -0.35
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 177, 179, 180, -1
-leaf_hull = 0.4724, 0.0625, 0.3559, 0.125, 0.9731, 0.9333
+leaf_tex = 128, 130
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3, 6
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.25
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.3278
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.3278
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4854
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -4309,17 +3679,12 @@ c_catkin = 128:#87A63E
 name = aes_hip_dead
 ; Aesculus hippocastanum L. - dead: the dead barks
 height = 20, 25
-width = 0.6, 0.85
 classes = TREE, YOUNG
 st_models = aes_hip_st1.st9, aes_hip_st2.st9, aes_hip_st3.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.5
 leaf_kind = simple
-leaf_per_node = 2
-leaf_phyllo = 90
-leaf_angle = 50, 70
-leaf_droop = 0.1
 bloom_place = tip
 bloom_share = 0.022
 bloom_size = 0.22
@@ -4330,12 +3695,9 @@ catkin_share = 0
 bloom_floret = 0.02
 bloom_width = 0.45
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.35
 translucency = 0.5
 gloss = 0.1
 flutter = 0.08
-fold = 0.2
 underside = 1.2, 0.04
 jitter = 0.15, 0.06
 bloom_shape = panicle
@@ -4343,10 +3705,8 @@ petals = 5
 fruit_shape = capsule
 fruits = 2
 catkin_shape = none
-bark = 0.6, 0.3, 0.05
-needle_density = 1
+twig_gloss = 0.3
 evergreen = 0
-lobes = 0
 autumn_mix = 0.45, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -4356,24 +3716,20 @@ autumn_order = 0.45, -0.2
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 181, 182, 183, -1
-leaf_hull = 0.7092, 0.1875, 0.7697, 0.25, 0.983, 0.942
+leaf_tex = 131, 132
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3, 6
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.2
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.4569
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.4569
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4617
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -4405,7 +3761,6 @@ c_catkin = 125:#D8CECB
 name = aln_glu_dead
 ; Alnus glutinosa (L.) Gaertn. - dead: the dead barks
 height = 18, 25
-width = 0.4, 0.55
 classes = TREE, YOUNG
 st_models = aln_glu_st1.st9, aln_glu_st2.st9, aln_glu_st3.st9
 st_stand = aln_glu_st4.st9, aln_glu_st5.st9
@@ -4413,10 +3768,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.4
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 120
-leaf_angle = 45, 70
-leaf_droop = 0.1
 bloom_place = axil
 bloom_share = 0.05
 bloom_size = 0.01
@@ -4426,12 +3777,9 @@ catkin_share = 0.05
 catkin_len = 0.08
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = round
-leaflet_ratio = 0.846
 translucency = 0.45
 gloss = 0.35
 flutter = 0.1
-fold = 0.06
 underside = 1.2, 0.04
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -4439,10 +3787,8 @@ petals = 5
 fruit_shape = cone
 fruits = 4
 catkin_shape = hanging
-bark = 0.6, 0.35, 0.5
-needle_density = 1
+twig_gloss = 0.35
 evergreen = 0
-lobes = 0
 autumn_mix = 0.433, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -4452,24 +3798,20 @@ autumn_order = 0.3, 0.2
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 145, 148, 149, -1
-leaf_hull = 0.311, 0.125, 0.3365, 0.1875, 0.9169, 0.9969
+leaf_tex = 104, 107
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3, 8
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.35
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.5378
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.5378
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4866
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -4503,7 +3845,6 @@ c_catkin = 65:#7A5A48
 name = bet_pen_dead
 ; Betula pendula Roth - dead: the dead barks
 height = 16, 25
-width = 0.35, 0.55
 classes = TREE, YOUNG
 st_models = bet_pen_st1.st9, bet_pen_st2.st9, bet_pen_st3.st9
 st_stand = bet_pen_st4.st9, bet_pen_st5.st9
@@ -4511,10 +3852,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.5
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 150
-leaf_angle = 45, 65
-leaf_droop = 0.1
 bloom_place = axil
 bloom_share = 0.03
 bloom_size = 0.02
@@ -4524,12 +3861,9 @@ catkin_share = 0.06
 catkin_len = 0.06
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.714
 translucency = 0.6
 gloss = 0.2
 flutter = 0.25
-fold = 0.1
 underside = 1.25, 0.05
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -4537,10 +3871,8 @@ petals = 5
 fruit_shape = cone
 fruits = 1
 catkin_shape = hanging
-bark = 0.3, 0.2, 0.9
-needle_density = 1
+twig_gloss = 0.2
 evergreen = 0
-lobes = 0
 autumn_mix = 0.25, 0.5, 0.3, 0.1
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -4550,24 +3882,20 @@ autumn_order = 0.45, 0.4
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 100, 102, 103, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+leaf_tex = 70, 72
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3, 6
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.2
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.408
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.408
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.443
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -4601,7 +3929,6 @@ c_catkin = 104:#BEAD74
 name = bet_pub_dead
 ; Betula pubescens Ehrh. - dead: the dead barks
 height = 12, 20
-width = 0.45, 0.7
 classes = TREE, YOUNG
 st_models = bet_pub_st1.st9, bet_pub_st2.st9
 st_stand = bet_pub_st3.st9
@@ -4609,10 +3936,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.5
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 150
-leaf_angle = 45, 65
-leaf_droop = 0.1
 bloom_place = axil
 bloom_share = 0.03
 bloom_size = 0.02
@@ -4622,12 +3945,9 @@ catkin_share = 0.06
 catkin_len = 0.05
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.778
 translucency = 0.55
 gloss = 0.08
 flutter = 0.2
-fold = 0.1
 underside = 1.3, 0.06
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -4635,10 +3955,8 @@ petals = 5
 fruit_shape = cone
 fruits = 1
 catkin_shape = hanging
-bark = 0.3, 0.15, 0.8
-needle_density = 1
+twig_gloss = 0.15
 evergreen = 0
-lobes = 0
 autumn_mix = 0.25, 0.5, 0.3, 0.1
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -4648,24 +3966,20 @@ autumn_order = 0.45, 0.4
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 104, 106, 107, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+leaf_tex = 73, 75
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3, 6
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.3
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.3715
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.3715
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4547
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -4699,7 +4013,6 @@ c_catkin = 113:#D6C1A6
 name = car_bet_dead
 ; Carpinus betulus L. - dead: the dead barks
 height = 15, 20
-width = 0.6, 0.8
 classes = TREE, YOUNG
 st_models = car_bet_st1.st9, car_bet_st2.st9, car_bet_st3.st9
 st_stand = car_bet_st4.st9
@@ -4707,10 +4020,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.6
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 180
-leaf_angle = 50, 70
-leaf_droop = 0.1
 bloom_place = tip
 bloom_share = 0.03
 bloom_size = 0.02
@@ -4721,12 +4030,9 @@ catkin_share = 0.04
 catkin_len = 0.04
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = elliptic
-leaflet_ratio = 0.533
 translucency = 0.6
 gloss = 0.1
 flutter = 0.1
-fold = 0.18
 underside = 1.2, 0.05
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -4734,10 +4040,8 @@ petals = 5
 fruit_shape = pod
 fruits = 8
 catkin_shape = hanging
-bark = 0.15, 0.2, 0.2
-needle_density = 1
+twig_gloss = 0.2
 evergreen = 0
-lobes = 0
 autumn_mix = 0.375, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -4750,24 +4054,20 @@ twig_r = 0
 ; fall (an old tree a twelfth of it: the engine scales it by the tree's youth)
 marcescent = 0.4
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 118, 121, 122, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+leaf_tex = 84, 87
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3, 6
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.35
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.5176
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.5176
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4852
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -4801,7 +4101,6 @@ c_catkin = 110:#AEB26E
 name = fra_exc_dead
 ; Fraxinus excelsior L. - dead: the dead barks
 height = 15, 25
-width = 0.45, 0.65
 classes = TREE, YOUNG
 st_models = fra_exc_st1.st9, fra_exc_st2.st9, fra_exc_st3.st9
 st_stand = fra_exc_st4.st9
@@ -4809,10 +4108,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.9
 leaf_kind = simple
-leaf_per_node = 2
-leaf_phyllo = 90
-leaf_angle = 45, 65
-leaf_droop = 0.15
 bloom_place = axil
 bloom_share = 0.04
 bloom_size = 0.05
@@ -4823,12 +4118,9 @@ catkin_share = 0
 bloom_floret = 0.004
 bloom_width = 0.6
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lanceolate
-leaflet_ratio = 0.3
 translucency = 0.55
 gloss = 0.3
 flutter = 0.15
-fold = 0.25
 underside = 1.2, 0.05
 jitter = 0.15, 0.06
 bloom_shape = panicle
@@ -4836,10 +4128,8 @@ petals = 0
 fruit_shape = pod
 fruits = 12
 catkin_shape = none
-bark = 0.55, 0.25, 0.05
-needle_density = 1
+twig_gloss = 0.25
 evergreen = 0
-lobes = 0
 autumn_mix = 0.333, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -4849,24 +4139,20 @@ autumn_order = 0.4, 0
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 131, 132, 133, -1
-leaf_hull = 0.1593, 0.0938, 0.2167, 0.1562, 0.9543, 0.9595
+leaf_tex = 94, 95
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3, 6
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.3
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.1779
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.1779
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.3112
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -4898,17 +4184,12 @@ c_catkin = 105:#C8C3BE
 name = fra_pen_dead
 ; Fraxinus pennsylvanica Marshall - dead: the dead barks
 height = 15, 20
-width = 0.5, 0.75
 classes = TREE, YOUNG
 st_models = fra_pen_st1.st9, fra_pen_st2.st9, fra_pen_st3.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.95
 leaf_kind = simple
-leaf_per_node = 2
-leaf_phyllo = 90
-leaf_angle = 45, 65
-leaf_droop = 0.12
 bloom_place = axil
 bloom_share = 0.04
 bloom_size = 0.04
@@ -4919,12 +4200,9 @@ catkin_share = 0
 bloom_floret = 0.003
 bloom_width = 0.6
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lanceolate
-leaflet_ratio = 0.353
 translucency = 0.55
 gloss = 0.2
 flutter = 0.15
-fold = 0.25
 underside = 1.2, 0.05
 jitter = 0.15, 0.06
 bloom_shape = panicle
@@ -4932,10 +4210,8 @@ petals = 0
 fruit_shape = pod
 fruits = 10
 catkin_shape = none
-bark = 0.7, 0.15, 0
-needle_density = 1
+twig_gloss = 0.15
 evergreen = 0
-lobes = 0
 autumn_mix = 0.441, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -4945,24 +4221,20 @@ autumn_order = 0.4, 0.1
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 188, 189, 190, -1
-leaf_hull = 0.1444, 0.0938, 0.1238, 0.1562, 0.9711, 0.9487
+leaf_tex = 136, 137
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3, 6
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.25
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.1877
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.1877
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.3701
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -4994,17 +4266,12 @@ c_catkin = 100:#C8B860
 name = jug_reg_dead
 ; Juglans regia L. - dead: the dead barks
 height = 15, 25
-width = 0.8, 1.1
 classes = TREE, YOUNG
 st_models = jug_reg_st1.st9, jug_reg_st2.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.7
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 45, 65
-leaf_droop = 0.12
 bloom_place = tip
 bloom_share = 0.009
 bloom_size = 0.01
@@ -5014,12 +4281,9 @@ catkin_share = 0.04
 catkin_len = 0.1
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = elliptic
-leaflet_ratio = 0.476
 translucency = 0.5
 gloss = 0.08
 flutter = 0.1
-fold = 0.25
 underside = 1.15, 0.03
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -5027,10 +4291,8 @@ petals = 5
 fruit_shape = nut
 fruits = 2
 catkin_shape = hanging
-bark = 0.7, 0.2, 0.05
-needle_density = 1
+twig_gloss = 0.2
 evergreen = 0
-lobes = 0
 autumn_mix = 0.355, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -5040,24 +4302,20 @@ autumn_order = 0.4, 0
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 204, 206, 207, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+leaf_tex = 148, 150
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3, 6
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.2
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.5811
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.5811
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4321
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -5091,17 +4349,12 @@ c_catkin = 128:#7A7A50
 name = mal_dom_dead
 ; Malus domestica Borkh. - dead: the dead barks
 height = 5, 10
-width = 0.9, 1.3
 classes = TREE, YOUNG
 st_models = mal_dom_st1.st9, mal_dom_st2.st9, mal_dom_st3.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.8
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 144
-leaf_angle = 40, 65
-leaf_droop = 0.1
 bloom_place = old_wood
 bloom_share = 0.25
 bloom_size = 0.06
@@ -5111,12 +4364,9 @@ fruit_size = 0.06
 catkin_share = 0
 bloom_floret = 0.034
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.63
 translucency = 0.45
 gloss = 0.1
 flutter = 0.08
-fold = 0.1
 underside = 1.35, 0.1
 jitter = 0.15, 0.06
 bloom_shape = corymb
@@ -5124,10 +4374,8 @@ petals = 5
 fruit_shape = pome
 fruits = 1
 catkin_shape = none
-bark = 0.7, 0.15, 0.05
-needle_density = 1
+twig_gloss = 0.15
 evergreen = 0
-lobes = 0
 autumn_mix = 0.438, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -5137,24 +4385,20 @@ autumn_order = 0.4, -0.1
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 191, 194, 195, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+leaf_tex = 138, 141
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3, 6
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.4
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.4272
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.4272
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4734
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -5186,7 +4430,6 @@ c_catkin = 118:#CAC9C2
 name = pic_abi_dead
 ; Picea abies (L.) H.Karst. - dead: the dead barks
 height = 18, 30
-width = 0.3, 0.4
 classes = TREE, YOUNG
 st_models = pic_abi_st1.st9, pic_abi_st2.st9, pic_abi_st3.st9
 st_stand = pic_abi_st4.st9
@@ -5194,10 +4437,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.7
 leaf_kind = needles
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 55, 75
-leaf_droop = 0.04
 bloom_place = tip
 bloom_share = 0.018
 bloom_size = 0.02
@@ -5208,12 +4447,9 @@ catkin_share = 0
 bloom_floret = 0.004
 bloom_width = 0.5
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = narrow
-leaflet_ratio = 0.521
 translucency = 0.08
 gloss = 0.35
 flutter = 0.03
-fold = 0
 underside = 1.15, 0.05
 jitter = 0.15, 0.06
 bloom_shape = cone
@@ -5221,10 +4457,8 @@ petals = 0
 fruit_shape = cone
 fruits = 1
 catkin_shape = none
-bark = 0.5, 0.15, 0
-needle_density = 1.2
+twig_gloss = 0.15
 evergreen = 1
-lobes = 0
 autumn_mix = 0.3, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -5234,24 +4468,20 @@ autumn_order = 0.1, 0.6
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 97, 98, 99, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+leaf_tex = 68, 69
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3, 8
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.4
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.2361
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.2361
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.2824
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -5283,7 +4513,6 @@ c_catkin = 128:#BFAE58
 name = pin_syl_dead
 ; Pinus sylvestris L. - dead: the dead barks
 height = 15, 30
-width = 0.25, 0.5
 classes = TREE, YOUNG
 st_models = pin_syl_st2.st9, pin_syl_st3.st9, pin_syl_st4.st9
 st_stand = pin_syl_st1.st9, pin_syl_st5.st9
@@ -5291,10 +4520,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.5
 leaf_kind = needles
-leaf_per_node = 2
-leaf_phyllo = 137.5
-leaf_angle = 35, 55
-leaf_droop = 0.04
 bloom_place = tip
 bloom_share = 0.1
 bloom_size = 0.03
@@ -5305,12 +4530,9 @@ catkin_share = 0
 bloom_floret = 0.006
 bloom_width = 0.45
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = narrow
-leaflet_ratio = 0.836
 translucency = 0.1
 gloss = 0.15
 flutter = 0.04
-fold = 0
 underside = 1.2, 0.15
 jitter = 0.15, 0.06
 bloom_shape = cone
@@ -5318,10 +4540,8 @@ petals = 0
 fruit_shape = cone
 fruits = 1
 catkin_shape = none
-bark = 0.85, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 1
-lobes = 0
 autumn_mix = 0.3, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -5331,24 +4551,20 @@ autumn_order = 0.1, 0.7
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 94, 95, 96, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+leaf_tex = 66, 67
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3.5, 8
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.25
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.2281
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.2281
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.3796
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -5380,17 +4596,12 @@ c_catkin = 133:#B6AE88
 name = pop_alb_dead
 ; Populus alba L. - dead: the dead barks
 height = 20, 30
-width = 0.6, 0.9
 classes = TREE, YOUNG
 st_models = pop_alb_st1.st9, pop_alb_st2.st9, pop_alb_st3.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.95
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 45, 70
-leaf_droop = 0.1
 bloom_place = axil
 bloom_share = 0.04
 bloom_size = 0.03
@@ -5400,12 +4611,9 @@ catkin_share = 0.07
 catkin_len = 0.07
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lobed
-leaflet_ratio = 0.9
 translucency = 0.3
 gloss = 0.15
 flutter = 0.3
-fold = 0.2
 underside = 1.6, 0.08
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -5413,10 +4621,8 @@ petals = 5
 fruit_shape = cotton
 fruits = 1
 catkin_shape = hanging
-bark = 0.25, 0.3, 0.7
-needle_density = 1
+twig_gloss = 0.3
 evergreen = 0
-lobes = 5
 autumn_mix = 0.407, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -5426,24 +4632,20 @@ autumn_order = 0.45, 0.4
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 162, 165, 166, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+leaf_tex = 117, 120
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3, 6
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.25
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.3474
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.3474
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4775
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -5477,29 +4679,21 @@ c_catkin = 85:#B3AE83
 name = pop_can_dead
 ; Populus x canadensis Moench - dead: the dead barks
 height = 25, 35
-width = 0.5, 0.8
 classes = TREE, YOUNG
 st_models = pop_can_st1.st9, pop_can_st2.st9, pop_can_st3.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 45, 70
-leaf_droop = 0.12
 bloom_share = 0
 bloom_from = 0.15
 catkin_share = 0.07
 catkin_len = 0.08
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.941
 translucency = 0.5
 gloss = 0.3
 flutter = 0.35
-fold = 0.05
 underside = 1.15, 0.03
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -5507,10 +4701,8 @@ petals = 5
 fruit_shape = none
 fruits = 1
 catkin_shape = hanging
-bark = 0.8, 0.2, 0.1
-needle_density = 1
+twig_gloss = 0.2
 evergreen = 0
-lobes = 0
 autumn_mix = 0.375, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -5520,24 +4712,20 @@ autumn_order = 0.45, 0.35
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 167, 168, 169, -1
-leaf_hull = 0.2493, 0.0625, 1, 0.75, 0.7976, 0.0938
+leaf_tex = 121, 122
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3, 9
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.2
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.3377
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.3377
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.5225
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -5571,17 +4759,12 @@ c_catkin = 95:#7A2E2E
 name = pop_nig_dead
 ; Populus nigra L. (incl. var. italica) - dead: the dead barks
 height = 20, 30
-width = 0.2, 0.5
 classes = TREE, YOUNG
 st_models = pop_nig_st1.st9, pop_nig_st2.st9, pop_nig_st3.st9, pop_nig_st4.st9, pop_nig_st5.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.95
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 45, 70
-leaf_droop = 0.15
 bloom_place = axil
 bloom_share = 0.05
 bloom_size = 0.03
@@ -5591,12 +4774,9 @@ catkin_share = 0.07
 catkin_len = 0.07
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.929
 translucency = 0.5
 gloss = 0.3
 flutter = 0.35
-fold = 0.06
 underside = 1.2, 0.05
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -5604,10 +4784,8 @@ petals = 5
 fruit_shape = cotton
 fruits = 1
 catkin_shape = hanging
-bark = 0.85, 0.2, 0.1
-needle_density = 1
+twig_gloss = 0.2
 evergreen = 0
-lobes = 0
 autumn_mix = 0.469, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -5617,24 +4795,20 @@ autumn_order = 0.45, 0.4
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 157, 160, 161, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+leaf_tex = 113, 116
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3, 9
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.25
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.2974
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.2974
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4749
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -5668,7 +4842,6 @@ c_catkin = 88:#7A2E2A
 name = pop_tre_dead
 ; Populus tremula L. - dead: the dead barks
 height = 18, 25
-width = 0.3, 0.45
 classes = TREE, YOUNG
 st_models = pop_tre_st1.st9, pop_tre_st2.st9, pop_tre_st3.st9
 st_stand = pop_tre_st4.st9, pop_tre_st5.st9
@@ -5676,10 +4849,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.95
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 50, 75
-leaf_droop = 0.15
 bloom_place = axil
 bloom_share = 0.05
 bloom_size = 0.03
@@ -5689,12 +4858,9 @@ catkin_share = 0.07
 catkin_len = 0.07
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = round
-leaflet_ratio = 1
 translucency = 0.55
 gloss = 0.08
 flutter = 0.5
-fold = 0.06
 underside = 1.3, 0.1
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -5702,10 +4868,8 @@ petals = 5
 fruit_shape = cotton
 fruits = 1
 catkin_shape = hanging
-bark = 0.2, 0.3, 0.6
-needle_density = 1
+twig_gloss = 0.3
 evergreen = 0
-lobes = 0
 autumn_mix = 0.35, 0.5, 0.3, 0.1
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -5715,24 +4879,20 @@ autumn_order = 0.45, 0.4
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 108, 111, 112, -1
-leaf_hull = 0.5258, 0.25, 0.2268, 0.3125, 0.9477, 0.9654
+leaf_tex = 76, 79
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3, 6
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.35
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.328
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.328
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4469
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -5766,17 +4926,12 @@ c_catkin = 85:#CCC4A7
 name = pru_dom_dead
 ; Prunus domestica L. - dead: the dead barks
 height = 4, 12
-width = 0.7, 1
 classes = TREE, YOUNG
 st_models = pru_dom_st1.st9, pru_dom_st2.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.8
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 40, 65
-leaf_droop = 0.1
 bloom_place = old_wood
 bloom_share = 0.3
 bloom_size = 0.04
@@ -5785,12 +4940,9 @@ fruit_size = 0.035
 catkin_share = 0
 bloom_floret = 0.021
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = elliptic
-leaflet_ratio = 0.536
 translucency = 0.45
 gloss = 0.08
 flutter = 0.08
-fold = 0.12
 underside = 1.25, 0.05
 jitter = 0.15, 0.06
 bloom_shape = umbel
@@ -5798,10 +4950,8 @@ petals = 5
 fruit_shape = drupe
 fruits = 1
 catkin_shape = none
-bark = 0.45, 0.2, 0.3
-needle_density = 1
+twig_gloss = 0.2
 evergreen = 0
-lobes = 0
 autumn_mix = 0.45, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -5811,24 +4961,20 @@ autumn_order = 0.4, -0.1
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 200, 202, 203, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+leaf_tex = 145, 147
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3, 6
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.35
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.5072
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.5072
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4879
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -5860,17 +5006,12 @@ c_catkin = 108:#D8DCD0
 name = pyr_com_dead
 ; Pyrus communis L. (incl. P. pyraster) - dead: the dead barks
 height = 10, 20
-width = 0.45, 0.65
 classes = TREE, YOUNG
 st_models = pyr_com_st1.st9, pyr_com_st2.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.8
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 144
-leaf_angle = 40, 65
-leaf_droop = 0.1
 bloom_place = old_wood
 bloom_share = 0.11
 bloom_size = 0.06
@@ -5879,12 +5020,9 @@ fruit_size = 0.04
 catkin_share = 0
 bloom_floret = 0.028
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = round
-leaflet_ratio = 0.682
 translucency = 0.4
 gloss = 0.4
 flutter = 0.15
-fold = 0.08
 underside = 1.15, 0.03
 jitter = 0.15, 0.06
 bloom_shape = corymb
@@ -5892,10 +5030,8 @@ petals = 5
 fruit_shape = pome
 fruits = 2
 catkin_shape = none
-bark = 0.8, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.455, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -5905,24 +5041,20 @@ autumn_order = 0.4, -0.1
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 196, 198, 199, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+leaf_tex = 142, 144
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3, 6
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.35
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.3433
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.3433
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4739
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -5954,7 +5086,6 @@ c_catkin = 108:#DCDCC9
 name = que_rob_dead
 ; Quercus robur L. - dead: the dead barks
 height = 20, 28
-width = 0.55, 0.9
 classes = TREE, YOUNG
 st_models = que_rob_st1.st9, que_rob_st2.st9, que_rob_st3.st9, que_rob_st4.st9, que_rob_st5.st9
 st_stand = que_rob_st6.st9, que_rob_st7.st9
@@ -5962,10 +5093,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.8
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 144
-leaf_angle = 40, 70
-leaf_droop = 0.08
 bloom_place = axil
 bloom_share = 0.015
 bloom_size = 0.01
@@ -5976,12 +5103,9 @@ catkin_share = 0.05
 catkin_len = 0.05
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lobed
-leaflet_ratio = 0.579
 translucency = 0.45
 gloss = 0.15
 flutter = 0.1
-fold = 0.2
 underside = 1.25, 0.08
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -5989,10 +5113,8 @@ petals = 5
 fruit_shape = nut
 fruits = 2
 catkin_shape = hanging
-bark = 0.9, 0.15, 0.1
-needle_density = 1
+twig_gloss = 0.15
 evergreen = 0
-lobes = 7
 autumn_mix = 0.378, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -6005,24 +5127,20 @@ twig_r = 0
 ; fall (an old tree a twelfth of it: the engine scales it by the tree's youth)
 marcescent = 0.6
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 113, 116, 117, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+leaf_tex = 80, 83
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 4, 10
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.3
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.3719
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.3719
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4699
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -6056,17 +5174,12 @@ c_catkin = 126:#B8B150
 name = que_rub_dead
 ; Quercus rubra L. - dead: the dead barks
 height = 20, 25
-width = 0.7, 0.9
 classes = TREE, YOUNG
 st_models = que_rub_st1.st9, que_rub_st2.st9, que_rub_st3.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.8
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 144
-leaf_angle = 40, 70
-leaf_droop = 0.1
 bloom_place = axil
 bloom_share = 0.012
 bloom_size = 0.01
@@ -6076,12 +5189,9 @@ catkin_share = 0.05
 catkin_len = 0.06
 catkin_droop = 1
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lobed
-leaflet_ratio = 0.656
 translucency = 0.5
 gloss = 0.2
 flutter = 0.1
-fold = 0.2
 underside = 1.2, 0.05
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -6089,10 +5199,8 @@ petals = 5
 fruit_shape = nut
 fruits = 1
 catkin_shape = hanging
-bark = 0.45, 0.2, 0.05
-needle_density = 1
+twig_gloss = 0.2
 evergreen = 0
-lobes = 7
 autumn_mix = 0.389, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -6105,24 +5213,20 @@ twig_r = 0
 ; fall (an old tree a twelfth of it: the engine scales it by the tree's youth)
 marcescent = 0.5
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 184, 186, 187, -1
-leaf_hull = 0.7316, 0.1562, 0.6177, 0.2188, 0.9571, 0.9499
+leaf_tex = 133, 135
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3, 8
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.2
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.3552
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.3552
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4646
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -6156,7 +5260,6 @@ c_catkin = 120:#B7B057
 name = rob_pse_dead
 ; Robinia pseudoacacia L. - dead: the dead barks
 height = 10, 20
-width = 0.5, 0.8
 classes = TREE, YOUNG
 st_models = rob_pse_st1.st9, rob_pse_st2.st9, rob_pse_st3.st9
 st_stand = rob_pse_st4.st9
@@ -6164,10 +5267,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.6
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 40, 65
-leaf_droop = 0.15
 bloom_place = axil
 bloom_share = 0.045
 bloom_size = 0.15
@@ -6178,12 +5277,9 @@ catkin_share = 0
 bloom_floret = 0.018
 bloom_width = 0.36
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = elliptic
-leaflet_ratio = 0.557
 translucency = 0.55
 gloss = 0.06
 flutter = 0.15
-fold = 0.25
 underside = 1.2, 0.05
 jitter = 0.15, 0.06
 bloom_shape = raceme
@@ -6191,10 +5287,8 @@ petals = 5
 fruit_shape = pod
 fruits = 3
 catkin_shape = none
-bark = 0.9, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.391, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -6204,24 +5298,20 @@ autumn_order = 0.4, 0.2
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 170, 171, 172, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+leaf_tex = 123, 124
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3, 6
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.15
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.3083
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.3083
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4024
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -6253,17 +5343,12 @@ c_catkin = 146:#C5C8BD
 name = sal_alb_dead
 ; Salix alba L. - dead: the dead barks
 height = 15, 25
-width = 0.7, 1
 classes = TREE, YOUNG
 st_models = sal_alb_st1.st9, sal_alb_st2.st9, sal_alb_st3.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.95
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 30, 50
-leaf_droop = 0.15
 bloom_place = axil
 bloom_share = 0.05
 bloom_size = 0.03
@@ -6273,12 +5358,9 @@ catkin_share = 0.07
 catkin_len = 0.05
 catkin_droop = -0.3
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lanceolate
-leaflet_ratio = 0.175
 translucency = 0.55
 gloss = 0.1
 flutter = 0.22
-fold = 0.15
 underside = 2, 0.18
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -6286,10 +5368,8 @@ petals = 5
 fruit_shape = cotton
 fruits = 1
 catkin_shape = upright
-bark = 0.85, 0.3, 0
-needle_density = 1
+twig_gloss = 0.3
 evergreen = 0
-lobes = 0
 autumn_mix = 0.4, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -6299,24 +5379,20 @@ autumn_order = 0.45, 0.4
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 150, 152, 153, -1
-leaf_hull = 0.5662, 0.0625, 0.8677, 0.1562, 0.9889, 0.9061
+leaf_tex = 108, 110
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 4, 10
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.4
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.4455
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.4455
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.418
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -6350,17 +5426,12 @@ c_catkin = 108:#B3B073
 name = sal_fra_dead
 ; Salix x fragilis L. - dead: the dead barks
 height = 15, 22
-width = 0.7, 1
 classes = TREE, YOUNG
 st_models = sal_fra_st1.st9, sal_fra_st2.st9, sal_fra_st3.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.95
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 35, 55
-leaf_droop = 0.12
 bloom_place = axil
 bloom_share = 0.05
 bloom_size = 0.03
@@ -6370,12 +5441,9 @@ catkin_share = 0.07
 catkin_len = 0.05
 catkin_droop = -0.3
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lanceolate
-leaflet_ratio = 0.188
 translucency = 0.5
 gloss = 0.35
 flutter = 0.18
-fold = 0.12
 underside = 1.25, 0.08
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -6383,10 +5451,8 @@ petals = 5
 fruit_shape = cotton
 fruits = 1
 catkin_shape = upright
-bark = 0.85, 0.35, 0
-needle_density = 1
+twig_gloss = 0.35
 evergreen = 0
-lobes = 0
 autumn_mix = 0.294, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -6396,24 +5462,20 @@ autumn_order = 0.45, 0.4
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 154, 155, 156, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+leaf_tex = 111, 112
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 4, 10
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.4
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.5587
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.5587
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4641
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -6447,17 +5509,12 @@ c_catkin = 105:#B8AF71
 name = sor_auc_dead
 ; Sorbus aucuparia L. - dead: the dead barks
 height = 5, 12
-width = 0.5, 0.7
 classes = TREE, YOUNG
 st_models = sor_auc_st1.st9, sor_auc_st2.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.6
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 40, 60
-leaf_droop = 0.1
 bloom_place = tip
 bloom_share = 0.05
 bloom_size = 0.1
@@ -6467,12 +5524,9 @@ fruit_size = 0.1
 catkin_share = 0
 bloom_floret = 0.009
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lanceolate
-leaflet_ratio = 0.329
 translucency = 0.55
 gloss = 0.06
 flutter = 0.12
-fold = 0.25
 underside = 1.25, 0.1
 jitter = 0.15, 0.06
 bloom_shape = corymb
@@ -6480,10 +5534,8 @@ petals = 5
 fruit_shape = berry
 fruits = 30
 catkin_shape = none
-bark = 0.15, 0.4, 0.6
-needle_density = 1
+twig_gloss = 0.4
 evergreen = 0
-lobes = 0
 autumn_mix = 0.463, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -6493,24 +5545,20 @@ autumn_order = 0.4, 0.2
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 142, 143, 144, -1
-leaf_hull = 0.1898, 0.0625, 0.1611, 0.125, 0.9276, 0.9564
+leaf_tex = 102, 103
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3, 6
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.3
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.4596
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.4596
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4459
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -6542,17 +5590,12 @@ c_catkin = 135:#CEDFCE
 name = t_pru_cer_dead
 ; Prunus cerasus L. - dead: the dead barks
 height = 3, 20
-width = 0.85, 1.15
 classes = TREE, YOUNG
 st_models = t_pru_cer_st1.st9, t_pru_cer_st2.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.7
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_angle = 45, 70
-leaf_droop = 0.1
 bloom_place = old_wood
 bloom_share = 0.35
 bloom_size = 0.03
@@ -6562,12 +5605,9 @@ fruit_size = 0.02
 catkin_share = 0
 bloom_floret = 0.02
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = elliptic
-leaflet_ratio = 0.591
 translucency = 0.45
 gloss = 0.35
 flutter = 0.1
-fold = 0.12
 underside = 1.2, 0.03
 jitter = 0.15, 0.06
 bloom_shape = umbel
@@ -6575,10 +5615,8 @@ petals = 5
 fruit_shape = drupe
 fruits = 2
 catkin_shape = none
-bark = 0.15, 0.4, 0.7
-needle_density = 1
+twig_gloss = 0.4
 evergreen = 0
-lobes = 0
 autumn_mix = 0.375, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -6588,24 +5626,20 @@ autumn_order = 0.4, -0.2
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 78, 79, 80, -1
-leaf_hull = 0.1102, 0.1875, 0.9978, 0.7188, 0.9266, 0.0664
+leaf_tex = 56, 57
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3, 6
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.25
-leaf_fit = 1.2715, 1.104, 0.2385, 0.488
-card_fit = 1.073, 0.9587, 0.0064
+leaf_cover = 0.4948
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.2439
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -6637,7 +5671,6 @@ c_catkin = 110:#D9DAD2
 name = til_cor_dead
 ; Tilia cordata Mill. - dead: the dead barks
 height = 15, 25
-width = 0.55, 0.75
 classes = TREE, YOUNG
 st_models = til_cor_st1.st9, til_cor_st2.st9, til_cor_st3.st9
 st_stand = til_cor_st4.st9
@@ -6645,10 +5678,6 @@ spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.5
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 180
-leaf_angle = 50, 70
-leaf_droop = 0.1
 bloom_place = axil
 bloom_share = 0.09
 bloom_size = 0.06
@@ -6658,12 +5687,9 @@ fruit_size = 0.06
 catkin_share = 0
 bloom_floret = 0.011
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = round
-leaflet_ratio = 0.909
 translucency = 0.55
 gloss = 0.1
 flutter = 0.12
-fold = 0.08
 underside = 1.5, 0.25
 jitter = 0.15, 0.06
 bloom_shape = corymb
@@ -6671,10 +5697,8 @@ petals = 5
 fruit_shape = nut
 fruits = 4
 catkin_shape = none
-bark = 0.5, 0.2, 0.1
-needle_density = 1
+twig_gloss = 0.2
 evergreen = 0
-lobes = 0
 autumn_mix = 0.41, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -6684,24 +5708,20 @@ autumn_order = 0.45, -0.2
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 127, 129, 130, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+leaf_tex = 91, 93
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3, 6
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.3
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.4576
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.4576
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.5038
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -6733,17 +5753,12 @@ c_catkin = 168:#C1C080
 name = ulm_lae_dead
 ; Ulmus laevis Pall. - dead: the dead barks
 height = 15, 25
-width = 0.6, 0.9
 classes = TREE, YOUNG
 st_models = ulm_lae_st1.st9, ulm_lae_st2.st9, ulm_lae_st3.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.5
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 180
-leaf_angle = 50, 70
-leaf_droop = 0.1
 bloom_place = old_wood
 bloom_share = 0.1
 bloom_size = 0.04
@@ -6753,12 +5768,9 @@ fruit_size = 0.05
 catkin_share = 0
 bloom_floret = 0.005
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = elliptic
-leaflet_ratio = 0.559
 translucency = 0.5
 gloss = 0.08
 flutter = 0.1
-fold = 0.12
 underside = 1.2, 0.05
 jitter = 0.15, 0.06
 bloom_shape = umbel
@@ -6766,10 +5778,8 @@ petals = 0
 fruit_shape = pod
 fruits = 12
 catkin_shape = none
-bark = 0.6, 0.1, 0.05
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.447, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -6779,24 +5789,20 @@ autumn_order = 0.45, 0
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 134, 136, 137, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+leaf_tex = 96, 98
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3, 6
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.3
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.5359
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.5359
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.5082
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -6828,17 +5834,12 @@ c_catkin = 82:#7F443F
 name = ulm_min_dead
 ; Ulmus minor Mill. - dead: the dead barks
 height = 5, 15
-width = 0.5, 0.8
 classes = TREE, YOUNG
 st_models = ulm_min_st1.st9, ulm_min_st2.st9
 spread_days = 5
 ; the leaves, flowers and fruits (da_shrub_gen.h)
 crop_spread = 0.5
 leaf_kind = simple
-leaf_per_node = 1
-leaf_phyllo = 180
-leaf_angle = 50, 70
-leaf_droop = 0.1
 bloom_place = old_wood
 bloom_share = 0.12
 bloom_size = 0.03
@@ -6848,12 +5849,9 @@ fruit_size = 0.04
 catkin_share = 0
 bloom_floret = 0.004
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = elliptic
-leaflet_ratio = 0.558
 translucency = 0.5
 gloss = 0.3
 flutter = 0.1
-fold = 0.12
 underside = 1.2, 0.05
 jitter = 0.15, 0.06
 bloom_shape = umbel
@@ -6861,10 +5859,8 @@ petals = 0
 fruit_shape = pod
 fruits = 10
 catkin_shape = none
-bark = 0.65, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.375, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -6874,24 +5870,20 @@ autumn_order = 0.45, 0
 ; bark on its limbs, its twigs dark)
 twig_r = 0
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 138, 140, 141, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+leaf_tex = 99, 101
 bark_tex = 58
 bark_tex_upper = 59
 bark_zone = 3, 6
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.3
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.5588
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.5588
 young_relief = 0.25
 bark_scale = 10
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4715
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)

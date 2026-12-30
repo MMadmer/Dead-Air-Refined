@@ -19,7 +19,7 @@ namespace xray::render
 {
 struct DaVegRays; // da_veg.h
 class CBackend;
-class dxRender_Visual;
+class CRenderVisual;
 class FHierrarhyVisual;
 class FTreeVisual;
 
@@ -53,7 +53,7 @@ constexpr u32 kInstRec = 112, kAxisRec = 32;
 constexpr float kSwayMargin = 1.1f;
 // The species rows of the one tables buffer: the shrubs' first, the trees' after them (a record's species is 8 bits).
 constexpr u32 kShrubSpecies = 48, kTreeSpecies = 80, kSpecies = kShrubSpecies + kTreeSpecies;
-constexpr u32 kProfF4 = 20, kSeasF4 = 16;
+constexpr u32 kProfF4 = 12, kSeasF4 = 16;
 constexpr u32 kTabSeas = kSpecies * kProfF4, kTabTotal = kTabSeas + kSpecies * kSeasF4;
 // The frame's instances at most.
 constexpr u32 kMaxInstances = 16384;
@@ -158,7 +158,6 @@ struct Species
     shared_str name;
     float height[2]{1.f, 3.f}; // the real plant's height range (m)
     LeafKind leaf_kind{lkSimple};
-    float leaf_per_node{1.f}, leaf_phyllo{137.5f}; // 1 alternate, 2 opposite; the azimuth step between nodes (deg)
     // The flowers and the fruits they set: the share of the leaves' anchors that bear one - or how many a square metre of
     // the crown's surface bears (bloom_m2, a bush's key) -, its size and the fruit's (m),
     // none below bloom_from of the crown's height, its hang (1 down, -1 up), at the shoots' tips (more where the crown is
@@ -172,40 +171,32 @@ struct Species
     u32 classes{};             // stock classes it stands in for (bit per class, the population's)
     float dead{};              // share of the plants standing dead (no leaves, grey wood)
     float spread_days{6.f};    // phenology spread between plants (days)
-    // Drawing (profile rows 0..6, r3\da_shrub_common.h).
-    float outline{}, leaflets{}, leaflet_angle{60.f}, leaflet_ratio{0.55f};
-    float translucency{0.6f}, gloss{0.15f}, flutter{0.1f}, fold{0.15f};
+    // Drawing (the profile rows, r3\da_shrub_common.h shrub_prof); evergreen (0/1) only tells a conifer.
+    float translucency{0.6f}, gloss{0.15f}, flutter{0.1f};
     float under_light{1.2f}, under_blue{0.f}, jitter_value{0.08f}, jitter_hue{0.03f};
     float bloom_shape{}, petals{5.f}, fruit_shape{}, fruits{1.f};
-    float catkin_shape{}, bark_rough{0.6f}, twig_gloss{0.1f}, lenticels{};
-    float droop{0.1f}, needle_density{1.f}, evergreen{}, lobes{};
-    // The texture layers (rows 8..10, tools/shrubs/textures): the leaf's a and b layers, the spray card, a compound
-    // leaf's leaflet; the near leaf's hull (four rows: the base's width, two rows' places and widths, the tip's width);
-    // the bark layer and its lichen.
-    float leaf_tex[4]{0.f, 0.f, -1.f, -1.f};
-    float leaf_hull[6]{1.f, 0.3333f, 1.f, 0.6667f, 1.f, 1.f};
-    float bark_tex{}, lichen{};
-    // The leaf and card squares over the generator's elements: length, width, start behind the base, and the clusters'
-    // leaf coverage of its square (rows 11, 12).
-    float leaf_fit[4]{1.f, 1.f, 0.f, 0.f}, card_fit[3]{1.f, 1.f, 0.f};
-    // The bark texture as the species wears it (rows 12 w, 13, 14 w), its prickles' colour (row 14).
+    float catkin_shape{}, twig_gloss{0.1f}, evergreen{};
+    // The texture layers (row 5, tools/shrubs/textures): the first and the last of the species' leaves, the bark layer
+    // and its lichen; the leaf layer's coverage of its square (row 6 w).
+    float leaf_tex[2]{};
+    float bark_tex{}, lichen{}, leaf_cover{};
+    // The bark texture as the species wears it (rows 6 y, 7, 8 w), its prickles' colour (row 8).
     float young_relief{0.25f}, bark_tint[3]{1.f, 1.f, 1.f}, bark_contrast{1.f}, bark_scale{1.f}, prickle_colour[3]{};
-    // The young growth's flush on its upper, sunlit side (row 15: linear rgb and its share).
+    // The young growth's flush on its upper, sunlit side (row 9: linear rgb and its share).
     float twig_blush[4]{};
-    // The far parts' value and chroma on their open, light top against the near leaves (row 16 y, z); trees: the
-    // radius (m) under which the wood wears the young twig's skin, not its bark (row 16 w; 0 none).
-    float far_value{1.f}, far_chroma{1.f}, twig_r{};
+    // Trees: the radius (m) under which the wood wears the young twig's skin, not its bark (row 10 w; 0 none).
+    float twig_r{};
     float autumn_mix[4]{0.f, 0.5f, 0.5f, 0.3f};
-    // Trees (row 17): the upper bark's layer (-1 none) and the zone it takes over in (height above the ground in
+    // Trees (row 11): the upper bark's layer (-1 none) and the zone it takes over in (height above the ground in
     // metres; the wood's radius in metres: bark_zone_mode age, 1; shares of the tree's height above the ground: share,
     // 2 - a young tree's rough foot as low as its height asks), 4 more where the upper bark takes the lower's ridges
     // first (bark_zone_order ridges: a poplar's smooth bark over its rough foot, the fissures left as dark lenses).
     float bark_tex_upper{-1.f}, bark_zone[2]{4.f, 7.f}, bark_zone_age{};
-    // Row 18: the share of its leaves a sapling keeps withered through the winter, the last to fall (a young oak's, a
+    // Row 6: the share of its leaves a sapling keeps withered through the winter, the last to fall (a young oak's, a
     // hornbeam's; an old tree keeps a twelfth of it); the upper bark's tile scale (-1: the lower's).
     float marcescent{}, bark_scale_upper{-1.f};
-    // Row 19 x: how far one plant's crop falls short of the best one's (0 every plant alike .. 0.95: some next to bare).
-    float crop_spread{}, card_cover{};
+    // Row 3 w: how far one plant's crop falls short of the best one's (0 every plant alike .. 0.95: some next to bare).
+    float crop_spread{};
     DaSeasonCurve keys[skCount];
     DaColourCurve colours[scCount];
 };
@@ -214,7 +205,7 @@ struct Species
 // `classes` list to the data's class bits (null: none).
 void parse_species(const CInifile::Sect& sect, Species& s, u32 (*class_bits)(pcstr list));
 // Profile rows (kProfF4) and season rows (kSeasF4) of species S at the day; lead: the days a young tree's spring leads by
-// (rows 3 w, 4 w and 5 w: the leaf out, growth and fall then while that day has more leaves on, else today's).
+// (season rows 3 w, 4 w and 5 w: the leaf out, growth and fall then while that day has more leaves on, else today's).
 void fill_profile(const Species& S, Fvector4* rows);
 void fill_season(const Species& S, float day, Fvector4* rows, float lead = 0.f);
 
@@ -550,7 +541,7 @@ struct StockPart
 struct Candidate
 {
     FHierrarhyVisual* parent{};
-    dxRender_Visual* flod{};
+    CRenderVisual* flod{};
     xr_vector<u32> parts;
     bool taken{}; // the plants replace it
 };

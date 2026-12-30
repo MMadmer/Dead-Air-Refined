@@ -287,7 +287,7 @@ u32 CBlender_Compile::SampledImage(pcstr sampler, pcstr image, shared_str textur
     }
 
     /* Setup assigned texture */
-    const u32 textureStage = findResource(image, RC_dx11texture);
+    const u32 textureStage = findResource(image, RC_texture);
     if (textureStage != InvalidStage && texture.size() != 0)
     {
         string256 name;

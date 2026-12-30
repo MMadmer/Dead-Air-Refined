@@ -87,7 +87,7 @@ static void da_set_sun_blend(CBackend& cmd_list, u32 sub_phase, const CascadeSea
 // cascade's map, then the range over the 3x3 blocks round each block, into the cascade's rows of rt_gvk_sun_mm.
 void CRenderTarget::gvk_sun_minmax(CBackend& cmd_list, u32 cascade)
 {
-    PIX_EVENT_CTX(cmd_list, gvk_sun_minmax);
+    GPU_MARK_CTX(cmd_list, gvk_sun_minmax);
     m_gvk_sun_built[cascade] = true;
     const u32 blocks = rt_gvk_sun_tile->dwWidth;
     rt_smap_depth->set_slice_read(cascade);
@@ -160,7 +160,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
     cmd_list.set_CullMode(CULL_NONE);
     if (SE_SUN_NEAR == sub_phase)
     {
-        PIX_EVENT_CTX(cmd_list, Masking);
+        GPU_MARK_CTX(cmd_list, Masking);
 
         // Fill vertex buffer
         FVF::TL* pv = (FVF::TL*)RImplementation.Vertex.Lock(4, g_combine->vb_stride, Offset);
@@ -193,7 +193,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
     Device.mFullTransform.transform(center_pt);
     d_Z = center_pt.z;
 
-    PIX_EVENT_CTX(cmd_list, Perform_lighting);
+    GPU_MARK_CTX(cmd_list, Perform_lighting);
 
     // Perform lighting
     {
@@ -377,7 +377,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
 
 void CRenderTarget::accum_direct_blend(CBackend& cmd_list)
 {
-    PIX_EVENT_CTX(cmd_list, accum_direct_blend);
+    GPU_MARK_CTX(cmd_list, accum_direct_blend);
     increment_light_marker(cmd_list);
 }
 } // namespace xray::render

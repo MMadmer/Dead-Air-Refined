@@ -49,10 +49,10 @@ void StaticScene::clear()
 void StaticScene::flatten(const xr_vector<CSector*>& level)
 {
     m_sectors.resize(level.size());
-    xr_flat_hash_map<const dxRender_Visual*, std::pair<const Group*, u32>> known;
+    xr_flat_hash_map<const CRenderVisual*, std::pair<const Group*, u32>> known;
     for (size_t id = 0; id < level.size(); ++id)
     {
-        dxRender_Visual* root = level[id]->root();
+        CRenderVisual* root = level[id]->root();
         if (!m_outdated && !std::ranges::contains(m_changed, root))
             continue;
         Sector& sector = m_sectors[id];
@@ -70,7 +70,7 @@ void StaticScene::flatten(const xr_vector<CSector*>& level)
         }
 
         const auto add_parts = [&](auto&& self, const FHierrarhyVisual* of) -> void {
-            for (dxRender_Visual* child : of->children)
+            for (CRenderVisual* child : of->children)
             {
                 if (child->Type == MT_HIERRARHY || child->Type == MT_LOD)
                     self(self, static_cast<FHierrarhyVisual*>(child));
@@ -78,7 +78,7 @@ void StaticScene::flatten(const xr_vector<CSector*>& level)
                     sector.parts.push_back({ child, 0 });
             }
         };
-        const auto add_leaf = [&](dxRender_Visual* visual) {
+        const auto add_leaf = [&](CRenderVisual* visual) {
             if (sector.groups.empty() || sector.groups.back().held == u64(-1))
                 sector.groups.emplace_back();
             Group& group = sector.groups.back();
@@ -109,11 +109,11 @@ void StaticScene::flatten(const xr_vector<CSector*>& level)
                 group.since[i] = from->since[k];
             }
         };
-        const auto walk = [&](auto&& self, dxRender_Visual* visual) -> void {
+        const auto walk = [&](auto&& self, CRenderVisual* visual) -> void {
             switch (visual->Type)
             {
             case MT_HIERRARHY:
-                for (dxRender_Visual* child : static_cast<FHierrarhyVisual*>(visual)->children)
+                for (CRenderVisual* child : static_cast<FHierrarhyVisual*>(visual)->children)
                     self(self, child);
                 break;
             case MT_SKELETON_ANIM:

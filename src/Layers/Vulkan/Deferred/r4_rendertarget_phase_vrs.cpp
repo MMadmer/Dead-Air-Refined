@@ -75,8 +75,8 @@ public:
         if (C.iElement > 0)
             return;
         C.r_ComputePass("da_vrs_luma");
-        C.r_dx11Texture("s_vrs_frame", m_source);
-        C.r_dx11Sampler("smp_rtlinear");
+        C.r_Texture("s_vrs_frame", m_source);
+        C.r_SamplerState("smp_rtlinear");
         C.r_End();
     }
 };
@@ -93,11 +93,11 @@ public:
         if (C.iElement > 0)
             return;
         C.r_ComputePass("da_vrs_rate");
-        C.r_dx11Texture("s_vrs_depth", da_vrs_depth_name);
-        C.r_dx11Texture("s_vrs_contrast", r2_RT_vrs_contrast);
-        C.r_dx11Texture("s_vrs_velocity", r2_RT_velocity);
-        C.r_dx11Texture("s_vrs_prev", r2_RT_vrs_prev);
-        C.r_dx11Sampler("smp_nofilter");
+        C.r_Texture("s_vrs_depth", da_vrs_depth_name);
+        C.r_Texture("s_vrs_contrast", r2_RT_vrs_contrast);
+        C.r_Texture("s_vrs_velocity", r2_RT_velocity);
+        C.r_Texture("s_vrs_prev", r2_RT_vrs_prev);
+        C.r_SamplerState("smp_nofilter");
         C.r_End();
     }
 };
@@ -344,7 +344,7 @@ gvk::Texture2D* da_vrs_build_image(DaVrsTargets& s, CBackend& cmd_list, int mode
     if (!history && !force)
         return nullptr;
 
-    PIX_EVENT(phase_vrs_rate);
+    GPU_MARK(phase_vrs_rate);
     CGpuTimerScope gpu(CGpuTimers::VrsRate);
     CRenderTarget& target = *frame_target();
     const u32 current = frame & 1;
@@ -426,7 +426,7 @@ void da_vrs_luma(CBackend& cmd_list, bool upscaled)
         return;
     if (s->width != Device.dwRenderWidth || s->height != Device.dwRenderHeight)
         return;
-    PIX_EVENT(phase_vrs_luma);
+    GPU_MARK(phase_vrs_luma);
     CGpuTimerScope gpu(CGpuTimers::VrsLuma);
     da_vrs_unbind_targets(cmd_list);
     // A group covers 32x32 pixels (da_vrs_luma.cs).
@@ -455,7 +455,7 @@ void da_vrs_debug_pass(CBackend& cmd_list)
     gvk::Texture2D* image = da_vrs_frame_image();
     if (!s || !s->s_debug || !image)
         return;
-    PIX_EVENT(phase_vrs_debug);
+    GPU_MARK(phase_vrs_debug);
     // The frame's rates; the next rate pass reads the same image as its previous one.
     da_vrs_point_alias(*s, image);
 

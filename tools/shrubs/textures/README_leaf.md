@@ -40,17 +40,14 @@ R 128, G 0, B 0 and a flat normal with B and A at 128.
 
 ## Layers (leaf_manifest.json)
 
-- `a`, `b`: a leaf of the species, the second one its own outline, veins and blemishes. Kind `simple` (one blade,
-  with `hull`: the three pairs (v, full width) of the base-pairs-tip polygon holding every covered texel), `lobed`,
-  `compound` (the whole leaf: petiole, rachis, leaflets, stipules) or `needles` (a juniper sprig).
-- `leaflet`: a compound (and a trifoliate broom's) single leaflet, kind `simple` with a hull.
-- `card`: a spray species' stretch of shoot seen from the side, its leaves round it by the phyllotaxis, foreshortened.
+- `a`, `b`: a leaf of the species, the second one its own outline, veins and blemishes. Kind `simple` (one blade),
+  `lobed`, `compound` (the whole leaf: petiole, rachis, leaflets, stipules) or `needles` (a juniper sprig).
 - `jun_com` `a` / `b` (kind `needles`): a juniper sprig from a 3D model - whorls of three needles every 3-3.6 mm, each
   whorl turned about 40 degrees from the last, the needles 10-15 mm at 45-75 degrees toward the tip - projected as seen
-  40 degrees off the shoot's side (square from the side it is a herringbone, a fern frond in a row of cards) and
+  40 degrees off the shoot's side (square from the side it is a herringbone, a fern frond) and
   drawn far to near: farther needles darker, the white stomatal band where a needle's upper face turns to the viewer.
   The young shoot is green needle bases, no twig flag (G 0).
-- `species`: each species' layer indices `a`, `b` (= a when there is one), `card`, `leaflet` (-1 none).
+- `species`: each species' layer indices `a`, `b` (= a when there is one).
 - `box_mm`: the physical length and width the square stands for; a species' `a` and `b` share one box (the engine
   draws b in a's square), each leaf at its own size within it. A layer's box never shrinks below the manifest's
   (the engine sizes its elements by it): a new outline only grows it. `form: trifoliate` marks the brooms' leaf
@@ -67,10 +64,10 @@ underside, coverage), `build/leaf_crop_*.png` (full resolution, lit and undersid
 
 ## Trees
 
-The trees' leaves, needles and branch cards are not drawn by the generator: they are photographed layers made by
-`tools/trees/textures/leaf_layers.py` (its work folder's `layers.json`): per species several leaves a..b, a branch
-card (a whole branchlet seen from above, the grown crowns' foliage) and, for the compound species, the leaflets. Every layer's square is its element (v 0.016..0.984, u 0.03..0.97).
-`build_arrays.py` places them in the same arrays after the shrubs' layers (the shrubs' indices never move), each
-evened to what draws it: a species' leaves to their mean proportions, a card to the far clumps' box. The sour
+The trees' leaves and needles are not drawn by the generator: they are photographed layers made by
+`tools/trees/textures/leaf_layers.py` (its work folder's `layers.json`): per species several leaves a..b and, for the
+compound species the trees carry leaflet by leaflet, the leaflets. Every layer's square is its element (v 0.016..0.984,
+u 0.03..0.97). `build_arrays.py` places them in the same arrays after the shrubs' layers, each evened to its species'
+leaves' mean proportions. The sour
 cherry grown as a tree keeps the shrub's layers: `leaf_manifest.json` holds its alias entry
 (`tree_leaf_botany.SHARED`). The trees' sizes, orders and compound layouts are `tree_leaf_botany.py`'s.

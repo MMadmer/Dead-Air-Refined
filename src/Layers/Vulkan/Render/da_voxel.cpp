@@ -107,16 +107,16 @@ public:
         C.r_Pass("da_voxel", "da_voxel", FALSE, TRUE, TRUE);
         C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
         C.r_StencilRef(0x01);
-        C.r_dx11Texture("s_puddle_fill", r2_RT_puddle_fill);
-        C.r_dx11Texture("s_da_prints", "$user$da_prints");
-        C.r_dx11Texture("s_water_ripple", r2_RT_water_ripple "0");
-        C.r_dx11Texture("s_water_field", r2_RT_water_field);
-        C.r_dx11Texture("s_grass_cover", "$user$grass_cover");
-        C.r_dx11Texture("s_grass_clumps", "$user$grass_clumps");
-        C.r_dx11Texture("s_grass_tufts", "$user$grass_tufts");
-        C.r_dx11Sampler("smp_base");
-        C.r_dx11Sampler("smp_linear");
-        C.r_dx11Sampler("smp_rtlinear");
+        C.r_Texture("s_puddle_fill", r2_RT_puddle_fill);
+        C.r_Texture("s_da_prints", "$user$da_prints");
+        C.r_Texture("s_water_ripple", r2_RT_water_ripple "0");
+        C.r_Texture("s_water_field", r2_RT_water_field);
+        C.r_Texture("s_grass_cover", "$user$grass_cover");
+        C.r_Texture("s_grass_clumps", "$user$grass_clumps");
+        C.r_Texture("s_grass_tufts", "$user$grass_tufts");
+        C.r_SamplerState("smp_base");
+        C.r_SamplerState("smp_linear");
+        C.r_SamplerState("smp_rtlinear");
         C.r_End();
     }
 };
@@ -718,7 +718,7 @@ void da_voxel_render_gbuffer(CBackend& cmd)
 {
     if (!holds(kView))
         return;
-    PIX_EVENT_CTX(cmd, VOXEL_TERRAIN);
+    GPU_MARK_CTX(cmd, VOXEL_TERRAIN);
     CGpuTimerScope gpu(CGpuTimers::Terrain);
     cmd.set_xform_world(Fidentity);
     cmd.set_Element(g.s_draw->E[0]);

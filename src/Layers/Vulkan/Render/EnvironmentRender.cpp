@@ -1,6 +1,6 @@
 #include "stdafx.h"
 
-#include "dxEnvironmentRender.h"
+#include "EnvironmentRender.h"
 
 #include "Blender.h"
 #include "ResourceManager.h"
@@ -97,20 +97,20 @@ public:
         C.r_Pass("sky2", "sky2", FALSE, TRUE, FALSE);
         // The scene's alpha is the share of the sky, 1 since the clear (CRenderTarget::phase_combine).
         C.r_ColorWriteEnable(true, true, true, false);
-        C.r_dx11Texture("s_sky0", "$null");
-        C.r_dx11Texture("s_sky1", "$null");
-        C.r_dx11Texture("s_sky_model", da_sky_model_rt);
-        C.r_dx11Texture("s_sky_fit", da_sky_fit_rt);
-        C.r_dx11Sampler("smp_rtlinear");
+        C.r_Texture("s_sky0", "$null");
+        C.r_Texture("s_sky1", "$null");
+        C.r_Texture("s_sky_model", da_sky_model_rt);
+        C.r_Texture("s_sky_fit", da_sky_fit_rt);
+        C.r_SamplerState("smp_rtlinear");
         // C.r_Sampler_rtf		("s_tonemap",	"$user$tonemap"	);	//. hack
-        C.r_dx11Texture("s_tonemap", "$user$tonemap"); //. hack
+        C.r_Texture("s_tonemap", "$user$tonemap"); //. hack
         C.PassSET_ZB(FALSE, FALSE);
         C.r_End();
     }
 };
 
 
-void dxEnvironmentRender::Pictures::Take(const env::SkyPictures& wanted)
+void CEnvironmentRender::Pictures::Take(const env::SkyPictures& wanted)
 {
     if (sky && wanted == names)
         return;
@@ -125,7 +125,7 @@ void dxEnvironmentRender::Pictures::Take(const env::SkyPictures& wanted)
     }
 }
 
-bool dxEnvironmentRender::Pictures::Load(bool now)
+bool CEnvironmentRender::Pictures::Load(bool now)
 {
     if (!Device.b_is_Ready)
         return false;
@@ -148,7 +148,7 @@ bool dxEnvironmentRender::Pictures::Load(bool now)
     return all;
 }
 
-dxEnvironmentRender::dxEnvironmentRender()
+CEnvironmentRender::CEnvironmentRender()
 {
     tonemap.create(r2_RT_luminance_cur);
 
@@ -193,7 +193,7 @@ dxEnvironmentRender::dxEnvironmentRender()
     take_tables(clouds_sh, clouds_tables);
 }
 
-void dxEnvironmentRender::Clear()
+void CEnvironmentRender::Clear()
 {
     for (Pictures* pictures : {&shown[0], &shown[1], &wanted[0], &wanted[1], &ahead})
         *pictures = {};
@@ -202,7 +202,7 @@ void dxEnvironmentRender::Clear()
     da_sky_clear();
 }
 
-bool dxEnvironmentRender::Show(const env::SkyPictures& first, const env::SkyPictures& second, const env::SkyPictures* next)
+bool CEnvironmentRender::Show(const env::SkyPictures& first, const env::SkyPictures& second, const env::SkyPictures* next)
 {
     const auto up = [&] { return shown[0].sky && shown[0].names == first && shown[1].names == second; };
     // The pair before the one after it: what was read ahead for the pair is still held then.
@@ -236,7 +236,7 @@ bool dxEnvironmentRender::Show(const env::SkyPictures& first, const env::SkyPict
     return up();
 }
 
-void dxEnvironmentRender::Bind(bool anew)
+void CEnvironmentRender::Bind(bool anew)
 {
     sky_r_textures.clear();
     sky_r_textures.insert(sky_r_textures.end(), sky_tables.begin(), sky_tables.end());
@@ -252,7 +252,7 @@ void dxEnvironmentRender::Bind(bool anew)
         !g_pGamePersistent->OnRenderPPUI_query());
 }
 
-void dxEnvironmentRender::RenderSky(const env::WeatherFrame& weather, CLensFlare& sun)
+void CEnvironmentRender::RenderSky(const env::WeatherFrame& weather, CLensFlare& sun)
 {
     RImplementation.rmFar(RCache);
 
@@ -300,7 +300,7 @@ void dxEnvironmentRender::RenderSky(const env::WeatherFrame& weather, CLensFlare
     RCache.set_Z(FALSE);
 }
 
-void dxEnvironmentRender::RenderClouds(const env::WeatherFrame& weather)
+void CEnvironmentRender::RenderClouds(const env::WeatherFrame& weather)
 {
     if (!clouds_sh)
         return;
@@ -352,7 +352,7 @@ void dxEnvironmentRender::RenderClouds(const env::WeatherFrame& weather)
     RImplementation.rmNormal(RCache);
 }
 
-dxEnvironmentRender::~dxEnvironmentRender()
+CEnvironmentRender::~CEnvironmentRender()
 {
     Clear();
     tonemap->surface_set(nullptr);

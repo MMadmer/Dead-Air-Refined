@@ -1,5 +1,5 @@
 #pragma hlsl 2021
-// XMS UI shapes: a corner of a shape's rectangle (dxUIRender's ShapeVertex).
+// XMS UI shapes: a corner of a shape's rectangle (CUIRender's ShapeVertex).
 #include "common.h"
 #include "xms_ui_shape_io.h"
 #include "shared\frame_constants.h"

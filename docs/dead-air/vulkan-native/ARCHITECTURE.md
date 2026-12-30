@@ -82,7 +82,7 @@ The shared tree (`xrRender`, `xrRender_R2`, `xrRenderPC_R4`, `xrRenderDX11`), `x
 the DirectX renderers built from the shared tree are removed (1.7.0).
 
 The classes that implement the engine's render interfaces keep the names the engine knows them by
-(`dxRenderFactory`, `dxEnvironmentRender`, `dxRender_Visual` and the like, with their files): the
+(`CRenderFactory`, `CEnvironmentRender`, `CRenderVisual` and the like, with their files): the
 engine's headers befriend them by name in each renderer's namespace, and the prefix names a role, not an
 interface of DirectX. Goal G1 is about types, headers, libraries and modules; gate 1 does not count these names.
 
@@ -220,7 +220,7 @@ first call that answers `VK_ERROR_DEVICE_LOST` (`Device::ReportLost`) writes the
 
 - **The queues**: how many submissions of the frames and of the uploads finished.
 - **The passes** the card began and did not finish, and the last one it finished. A scope of
-  `gvk::UserDefinedAnnotation` - `PIX_EVENT` and `CGpuTimerScope` - has a number; the card writes it where the scope
+  `gvk::UserDefinedAnnotation` - `GPU_MARK` and `CGpuTimerScope` - has a number; the card writes it where the scope
   begins (top of the pipe) and where all of it is done (bottom of the pipe) into coherent system memory
   (`VK_AMD_buffer_marker`, which NVIDIA offers too), and `xraccount::ScopeTrail` keeps the names of the last 4096. A
   scope that never ran has no mark and is not named. A name is a literal: it goes through the command stream as a

@@ -1,6 +1,6 @@
 #pragma hlsl 2021
 // [DA] The upgraded trees' far billboards (da_tree_lod.vs, docs/dead-air/TREES.md "The billboards"): lod.ps
-// as it is but for the material - the foliage's codes the trees' near tiers write (da_shrub_cluster.ps), where
+// as it is but for the material - the foliage's codes the trees' leaves write (da_shrub_leaf_ps.h), where
 // the bake found leaves (da_trees_bake.cpp: the foliage atlas, the share of a texel that is leaves and their
 // translucency), so the light through a forest's leaves against the sun goes on past the billboards' distance - and the
 // snow, the frame's own in place of the bake's grey (da_shrub_snow.h). The stock path's billboards keep lod.ps.
@@ -65,9 +65,9 @@ f_deffer	main	(vf I)
 	float3 rgb = lerp(dot(D.rgb, float3(0.299f, 0.587f, 0.114f)).xxx, D.rgb, da_lod_tune.y) * da_lod_tune.z;
 	rgb = max(rgb + M.z * (float3(I.hpos_cur.z, I.af.y, I.hpos_prev.z) - SHRUB_SNOW_BAKED), 0.0f);
 
-	// The far tiers take back four fifths of the sun's share their parts' normals gain over their leaves' (a far part's
-	// cells at a fifth of their own facing: 0.48 of the share, da_shrub_cluster.ps); the bake leaves it out, a billboard
-	// standing for trees turned every way - here it is taken under the frame's sun, on the texel's share of leaves.
+	// As the far clusters did (since retired), the billboard takes back 0.48 of the sun's share a far part's normals gain
+	// over its leaves'; the bake leaves it out, a billboard standing for trees turned every way - here it is taken under
+	// the frame's sun, on the texel's share of leaves.
 	{
 		const float l_sun = dot(L_sun_color.rgb, float3(0.2126f, 0.7152f, 0.0722f)), l_sky = dot(L_hemi_color.rgb, float3(0.2126f, 0.7152f, 0.0722f));
 		const float sunlit = l_sun / max(l_sun + l_sky, 1e-4f) * saturate(dot(N, -L_sun_dir_e.xyz));

@@ -1,6 +1,6 @@
 #pragma hlsl 2021
 #include "common.h"
-#include "DX11\tess.h"
+#include "tess.h"
 
 HS_CONSTANT_DATA_OUTPUT PatchConstantsHS( 
     InputPatch<p_bumped, 3> ip,

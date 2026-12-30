@@ -1,5 +1,5 @@
 #include "stdafx.h"
-#include "dxUIShader.h"
+#include "UIShader.h"
 
 namespace xray::render
 {
@@ -33,7 +33,7 @@ CTexture* picture_of(const SPass& pass)
 }
 } // namespace
 
-void dxUIShader::Set(const ref_shader& shader)
+void CUIShader::Set(const ref_shader& shader)
 {
     m_shader = shader;
     m_picture = nullptr;
@@ -46,21 +46,21 @@ void dxUIShader::Set(const ref_shader& shader)
     m_windowed = pass.constants && (pass.constants->find(kUiRect) || pass.constants->find(kUiUv));
 }
 
-void dxUIShader::Copy(IUIShader& _in) { *this = *((dxUIShader*)&_in); }
-void dxUIShader::create(LPCSTR sh, LPCSTR tex)
+void CUIShader::Copy(IUIShader& _in) { *this = *((CUIShader*)&_in); }
+void CUIShader::create(LPCSTR sh, LPCSTR tex)
 {
     ref_shader shader;
     shader.create(sh, tex);
     Set(shader);
 }
-void dxUIShader::destroy() { Set({}); }
+void CUIShader::destroy() { Set({}); }
 
-bool dxUIShader::operator==(const IUIShader& other) const
+bool CUIShader::operator==(const IUIShader& other) const
 {
-    return m_shader == static_cast<const dxUIShader&>(other).m_shader;
+    return m_shader == static_cast<const CUIShader&>(other).m_shader;
 }
 
-xrImTextureData dxUIShader::GetImGuiTextureId()
+xrImTextureData CUIShader::GetImGuiTextureId()
 {
     const auto texture = GetBaseTexture();
     if (!texture)
@@ -76,7 +76,7 @@ xrImTextureData dxUIShader::GetImGuiTextureId()
     };
 }
 
-bool dxUIShader::GetBaseTextureResolution(Fvector2& res)
+bool CUIShader::GetBaseTextureResolution(Fvector2& res)
 {
     const auto texture = GetBaseTexture();
     if (!texture)

@@ -1301,7 +1301,7 @@ void da_ground_frame_prepare(CBackend& cmd_list)
     g.org_z = nz;
     g.valid = true;
 
-    PIX_EVENT_CTX(cmd_list, DA_ground_window);
+    GPU_MARK_CTX(cmd_list, DA_ground_window);
     for (u32 i = 0; i < count; ++i)
     {
         clear_rect(cmd_list, g.raw_solid, strips[i]);

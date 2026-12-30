@@ -302,7 +302,7 @@ void da_framegen_frame()
         return;
     }
 
-    PIX_EVENT(da_framegen_prepare);
+    GPU_MARK(da_framegen_prepare);
 
     // FSR resets its history on any step other than exactly one.
     ++fg.frame_index;

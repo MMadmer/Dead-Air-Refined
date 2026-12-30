@@ -18,19 +18,19 @@ void CBlender_da_upscale::Compile(CBlender_Compile& C)
     {
     case 0: // identity: render-size frame -> display-size output
         C.r_Pass("da_fullscreen", "da_upscale_identity", FALSE, FALSE, FALSE);
-        C.r_dx11Texture("s_image", r2_RT_generic0);
-        C.r_dx11Sampler("smp_rtlinear");
+        C.r_Texture("s_image", r2_RT_generic0);
+        C.r_SamplerState("smp_rtlinear");
         C.r_End();
         break;
     case 1: // depth upscale: no depth test (ZFUNC ALWAYS), depth written from the shader
         C.r_Pass("da_fullscreen", "da_depth_upscale", FALSE, FALSE, TRUE);
-        C.r_dx11Texture("s_da_depth_render", r2_RT_render_depth);
+        C.r_Texture("s_da_depth_render", r2_RT_render_depth);
         C.r_End();
         break;
     case 2: // reactive mask: the scene against its opaque-only grab
         C.r_Pass("da_fullscreen", "da_reactive", FALSE, FALSE, FALSE);
-        C.r_dx11Texture("s_image", r2_RT_generic0);
-        C.r_dx11Texture("s_da_opaque", r2_RT_SSR);
+        C.r_Texture("s_image", r2_RT_generic0);
+        C.r_Texture("s_da_opaque", r2_RT_SSR);
         C.r_End();
         break;
     }

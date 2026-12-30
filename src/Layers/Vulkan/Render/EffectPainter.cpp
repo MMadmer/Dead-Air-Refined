@@ -151,7 +151,7 @@ struct EffectPainter::Gpu
 };
 
 // The sprites of one renderer of one effect in this frame.
-class EffectPainter::Sprites final : public dxRender_Visual
+class EffectPainter::Sprites final : public CRenderVisual
 {
 public:
     const Gpu* gpu = nullptr;

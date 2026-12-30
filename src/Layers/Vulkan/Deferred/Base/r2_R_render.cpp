@@ -26,7 +26,7 @@
 #include "Layers/Vulkan/Render/Skinning.h"
 #include "Layers/Vulkan/Render/da_impostors.h"
 #include "Layers/Vulkan/Render/da_ui_picture.h"
-#include "Layers/Vulkan/Render/dxUIRender.h"
+#include "Layers/Vulkan/Render/UIRender.h"
 #include "Layers/Vulkan/Render/da_hzb.h"
 #include "Layers/Vulkan/Deferred/da_framegen.h"
 #include "Layers/Vulkan/Deferred/da_vrs.h"
@@ -163,7 +163,7 @@ struct demoted_shadow_guard
 
 void CRender::RenderMenu()
 {
-    PIX_EVENT(render_menu);
+    GPU_MARK(render_menu);
     UIRenderImpl.Flush();
     enter_frame_pass(FramePass::Menu);
     frame_target()->restore_scene();
@@ -248,7 +248,7 @@ static void render_level_wallmarks(R_dsgraph_structure& dsgraph)
 
 void CRender::Render()
 {
-    PIX_EVENT(CRender_Render);
+    GPU_MARK(CRender_Render);
 
     rmNormal(RCache);
 
@@ -387,7 +387,7 @@ void CRender::Render()
         da_snow_render_grid(dsgraph.cmd_list);
     };
     {
-        PIX_EVENT(DEFER_SCENE);
+        GPU_MARK(DEFER_SCENE);
         // The main view's clusters culled before its targets are set (da_clusters.h).
         {
             CGpuTimerScope gpu_cull(CGpuTimers::SceneCull);
@@ -417,7 +417,7 @@ void CRender::Render()
     //******* The lamps in sight, and which of them get shadow maps
     demoted_shadow_guard demoted;
     {
-        PIX_EVENT(DEFER_LAMPS);
+        GPU_MARK(DEFER_LAMPS);
         light_Package& LP = Lights.package;
         Lamps.cull(LP, [](const light& lamp) { return da_air_lamp(lamp, lamp.flags.bShadow).gain > 0.f; });
 
@@ -509,7 +509,7 @@ void CRender::Render()
     }
 
     {
-        PIX_EVENT(DEFER_WALLMARKS);
+        GPU_MARK(DEFER_WALLMARKS);
         CGpuTimerScope gpu_wallmarks(CGpuTimers::Wallmarks);
         BasicStats.Wallmarks.Begin();
         render_level_wallmarks(dsgraph);
@@ -569,7 +569,7 @@ void CRender::Render()
 
     // Directional light - fucking sun
     {
-        PIX_EVENT(DEFER_SUN);
+        GPU_MARK(DEFER_SUN);
         CGpuTimerScope gpu_sun(CGpuTimers::Sun);
         Stats.l_visible++;
         {
@@ -598,7 +598,7 @@ void CRender::Render()
     }
 
     {
-        PIX_EVENT(DEFER_SELF_ILLUM);
+        GPU_MARK(DEFER_SELF_ILLUM);
         CGpuTimerScope gpu_emissive(CGpuTimers::Emissive);
         frame_target()->phase_accumulator(dsgraph.cmd_list);
         // Render emissive geometry, stencil - write 0x0 at pixel pos
@@ -616,7 +616,7 @@ void CRender::Render()
     // The lamps round the camera for what is lit in the world and not on the screen, before the package is consumed.
     da_light_grid_build(dsgraph.cmd_list, Lights.package);
     {
-        PIX_EVENT(DEFER_LIGHT);
+        GPU_MARK(DEFER_LIGHT);
         render_lights(Lights.package);
     }
     // The light in the air, every light in its volume.
@@ -628,7 +628,7 @@ void CRender::Render()
 
     // Postprocess
     {
-        PIX_EVENT(DEFER_LIGHT_COMBINE);
+        GPU_MARK(DEFER_LIGHT_COMBINE);
         GpuTimers.Begin(CGpuTimers::Combine);
         frame_target()->phase_combine();
         GpuTimers.End(CGpuTimers::Combine);
@@ -715,7 +715,7 @@ void CRender::BeforeWorldRender()
             return;
     }
 
-    PIX_EVENT(render_pda_screen_ui);
+    GPU_MARK(render_pda_screen_ui);
     frame_target()->u_setrt(RCache, frame_target()->rt_ui, nullptr, nullptr, (gvk::DepthStencilView*)nullptr);
     // u_setrt does NOT reset the viewport state helpers - rmNormal reads the size the last
     // u_setrt wrote (the same two lines IX-Ray had to add to their pass after the fact).

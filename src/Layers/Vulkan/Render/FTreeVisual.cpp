@@ -127,10 +127,10 @@ namespace xray::render
 {
 FTreeVisual::FTreeVisual() {}
 FTreeVisual::~FTreeVisual() { tree_wind_shared_release(m_shared); }
-void FTreeVisual::Release() { dxRender_Visual::Release(); }
+void FTreeVisual::Release() { CRenderVisual::Release(); }
 void FTreeVisual::Load(const char* N, IReader* data, u32 dwFlags)
 {
-    dxRender_Visual::Load(N, data, dwFlags);
+    CRenderVisual::Load(N, data, dwFlags);
 
     const VertexElement* vFormat = nullptr;
 
@@ -458,9 +458,9 @@ void FTreeVisual::FillInstanceData(CBackend& cmd_list, FTreeVisualInstanceData& 
 }
 
 #define PCOPY(a) a = pFrom->a
-void FTreeVisual::Copy(dxRender_Visual* pSrc)
+void FTreeVisual::Copy(CRenderVisual* pSrc)
 {
-    dxRender_Visual::Copy(pSrc);
+    CRenderVisual::Copy(pSrc);
 
     FTreeVisual* pFrom = smart_cast<FTreeVisual*>(pSrc);
 
@@ -550,7 +550,7 @@ bool FTreeVisual_ST::GetInstancedDraw(float /*LOD*/, VisualDraw& draw)
     draw.primitive_count = dwPrimitives;
     return true;
 }
-void FTreeVisual_ST::Copy(dxRender_Visual* pSrc) { inherited::Copy(pSrc); }
+void FTreeVisual_ST::Copy(CRenderVisual* pSrc) { inherited::Copy(pSrc); }
 //-----------------------------------------------------------------------------------
 // Progressive Tree
 //-----------------------------------------------------------------------------------
@@ -615,7 +615,7 @@ bool FTreeVisual_PM::window(u32 index, VisualDraw& draw) const
     draw.primitive_count = sw.num_tris;
     return true;
 }
-void FTreeVisual_PM::Copy(dxRender_Visual* pSrc)
+void FTreeVisual_PM::Copy(CRenderVisual* pSrc)
 {
     inherited::Copy(pSrc);
     FTreeVisual_PM* pFrom = smart_cast<FTreeVisual_PM*>(pSrc);

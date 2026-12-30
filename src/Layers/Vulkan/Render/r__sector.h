@@ -67,7 +67,7 @@ public:
     virtual ~CPortal();
 };
 
-class dxRender_Visual;
+class CRenderVisual;
 
 // Main 'Sector' class
 class CSector : public IRender_Sector
@@ -80,7 +80,7 @@ public:
     };
 
 protected:
-    dxRender_Visual* m_root; // whole geometry of that sector
+    CRenderVisual* m_root; // whole geometry of that sector
 
 public:
     xr_vector<CPortal*> m_portals;
@@ -92,7 +92,7 @@ public:
 
 public:
     // Main interface
-    dxRender_Visual* root() { return m_root; }
+    CRenderVisual* root() { return m_root; }
     void setup(const level_sector_data_t& data, const xr_vector<CPortal*>& portals);
 
     CSector()

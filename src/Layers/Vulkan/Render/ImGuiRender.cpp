@@ -1,7 +1,7 @@
 #include "stdafx.h"
 
-#include "dxImGuiRender.h"
-#include "dxUIRender.h"
+#include "ImGuiRender.h"
+#include "UIRender.h"
 
 #include "Layers/Vulkan/Backend/da_dxc.h"
 
@@ -326,24 +326,24 @@ void imgui_render(ImDrawData* data)
 }
 } // namespace
 
-void dxImGuiRender::Copy(IImGuiRender& _in)
+void CImGuiRender::Copy(IImGuiRender& _in)
 {
-    *this = *smart_cast<dxImGuiRender*>(&_in);
+    *this = *smart_cast<CImGuiRender*>(&_in);
 }
 
-void dxImGuiRender::Frame()
+void CImGuiRender::Frame()
 {
     if (!g_imgui.program)
         imgui_create_objects();
 }
 
-void dxImGuiRender::Render(ImDrawData* data)
+void CImGuiRender::Render(ImDrawData* data)
 {
     UIRenderImpl.Flush();
     imgui_render(data);
 }
 
-void dxImGuiRender::OnDeviceCreate(ImGuiContext* context)
+void CImGuiRender::OnDeviceCreate(ImGuiContext* context)
 {
     ImGui::SetAllocatorFunctions(
         [](size_t size, void* /*user_data*/)
@@ -367,7 +367,7 @@ void dxImGuiRender::OnDeviceCreate(ImGuiContext* context)
     platform.DrawCallback_SetSamplerLinear = imgui_sampler_linear;
     platform.DrawCallback_SetSamplerNearest = imgui_sampler_nearest;
 }
-void dxImGuiRender::OnDeviceDestroy()
+void CImGuiRender::OnDeviceDestroy()
 {
     imgui_destroy_objects();
     ImGuiIO& io = ImGui::GetIO();
@@ -378,12 +378,12 @@ void dxImGuiRender::OnDeviceDestroy()
     platform.DrawCallback_SetSamplerNearest = nullptr;
 }
 
-void dxImGuiRender::OnDeviceResetBegin()
+void CImGuiRender::OnDeviceResetBegin()
 {
     imgui_destroy_objects();
 }
 
-void dxImGuiRender::OnDeviceResetEnd()
+void CImGuiRender::OnDeviceResetEnd()
 {
     imgui_create_objects();
 }

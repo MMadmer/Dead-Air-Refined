@@ -11,7 +11,7 @@ class CEnvironment;
 
 namespace xray::render
 {
-class dxLensFlareRender;
+class CLensFlareRender;
 } // namespace xray::render
 
 class CLensFlareDescriptor
@@ -71,7 +71,7 @@ public:
 
 class CLensFlare
 {
-    friend class xray::render::dxLensFlareRender;
+    friend class xray::render::CLensFlareRender;
 
 public:
     enum

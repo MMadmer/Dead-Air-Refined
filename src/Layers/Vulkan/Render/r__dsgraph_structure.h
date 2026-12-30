@@ -19,7 +19,7 @@ inline float calcLOD(const float ssa) { return _sqrt(clampr((ssa - r_ssaGLOD_end
 class R_feedback
 {
 public:
-    virtual void rfeedback_static(dxRender_Visual* V) = 0;
+    virtual void rfeedback_static(CRenderVisual* V) = 0;
 };
 
 // The moving things that the shadow maps of a frame share, their spheres side by side: each map tests all of them.
@@ -58,7 +58,7 @@ struct R_dsgraph_structure
         bool use_hom{ false };
         bool is_main_pass{ false };
         bool mt_calculate{ false };
-        // Static casters marked dxRender_Visual::rt_static stay out of this view: ray traced sun
+        // Static casters marked CRenderVisual::rt_static stay out of this view: ray traced sun
         // shadows cover them in the near and middle cascades (render-features/raytracing.md 3.5).
         bool rt_skip_static{ false };
         // The sun's near and middle cascades: the moving objects the rays trace this frame cast no second shadow here.
@@ -78,7 +78,7 @@ struct R_dsgraph_structure
         // passes, the hud self-shadow map, and the shadow maps the left-handed actor casts into.
         bool mirror_winding{ false };
         // The face's tree list: the fill records into it, a cached face inserts it in place of the static walk.
-        xr_vector<dxRender_Visual*>* smap_trees{ nullptr };
+        xr_vector<CRenderVisual*>* smap_trees{ nullptr };
         // A dynamic-object list collected ahead of time. When set, build_subspace_dynamic filters it
         // with the view frustum instead of asking the spatial index: the shadow maps of a frame ask
         // for much the same things.
@@ -285,14 +285,14 @@ struct R_dsgraph_structure
     // The same for what the viewer sees of himself (CCustomHUD).
     void add_viewer_parts(std::span<const ScenePart> parts);
     // share: of its pixels in the main view, what another thing in its place leaves it.
-    void add_leafs_dynamic(const ScenePart& part, IRenderable* root, dxRender_Visual* pVisual, float share = 1.f);
+    void add_leafs_dynamic(const ScenePart& part, IRenderable* root, CRenderVisual* pVisual, float share = 1.f);
     // The card of a dense model far away (da_impostors.h): the share it takes from the mesh.
     float add_impostor(const ScenePart& part, IRenderable* root, CKinematics& model);
 
     void insert_dynamic(
-        const ScenePart& part, IRenderable* root, dxRender_Visual* pVisual, Fvector& Center, float share = 1.f);
+        const ScenePart& part, IRenderable* root, CRenderVisual* pVisual, Fvector& Center, float share = 1.f);
     // Takes a visual of the level with no tests of its own; cover: the share of its pixels that is drawn.
-    void insert_static(dxRender_Visual* pVisual, float cover = 1.f);
+    void insert_static(CRenderVisual* pVisual, float cover = 1.f);
 
     // The fade across the draw distance (r__dsgraph_build.cpp): only the main view has one.
     bool fade_view() const;

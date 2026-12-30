@@ -7,7 +7,7 @@ namespace xray::render
 // startup
 void CRenderTarget::phase_scene_prepare()
 {
-    PIX_EVENT(phase_scene_prepare);
+    GPU_MARK(phase_scene_prepare);
 
     // da_sky_velocity.ps tells the sky by position z == 0: the clear is what makes it so where nothing is drawn.
     u_setrt(RCache, rt_Position, nullptr, nullptr, rt_Render_Depth);

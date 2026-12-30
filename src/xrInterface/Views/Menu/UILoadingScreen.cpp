@@ -47,8 +47,7 @@ void UILoadingScreen::Initialize()
     CUIXml uiXml;
     const bool loaded = uiXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "ui_mm_loading_screen.xml", false);
 
-    // It was hardcoded even harder anyway. (search in history for deleted dxApplicationRender class)
-    // Hardcoded XML is more flexible, so:
+    // Without the screen's XML, the same layout written here:
     if (!loaded) // then just use preset we have
     {
         // First, process textures description for loading screen (just in case)

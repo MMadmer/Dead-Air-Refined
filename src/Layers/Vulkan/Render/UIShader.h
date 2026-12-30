@@ -4,7 +4,7 @@
 
 namespace xray::render
 {
-class dxUIShader : public IUIShader
+class CUIShader : public IUIShader
 {
 public:
     void Copy(IUIShader& _in) override;

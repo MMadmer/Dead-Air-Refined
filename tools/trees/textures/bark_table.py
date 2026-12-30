@@ -49,9 +49,31 @@ def _rgb(path):
     return np.asarray(Image.open(path).convert('RGB'), np.float32) / 255.0
 
 
+def _green_down(n, path):
+    """Whether a normal map's G points down its picture (DirectX) rather than up it (OpenGL), told by the map itself:
+    a relief's normals are free of curl under their own convention only (The Grove ships both)."""
+    h, w = n.shape[0] // 4 * 4, n.shape[1] // 4 * 4
+    m = n[:h, :w].reshape(h // 4, 4, w // 4, 4, 3).mean((1, 3))
+    z = np.maximum(m[..., 2], 1e-2)
+    gx = -m[..., 0] / z
+
+    def curl(gy):
+        c = (np.roll(gy, -1, 1) - np.roll(gy, 1, 1)) - (np.roll(gx, -1, 0) - np.roll(gx, 1, 0))
+        return float(np.sqrt((c[2:-2, 2:-2] ** 2).mean()))
+    # (The slope down the picture: +G / z under OpenGL, -G / z under DirectX.)
+    r = curl(m[..., 1] / z) / max(curl(-m[..., 1] / z), 1e-9)
+    if 0.9 <= r <= 1.0 / 0.9:
+        raise ValueError('%s: its normals fit neither convention (curl ratio %.2f)' % (path, r))
+    return r > 1.0
+
+
 def _normal(path):
+    """A normal map in the OpenGL convention (R right, G up the picture), whichever its file is in."""
     n = _rgb(path) * 2.0 - 1.0
-    return n / np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-6)
+    n = n / np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-6)
+    if _green_down(n, path):
+        n[..., 1] = -n[..., 1]
+    return n
 
 
 def load_source(key):

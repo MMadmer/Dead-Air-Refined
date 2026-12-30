@@ -31,7 +31,7 @@ void CRenderTarget::phase_da_mblur(const Fmatrix& previous)
         return;
     if (!rt_da_mblur_vz->pRT || !rt_da_mblur_near->pRT || !rt_da_mblur_tile->pRT)
         return;
-    PIX_EVENT(phase_da_mblur);
+    GPU_MARK(phase_da_mblur);
 
     RCache.set_CullMode(CULL_NONE);
     RCache.set_Stencil(FALSE);

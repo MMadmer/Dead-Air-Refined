@@ -28,14 +28,13 @@ Written by `tools/trees/make_trees.py` into `configs/dead_air_x64_trees.ltx` (do
 | `young_h0`, `young_h1`, `young_lead` | `[tree_policy]` | a tree's youth y by its height (1 up to `young_h0` = 4 m, 0 from `young_h1` = 10 m; 1 for a YOUNG kind and a `sapling` kind): its spring up to `young_lead` = 8 days ahead of the old trees', its marcescence, 1 - y of its flowers, fruit and cones |
 | `sapling` | `[tree_kinds]` flag | the stock's sapling models (the inventory's flag): young trees whatever their height |
 
-The leaf elements are the texture botany's (`tools/shrubs/textures/tree_leaf_botany.py`: the sizes the layers are drawn at, their squares fitted to them); the barks are photographed tiles graded to their species' photographs (no `bark_tint` or `bark_contrast`: the engine's 1), `bark_scale` the tile scale of the layer on the most wood.
+The leaves are their layers' photographs; the barks are photographed tiles graded to their species' photographs (no `bark_tint` or `bark_contrast`: the engine's 1), `bark_scale` the tile scale of the layer on the most wood.
 
 `[tree_kinds]` carries no flags but `dead`, `red`, `conifer`, `sapling` and `habitat`, and no keys but `species`, `community`, `h`, `cb` and `w`.
 
 ## Inputs a re-run picks up
 
-- `tools/shrubs/textures/out/tree_layers.json` (the tree layers in the shrubs' arrays): `species` - per species id the layers `leaf_a`, `leaf_b`, `card`, `leaflet`, `needles`, `bark`, `bark_upper` with `leaf_fit`, `card_fit`, `leaf_hull`, a photographed species' `card_cover` (its card's coverage of its square, the species' `card_cover` key) (computed from the layers' `box_mm` as the shrubs' are where an entry has none); `bark_types` - the `char` layer of the burnt variants and every bark layer's tile scale (the species' `bark_scale`: its lower bark's, a burnt variant's main bark's, a snag's char's); the far tiers' bark from `texture_stats.json`. `bark_types` gives the dead barks too (`deadwood_bark`, `deadwood_bare`: the dead variants).
-- `tools/shrubs/textures/tree_leaf_botany.py`: the leaf elements (sizes, sprays, compound leaves, tufts) the species take.
+- `tools/shrubs/textures/out/tree_layers.json` (the tree layers in the shrubs' arrays): `species` - per species id the layers `leaf_a`, `leaf_b`, `bark`, `bark_upper` and the leaves' `leaf_cover` of their squares; `bark_types` - the `char` layer of the burnt variants and every bark layer's tile scale (the species' `bark_scale`: its lower bark's, a burnt variant's main bark's, a snag's char's); the far tiers' bark from `texture_stats.json`. `bark_types` gives the dead barks too (`deadwood_bark`, `deadwood_bare`: the dead variants).
 - `tools/trees/speedtree/models.json` (the SpeedTree models): `gamedata/meshes/da/trees/*.st9` in the asset source.
 - `tools/trees/data/*.json`: re-run `census_trees.py` only when the levels or the inventory change.
 
@@ -45,76 +44,76 @@ The leaf elements are the texture botany's (`tools/shrubs/textures/tree_leaf_bot
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | pin_syl | *Pinus sylvestris L.* | 15-30 | needles narrow | cone | cone | cones 4.5 cm | evergreen / - | 133-150 | 285 | 272 | 300 | inner needles (top 0.1, shade +0.7) | 3.5-8 |
 | 2 | pic_abi | *Picea abies (L.) H.Karst.* | 18-30 | needles narrow | cone | cone | cones 13 cm | evergreen / - | 128-146 | 285 | 280 | 305 | inner needles (top 0.1, shade +0.6) | 2-8 |
-| 3 | bet_pen | *Betula pendula Roth* | 16-25 | spray (5) ovate | none | cone | hanging | 110 / 135 | 104-118 | 235 | 279 | 305 | top 0.45, shade +0.4 | 0.5-3.5 |
-| 4 | bet_pub | *Betula pubescens Ehrh.* | 12-20 | spray (5) ovate | none | cone | hanging | 118 / 140 | 113-127 | 240 | 288 | 310 | top 0.45, shade +0.4 | 0.3-1.2 |
-| 5 | pop_tre | *Populus tremula L.* | 18-25 | spray (4) round | none | cotton | hanging | 120 / 142 | 85-105 | 140 | 281 | 303 | top 0.45, shade +0.4 | 0.4-1.8 |
-| 6 | que_rob | *Quercus robur L.* | 20-28 | spray (6) lobed | none | nut | hanging | 127 / 150 | 126-140 | 262 | 300 | 320 | top 0.45, shade -0.3, marcescent 0.6 | 4-10 |
-| 7 | car_bet | *Carpinus betulus L.* | 15-20 | spray (6) elliptic | none | pod | hanging | 118 / 140 | 110-124 | 275 | 297 | 318 | top 0.45, shade -0.2, marcescent 0.4 | - |
-| 8 | ace_pla | *Acer platanoides L.* | 15-25 | spray (4) lobed | corymb | pod | none | 115 / 138 | 103-118 | 260 | 290 | 310 | top 0.45, shade -0.35 | 2-6 |
-| 9 | til_cor | *Tilia cordata Mill.* | 15-25 | spray (6) round | corymb | nut | none | 120 / 142 | 168-185 | 240 | 285 | 303 | top 0.45, shade -0.2 | 2-6 |
-| 10 | fra_exc | *Fraxinus excelsior L.* | 15-25 | compound (11) lanceolate | panicle | pod | none | 135 / 158 | 105-120 | 265 | 295 | 310 | top 0.4, shade +0 | 2-6 |
-| 11 | ulm_lae | *Ulmus laevis Pall.* | 15-25 | spray (6) elliptic | umbel | pod | none | 117 / 140 | 82-100 | 135 | 289 | 310 | top 0.45, shade +0 | - |
-| 12 | ulm_min | *Ulmus minor Mill.* | 5-15 | spray (7) elliptic | umbel | pod | none | 120 / 142 | 88-105 | 128 | 298 | 318 | top 0.45, shade +0 | - |
-| 13 | sor_auc | *Sorbus aucuparia L.* | 5-12 | compound (13) lanceolate | corymb | berry | none | 112 / 135 | 135-150 | 225 | 272 | 298 | top 0.4, shade +0.2 | 0.5-1.5 |
-| 14 | aln_glu | *Alnus glutinosa (L.) Gaertn.* | 18-25 | spray (5) round | none | cone | hanging | 115 / 140 | 65-85 | 270 | 292 | 310 | top 0.3, shade +0.2 | 3-8 |
-| 15 | sal_alb | *Salix alba L.* | 15-25 | spray (8) lanceolate | none | cotton | upright | 112 / 135 | 108-122 | 145 | 305 | 325 | top 0.45, shade +0.4 | 4-10 |
-| 16 | sal_fra | *Salix x fragilis L.* | 15-22 | spray (7) lanceolate | none | cotton | upright | 110 / 133 | 105-118 | 150 | 303 | 322 | top 0.45, shade +0.4 | 4-10 |
-| 17 | pop_nig | *Populus nigra L. (incl. var. italica)* | 20-30 | spray (4) ovate | none | cotton | hanging | 120 / 142 | 88-105 | 148 | 298 | 318 | top 0.45, shade +0.4 | 3-9 |
-| 18 | pop_alb | *Populus alba L.* | 20-30 | spray (4) lobed | none | cotton | hanging | 120 / 142 | 85-102 | 140 | 300 | 320 | top 0.45, shade +0.4 | 1-4 |
-| 19 | pop_can | *Populus x canadensis Moench* | 25-35 | spray (4) ovate | none | none | hanging | 128 / 150 | 95-110 | - | 302 | 322 | top 0.45, shade +0.35 | 3-9 |
-| 20 | rob_pse | *Robinia pseudoacacia L.* | 10-20 | compound (15) elliptic | raceme | pod | none | 137 / 160 | 146-163 | 240 | 300 | 315 | top 0.4, shade +0.2 | - |
-| 21 | ace_neg | *Acer negundo L.* | 9-17 | compound (5) ovate | raceme | pod | none | 110 / 135 | 98-112 | 258 | 290 | 308 | top 0.4, shade +0.1 | 1-3 |
-| 22 | ace_pse | *Acer pseudoplatanus L.* | 20-30 | spray (4) lobed | raceme | pod | none | 118 / 140 | 128-145 | 270 | 293 | 312 | top 0.45, shade -0.35 | 2-5 |
-| 23 | aes_hip | *Aesculus hippocastanum L.* | 20-25 | compound (7) ovate | panicle | capsule | none | 108 / 130 | 125-142 | 255 | 290 | 305 | top 0.45, shade -0.2 | 2-5 |
-| 24 | que_rub | *Quercus rubra L.* | 20-25 | spray (5) lobed | none | nut | hanging | 132 / 155 | 120-135 | 275 | 298 | 322 | top 0.45, shade -0.3, marcescent 0.5 | 3-8 |
-| 25 | fra_pen | *Fraxinus pennsylvanica Marshall* | 15-20 | compound (7) lanceolate | panicle | pod | none | 122 / 145 | 100-115 | 255 | 283 | 303 | top 0.4, shade +0.1 | - |
-| 26 | mal_dom | *Malus domestica Borkh.* | 5-10 | spray (5) ovate | corymb | pome | none | 115 / 138 | 118-133 | 238 | 298 | 318 | top 0.4, shade -0.1 | - |
-| 27 | pyr_com | *Pyrus communis L. (incl. P. pyraster)* | 10-20 | spray (5) round | corymb | pome | none | 112 / 135 | 108-122 | 250 | 290 | 312 | top 0.4, shade -0.1 | - |
-| 28 | t_pru_cer | *Prunus cerasus L.* | 3-20 | spray (3) elliptic | umbel | drupe | none | 110 / 132 | 110-125 | 182 | 295 | 310 | top 0.4, shade -0.2 | - |
-| 29 | pru_dom | *Prunus domestica L.* | 4-12 | spray (5) elliptic | umbel | drupe | none | 110 / 133 | 108-122 | 235 | 295 | 313 | top 0.4, shade -0.1 | 1-3 |
-| 30 | jug_reg | *Juglans regia L.* | 15-25 | compound (7) elliptic | none | nut | hanging | 130 / 152 | 128-142 | 260 | 288 | 305 | top 0.4, shade +0 | 2-6 |
-| 31 | aln_glu_brn | *Alnus glutinosa (L.) Gaertn. - burnt: a charred base* | 18-25 | spray (5) round | none | cone | hanging | 115 / 140 | 65-85 | 270 | 292 | 310 | top 0.3, shade +0.2 | 0.82-1.42 |
-| 32 | bet_pen_brn | *Betula pendula Roth - burnt: a charred base* | 16-25 | spray (5) ovate | none | cone | hanging | 110 / 135 | 104-118 | 235 | 279 | 305 | top 0.45, shade +0.4 | 0.7-1.3 |
-| 33 | bet_pen_char | *Betula pendula Roth - burnt: charred all the way up* | 16-25 | spray (5) ovate | none | cone | hanging | 110 / 135 | 104-118 | 235 | 279 | 305 | top 0.45, shade +0.4 | - |
-| 34 | bet_pub_brn | *Betula pubescens Ehrh. - burnt: a charred base* | 12-20 | spray (5) ovate | none | cone | hanging | 118 / 140 | 113-127 | 240 | 288 | 310 | top 0.45, shade +0.4 | 0.7-1.3 |
-| 35 | fra_pen_brn | *Fraxinus pennsylvanica Marshall - burnt: a charred base* | 15-20 | compound (7) lanceolate | panicle | pod | none | 122 / 145 | 100-115 | 255 | 283 | 303 | top 0.4, shade +0.1 | 0.82-1.42 |
-| 36 | pop_alb_brn | *Populus alba L. - burnt: a charred base* | 20-30 | spray (4) lobed | none | cotton | hanging | 120 / 142 | 85-102 | 140 | 300 | 320 | top 0.45, shade +0.4 | 0.82-1.42 |
-| 37 | pop_nig_brn | *Populus nigra L. (incl. var. italica) - burnt: a charred base* | 20-30 | spray (4) ovate | none | cotton | hanging | 120 / 142 | 88-105 | 148 | 298 | 318 | top 0.45, shade +0.4 | 0.82-1.42 |
-| 38 | pop_tre_brn | *Populus tremula L. - burnt: a charred base* | 18-25 | spray (4) round | none | cotton | hanging | 120 / 142 | 85-105 | 140 | 281 | 303 | top 0.45, shade +0.4 | 0.7-1.3 |
-| 39 | que_rob_brn | *Quercus robur L. - burnt: a charred base* | 20-28 | spray (6) lobed | none | nut | hanging | 127 / 150 | 126-140 | 262 | 300 | 320 | top 0.45, shade -0.3, marcescent 0.6 | 0.82-1.42 |
-| 40 | sal_alb_brn | *Salix alba L. - burnt: a charred base* | 15-25 | spray (8) lanceolate | none | cotton | upright | 112 / 135 | 108-122 | 145 | 305 | 325 | top 0.45, shade +0.4 | 0.82-1.42 |
-| 41 | sal_fra_brn | *Salix x fragilis L. - burnt: a charred base* | 15-22 | spray (7) lanceolate | none | cotton | upright | 110 / 133 | 105-118 | 150 | 303 | 322 | top 0.45, shade +0.4 | 0.7-1.3 |
-| 42 | sor_auc_brn | *Sorbus aucuparia L. - burnt: a charred base* | 5-12 | compound (13) lanceolate | corymb | berry | none | 112 / 135 | 135-150 | 225 | 272 | 298 | top 0.4, shade +0.2 | 0.7-1.3 |
-| 43 | ace_neg_dead | *Acer negundo L. - dead: the dead barks* | 9-17 | compound (5) ovate | raceme | pod | none | 110 / 135 | 98-112 | 258 | 290 | 308 | top 0.4, shade +0.1 | 3-6 |
-| 44 | ace_pla_dead | *Acer platanoides L. - dead: the dead barks* | 15-25 | spray (4) lobed | corymb | pod | none | 115 / 138 | 103-118 | 260 | 290 | 310 | top 0.45, shade -0.35 | 3-6 |
-| 45 | ace_pse_dead | *Acer pseudoplatanus L. - dead: the dead barks* | 20-30 | spray (4) lobed | raceme | pod | none | 118 / 140 | 128-145 | 270 | 293 | 312 | top 0.45, shade -0.35 | 3-6 |
-| 46 | aes_hip_dead | *Aesculus hippocastanum L. - dead: the dead barks* | 20-25 | compound (7) ovate | panicle | capsule | none | 108 / 130 | 125-142 | 255 | 290 | 305 | top 0.45, shade -0.2 | 3-6 |
-| 47 | aln_glu_dead | *Alnus glutinosa (L.) Gaertn. - dead: the dead barks* | 18-25 | spray (5) round | none | cone | hanging | 115 / 140 | 65-85 | 270 | 292 | 310 | top 0.3, shade +0.2 | 3-8 |
-| 48 | bet_pen_dead | *Betula pendula Roth - dead: the dead barks* | 16-25 | spray (5) ovate | none | cone | hanging | 110 / 135 | 104-118 | 235 | 279 | 305 | top 0.45, shade +0.4 | 3-6 |
-| 49 | bet_pub_dead | *Betula pubescens Ehrh. - dead: the dead barks* | 12-20 | spray (5) ovate | none | cone | hanging | 118 / 140 | 113-127 | 240 | 288 | 310 | top 0.45, shade +0.4 | 3-6 |
-| 50 | car_bet_dead | *Carpinus betulus L. - dead: the dead barks* | 15-20 | spray (6) elliptic | none | pod | hanging | 118 / 140 | 110-124 | 275 | 297 | 318 | top 0.45, shade -0.2, marcescent 0.4 | 3-6 |
-| 51 | fra_exc_dead | *Fraxinus excelsior L. - dead: the dead barks* | 15-25 | compound (11) lanceolate | panicle | pod | none | 135 / 158 | 105-120 | 265 | 295 | 310 | top 0.4, shade +0 | 3-6 |
-| 52 | fra_pen_dead | *Fraxinus pennsylvanica Marshall - dead: the dead barks* | 15-20 | compound (7) lanceolate | panicle | pod | none | 122 / 145 | 100-115 | 255 | 283 | 303 | top 0.4, shade +0.1 | 3-6 |
-| 53 | jug_reg_dead | *Juglans regia L. - dead: the dead barks* | 15-25 | compound (7) elliptic | none | nut | hanging | 130 / 152 | 128-142 | 260 | 288 | 305 | top 0.4, shade +0 | 3-6 |
-| 54 | mal_dom_dead | *Malus domestica Borkh. - dead: the dead barks* | 5-10 | spray (5) ovate | corymb | pome | none | 115 / 138 | 118-133 | 238 | 298 | 318 | top 0.4, shade -0.1 | 3-6 |
+| 3 | bet_pen | *Betula pendula Roth* | 16-25 | simple ovate | none | cone | hanging | 110 / 135 | 104-118 | 235 | 279 | 305 | top 0.45, shade +0.4 | 0.5-3.5 |
+| 4 | bet_pub | *Betula pubescens Ehrh.* | 12-20 | simple ovate | none | cone | hanging | 118 / 140 | 113-127 | 240 | 288 | 310 | top 0.45, shade +0.4 | 0.3-1.2 |
+| 5 | pop_tre | *Populus tremula L.* | 18-25 | simple round | none | cotton | hanging | 120 / 142 | 85-105 | 140 | 281 | 303 | top 0.45, shade +0.4 | 0.4-1.8 |
+| 6 | que_rob | *Quercus robur L.* | 20-28 | simple lobed | none | nut | hanging | 127 / 150 | 126-140 | 262 | 300 | 320 | top 0.45, shade -0.3, marcescent 0.6 | 4-10 |
+| 7 | car_bet | *Carpinus betulus L.* | 15-20 | simple elliptic | none | pod | hanging | 118 / 140 | 110-124 | 275 | 297 | 318 | top 0.45, shade -0.2, marcescent 0.4 | - |
+| 8 | ace_pla | *Acer platanoides L.* | 15-25 | simple lobed | corymb | pod | none | 115 / 138 | 103-118 | 260 | 290 | 310 | top 0.45, shade -0.35 | 2-6 |
+| 9 | til_cor | *Tilia cordata Mill.* | 15-25 | simple round | corymb | nut | none | 120 / 142 | 168-185 | 240 | 285 | 303 | top 0.45, shade -0.2 | 2-6 |
+| 10 | fra_exc | *Fraxinus excelsior L.* | 15-25 | compound lanceolate | panicle | pod | none | 135 / 158 | 105-120 | 265 | 295 | 310 | top 0.4, shade +0 | 2-6 |
+| 11 | ulm_lae | *Ulmus laevis Pall.* | 15-25 | simple elliptic | umbel | pod | none | 117 / 140 | 82-100 | 135 | 289 | 310 | top 0.45, shade +0 | - |
+| 12 | ulm_min | *Ulmus minor Mill.* | 5-15 | simple elliptic | umbel | pod | none | 120 / 142 | 88-105 | 128 | 298 | 318 | top 0.45, shade +0 | - |
+| 13 | sor_auc | *Sorbus aucuparia L.* | 5-12 | compound lanceolate | corymb | berry | none | 112 / 135 | 135-150 | 225 | 272 | 298 | top 0.4, shade +0.2 | 0.5-1.5 |
+| 14 | aln_glu | *Alnus glutinosa (L.) Gaertn.* | 18-25 | simple round | none | cone | hanging | 115 / 140 | 65-85 | 270 | 292 | 310 | top 0.3, shade +0.2 | 3-8 |
+| 15 | sal_alb | *Salix alba L.* | 15-25 | simple lanceolate | none | cotton | upright | 112 / 135 | 108-122 | 145 | 305 | 325 | top 0.45, shade +0.4 | 4-10 |
+| 16 | sal_fra | *Salix x fragilis L.* | 15-22 | simple lanceolate | none | cotton | upright | 110 / 133 | 105-118 | 150 | 303 | 322 | top 0.45, shade +0.4 | 4-10 |
+| 17 | pop_nig | *Populus nigra L. (incl. var. italica)* | 20-30 | simple ovate | none | cotton | hanging | 120 / 142 | 88-105 | 148 | 298 | 318 | top 0.45, shade +0.4 | 3-9 |
+| 18 | pop_alb | *Populus alba L.* | 20-30 | simple lobed | none | cotton | hanging | 120 / 142 | 85-102 | 140 | 300 | 320 | top 0.45, shade +0.4 | 1-4 |
+| 19 | pop_can | *Populus x canadensis Moench* | 25-35 | simple ovate | none | none | hanging | 128 / 150 | 95-110 | - | 302 | 322 | top 0.45, shade +0.35 | 3-9 |
+| 20 | rob_pse | *Robinia pseudoacacia L.* | 10-20 | compound elliptic | raceme | pod | none | 137 / 160 | 146-163 | 240 | 300 | 315 | top 0.4, shade +0.2 | - |
+| 21 | ace_neg | *Acer negundo L.* | 9-17 | compound ovate | raceme | pod | none | 110 / 135 | 98-112 | 258 | 290 | 308 | top 0.4, shade +0.1 | 1-3 |
+| 22 | ace_pse | *Acer pseudoplatanus L.* | 20-30 | simple lobed | raceme | pod | none | 118 / 140 | 128-145 | 270 | 293 | 312 | top 0.45, shade -0.35 | 2-5 |
+| 23 | aes_hip | *Aesculus hippocastanum L.* | 20-25 | compound ovate | panicle | capsule | none | 108 / 130 | 125-142 | 255 | 290 | 305 | top 0.45, shade -0.2 | 2-5 |
+| 24 | que_rub | *Quercus rubra L.* | 20-25 | simple lobed | none | nut | hanging | 132 / 155 | 120-135 | 275 | 298 | 322 | top 0.45, shade -0.3, marcescent 0.5 | 3-8 |
+| 25 | fra_pen | *Fraxinus pennsylvanica Marshall* | 15-20 | compound lanceolate | panicle | pod | none | 122 / 145 | 100-115 | 255 | 283 | 303 | top 0.4, shade +0.1 | - |
+| 26 | mal_dom | *Malus domestica Borkh.* | 5-10 | simple ovate | corymb | pome | none | 115 / 138 | 118-133 | 238 | 298 | 318 | top 0.4, shade -0.1 | - |
+| 27 | pyr_com | *Pyrus communis L. (incl. P. pyraster)* | 10-20 | simple round | corymb | pome | none | 112 / 135 | 108-122 | 250 | 290 | 312 | top 0.4, shade -0.1 | - |
+| 28 | t_pru_cer | *Prunus cerasus L.* | 3-20 | simple elliptic | umbel | drupe | none | 110 / 132 | 110-125 | 182 | 295 | 310 | top 0.4, shade -0.2 | - |
+| 29 | pru_dom | *Prunus domestica L.* | 4-12 | simple elliptic | umbel | drupe | none | 110 / 133 | 108-122 | 235 | 295 | 313 | top 0.4, shade -0.1 | 1-3 |
+| 30 | jug_reg | *Juglans regia L.* | 15-25 | compound elliptic | none | nut | hanging | 130 / 152 | 128-142 | 260 | 288 | 305 | top 0.4, shade +0 | 2-6 |
+| 31 | aln_glu_brn | *Alnus glutinosa (L.) Gaertn. - burnt: a charred base* | 18-25 | simple round | none | cone | hanging | 115 / 140 | 65-85 | 270 | 292 | 310 | top 0.3, shade +0.2 | 0.82-1.42 |
+| 32 | bet_pen_brn | *Betula pendula Roth - burnt: a charred base* | 16-25 | simple ovate | none | cone | hanging | 110 / 135 | 104-118 | 235 | 279 | 305 | top 0.45, shade +0.4 | 0.7-1.3 |
+| 33 | bet_pen_char | *Betula pendula Roth - burnt: charred all the way up* | 16-25 | simple ovate | none | cone | hanging | 110 / 135 | 104-118 | 235 | 279 | 305 | top 0.45, shade +0.4 | - |
+| 34 | bet_pub_brn | *Betula pubescens Ehrh. - burnt: a charred base* | 12-20 | simple ovate | none | cone | hanging | 118 / 140 | 113-127 | 240 | 288 | 310 | top 0.45, shade +0.4 | 0.7-1.3 |
+| 35 | fra_pen_brn | *Fraxinus pennsylvanica Marshall - burnt: a charred base* | 15-20 | compound lanceolate | panicle | pod | none | 122 / 145 | 100-115 | 255 | 283 | 303 | top 0.4, shade +0.1 | 0.82-1.42 |
+| 36 | pop_alb_brn | *Populus alba L. - burnt: a charred base* | 20-30 | simple lobed | none | cotton | hanging | 120 / 142 | 85-102 | 140 | 300 | 320 | top 0.45, shade +0.4 | 0.82-1.42 |
+| 37 | pop_nig_brn | *Populus nigra L. (incl. var. italica) - burnt: a charred base* | 20-30 | simple ovate | none | cotton | hanging | 120 / 142 | 88-105 | 148 | 298 | 318 | top 0.45, shade +0.4 | 0.82-1.42 |
+| 38 | pop_tre_brn | *Populus tremula L. - burnt: a charred base* | 18-25 | simple round | none | cotton | hanging | 120 / 142 | 85-105 | 140 | 281 | 303 | top 0.45, shade +0.4 | 0.7-1.3 |
+| 39 | que_rob_brn | *Quercus robur L. - burnt: a charred base* | 20-28 | simple lobed | none | nut | hanging | 127 / 150 | 126-140 | 262 | 300 | 320 | top 0.45, shade -0.3, marcescent 0.6 | 0.82-1.42 |
+| 40 | sal_alb_brn | *Salix alba L. - burnt: a charred base* | 15-25 | simple lanceolate | none | cotton | upright | 112 / 135 | 108-122 | 145 | 305 | 325 | top 0.45, shade +0.4 | 0.82-1.42 |
+| 41 | sal_fra_brn | *Salix x fragilis L. - burnt: a charred base* | 15-22 | simple lanceolate | none | cotton | upright | 110 / 133 | 105-118 | 150 | 303 | 322 | top 0.45, shade +0.4 | 0.7-1.3 |
+| 42 | sor_auc_brn | *Sorbus aucuparia L. - burnt: a charred base* | 5-12 | compound lanceolate | corymb | berry | none | 112 / 135 | 135-150 | 225 | 272 | 298 | top 0.4, shade +0.2 | 0.7-1.3 |
+| 43 | ace_neg_dead | *Acer negundo L. - dead: the dead barks* | 9-17 | compound ovate | raceme | pod | none | 110 / 135 | 98-112 | 258 | 290 | 308 | top 0.4, shade +0.1 | 3-6 |
+| 44 | ace_pla_dead | *Acer platanoides L. - dead: the dead barks* | 15-25 | simple lobed | corymb | pod | none | 115 / 138 | 103-118 | 260 | 290 | 310 | top 0.45, shade -0.35 | 3-6 |
+| 45 | ace_pse_dead | *Acer pseudoplatanus L. - dead: the dead barks* | 20-30 | simple lobed | raceme | pod | none | 118 / 140 | 128-145 | 270 | 293 | 312 | top 0.45, shade -0.35 | 3-6 |
+| 46 | aes_hip_dead | *Aesculus hippocastanum L. - dead: the dead barks* | 20-25 | compound ovate | panicle | capsule | none | 108 / 130 | 125-142 | 255 | 290 | 305 | top 0.45, shade -0.2 | 3-6 |
+| 47 | aln_glu_dead | *Alnus glutinosa (L.) Gaertn. - dead: the dead barks* | 18-25 | simple round | none | cone | hanging | 115 / 140 | 65-85 | 270 | 292 | 310 | top 0.3, shade +0.2 | 3-8 |
+| 48 | bet_pen_dead | *Betula pendula Roth - dead: the dead barks* | 16-25 | simple ovate | none | cone | hanging | 110 / 135 | 104-118 | 235 | 279 | 305 | top 0.45, shade +0.4 | 3-6 |
+| 49 | bet_pub_dead | *Betula pubescens Ehrh. - dead: the dead barks* | 12-20 | simple ovate | none | cone | hanging | 118 / 140 | 113-127 | 240 | 288 | 310 | top 0.45, shade +0.4 | 3-6 |
+| 50 | car_bet_dead | *Carpinus betulus L. - dead: the dead barks* | 15-20 | simple elliptic | none | pod | hanging | 118 / 140 | 110-124 | 275 | 297 | 318 | top 0.45, shade -0.2, marcescent 0.4 | 3-6 |
+| 51 | fra_exc_dead | *Fraxinus excelsior L. - dead: the dead barks* | 15-25 | compound lanceolate | panicle | pod | none | 135 / 158 | 105-120 | 265 | 295 | 310 | top 0.4, shade +0 | 3-6 |
+| 52 | fra_pen_dead | *Fraxinus pennsylvanica Marshall - dead: the dead barks* | 15-20 | compound lanceolate | panicle | pod | none | 122 / 145 | 100-115 | 255 | 283 | 303 | top 0.4, shade +0.1 | 3-6 |
+| 53 | jug_reg_dead | *Juglans regia L. - dead: the dead barks* | 15-25 | compound elliptic | none | nut | hanging | 130 / 152 | 128-142 | 260 | 288 | 305 | top 0.4, shade +0 | 3-6 |
+| 54 | mal_dom_dead | *Malus domestica Borkh. - dead: the dead barks* | 5-10 | simple ovate | corymb | pome | none | 115 / 138 | 118-133 | 238 | 298 | 318 | top 0.4, shade -0.1 | 3-6 |
 | 55 | pic_abi_dead | *Picea abies (L.) H.Karst. - dead: the dead barks* | 18-30 | needles narrow | cone | cone | cones 13 cm | evergreen / - | 128-146 | 285 | 280 | 305 | inner needles (top 0.1, shade +0.6) | 3-8 |
 | 56 | pin_syl_dead | *Pinus sylvestris L. - dead: the dead barks* | 15-30 | needles narrow | cone | cone | cones 4.5 cm | evergreen / - | 133-150 | 285 | 272 | 300 | inner needles (top 0.1, shade +0.7) | 3.5-8 |
-| 57 | pop_alb_dead | *Populus alba L. - dead: the dead barks* | 20-30 | spray (4) lobed | none | cotton | hanging | 120 / 142 | 85-102 | 140 | 300 | 320 | top 0.45, shade +0.4 | 3-6 |
-| 58 | pop_can_dead | *Populus x canadensis Moench - dead: the dead barks* | 25-35 | spray (4) ovate | none | none | hanging | 128 / 150 | 95-110 | - | 302 | 322 | top 0.45, shade +0.35 | 3-9 |
-| 59 | pop_nig_dead | *Populus nigra L. (incl. var. italica) - dead: the dead barks* | 20-30 | spray (4) ovate | none | cotton | hanging | 120 / 142 | 88-105 | 148 | 298 | 318 | top 0.45, shade +0.4 | 3-9 |
-| 60 | pop_tre_dead | *Populus tremula L. - dead: the dead barks* | 18-25 | spray (4) round | none | cotton | hanging | 120 / 142 | 85-105 | 140 | 281 | 303 | top 0.45, shade +0.4 | 3-6 |
-| 61 | pru_dom_dead | *Prunus domestica L. - dead: the dead barks* | 4-12 | spray (5) elliptic | umbel | drupe | none | 110 / 133 | 108-122 | 235 | 295 | 313 | top 0.4, shade -0.1 | 3-6 |
-| 62 | pyr_com_dead | *Pyrus communis L. (incl. P. pyraster) - dead: the dead barks* | 10-20 | spray (5) round | corymb | pome | none | 112 / 135 | 108-122 | 250 | 290 | 312 | top 0.4, shade -0.1 | 3-6 |
-| 63 | que_rob_dead | *Quercus robur L. - dead: the dead barks* | 20-28 | spray (6) lobed | none | nut | hanging | 127 / 150 | 126-140 | 262 | 300 | 320 | top 0.45, shade -0.3, marcescent 0.6 | 4-10 |
-| 64 | que_rub_dead | *Quercus rubra L. - dead: the dead barks* | 20-25 | spray (5) lobed | none | nut | hanging | 132 / 155 | 120-135 | 275 | 298 | 322 | top 0.45, shade -0.3, marcescent 0.5 | 3-8 |
-| 65 | rob_pse_dead | *Robinia pseudoacacia L. - dead: the dead barks* | 10-20 | compound (15) elliptic | raceme | pod | none | 137 / 160 | 146-163 | 240 | 300 | 315 | top 0.4, shade +0.2 | 3-6 |
-| 66 | sal_alb_dead | *Salix alba L. - dead: the dead barks* | 15-25 | spray (8) lanceolate | none | cotton | upright | 112 / 135 | 108-122 | 145 | 305 | 325 | top 0.45, shade +0.4 | 4-10 |
-| 67 | sal_fra_dead | *Salix x fragilis L. - dead: the dead barks* | 15-22 | spray (7) lanceolate | none | cotton | upright | 110 / 133 | 105-118 | 150 | 303 | 322 | top 0.45, shade +0.4 | 4-10 |
-| 68 | sor_auc_dead | *Sorbus aucuparia L. - dead: the dead barks* | 5-12 | compound (13) lanceolate | corymb | berry | none | 112 / 135 | 135-150 | 225 | 272 | 298 | top 0.4, shade +0.2 | 3-6 |
-| 69 | t_pru_cer_dead | *Prunus cerasus L. - dead: the dead barks* | 3-20 | spray (3) elliptic | umbel | drupe | none | 110 / 132 | 110-125 | 182 | 295 | 310 | top 0.4, shade -0.2 | 3-6 |
-| 70 | til_cor_dead | *Tilia cordata Mill. - dead: the dead barks* | 15-25 | spray (6) round | corymb | nut | none | 120 / 142 | 168-185 | 240 | 285 | 303 | top 0.45, shade -0.2 | 3-6 |
-| 71 | ulm_lae_dead | *Ulmus laevis Pall. - dead: the dead barks* | 15-25 | spray (6) elliptic | umbel | pod | none | 117 / 140 | 82-100 | 135 | 289 | 310 | top 0.45, shade +0 | 3-6 |
-| 72 | ulm_min_dead | *Ulmus minor Mill. - dead: the dead barks* | 5-15 | spray (7) elliptic | umbel | pod | none | 120 / 142 | 88-105 | 128 | 298 | 318 | top 0.45, shade +0 | 3-6 |
+| 57 | pop_alb_dead | *Populus alba L. - dead: the dead barks* | 20-30 | simple lobed | none | cotton | hanging | 120 / 142 | 85-102 | 140 | 300 | 320 | top 0.45, shade +0.4 | 3-6 |
+| 58 | pop_can_dead | *Populus x canadensis Moench - dead: the dead barks* | 25-35 | simple ovate | none | none | hanging | 128 / 150 | 95-110 | - | 302 | 322 | top 0.45, shade +0.35 | 3-9 |
+| 59 | pop_nig_dead | *Populus nigra L. (incl. var. italica) - dead: the dead barks* | 20-30 | simple ovate | none | cotton | hanging | 120 / 142 | 88-105 | 148 | 298 | 318 | top 0.45, shade +0.4 | 3-9 |
+| 60 | pop_tre_dead | *Populus tremula L. - dead: the dead barks* | 18-25 | simple round | none | cotton | hanging | 120 / 142 | 85-105 | 140 | 281 | 303 | top 0.45, shade +0.4 | 3-6 |
+| 61 | pru_dom_dead | *Prunus domestica L. - dead: the dead barks* | 4-12 | simple elliptic | umbel | drupe | none | 110 / 133 | 108-122 | 235 | 295 | 313 | top 0.4, shade -0.1 | 3-6 |
+| 62 | pyr_com_dead | *Pyrus communis L. (incl. P. pyraster) - dead: the dead barks* | 10-20 | simple round | corymb | pome | none | 112 / 135 | 108-122 | 250 | 290 | 312 | top 0.4, shade -0.1 | 3-6 |
+| 63 | que_rob_dead | *Quercus robur L. - dead: the dead barks* | 20-28 | simple lobed | none | nut | hanging | 127 / 150 | 126-140 | 262 | 300 | 320 | top 0.45, shade -0.3, marcescent 0.6 | 4-10 |
+| 64 | que_rub_dead | *Quercus rubra L. - dead: the dead barks* | 20-25 | simple lobed | none | nut | hanging | 132 / 155 | 120-135 | 275 | 298 | 322 | top 0.45, shade -0.3, marcescent 0.5 | 3-8 |
+| 65 | rob_pse_dead | *Robinia pseudoacacia L. - dead: the dead barks* | 10-20 | compound elliptic | raceme | pod | none | 137 / 160 | 146-163 | 240 | 300 | 315 | top 0.4, shade +0.2 | 3-6 |
+| 66 | sal_alb_dead | *Salix alba L. - dead: the dead barks* | 15-25 | simple lanceolate | none | cotton | upright | 112 / 135 | 108-122 | 145 | 305 | 325 | top 0.45, shade +0.4 | 4-10 |
+| 67 | sal_fra_dead | *Salix x fragilis L. - dead: the dead barks* | 15-22 | simple lanceolate | none | cotton | upright | 110 / 133 | 105-118 | 150 | 303 | 322 | top 0.45, shade +0.4 | 4-10 |
+| 68 | sor_auc_dead | *Sorbus aucuparia L. - dead: the dead barks* | 5-12 | compound lanceolate | corymb | berry | none | 112 / 135 | 135-150 | 225 | 272 | 298 | top 0.4, shade +0.2 | 3-6 |
+| 69 | t_pru_cer_dead | *Prunus cerasus L. - dead: the dead barks* | 3-20 | simple elliptic | umbel | drupe | none | 110 / 132 | 110-125 | 182 | 295 | 310 | top 0.4, shade -0.2 | 3-6 |
+| 70 | til_cor_dead | *Tilia cordata Mill. - dead: the dead barks* | 15-25 | simple round | corymb | nut | none | 120 / 142 | 168-185 | 240 | 285 | 303 | top 0.45, shade -0.2 | 3-6 |
+| 71 | ulm_lae_dead | *Ulmus laevis Pall. - dead: the dead barks* | 15-25 | simple elliptic | umbel | pod | none | 117 / 140 | 82-100 | 135 | 289 | 310 | top 0.45, shade +0 | 3-6 |
+| 72 | ulm_min_dead | *Ulmus minor Mill. - dead: the dead barks* | 5-15 | simple elliptic | umbel | pod | none | 120 / 142 | 88-105 | 128 | 298 | 318 | top 0.45, shade +0 | 3-6 |
 
 ### Communities
 
@@ -210,42 +209,42 @@ The leaf elements are the texture botany's (`tools/shrubs/textures/tree_leaf_bot
 | ulm_lae_dead | ulm_lae | 3-6 | 0 | 0 |
 | ulm_min_dead | ulm_min | 3-6 | 0 | 0 |
 
-### Leaf elements and barks
+### Barks
 
-The generator's elements at the species' mean sizes against the ones the layers' squares were fitted to (`tree_layers.json` `element`, `card_element`; m); `card`: the spray species' sprays. The bark: its layers and the tile scale (the upper layer's after a slash: `bark_scale_upper`). Dead wood wears its layers as they are (the dead and charred variants' own weathered barks).
+The bark: its layers and the tile scale (the upper layer's after a slash: `bark_scale_upper`). Dead wood wears its layers as they are (the dead and charred variants' own weathered barks).
 
-| species | taken from the botany | leaf element | layers' | spray | layers' card | bark (scale) |
-|---|---|---|---|---|---|---|
-| pin_syl | leaf_spacing, needle_len | - | - | - | - | pine_plates / pine_mirror (8.3333 / 8) |
-| pic_abi | leaf_spacing | - | - | - | - | spruce (4.1667) |
-| bet_pen | leaf_angle, leaf_len, leaf_phyllo, leaf_spacing, leaf_wid, leaflets, spray_len | - | - | - | - | birch_base / birch_white (5.8333 / 2.1667) |
-| bet_pub | leaf_len, leaf_phyllo, leaf_spacing, leaf_wid, leaflets, spray_len | - | - | - | - | birch_downy_base / birch_white (7.5 / 2.1667) |
-| pop_tre | leaf_angle, leaf_len, leaf_spacing, leaf_wid, leaflets, petiole, spray_len | - | - | - | - | aspen_base / aspen_smooth (5.6667 / 2.1667) |
-| que_rob | leaf_angle, leaf_len, leaf_phyllo, leaf_wid, leaflets, spray_len | - | - | - | - | oak / ash_young (4.5 / 3.6667) |
-| car_bet | leaf_angle, leaf_len | - | - | - | - | hornbeam (2.5) |
-| ace_pla | leaf_angle, leaf_kind, leaf_len, leaf_spacing, leaf_wid, leaflets, petiole, spray_len | - | - | - | - | maple (6.6667) |
-| til_cor | leaf_angle, leaf_len, leaf_spacing, leaf_wid, spray_len | - | - | - | - | lime (8.3333) |
-| fra_exc | leaf_len, leaflet_angle | - | - | - | - | ash_old / ash_young (9.1667 / 3.6667) |
-| ulm_lae | leaf_angle, leaf_len, leaf_spacing, leaf_wid, petiole, spray_len | - | - | - | - | elm_white (6.3333) |
-| ulm_min | leaf_angle, leaf_spacing, leaf_wid, leaflets, petiole, spray_len | - | - | - | - | elm_field (5) |
-| sor_auc | leaf_len, leaflet_angle, leaflet_ratio, rachis | - | - | - | - | rowan / rowan_young (5.8333 / 1.8333) |
-| aln_glu | leaf_angle, leaf_phyllo, leaf_spacing, leaf_wid, petiole, spray_len | - | - | - | - | alder_old / alder_young (5 / 3.3333) |
-| sal_alb | leaf_len, leaf_spacing, leaf_wid, leaflets, spray_len | - | - | - | - | willow_white (7.5) |
-| sal_fra | leaf_angle, leaf_spacing, spray_len | - | - | - | - | willow_crack (7.5) |
-| pop_nig | leaf_len, leaf_spacing, leaf_wid, leaflets, spray_len | - | - | - | - | poplar_black (9.1667) |
-| pop_alb | leaf_len, leaf_spacing, leaf_wid, petiole, spray_len | - | - | - | - | poplar_white_base / poplar_white (9.1667 / 5.8333) |
-| pop_can | leaf_spacing, leaf_wid, spray_len | - | - | - | - | poplar_hybrid (9.1667) |
-| rob_pse | leaf_len, leaf_wid, leaflet_ratio, rachis | - | - | - | - | robinia (6.6667) |
-| ace_neg | leaf_len, leaf_wid, leaflet_angle | - | - | - | - | box_elder (4.1667) |
-| ace_pse | leaf_angle, leaf_kind, leaf_len, leaf_spacing, leaf_wid, leaflets, petiole, spray_len | - | - | - | - | sycamore (8.3333) |
-| aes_hip | leaf_len, leaf_wid, leaflet_angle, leaflet_ratio, rachis | - | - | - | - | horse_chestnut / horse_chestnut_young (7.5 / 2.1667) |
-| que_rub | leaf_angle, leaf_kind, leaf_len, leaf_phyllo, leaf_spacing, leaf_wid, leaflets, petiole, spray_len | - | - | - | - | red_oak (8.3333) |
-| fra_pen | leaf_len, leaflet_angle, leaflet_ratio, petiole | - | - | - | - | ash_green (9.1667) |
-| mal_dom | leaf_angle, leaf_len, leaf_phyllo, leaf_spacing, leaf_wid, spray_len | - | - | - | - | apple (5) |
-| pyr_com | leaf_angle, leaf_len, leaf_phyllo, leaf_spacing, spray_len | - | - | - | - | pear (4.5) |
-| t_pru_cer | leaf_angle, leaf_spacing, leaflets, spray_len | 0.055 x 0.033 | 0.055 x 0.033 | 0.090 x 0.125 | 0.090 x 0.125 | cherry_tree (6.6667) |
-| pru_dom | leaf_angle, leaf_len, leaf_spacing, spray_len | - | - | - | - | plum (2) |
-| jug_reg | leaf_len, leaf_wid, leaflet_angle, leaflet_ratio, petiole, rachis | - | - | - | - | walnut / walnut_young (3.8333 / 2.3333) |
+| species | bark (scale) |
+|---|---|
+| pin_syl | pine_plates / pine_mirror (8.3333 / 8) |
+| pic_abi | spruce (4.1667) |
+| bet_pen | birch_base / birch_white (5.8333 / 2.1667) |
+| bet_pub | birch_downy_base / birch_white (7.5 / 2.1667) |
+| pop_tre | aspen_base / aspen_smooth (5.6667 / 2.1667) |
+| que_rob | oak / ash_young (4.5 / 3.6667) |
+| car_bet | hornbeam (2.5) |
+| ace_pla | maple (6.6667) |
+| til_cor | lime (8.3333) |
+| fra_exc | ash_old / ash_young (9.1667 / 3.6667) |
+| ulm_lae | elm_white (6.3333) |
+| ulm_min | elm_field (5) |
+| sor_auc | rowan / rowan_young (5.8333 / 1.8333) |
+| aln_glu | alder_old / alder_young (5 / 3.3333) |
+| sal_alb | willow_white (7.5) |
+| sal_fra | willow_crack (7.5) |
+| pop_nig | poplar_black (9.1667) |
+| pop_alb | poplar_white_base / poplar_white (9.1667 / 5.8333) |
+| pop_can | poplar_hybrid (9.1667) |
+| rob_pse | robinia (6.6667) |
+| ace_neg | box_elder (4.1667) |
+| ace_pse | sycamore (8.3333) |
+| aes_hip | horse_chestnut / horse_chestnut_young (7.5 / 2.1667) |
+| que_rub | red_oak (8.3333) |
+| fra_pen | ash_green (9.1667) |
+| mal_dom | apple (5) |
+| pyr_com | pear (4.5) |
+| t_pru_cer | cherry_tree (6.6667) |
+| pru_dom | plum (2) |
+| jug_reg | walnut / walnut_young (3.8333 / 2.3333) |
 
 ### Kinds
 

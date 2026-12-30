@@ -16,7 +16,7 @@ void CBlender_da_smap_cache::Compile(CBlender_Compile& C)
         return;
 
     C.r_Pass("da_fullscreen", "da_smap_cache", FALSE, FALSE, TRUE);
-    C.r_dx11Texture("s_smap_cache", m_page);
+    C.r_Texture("s_smap_cache", m_page);
     C.r_End();
 }
 } // namespace xray::render

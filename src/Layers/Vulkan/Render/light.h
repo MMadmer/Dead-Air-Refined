@@ -69,7 +69,7 @@ public:
         u32 still = 0;
         u8 mode = 0;
         // The swaying trees the fill met: a cached face draws them live without walking the level's statics again.
-        xr_vector<dxRender_Visual*> trees;
+        xr_vector<CRenderVisual*> trees;
     } smap_cache;
 
     // The spot's projector texture as the lamp's config names it (spot_texture), null for the stock one

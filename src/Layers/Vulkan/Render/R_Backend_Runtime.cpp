@@ -275,7 +275,7 @@ void CBackend::apply_lmaterial()
         return;
 
     VERIFY(RC_dest_sampler == C->destination);
-    VERIFY(RC_dx11texture == C->type);
+    VERIFY(RC_texture == C->type);
 
     CTexture* T = get_ActiveTexture(u32(C->samp.index));
     VERIFY(T);

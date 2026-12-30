@@ -5,8 +5,8 @@
 // runs Vulkan 1.3 with what the renderer needs.
 #include "stdafx.h"
 
-#include "Layers/Vulkan/Render/dxRenderFactory.h"
-#include "Layers/Vulkan/Render/dxUIRender.h"
+#include "Layers/Vulkan/Render/RenderFactory.h"
+#include "Layers/Vulkan/Render/UIRender.h"
 
 #include "Include/xrAPI/xrAPI.h"
 #include "Include/xrRender/xrRender.h"

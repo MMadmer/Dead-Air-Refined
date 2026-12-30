@@ -8,7 +8,7 @@
 
 namespace xray::render
 {
-class dxRenderFactory : public IRenderFactory
+class CRenderFactory : public IRenderFactory
 {
     RENDER_FACTORY_DECLARE(UISequenceVideoItem)
     RENDER_FACTORY_DECLARE(UIShader)
@@ -22,5 +22,5 @@ class dxRenderFactory : public IRenderFactory
     RENDER_FACTORY_DECLARE(EnvironmentRender)
 };
 
-extern dxRenderFactory RenderFactoryImpl;
+extern CRenderFactory RenderFactoryImpl;
 } // namespace xray::render

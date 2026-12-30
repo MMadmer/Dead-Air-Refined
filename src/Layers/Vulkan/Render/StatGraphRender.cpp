@@ -1,25 +1,25 @@
 #include "stdafx.h"
-#include "dxStatGraphRender.h"
-#include "dxUIRender.h"
+#include "StatGraphRender.h"
+#include "UIRender.h"
 
 namespace xray::render
 {
-void dxStatGraphRender::Copy(IStatGraphRender& _in) { *this = *((dxStatGraphRender*)&_in); }
-void dxStatGraphRender::OnDeviceCreate()
+void CStatGraphRender::Copy(IStatGraphRender& _in) { *this = *((CStatGraphRender*)&_in); }
+void CStatGraphRender::OnDeviceCreate()
 {
     hGeomLine.create(FVF::F_L, RImplementation.Vertex.Buffer(), RImplementation.Index.Buffer());
     hGeomTri.create(FVF::F_L, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
 }
 
-void dxStatGraphRender::OnDeviceDestroy()
+void CStatGraphRender::OnDeviceDestroy()
 {
     hGeomLine.destroy();
     hGeomTri.destroy();
 }
 
-void dxStatGraphRender::OnRender(CStatGraph& owner)
+void CStatGraphRender::OnRender(CStatGraph& owner)
 {
-    PIX_EVENT(StatGraph);
+    GPU_MARK(StatGraph);
     UIRenderImpl.Flush();
 
     Fmatrix ViewM;
@@ -114,7 +114,7 @@ void dxStatGraphRender::OnRender(CStatGraph& owner)
     }
 }
 
-void dxStatGraphRender::RenderBack(CStatGraph& owner)
+void CStatGraphRender::RenderBack(CStatGraph& owner)
 {
     // draw back
     u32 dwOffset, dwCount;
@@ -201,7 +201,7 @@ void dxStatGraphRender::RenderBack(CStatGraph& owner)
     RCache.Render(gvk::PT_LINELIST, dwOffset, dwCount / 2);
 }
 
-void dxStatGraphRender::RenderBars(CStatGraph& owner, FVF::L** ppv, CStatGraph::ElementsDeq& pelements)
+void CStatGraphRender::RenderBars(CStatGraph& owner, FVF::L** ppv, CStatGraph::ElementsDeq& pelements)
 {
     float elem_offs = float(owner.rb.x - owner.lt.x) / owner.max_item_count;
     float elem_factor = float(owner.rb.y - owner.lt.y) / float(owner.mx - owner.mn);
@@ -241,7 +241,7 @@ void dxStatGraphRender::RenderBars(CStatGraph& owner, FVF::L** ppv, CStatGraph::
     };
 }
 
-void dxStatGraphRender::RenderLines(CStatGraph& owner, FVF::L** ppv, CStatGraph::ElementsDeq& pelements) const
+void CStatGraphRender::RenderLines(CStatGraph& owner, FVF::L** ppv, CStatGraph::ElementsDeq& pelements) const
 {
     if (pelements.size() <= 1)
         return;
@@ -264,7 +264,7 @@ void dxStatGraphRender::RenderLines(CStatGraph& owner, FVF::L** ppv, CStatGraph:
     }
 };
 
-void dxStatGraphRender::RenderBarLines(CStatGraph& owner, FVF::L** ppv, CStatGraph::ElementsDeq& pelements) const
+void CStatGraphRender::RenderBarLines(CStatGraph& owner, FVF::L** ppv, CStatGraph::ElementsDeq& pelements) const
 {
     if (pelements.size() <= 1)
         return;
@@ -292,7 +292,7 @@ void dxStatGraphRender::RenderBarLines(CStatGraph& owner, FVF::L** ppv, CStatGra
     }
 };
 
-void dxStatGraphRender::RenderMarkers(CStatGraph& owner, FVF::L** ppv, CStatGraph::MarkersDeq& pmarkers)
+void CStatGraphRender::RenderMarkers(CStatGraph& owner, FVF::L** ppv, CStatGraph::MarkersDeq& pmarkers)
 {
     float elem_offs = float(owner.rb.x - owner.lt.x) / owner.max_item_count;
     float elem_factor = float(owner.rb.y - owner.lt.y) / float(owner.mx - owner.mn);

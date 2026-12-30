@@ -73,7 +73,7 @@ void FLOD::Load(LPCSTR name, IReader* data, u32 dwFlags)
     float Ss = M_PI * r * r;
     lod_factor = Sf / Ss;
 }
-void FLOD::Copy(dxRender_Visual* pFrom)
+void FLOD::Copy(CRenderVisual* pFrom)
 {
     inherited::Copy(pFrom);
 

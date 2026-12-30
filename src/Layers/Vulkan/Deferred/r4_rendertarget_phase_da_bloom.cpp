@@ -51,7 +51,7 @@ void CRenderTarget::phase_da_bloom()
     const bool ready = rt_da_bloom[0] && rt_da_bloom[0]->pRT && rt_da_bloom_hist[1] && rt_da_bloom_hist[1]->pRT && s_da_bloom[0];
     if (ps_r__bloom <= 0.f || !ready)
         return;
-    PIX_EVENT(phase_da_bloom);
+    GPU_MARK(phase_da_bloom);
 
     RCache.set_CullMode(CULL_NONE);
     RCache.set_Stencil(FALSE);

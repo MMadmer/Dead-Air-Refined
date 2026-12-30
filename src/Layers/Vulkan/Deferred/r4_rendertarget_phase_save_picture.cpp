@@ -39,7 +39,7 @@ void CRenderTarget::da_save_picture_create()
 
 gvk::Resource* CRenderTarget::phase_save_picture()
 {
-    PIX_EVENT(phase_save_picture);
+    GPU_MARK(phase_save_picture);
     const ref_rt& frame = sdr_picture();
 
     // The frame may not stay bound for output while a compute pass reads it; the next one binds its targets anew.

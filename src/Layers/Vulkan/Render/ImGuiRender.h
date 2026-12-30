@@ -4,7 +4,7 @@
 
 namespace xray::render
 {
-class dxImGuiRender final : public IImGuiRender
+class CImGuiRender final : public IImGuiRender
 {
 public:
     void Copy(IImGuiRender& _in) override;

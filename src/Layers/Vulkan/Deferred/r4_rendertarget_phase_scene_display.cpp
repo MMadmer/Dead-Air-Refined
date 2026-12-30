@@ -7,7 +7,7 @@ namespace xray::render
 {
 void CRenderTarget::phase_scene_display(const ref_rt& target, SceneDisplay element)
 {
-    PIX_EVENT(phase_scene_display);
+    GPU_MARK(phase_scene_display);
 
     u_setrt(RCache, target, nullptr, nullptr, static_cast<gvk::DepthStencilView*>(nullptr));
     RCache.SetViewport({ 0.f, 0.f, float(target->dwWidth), float(target->dwHeight), 0.f, 1.f });

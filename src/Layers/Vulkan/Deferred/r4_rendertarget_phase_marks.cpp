@@ -14,7 +14,7 @@ namespace xray::render
 {
 void CRenderTarget::phase_marks()
 {
-    PIX_EVENT(phase_marks);
+    GPU_MARK(phase_marks);
     if (!rt_Marks)
     {
         rt_Marks.create(r2_RT_marks, Device.dwRenderWidth, Device.dwRenderHeight, gvk::FMT_L8, 1);

@@ -227,7 +227,7 @@ void CRender::PublishTrees()
     struct tree_kind { u32 count{}; u32 foliage{}; float h_min{1e9f}, h_max{}; };
     xr_map<shared_str, tree_kind> kinds;
     const bool dump = !!strstr(Core.Params, "-wvdbg");
-    for (dxRender_Visual* V : Visuals)
+    for (CRenderVisual* V : Visuals)
     {
         if (V && (V->Type == MT_TREE_ST || V->Type == MT_TREE_PM))
         {
@@ -353,7 +353,7 @@ void CRender::level_Unload()
     Lights.Unload();
 
     //*** Visuals
-    for (dxRender_Visual* visual : Visuals)
+    for (CRenderVisual* visual : Visuals)
     {
         visual->Release();
         xr_delete(visual);
@@ -495,7 +495,7 @@ void CRender::LoadVisuals(IReader* fs)
         ogf_header H;
         chunk->r_chunk_safe(OGF_HEADER, &H, sizeof(H));
 
-        dxRender_Visual* visual = Models->Instance_Create(H.type);
+        CRenderVisual* visual = Models->Instance_Create(H.type);
         visual->Load(nullptr, chunk, 0);
         Visuals.push_back(visual);
 
@@ -551,7 +551,7 @@ void CRender::LoadSectors(IReader* fs)
 
             // Search for default sector - assume "default" or "outdoor" sector is the largest one
             // XXX: hack: need to know real outdoor sector
-            auto* V = static_cast<dxRender_Visual*>(RImplementation.getVisual(sector_data.root_id));
+            auto* V = static_cast<CRenderVisual*>(RImplementation.getVisual(sector_data.root_id));
             float vol = V->vis.box.getvolume();
             if (vol > largest_sector_vol)
             {
@@ -708,7 +708,7 @@ bool CRender::AttachOverlayVisual(
     }
 
     reader.seek(0);
-    dxRender_Visual* visual = Models->Instance_Create(H.type);
+    CRenderVisual* visual = Models->Instance_Create(H.type);
     if (!visual)
         return false;
     visual->Load(path, &reader, 0);
@@ -743,7 +743,7 @@ bool CRender::AttachOverlayVisual(
         }
     }
 
-    dxRender_Visual* root = static_cast<CSector*>(dsgraph.get_sector(sector_id))->root();
+    CRenderVisual* root = static_cast<CSector*>(dsgraph.get_sector(sector_id))->root();
     if (!root || root->getType() != MT_HIERRARHY)
     {
         Msg("! XMS: sector %d has no hierarchy root [%s]", int(sector_id), path);
@@ -903,7 +903,7 @@ u32 CRender::HideOverlayGeometry(const Fbox& region, bool overlap, int forced_se
     u32 hidden = 0;
     for (size_t s = first; s < last; ++s)
     {
-        dxRender_Visual* root = static_cast<CSector*>(dsgraph.get_sector(s))->root();
+        CRenderVisual* root = static_cast<CSector*>(dsgraph.get_sector(s))->root();
         if (!root || root->getType() != MT_HIERRARHY)
             continue;
         auto& children = static_cast<FHierrarhyVisual*>(root)->children;
@@ -1631,11 +1631,11 @@ void CRender::PublishWater()
 {
     auto& surfaces = env::services().level_water;
     surfaces.clear();
-    const auto gather = [&](const auto& self, dxRender_Visual* visual) -> void
+    const auto gather = [&](const auto& self, CRenderVisual* visual) -> void
     {
         if (visual->getType() == MT_HIERRARHY)
         {
-            for (dxRender_Visual* child : static_cast<FHierrarhyVisual*>(visual)->children)
+            for (CRenderVisual* child : static_cast<FHierrarhyVisual*>(visual)->children)
                 self(self, child);
             return;
         }
@@ -1644,7 +1644,7 @@ void CRender::PublishWater()
             surfaces.push_back(visual->vis.box);
     };
     for (CSector* sector : get_imm_context().Sectors)
-        if (dxRender_Visual* root = sector->root())
+        if (CRenderVisual* root = sector->root())
             gather(gather, root);
     const size_t standing = surfaces.size();
     if (m_pieces)
@@ -1707,7 +1707,7 @@ bool CRender::AttachPiece(LevelPieces& pieces, u32 index)
             IReader* chunk = visuals->open_chunk(i);
             ogf_header H;
             chunk->r_chunk_safe(OGF_HEADER, &H, sizeof(H));
-            dxRender_Visual* visual = Models->Instance_Create(H.type);
+            CRenderVisual* visual = Models->Instance_Create(H.type);
             visual->Load(piece.name.c_str(), chunk, 0);
             tables.visuals.push_back(visual);
             chunk->close();
@@ -1720,7 +1720,7 @@ bool CRender::AttachPiece(LevelPieces& pieces, u32 index)
     auto& dsgraph = get_imm_context();
     for (const LevelPieces::Root& root : load->roots)
     {
-        dxRender_Visual* visual = tables.visuals[root.visual];
+        CRenderVisual* visual = tables.visuals[root.visual];
         auto sector_id = IRender_Sector::INVALID_SECTOR_ID;
         if (piece.sector >= 0)
             sector_id = IRender_Sector::sector_id_t(piece.sector);
@@ -1734,7 +1734,7 @@ bool CRender::AttachPiece(LevelPieces& pieces, u32 index)
                 root.visual, int(sector_id), dsgraph.Sectors.size());
             continue;
         }
-        dxRender_Visual* parent = static_cast<CSector*>(dsgraph.get_sector(sector_id))->root();
+        CRenderVisual* parent = static_cast<CSector*>(dsgraph.get_sector(sector_id))->root();
         if (!parent || parent->getType() != MT_HIERRARHY)
         {
             Msg("! [pieces] %s: sector %d has no hierarchy root", piece.name.c_str(), int(sector_id));
@@ -2149,7 +2149,7 @@ u32 CRender::CutLevelVisuals(const XMS::LevelCuts& cuts, pcstr level_name)
         u32 vbase, ibase, icount; // in the file's buffers; its full detail
     };
     xr_vector<Candidate> candidates;
-    for (dxRender_Visual* v : Visuals)
+    for (CRenderVisual* v : Visuals)
     {
         if (!v || (v->Type != MT_NORMAL && v->Type != MT_PROGRESSIVE))
             continue;
@@ -2314,9 +2314,9 @@ u32 CRender::CutLevelVisuals(const XMS::LevelCuts& cuts, pcstr level_name)
 
         if (!tris)
         {
-            for (dxRender_Visual* parent : Visuals)
+            for (CRenderVisual* parent : Visuals)
                 if (parent && (parent->Type == MT_HIERRARHY || parent->Type == MT_LOD))
-                    std::erase(static_cast<FHierrarhyVisual*>(parent)->children, static_cast<dxRender_Visual*>(&v));
+                    std::erase(static_cast<FHierrarhyVisual*>(parent)->children, static_cast<CRenderVisual*>(&v));
             continue;
         }
 

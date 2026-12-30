@@ -77,7 +77,7 @@ bool da_rt_reflection_requests(CBackend& cmd_list, CRenderTarget& target, DaRtTa
     if (!puddles && !water)
         return false;
 
-    PIX_EVENT(DA_rt_reflection_requests);
+    GPU_MARK(DA_rt_reflection_requests);
     target.u_setrt(cmd_list, rt.refl_req, nullptr, nullptr, target.rt_Render_Depth);
     cmd_list.ClearRT(rt.refl_req, {});
     cmd_list.set_CullMode(CULL_NONE);
@@ -123,7 +123,7 @@ void da_rt_debug_blit(CBackend& cmd_list, CRenderTarget& target, DaRtTargets& rt
         rt.s_debug.create("da_rt_debug");
     if (!rt.s_debug)
         return;
-    PIX_EVENT(DA_rt_debug);
+    GPU_MARK(DA_rt_debug);
     target.u_setrt(cmd_list, target.rt_Generic_0, nullptr, nullptr, target.rt_Render_Depth);
     cmd_list.set_CullMode(CULL_NONE);
     cmd_list.set_Stencil(FALSE);

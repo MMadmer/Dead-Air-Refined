@@ -29,7 +29,7 @@ void CRenderTarget::phase_da_puddle_refl()
     if (!s_puddle_refl)
         return;
 
-    PIX_EVENT(DA_phase_puddle_reflections);
+    GPU_MARK(DA_phase_puddle_reflections);
 
     u_setrt(RCache, rt_Generic_0, nullptr, nullptr, rt_Render_Depth);
     RCache.set_Stencil(FALSE);

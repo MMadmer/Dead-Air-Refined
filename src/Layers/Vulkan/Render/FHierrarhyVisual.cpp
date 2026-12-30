@@ -14,7 +14,7 @@ namespace xray::render
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
 
-FHierrarhyVisual::FHierrarhyVisual() : dxRender_Visual() { bDontDelete = FALSE; }
+FHierrarhyVisual::FHierrarhyVisual() : CRenderVisual() { bDontDelete = FALSE; }
 FHierrarhyVisual::~FHierrarhyVisual()
 {
     if (!bDontDelete)
@@ -36,7 +36,7 @@ void FHierrarhyVisual::Release()
 
 void FHierrarhyVisual::Load(const char* N, IReader* data, u32 dwFlags)
 {
-    dxRender_Visual::Load(N, data, dwFlags);
+    CRenderVisual::Load(N, data, dwFlags);
     if (data->find_chunk(OGF_CHILDREN_L))
     {
         // From Link
@@ -45,7 +45,7 @@ void FHierrarhyVisual::Load(const char* N, IReader* data, u32 dwFlags)
         for (u32 i = 0; i < cnt; i++)
         {
             u32 ID = data->r_u32();
-            children[i] = (dxRender_Visual*)RImplementation.getVisual(ID);
+            children[i] = (CRenderVisual*)RImplementation.getVisual(ID);
         }
         bDontDelete = TRUE;
     }
@@ -80,15 +80,15 @@ void FHierrarhyVisual::Load(const char* N, IReader* data, u32 dwFlags)
     }
 }
 
-void FHierrarhyVisual::Copy(dxRender_Visual* pSrc)
+void FHierrarhyVisual::Copy(CRenderVisual* pSrc)
 {
-    dxRender_Visual::Copy(pSrc);
+    CRenderVisual::Copy(pSrc);
 
     FHierrarhyVisual* pFrom = (FHierrarhyVisual*)pSrc;
 
     children.clear();
     children.reserve(pFrom->children.size());
-    for (dxRender_Visual* child : pFrom->children)
+    for (CRenderVisual* child : pFrom->children)
         children.push_back(CModelPool::Instance_Duplicate(child));
     bDontDelete = FALSE;
 }

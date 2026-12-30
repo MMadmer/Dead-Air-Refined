@@ -90,7 +90,7 @@ void CRenderTarget::phase_output()
 {
     if (!rt_Output && !sight_helped())
         return;
-    PIX_EVENT(phase_output);
+    GPU_MARK(phase_output);
     if (rt_Output)
         output_pass(rt_Output, kToDisplay);
     else
@@ -99,7 +99,7 @@ void CRenderTarget::phase_output()
 
 void CRenderTarget::copy_output(const ref_rt& target)
 {
-    PIX_EVENT(copy_output);
+    GPU_MARK(copy_output);
     if (rt_Output)
     {
         output_pass(target, kToDisplay);
@@ -122,7 +122,7 @@ const ref_rt& CRenderTarget::sdr_picture()
 {
     if (!rt_Output)
         return rt_Base[HW.CurrentBackBuffer];
-    PIX_EVENT(sdr_picture);
+    GPU_MARK(sdr_picture);
     if (!rt_OutputSdr)
         rt_OutputSdr.create(r2_RT_output_sdr, Device.dwWidth, Device.dwHeight, gvk::FMT_A8R8G8B8, 1);
     output_pass(rt_OutputSdr, kToSdr);

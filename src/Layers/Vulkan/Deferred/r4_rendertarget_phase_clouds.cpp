@@ -100,7 +100,7 @@ void CRenderTarget::phase_clouds_march()
     }
 
     CBackend& cmd_list = RCache;
-    PIX_EVENT_CTX(cmd_list, DA_phase_clouds_march);
+    GPU_MARK_CTX(cmd_list, DA_phase_clouds_march);
 
     u_setrt(cmd_list, rt_clouds[0], nullptr, nullptr, (gvk::DepthStencilView*)nullptr);
     // u_setrt binds the target but leaves the viewport alone (the stock passes set their own);
@@ -129,7 +129,7 @@ void CRenderTarget::phase_clouds_composite()
     if (!s_clouds_composite || !g_pGamePersistent)
         return;
 
-    PIX_EVENT(DA_phase_clouds_composite);
+    GPU_MARK(DA_phase_clouds_composite);
 
     RCache.set_Stencil(TRUE, gvk::CMP_GREATER, 0x01, 0xff, 0x00);
     RCache.set_Z(FALSE);

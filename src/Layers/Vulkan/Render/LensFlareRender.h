@@ -4,7 +4,7 @@
 
 namespace xray::render
 {
-class dxFlareRender : public IFlareRender
+class CFlareRender : public IFlareRender
 {
 public:
     void Copy(IFlareRender& _in) override;
@@ -17,7 +17,7 @@ public:
     ref_shader hShader;
 };
 
-class dxLensFlareRender : public ILensFlareRender
+class CLensFlareRender : public ILensFlareRender
 {
 public:
     void Copy(ILensFlareRender& _in) override;

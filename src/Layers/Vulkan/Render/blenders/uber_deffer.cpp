@@ -112,7 +112,7 @@ bool uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
 // Uber-construct
     if (bump && hq && RImplementation.o.tessellation && C.TessMethod != 0)
     {
-        char hs[256], ds[256]; // = "DX11" DELIMITER "tess", ds[256] = "DX11" DELIMITER "tess";
+        char hs[256], ds[256];
         char params[256] = "(";
 
         if (C.TessMethod == CBlender_Compile::TESS_PN || C.TessMethod == CBlender_Compile::TESS_PN_HM)
@@ -156,26 +156,26 @@ bool uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
 
         strconcat(sizeof(vs), vs, "deffer_", _vspec, "_bump", params);
         strconcat(sizeof(ps), ps, "deffer_", _pspec, _aref ? "_aref" : "", "_bump", params);
-        strconcat(sizeof(hs), hs, "DX11" DELIMITER "tess", params);
-        strconcat(sizeof(ds), ds, "DX11" DELIMITER "tess", params);
+        strconcat(sizeof(hs), hs, "tess", params);
+        strconcat(sizeof(ds), ds, "tess", params);
 
         VERIFY(strstr(vs, "bump") != nullptr);
         VERIFY(strstr(ps, "bump") != nullptr);
         C.r_TessPass(vs, hs, ds, "null", ps, FALSE, TRUE, zwrite);
         RImplementation.clearAllShaderOptions();
-        u32 stage = C.r_dx11Sampler("smp_bump_ds");
+        u32 stage = C.r_SamplerState("smp_bump_ds");
         if (stage != -1)
         {
             C.i_Address(stage, gvk::TADDRESS_WRAP);
-            C.i_dx11FilterAnizo(stage, TRUE);
+            C.i_FilterAnizo(stage, TRUE);
         }
         if (ps_r2_ls_flags_ext.test(R2FLAGEXT_WIREFRAME))
             C.R().SetRS(gvk::RS_FILLMODE, gvk::LEGACY_FILL_WIREFRAME);
-        C.r_dx11Texture("s_tbump", fnameA);
-        C.r_dx11Texture("s_tbumpX", fnameB); // should be before base bump
+        C.r_Texture("s_tbump", fnameA);
+        C.r_Texture("s_tbumpX", fnameB); // should be before base bump
         if (bHasDetailBump)
         {
-            C.r_dx11Texture("s_tdetailBumpX", texDetailBumpX);
+            C.r_Texture("s_tdetailBumpX", texDetailBumpX);
         }
     }
     else
@@ -192,45 +192,45 @@ bool uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
         if (ps_define)
             RImplementation.clearAllShaderOptions();
     }
-    C.r_dx11Texture("s_base", C.L_textures[0]);
-    C.r_dx11Texture("s_bumpX", fnameB); // should be before base bump
-    C.r_dx11Texture("s_bump", fnameA);
-    C.r_dx11Texture("s_bumpD", dt);
-    C.r_dx11Texture("s_detail", dt);
+    C.r_Texture("s_base", C.L_textures[0]);
+    C.r_Texture("s_bumpX", fnameB); // should be before base bump
+    C.r_Texture("s_bump", fnameA);
+    C.r_Texture("s_bumpD", dt);
+    C.r_Texture("s_detail", dt);
     if (bHasDetailBump)
     {
-        C.r_dx11Texture("s_detailBump", texDetailBump);
-        C.r_dx11Texture("s_detailBumpX", texDetailBumpX);
+        C.r_Texture("s_detailBump", texDetailBump);
+        C.r_Texture("s_detailBumpX", texDetailBumpX);
         VERIFY(xr_strlen(texDetailBump) > 2);
         VERIFY(xr_strlen(texDetailBumpX) > 2);
     }
-    C.r_dx11Sampler("smp_base");
+    C.r_SamplerState("smp_base");
     // The baked puddle fill map (Level_load.cpp), which is what places puddles for the G-buffer
     // half of da_puddles.h. Bound unconditionally: both calls look the name up in the compiled
     // shader's constant table and return silently when it is not there, so this reaches exactly
     // the deferred shaders that include the header and nothing else. It MUST stay identical to
     // the binding in da_puddle_refl.s - the two passes compute the same mask and a puddle whose
     // halves disagree lays its reflection outside the water.
-    C.r_dx11Texture("s_puddle_fill", r2_RT_puddle_fill);
+    C.r_Texture("s_puddle_fill", r2_RT_puddle_fill);
     // The prints in soft ground (da_prints.h), under the same contract: their water is a puddle's.
-    C.r_dx11Texture("s_da_prints", "$user$da_prints");
+    C.r_Texture("s_da_prints", "$user$da_prints");
     // The ripple field, for the rings a puddle carries (da_puddles.h reads it through
     // da_wf_ripple_slope). Same silent-skip contract, same twin in da_puddle_refl.s.
-    C.r_dx11Texture("s_water_ripple", r2_RT_water_ripple "0");
+    C.r_Texture("s_water_ripple", r2_RT_water_ripple "0");
     // The baked water field: no puddle under a pond (da_puddles.h). Same silent-skip contract, same twin in
     // da_puddle_refl.s.
-    C.r_dx11Texture("s_water_field", r2_RT_water_field);
+    C.r_Texture("s_water_field", r2_RT_water_field);
     // Blade grass cover under the ground tint of deffer_impl_flat.ps (da_grass_blades.cpp publishes it
     // per level). Same silent-skip contract.
-    C.r_dx11Texture("s_grass_cover", "$user$grass_cover");
+    C.r_Texture("s_grass_cover", "$user$grass_cover");
     // The communities' clumps and the tufts' shade around the camera (da_grass_blades.cpp fill_clumps, update_tufts).
-    C.r_dx11Texture("s_grass_clumps", "$user$grass_clumps");
-    C.r_dx11Texture("s_grass_tufts", "$user$grass_tufts");
-    C.r_dx11Sampler("smp_rtlinear");
+    C.r_Texture("s_grass_clumps", "$user$grass_clumps");
+    C.r_Texture("s_grass_tufts", "$user$grass_tufts");
+    C.r_SamplerState("smp_rtlinear");
     if (lmap)
     {
-        C.r_dx11Texture("s_hemi", C.L_textures[2]);
-        C.r_dx11Sampler("smp_rtlinear");
+        C.r_Texture("s_hemi", C.L_textures[2]);
+        C.r_SamplerState("smp_rtlinear");
     }
 
     if (!DO_NOT_FINISH)
@@ -293,7 +293,7 @@ void uber_shadow(CBlender_Compile& C, LPCSTR _vspec, LPCSTR detailReplace)
 
     if (bump && RImplementation.o.tessellation && C.TessMethod != 0)
     {
-        char hs[256], ds[256]; // = "DX11" DELIMITER "tess", ds[256] = "DX11" DELIMITER "tess";
+        char hs[256], ds[256];
         char params[256] = "(";
 
         if (C.TessMethod == CBlender_Compile::TESS_PN || C.TessMethod == CBlender_Compile::TESS_PN_HM)
@@ -329,24 +329,24 @@ void uber_shadow(CBlender_Compile& C, LPCSTR _vspec, LPCSTR detailReplace)
         xr_strcat(params, ")");
 
         strconcat(sizeof(vs), vs, "deffer_", _vspec, "_bump", params);
-        strconcat(sizeof(hs), hs, "DX11" DELIMITER "tess", params);
-        strconcat(sizeof(ds), ds, "DX11" DELIMITER "tess_shadow", params);
+        strconcat(sizeof(hs), hs, "tess", params);
+        strconcat(sizeof(ds), ds, "tess", params);
 
         C.r_TessPass(vs, hs, ds, "null", "dumb", FALSE, TRUE, TRUE, FALSE);
         RImplementation.clearAllShaderOptions();
-        C.r_dx11Texture("s_base", C.L_textures[0]);
-        C.r_dx11Texture("s_bumpX", fnameB); // should be before base bump
-        C.r_dx11Texture("s_bump", fnameA);
+        C.r_Texture("s_base", C.L_textures[0]);
+        C.r_Texture("s_bumpX", fnameB); // should be before base bump
+        C.r_Texture("s_bump", fnameA);
         if (bHasDetailBump)
         {
-            C.r_dx11Texture("s_detailBump", texDetailBump);
-            C.r_dx11Texture("s_detailBumpX", texDetailBumpX);
+            C.r_Texture("s_detailBump", texDetailBump);
+            C.r_Texture("s_detailBumpX", texDetailBumpX);
         }
-        u32 stage = C.r_dx11Sampler("smp_bump_ds");
+        u32 stage = C.r_SamplerState("smp_bump_ds");
         if (stage != -1)
         {
             C.i_Address(stage, gvk::TADDRESS_WRAP);
-            C.i_dx11FilterAnizo(stage, TRUE);
+            C.i_FilterAnizo(stage, TRUE);
         }
         if (ps_r2_ls_flags_ext.test(R2FLAGEXT_WIREFRAME))
             C.R().SetRS(gvk::RS_FILLMODE, gvk::LEGACY_FILL_WIREFRAME);

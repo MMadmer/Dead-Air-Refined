@@ -134,7 +134,7 @@ void CRenderTarget::phase_smap_hud(CBackend& cmd_list)
 
 void CRenderTarget::phase_hud_shadow(CBackend& cmd_list)
 {
-    PIX_EVENT_CTX(cmd_list, hud_self_shadow);
+    GPU_MARK_CTX(cmd_list, hud_self_shadow);
 
     // Runs straight after the sun cascades accumulated and before the ambient blend, so the
     // accumulator carries the sun term alone. Modulating it here darkens exactly the sunlight

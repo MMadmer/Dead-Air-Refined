@@ -2,9 +2,11 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Procedural shrubs, the vertex shader of the flowers, fruits and catkins (docs/dead-air/SHRUBS.md). A bloom
-// record is one quad: an open flower or a flat-topped inflorescence lies across its stalk facing up and out (seen
-// from above it is a flower, from the side a sliver); a raceme, a catkin and a fruit group turn to the camera
+// The vertex shader of the SpeedTree models' flowers, fruits and catkins, included whole by da_tree_mesh_bloom.vs,
+// which defines its sites (bloom_vertex), their motion (bloom_sway), the draw's input (SHRUB_BLOOM_DRAW) and its
+// set-up (SHRUB_BLOOM_SETUP). A site is one quad: an open flower or a flat-topped inflorescence lies across its stalk
+// facing up and out (seen from above it is a flower, from the side a sliver); a raceme, a catkin and a fruit group
+// turn to the camera
 // about their own axis. The season picks what it is: a catkin by its stage (closed through the winter, open and
 // yellow before the leaves, then shed), a bloom site by its rank against the open and the fruit-set shares - a
 // bud, an open flower, a withering one, then the fruit through its ripening - and it bends with its twig. A fruit
@@ -47,25 +49,8 @@ struct v2p_shrub_bloom
 	float4	c2			: TEXCOORD10;	// the stalks' colour (G-buffer encoding; a pod's too), w the snow's share of c0
 };
 
-#ifndef SHRUB_BLOOM_OWN_SITES
-// A site of a shrub's chunks and its motion: its own axis's bend, a tree's trunk after it. The SpeedTree models' sites
-// and theirs: da_tree_mesh_bloom.vs.
-shrub_vtx	bloom_vertex	(uint vid, uint iid)	{ return shrub_vertex(vid, iid, SHRUB_K_BLOOM); }
-void	bloom_sway	(inout float3 q, inout float3 n, inout float3 t, shrub_vtx V, float h, bool prev)
-{
-	shrub_bend(q, n, t, V.slot, V.E.axis, shrub_h2(V.E.w.y).y, V.I, prev);
-	[branch] if (V.I.tree)
-		q = shrub_tree_sway(q, V.I, h, prev);
-}
-#endif
-
 // The flower shapes that stand along an axis (da_shrubs.cpp bloom_shape: a raceme, a panicle, a conifer's male cones).
 bool	tall_form	(float shape)	{ return (shape > 3.5f && shape < 5.5f) || (shape > 6.5f && shape < 7.5f); }
-
-#ifndef SHRUB_BLOOM_DRAW
-#define SHRUB_BLOOM_DRAW
-#define SHRUB_BLOOM_SETUP
-#endif
 
 v2p_shrub_bloom	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID SHRUB_BLOOM_DRAW)
 {
@@ -74,11 +59,11 @@ v2p_shrub_bloom	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID SHRUB_BLO
 	const shrub_vtx V = bloom_vertex(vid, iid);
 	const uint sp = V.I.species;
 	const float4 K1 = shrub_seas(sp, 1), K2 = shrub_seas(sp, 2);
-	const float4 P3 = shrub_prof(sp, 3), P4 = shrub_prof(sp, 4);
+	const float4 P2 = shrub_prof(sp, 2), P3 = shrub_prof(sp, 3);
 	const bool catkin = (V.E.w.z & 0xFFu) == 1u;
 	const float early = shrub_early(V.I, sp);
 	const float rank = V.E.a - early;
-	// The element's size is the larger of the species' flower and fruit (da_shrub_gen.cpp add_bloom); each draws at
+	// The site's size is the larger of the species' flower and fruit (da_trees.cpp build_meshes); each draws at
 	// its own (the petals' and the unripe fruit's season rows, w): a dog rose's hip is less than half its flower. Zero
 	// from an engine without them.
 	const float bloom_m = shrub_seas(sp, 11).w, fruit_m = shrub_seas(sp, 13).w;
@@ -91,7 +76,7 @@ v2p_shrub_bloom	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID SHRUB_BLO
 	// The fruits on the site's group (the pixel shader drops the rest one by one); a site of one fruit (a hip, a drupe,
 	// a pod) loses it whole: its share of the sites drops instead.
 	const float keep = shrub_fruit_keep(sp, V.I.seed);
-	const float fruit_sites = K1.z * (P3.w < 1.5f ? keep : 1.0f);
+	const float fruit_sites = K1.z * (P2.w < 1.5f ? keep : 1.0f);
 	if (catkin)
 	{
 		// Catkins: formed in late summer, closed through the winter, long and open before the leaves, then shed.
@@ -99,24 +84,24 @@ v2p_shrub_bloom	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID SHRUB_BLO
 		k = saturate(C * 2.0f - 0.5f) * saturate((3.0f - C) * 4.0f) * saturate((K2.x + 0.3f - rank) * 4.0f);
 		what = 2.0f;
 		stage = saturate(C - 1.0f);
-		shape = P4.x;
+		shape = P3.x;
 		aspect = lerp(2.5f, 6.0f, K2.y);
 	}
-	else if (rank < fruit_sites && fruit_sites > 0.0f && P3.z > 0.5f)
+	else if (rank < fruit_sites && fruit_sites > 0.0f && P2.z > 0.5f)
 	{
 		// A fruit: from set to ripe to shrivelled. Its ripeness runs 0 .. 0.7 while it grows (full size by 0.6) and
 		// 0.7 .. 1 while it colours (tools/shrubs/make_shrubs.py season_keys: green until its last weeks).
 		what = 1.0f;
 		stage = K1.w;
 		k = saturate((fruit_sites - rank) * 30.0f) * lerp(0.45f, 1.0f, saturate(K1.w * 1.6667f));
-		shape = P3.z;
+		shape = P2.z;
 		own = big > 0.0f ? fruit_m / big : 1.0f;
 		// A broom's pod is slender - one to a site, six times as long as wide, as long as the fruit size (the quad
 		// sized to it below) -, a single cone an egg; a willow's cotton is a round tuft. More pods are a raceme's (a
 		// false indigo's spike), a group.
-		if (shape > 7.5f && shape < 8.5f && P3.w < 2.5f)
+		if (shape > 7.5f && shape < 8.5f && P2.w < 2.5f)
 			aspect = 3.4f;
-		else if (shape > 6.5f && shape < 7.5f && P3.w < 1.5f)
+		else if (shape > 6.5f && shape < 7.5f && P2.w < 1.5f)
 			aspect = 1.45f;
 		else if (shape < 8.5f || shape > 9.5f)
 		{
@@ -124,7 +109,7 @@ v2p_shrub_bloom	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID SHRUB_BLO
 			// quad's centre (quad units) and how far it hangs (0 along its site's direction .. 1 down): a fruit
 			// grows heavier and its group hangs lower as it fills and ripens.
 			group = true;
-			const float form = P3.x, n = P3.w;
+			const float form = P2.x, n = P2.w;
 			const bool caps = shape > 5.5f && shape < 6.5f, pods = shape > 7.5f && shape < 8.5f;
 			const float fill = saturate(stage * 1.6667f), ripe = smoothstep(0.6f, 1.0f, stage);
 			if (form > 3.5f && form < 4.5f)
@@ -179,13 +164,13 @@ v2p_shrub_bloom	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID SHRUB_BLO
 			}
 		}
 	}
-	else if (rank < K1.x && K1.x > 0.0f && P3.x > 0.5f)
+	else if (rank < K1.x && K1.x > 0.0f && P2.x > 0.5f)
 	{
 		// A flower: a bud opening, open, then withering and shrinking.
 		what = 0.0f;
 		stage = K1.y;
 		k = saturate((K1.x - rank) * 30.0f) * lerp(0.4f, 1.0f, saturate(K1.y)) * lerp(1.0f, 0.6f, saturate(K1.y - 1.0f));
-		shape = P3.x;
+		shape = P2.x;
 		own = big > 0.0f ? bloom_m / big : 1.0f;
 		// A raceme, a panicle and a conifer's male cones are long: as broad as the species' are for their length.
 		const float broad = shrub_seas(sp, 14).w;
@@ -290,12 +275,8 @@ v2p_shrub_bloom	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID SHRUB_BLO
 	if (what == 2.0f)
 	{
 		const float3 open = shrub_seas(sp, 15).rgb;
-#ifdef SHRUB_BLOOM_OWN_SITES
 		// (A tree's bark may be white: its closed catkins are the young twigs' brown.)
 		const float3 closed = lerp(open, shrub_seas(sp, 10).rgb, 0.8f) * 0.8f;
-#else
-		const float3 closed = lerp(open, shrub_seas(sp, 9).rgb, 0.55f) * 0.8f;
-#endif
 		c0 = lerp(closed, open, stage);
 		c1 = c0 * 0.7f;
 	}
@@ -333,7 +314,7 @@ v2p_shrub_bloom	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID SHRUB_BLO
 		c0_e = lerp(c0_e, shrub_snow_albedo(da_shrub_up.w > 0.5f) * shade, snow);
 	O.c0 = float4(c0_e, what);
 	O.c1 = float4(shrub_to_albedo(c1 * cl.yzw * far_k), shape);
-	O.misc = float4(what == 1.0f ? P3.w : P3.y, stage, V.hash, aspect);
+	O.misc = float4(what == 1.0f ? P2.w : P2.y, stage, V.hash, aspect);
 	if (group || pod)
 	{
 		// The group's axis in the quad's own frame (the pixel shader lays the fruits out in it), scaled by the stalk

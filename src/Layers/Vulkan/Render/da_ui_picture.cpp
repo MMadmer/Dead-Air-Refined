@@ -8,7 +8,7 @@
 #include "stdafx.h"
 #include "da_ui_picture.h"
 #include "PictureRows.h"
-#include "dxUIRender.h"
+#include "UIRender.h"
 
 namespace xray::render
 {

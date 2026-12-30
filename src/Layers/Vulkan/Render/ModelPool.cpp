@@ -57,11 +57,11 @@ void find_bone_materials(pcstr name, CKinematics& model)
     }
 }
 
-dxRender_Visual* load_visual(pcstr name, IReader& data, std::span<const shared_str> motions = {})
+CRenderVisual* load_visual(pcstr name, IReader& data, std::span<const shared_str> motions = {})
 {
     ogf_header header;
     data.r_chunk_safe(OGF_HEADER, &header, sizeof(header));
-    dxRender_Visual* const visual = CModelPool::Instance_Create(header.type);
+    CRenderVisual* const visual = CModelPool::Instance_Create(header.type);
     if (header.type == MT_SKELETON_ANIM)
         static_cast<CKinematicsAnimated*>(visual)->Load(name, &data, 0, motions);
     else
@@ -69,14 +69,14 @@ dxRender_Visual* load_visual(pcstr name, IReader& data, std::span<const shared_s
     return visual;
 }
 
-dxRender_Visual* load_file(pcstr name, pcstr file, std::span<const shared_str> motions = {})
+CRenderVisual* load_file(pcstr name, pcstr file, std::span<const shared_str> motions = {})
 {
     static const bool extra_log = strstr(Core.Params, "-extralog");
     if (extra_log)
         Msg("- Uncached model loading: %s", file);
 
     IReader* data = FS.r_open(file);
-    dxRender_Visual* const visual = load_visual(name, *data, motions);
+    CRenderVisual* const visual = load_visual(name, *data, motions);
     FS.r_close(data);
     if (CKinematics* skeleton = PCKinematics(visual))
     {
@@ -88,19 +88,19 @@ dxRender_Visual* load_file(pcstr name, pcstr file, std::span<const shared_str> m
 
 // The visual, its parts and the model it draws far away.
 template <typename Each>
-void each_visual(dxRender_Visual* visual, Each&& each)
+void each_visual(CRenderVisual* visual, Each&& each)
 {
     each(visual);
     if (auto* parts = smart_cast<FHierrarhyVisual*>(visual))
     {
-        for (dxRender_Visual* part : parts->children)
+        for (CRenderVisual* part : parts->children)
             each_visual(part, each);
     }
     if (CKinematics* skeleton = PCKinematics(visual); skeleton && skeleton->m_lod)
         each_visual(skeleton->m_lod, each);
 }
 
-void weigh(dxRender_Visual* visual, ModelBase& base)
+void weigh(CRenderVisual* visual, ModelBase& base)
 {
     if (auto* mesh = smart_cast<Fvisual*>(visual))
     {
@@ -127,7 +127,7 @@ void warm(ModelBase& base)
     if (!base.cold.load(std::memory_order_relaxed))
         return;
     base.cold = false;
-    each_visual(base.visual, [](const dxRender_Visual* visual) {
+    each_visual(base.visual, [](const CRenderVisual* visual) {
         if (visual->shader)
             RImplementation.Resources->AskForTextures(*visual->shader);
     });
@@ -167,7 +167,7 @@ ModelBase::~ModelBase() = default;
 
 void ModelTraits::destroy(ModelBase* base)
 {
-    for (dxRender_Visual* instance : base->idle)
+    for (CRenderVisual* instance : base->idle)
         xr_delete(instance);
     if (base->impostor)
         da_impostors_forget(*base->impostor);
@@ -289,9 +289,9 @@ CModelPool::~CModelPool()
     motion_sets::clear();
 }
 
-dxRender_Visual* CModelPool::Instance_Create(u32 type)
+CRenderVisual* CModelPool::Instance_Create(u32 type)
 {
-    dxRender_Visual* V = nullptr;
+    CRenderVisual* V = nullptr;
 
     // Check types
     switch (type)
@@ -317,18 +317,18 @@ dxRender_Visual* CModelPool::Instance_Create(u32 type)
     return V;
 }
 
-dxRender_Visual* CModelPool::Instance_Duplicate(dxRender_Visual* V)
+CRenderVisual* CModelPool::Instance_Duplicate(CRenderVisual* V)
 {
     R_ASSERT(V);
-    dxRender_Visual* N = Instance_Create(V->Type);
+    CRenderVisual* N = Instance_Create(V->Type);
     N->Copy(V);
     N->Spawn();
     return N;
 }
 
-dxRender_Visual* CModelPool::LoadPart(pcstr name, IReader* data) { return load_visual(name, *data); }
+CRenderVisual* CModelPool::LoadPart(pcstr name, IReader* data) { return load_visual(name, *data); }
 
-dxRender_Visual* CModelPool::LoadLod(pcstr name)
+CRenderVisual* CModelPool::LoadLod(pcstr name)
 {
     const Named model(name);
     if (!model.file.empty())
@@ -348,7 +348,7 @@ ModelBase* CModelPool::read(const Named& model)
     else
     {
         base->visual = load_file(model.name.c_str(), model.file.c_str(), model.motions);
-        each_visual(base->visual, [base](dxRender_Visual* visual) { weigh(visual, *base); });
+        each_visual(base->visual, [base](CRenderVisual* visual) { weigh(visual, *base); });
         base->impostor = da_impostor_begin(base->visual);
     }
     return base;
@@ -359,7 +359,7 @@ ModelBase* CModelPool::take(const Named& model)
     return m_bases.take(model.key, [&model] { return read(model); });
 }
 
-dxRender_Visual* CModelPool::Create(pcstr name, std::span<const shared_str> motions)
+CRenderVisual* CModelPool::Create(pcstr name, std::span<const shared_str> motions)
 {
     const std::shared_ptr<const Named> model = named(name, motions);
     ModelBase* const base = take(*model);
@@ -375,11 +375,11 @@ dxRender_Visual* CModelPool::Create(pcstr name, std::span<const shared_str> moti
     warm(*base);
     if (base->idle.empty())
     {
-        dxRender_Visual* const instance = Instance_Duplicate(base->visual);
+        CRenderVisual* const instance = Instance_Duplicate(base->visual);
         instance->base = base;
         return instance;
     }
-    dxRender_Visual* const instance = base->idle.back();
+    CRenderVisual* const instance = base->idle.back();
     base->idle.pop_back();
     instance->Spawn();
     return instance;
@@ -406,7 +406,7 @@ Assets::Ticket CModelPool::Announce(pcstr name, const Assets::Order& order, std:
     return ticket;
 }
 
-void CModelPool::let_go(dxRender_Visual* V, bool discard)
+void CModelPool::let_go(CRenderVisual* V, bool discard)
 {
     VERIFY(!g_bRendering);
     V->Depart();
@@ -430,7 +430,7 @@ void CModelPool::let_go(dxRender_Visual* V, bool discard)
     }
 }
 
-void CModelPool::Delete(dxRender_Visual*& V, bool discard)
+void CModelPool::Delete(CRenderVisual*& V, bool discard)
 {
     if (!V)
         return;
@@ -443,7 +443,7 @@ void CModelPool::Delete(dxRender_Visual*& V, bool discard)
         let_go(std::exchange(V, nullptr), discard);
 }
 
-void CModelPool::DeleteLater(dxRender_Visual*& V)
+void CModelPool::DeleteLater(CRenderVisual*& V)
 {
     ScopeLock lock{ &ModelsToDeleteLock };
     ModelsToDelete.push_back(V);
@@ -457,7 +457,7 @@ void CModelPool::DeleteQueue()
     // One that goes may queue more.
     for (size_t i = 0; i < ModelsToDelete.size(); ++i)
     {
-        if (dxRender_Visual* const visual = ModelsToDelete[i])
+        if (CRenderVisual* const visual = ModelsToDelete[i])
             let_go(visual, false);
     }
     ModelsToDelete.clear();
@@ -481,7 +481,7 @@ void CModelPool::Prefetch()
 void CModelPool::drop_idle()
 {
     m_bases.for_each([](const shared_str&, ModelBase& base) {
-        for (dxRender_Visual* instance : base.idle)
+        for (CRenderVisual* instance : base.idle)
             xr_delete(instance);
         base.idle.clear();
     });

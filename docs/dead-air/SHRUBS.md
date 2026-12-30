@@ -38,7 +38,7 @@ meshes re-dressed with the bush card families).
   in millimetres and its uv wrapped into one tile, every triangle by its three vertex hashes sorted, a part by its
   shader string, triangle count and the wrapping sum of its triangle hashes (FNV-1a 64), the bush by its parts'
   keys sorted. The parts are read back from `level.geom` (the GPU buffers keep no CPU copy; `FTreeVisual` keeps
-  its buffer ids, `dxRender_Visual::level_shader` its shader string). `[shrub_kinds]` lists the 96 keys of the
+  its buffer ids, `CRenderVisual::level_shader` its shader string). `[shrub_kinds]` lists the 96 keys of the
   shipped levels with their class, look (`dry` cards, the Red Forest's `red` ones) and, for groups and thickets,
   their clumps; another compile of a known model is found by its signature in `[shrub_families]` (its parts'
   shaders and triangle counts, the local box within 2.5 mm, the area within 0.2 %). A model not listed - a mod's
@@ -187,8 +187,9 @@ it than of a tree (it is small on the map), a local light its finest; it has no 
 hull is passable and stays); while ray tracing is on, the rays' scene holds it as it is drawn, in the leaves of the
 species' day (`TREES.md`).
 
-**Textures** (`tools/shrubs/textures`: our own procedural sets, no photographs). **Leaves**: 89 layers of 512 px
-(BC7, two arrays), one per leaf of a species - an `a` and often a `b` leaf, a juniper's sprig, a spray's card and a compound leaf's leaflet - drawn from the species' botany: outline and margin (teeth, double serration, lobes, cordate
+**Textures** (`tools/shrubs/textures`: our own painted sets, no photographs). **Leaves**: 66 layers of 512 px
+(BC7, two arrays), one per leaf of a species - an `a` and often a `b` leaf, a juniper's sprig, a compound species' whole
+leaf - drawn from the species' botany: outline and margin (teeth, double serration, lobes, cordate
 bases), venation by its architecture (craspedodromous hazel, the parallel arches of alder buckthorn, the willows'
 many fine loops, palmate lobed leaves, the acrodromous mock orange), the petiole, mottling, a few blemishes, bites
 and browned margins. `shrub_leaf_d`: the upper side's luminance factor (the impressed veins of the rugose species
@@ -236,7 +237,7 @@ most, and a green film of algae
 on the foot's side away from the sun (the species' `lichen`; the bark's own lenticels painted pale as lichen had
 stitched the stems white).
 The far levels' and the billboards' bark colour (`c_bark`) is the bark texture's mean in the species' tint.
-The trees' leaf, needle and bark layers follow the shrubs' in the same arrays (the shrubs' indices never move):
+The trees' leaf, needle and bark layers follow the shrubs' in the same arrays (the shrubs' slices pinned, `build_arrays.py`):
 `TREES_TEXTURES.md`.
 
 **Occlusion.** The foliage bakes its own occlusion into the G-buffer's hemi term (the light inside the
@@ -445,22 +446,18 @@ leaf records and 101 MB of indices; the process takes 4.6 GB of video memory the
 
 ## The data file
 
-`[shrub_species_N]`: `name`, `height` and `width` (share of the height) ranges, `classes`, `dead`, `spread_days`;
+`[shrub_species_N]`: `name`, the `height` range, `classes`, `dead`, `spread_days`;
 `st_models` (its models in `meshes/da/shrubs`; a species without one that reads is no species); the leaves, flowers,
-catkins and fruit (`leaf_kind`, `leaf_per_node`, `leaf_phyllo`, `leaf_droop`, `leaflets`, `leaflet_angle`, `bloom_place`,
-`bloom_share`, `bloom_size`, `bloom_m2`, `bloom_floret`, `bloom_droop`, `bloom_width`, `catkin_share`, `catkin_m2`,
-`catkin_len`, `catkin_droop`, `fruit_size`: what `da_veg.cpp` reads; the architecture keys of the DirectX renderers'
-generator left the data with them in 1.7.0); the drawing keys (`leaf_outline`, `leaflet_ratio`, `translucency`,
-`gloss`, `flutter`, `fold`, `underside`, `jitter`, `bloom_shape` (none, single, corymb, umbel, raceme, panicle,
+catkins and fruit (`leaf_kind`: simple, compound or needles; `bloom_place`, `bloom_share`, `bloom_size`, `bloom_m2`,
+`bloom_floret`, `bloom_droop`, `bloom_width`, `catkin_share`, `catkin_m2`, `catkin_len`, `catkin_droop`, `fruit_size`);
+the drawing keys (`translucency`, `gloss`, `flutter`, `underside`, `jitter`, `bloom_shape` (none, single, corymb, umbel,
+raceme, panicle,
 pea, cone, lacecap), `petals`, `fruit_shape` (none, berry, hip, drupe, pome, nut, capsule, cone, pod, cotton,
 aggregate), `fruits`,
-`catkin_shape`, `bark`, `needle_density`, `evergreen`, `lobes`, `autumn_mix`); the texture keys (`leaf_tex`: the
-leaf layers a, b, card and leaflet; `leaf_hull`: the near leaf's hull; `bark_tex`; `lichen`; `leaf_fit` and
-`card_fit`: the squares over the elements and the clusters' leaf coverage - all written from the texture
-manifests, `tools/shrubs/textures`; `young_relief`, `bark_tint`, `bark_contrast`, `bark_scale`: the bark as the
-species wears it; `prickle_colour`: linear rgb; `twig_blush`: linear rgb and its share; `far_value`, `far_chroma`: the far
-parts' value and chroma on their open, light top against the near leaves, 1 unless measured off - a dog rose's 0.8
-and 0.7; `crop_spread`: how far one bush's crop of fruit falls short of the best one's); the season keys as
+`catkin_shape`, `twig_gloss`: the young twigs' gloss, `evergreen`, `autumn_mix`); the texture keys (`leaf_tex`: the
+leaf layers a and b; `bark_tex`; `lichen`; `leaf_cover`: the leaves' coverage of their squares - all written from the
+texture manifests, `tools/shrubs/textures`; `young_relief`, `bark_tint`, `bark_contrast`, `bark_scale`: the bark as the
+species wears it; `prickle_colour`: linear rgb; `twig_blush`: linear rgb and its share; `crop_spread`: how far one bush's crop of fruit falls short of the best one's); the season keys as
 `day:value` lists (`leaf_out`, `leaf_grow`, `autumn`, `fallen`, `bloom`, `bloom_stage`, `fruit`, `ripe`,
 `catkin`, `catkin_grow`, `autumn_spread`, `fruit_keep`) and the colours as `day:#rrggbb` lists (`c_young`,
 `c_summer`, `c_autumn_a`, `c_autumn_b`, `c_dead`, `c_under`, `c_bark`, `c_twig`, `c_petal`, `c_centre`,

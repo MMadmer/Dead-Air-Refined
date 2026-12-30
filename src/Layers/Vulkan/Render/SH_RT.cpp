@@ -37,35 +37,35 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num 
 
     // Select usage
     u32 usage = gvk::LEGACY_USAGE_RENDERTARGET;
-    gvk::Format dx11FMT;
+    gvk::Format vk_fmt;
 
     switch (fmt)
     {
     case FMT_D32S8X24:
-        dx11FMT = gvk::FORMAT_R32G8X24_TYPELESS;
+        vk_fmt = gvk::FORMAT_R32G8X24_TYPELESS;
         usage = gvk::LEGACY_USAGE_DEPTHSTENCIL;
         break;
 
     case gvk::FMT_D24S8:
     case gvk::FMT_D24X8:
     case gvk::FMT_D24X4S4:
-        dx11FMT = gvk::FORMAT_R24G8_TYPELESS;
+        vk_fmt = gvk::FORMAT_R24G8_TYPELESS;
         usage = gvk::LEGACY_USAGE_DEPTHSTENCIL;
         break;
 
     case gvk::FMT_D32F_LOCKABLE:
-        dx11FMT = gvk::FORMAT_R32_TYPELESS;
+        vk_fmt = gvk::FORMAT_R32_TYPELESS;
         usage = gvk::LEGACY_USAGE_DEPTHSTENCIL;
         break;
 
     case gvk::FMT_D16:
     case gvk::FMT_D16_LOCKABLE:
-        dx11FMT = gvk::FORMAT_R16_TYPELESS;
+        vk_fmt = gvk::FORMAT_R16_TYPELESS;
         usage = gvk::LEGACY_USAGE_DEPTHSTENCIL;
         break;
 
     default:
-        dx11FMT = TextureUtils::ConvertTextureFormat(fmt);
+        vk_fmt = TextureUtils::ConvertTextureFormat(fmt);
         break;
     }
 
@@ -79,7 +79,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num 
     else
         required |= gvk::FORMAT_SUPPORT_RENDER_TARGET;
 
-    if (!HW.CheckFormatSupport(dx11FMT, required))
+    if (!HW.CheckFormatSupport(vk_fmt, required))
         return;
 
     if (flags.test(CreateBase))
@@ -112,7 +112,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num 
             dwFlags |= CreateMips | (desc.MipLevels << MipsShift);
         }
         desc.ArraySize = n_slices;
-        desc.Format = dx11FMT;
+        desc.Format = vk_fmt;
         desc.SampleDesc.Count = 1;
         desc.Usage = gvk::USAGE_DEFAULT;
         desc.BindFlags = gvk::BIND_SHADER_RESOURCE | (useAsDepth ? gvk::BIND_DEPTH_STENCIL : gvk::BIND_RENDER_TARGET);
@@ -121,7 +121,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num 
         {
             dwFlags |= CreateUAV;
 
-            if (!useAsDepth && HW.CheckFormatSupport(dx11FMT, gvk::FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW))
+            if (!useAsDepth && HW.CheckFormatSupport(vk_fmt, gvk::FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW))
             {
                 desc.BindFlags |= gvk::BIND_UNORDERED_ACCESS;
             }
@@ -188,7 +188,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num 
     if (desc.BindFlags & gvk::BIND_UNORDERED_ACCESS)
     {
         gvk::UnorderedAccessViewDesc UAVDesc{};
-        UAVDesc.Format = dx11FMT;
+        UAVDesc.Format = vk_fmt;
         UAVDesc.ViewDimension = n_slices > 1 ? gvk::UAV_DIMENSION_TEXTURE2DARRAY : gvk::UAV_DIMENSION_TEXTURE2D;
         if (n_slices > 1)
             UAVDesc.Texture2DArray.ArraySize = n_slices;

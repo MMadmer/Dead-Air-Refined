@@ -19,7 +19,7 @@ struct BushSite
 {
     u32 candidate{}; // the FLOD in the census
     FHierrarhyVisual* parent{};
-    dxRender_Visual* flod{};
+    CRenderVisual* flod{};
     Fvector root{};
     float height{}, width{};
     float hemi{1.f}, sun{1.f};

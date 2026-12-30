@@ -59,7 +59,7 @@ struct VisualDraw
 };
 
 // The class itself
-class dxRender_Visual : public IRenderVisual
+class CRenderVisual : public IRenderVisual
 {
 public:
 public:
@@ -81,7 +81,7 @@ public:
     virtual void Render(CBackend& cmd_list, float /*LOD*/, bool use_fast_geo) {} // LOD - Level Of Detail  [0..1], Ignored
     virtual void Load(const char* N, IReader* data, u32 dwFlags);
     virtual void Release(); // Shared memory release
-    virtual void Copy(dxRender_Visual* from);
+    virtual void Copy(CRenderVisual* from);
     virtual void Spawn(){};
     virtual void Depart(){};
     // In a buffer of its own, in the layout of a model; the vertices of a level lie in the level's.
@@ -89,7 +89,7 @@ public:
 
     vis_data& getVisData() override { return vis; }
     u32 getType() const override { return Type; }
-    dxRender_Visual();
-    ~dxRender_Visual() override;
+    CRenderVisual();
+    ~CRenderVisual() override;
 };
 } // namespace xray::render

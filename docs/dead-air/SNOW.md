@@ -390,7 +390,7 @@ the first alone. Every pass with per-target write masks (the grid, the sky pre-f
 write-back) sets independent blend: without it D3D takes target 0's mask for all targets, the grid wrote its
 grey into the albedo and the write-back kept the ground's blue under white snow (yellow snow edges, roofs and
 far slopes in the first in-game round). The grid's vertex and pixel shaders read the same fields (the window,
-the level base, the water field): `CBlender_Compile::r_dx11Texture` binds a texture at the slot of every stage
+the level base, the water field): `CBlender_Compile::r_Texture` binds a texture at the slot of every stage
 that declares it. The merged constant table keeps one slot per name, the last merged stage's (the vertex
 shader's), so before that the pixel shader read zeros - its shore and ice-front tests saw no water anywhere.
 

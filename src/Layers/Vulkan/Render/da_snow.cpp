@@ -149,20 +149,20 @@ public:
             // Targets: position, albedo, velocity. The albedo
             // under the grid stays for the layer's thin-snow see-through. Per-target masks need independent
             // blend: without it every target takes target 0's mask.
-            C.RS.SetRS(XRDX11RS_INDEPENDENTBLEND, TRUE);
+            C.RS.SetRS(XRRS_INDEPENDENTBLEND, TRUE);
             C.RS.SetRS(gvk::RS_COLORWRITEENABLE, all);
             C.RS.SetRS(gvk::RS_COLORWRITEENABLE1, 0u);
             C.RS.SetRS(gvk::RS_COLORWRITEENABLE2, all);
             C.RS.SetRS(gvk::RS_COLORWRITEENABLE3, 0u);
-            C.r_dx11Texture("s_da_snow_fine", k_name_fine);
-            C.r_dx11Texture("s_da_snow_level", k_name_level);
-            C.r_dx11Texture("s_da_sn_base", k_name_base);
-            C.r_dx11Texture("s_da_ground_base", k_name_ground_base);
-            C.r_dx11Texture("s_da_ground_shore", k_name_ground_shore);
-            C.r_dx11Texture("s_da_sn_weights", k_name_weights);
+            C.r_Texture("s_da_snow_fine", k_name_fine);
+            C.r_Texture("s_da_snow_level", k_name_level);
+            C.r_Texture("s_da_sn_base", k_name_base);
+            C.r_Texture("s_da_ground_base", k_name_ground_base);
+            C.r_Texture("s_da_ground_shore", k_name_ground_shore);
+            C.r_Texture("s_da_sn_weights", k_name_weights);
             // the frozen water the grid crosses (da_snow_ice.h)
-            C.r_dx11Texture("s_water_field", r2_RT_water_field);
-            C.r_dx11Texture("s_water_class", k_name_water_class);
+            C.r_Texture("s_water_field", r2_RT_water_field);
+            C.r_Texture("s_water_class", k_name_water_class);
             C.r_End();
             break;
         case 1:
@@ -171,7 +171,7 @@ public:
             C.r_Stencil(TRUE, gvk::CMP_EQUAL, 0xff, 0x00, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_KEEP);
             C.r_StencilRef(0x00);
             C.r_CullMode(gvk::LEGACY_CULL_NONE);
-            C.RS.SetRS(XRDX11RS_INDEPENDENTBLEND, TRUE);
+            C.RS.SetRS(XRRS_INDEPENDENTBLEND, TRUE);
             C.RS.SetRS(gvk::RS_COLORWRITEENABLE, 0u);
             C.RS.SetRS(gvk::RS_COLORWRITEENABLE1, all);
             C.RS.SetRS(gvk::RS_COLORWRITEENABLE2, 0u);
@@ -184,26 +184,26 @@ public:
             C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
             C.r_StencilRef(0x01);
             C.r_CullMode(gvk::LEGACY_CULL_NONE);
-            C.RS.SetRS(XRDX11RS_INDEPENDENTBLEND, TRUE);
+            C.RS.SetRS(XRRS_INDEPENDENTBLEND, TRUE);
             C.RS.SetRS(gvk::RS_COLORWRITEENABLE, all);
             C.RS.SetRS(gvk::RS_COLORWRITEENABLE1, 0u);
             C.RS.SetRS(gvk::RS_COLORWRITEENABLE2, all);
             C.RS.SetRS(gvk::RS_COLORWRITEENABLE3, 0u);
-            C.r_dx11Texture("s_da_sn_factors", k_name_factors);
-            C.r_dx11Texture("s_da_sn_roof", k_name_roof);
+            C.r_Texture("s_da_sn_factors", k_name_factors);
+            C.r_Texture("s_da_sn_roof", k_name_roof);
             C.r_End();
             break;
         case 3:
             // The grid in the near sun cascade: depth only.
             C.r_Pass("da_snow_grid_shadow", "null", FALSE, TRUE, TRUE, FALSE);
             C.r_CullMode(gvk::LEGACY_CULL_NONE);
-            C.r_dx11Texture("s_da_snow_fine", k_name_fine);
-            C.r_dx11Texture("s_da_snow_level", k_name_level);
-            C.r_dx11Texture("s_da_sn_base", k_name_base);
-            C.r_dx11Texture("s_da_ground_base", k_name_ground_base);
-            C.r_dx11Texture("s_da_ground_shore", k_name_ground_shore);
-            C.r_dx11Texture("s_water_field", r2_RT_water_field);
-            C.r_dx11Texture("s_water_class", k_name_water_class);
+            C.r_Texture("s_da_snow_fine", k_name_fine);
+            C.r_Texture("s_da_snow_level", k_name_level);
+            C.r_Texture("s_da_sn_base", k_name_base);
+            C.r_Texture("s_da_ground_base", k_name_ground_base);
+            C.r_Texture("s_da_ground_shore", k_name_ground_shore);
+            C.r_Texture("s_water_field", r2_RT_water_field);
+            C.r_Texture("s_water_class", k_name_water_class);
             C.r_End();
             break;
         default: break;
@@ -230,26 +230,26 @@ public:
             C.r_StencilRef(0x01);
             C.r_CullMode(gvk::LEGACY_CULL_NONE);
             C.r_ColorWriteEnable(true, true, true, true);
-            C.r_dx11Texture("s_position", r2_RT_P);
-            C.r_dx11Texture("s_diffuse", r2_RT_albedo);
-            C.r_dx11Texture("s_da_snow_fine", k_name_fine);
-            C.r_dx11Texture("s_da_snow_level", k_name_level);
-            C.r_dx11Texture("s_da_sn_weights", k_name_weights);
-            C.r_dx11Texture("s_da_sn_factors", k_name_factors);
-            C.r_dx11Texture("s_da_sn_base", k_name_base);
-            C.r_dx11Texture("s_da_sn_shelter", k_name_shelter);
-            C.r_dx11Texture("s_da_sn_overhang", k_name_overhang);
-            C.r_dx11Texture("s_da_ground_base", k_name_ground_base);
-            C.r_dx11Texture("s_da_ground_shore", k_name_ground_shore);
-            C.r_dx11Texture("s_da_sn_trod", k_name_trod);
-            C.r_dx11Texture("s_da_sn_road", k_name_road);
-            C.r_dx11Texture("s_da_ground_top", k_name_ground_top);
-            C.r_dx11Texture("s_da_sn_top", k_name_top);
-            C.r_dx11Texture("s_da_sn_roof", k_name_roof);
-            C.r_dx11Texture("s_da_sn_stain_cells", k_name_stain_cells);
-            C.r_dx11Texture("s_da_sn_stains", k_name_stains);
-            C.r_dx11Texture("s_water_field", r2_RT_water_field);
-            C.r_dx11Texture("s_water_class", k_name_water_class);
+            C.r_Texture("s_position", r2_RT_P);
+            C.r_Texture("s_diffuse", r2_RT_albedo);
+            C.r_Texture("s_da_snow_fine", k_name_fine);
+            C.r_Texture("s_da_snow_level", k_name_level);
+            C.r_Texture("s_da_sn_weights", k_name_weights);
+            C.r_Texture("s_da_sn_factors", k_name_factors);
+            C.r_Texture("s_da_sn_base", k_name_base);
+            C.r_Texture("s_da_sn_shelter", k_name_shelter);
+            C.r_Texture("s_da_sn_overhang", k_name_overhang);
+            C.r_Texture("s_da_ground_base", k_name_ground_base);
+            C.r_Texture("s_da_ground_shore", k_name_ground_shore);
+            C.r_Texture("s_da_sn_trod", k_name_trod);
+            C.r_Texture("s_da_sn_road", k_name_road);
+            C.r_Texture("s_da_ground_top", k_name_ground_top);
+            C.r_Texture("s_da_sn_top", k_name_top);
+            C.r_Texture("s_da_sn_roof", k_name_roof);
+            C.r_Texture("s_da_sn_stain_cells", k_name_stain_cells);
+            C.r_Texture("s_da_sn_stains", k_name_stains);
+            C.r_Texture("s_water_field", r2_RT_water_field);
+            C.r_Texture("s_water_class", k_name_water_class);
             C.r_End();
             break;
         case 1:
@@ -259,13 +259,13 @@ public:
             C.r_CullMode(gvk::LEGACY_CULL_NONE);
             // The position (the normal's xy and the material word; the depth stays) and the albedo.
             // (independent blend: else the albedo would take the position's mask and keep its old blue)
-            C.RS.SetRS(XRDX11RS_INDEPENDENTBLEND, TRUE);
+            C.RS.SetRS(XRRS_INDEPENDENTBLEND, TRUE);
             C.RS.SetRS(gvk::RS_COLORWRITEENABLE, r | g | a);
             C.RS.SetRS(gvk::RS_COLORWRITEENABLE1, all);
             C.RS.SetRS(gvk::RS_COLORWRITEENABLE2, 0u);
             C.RS.SetRS(gvk::RS_COLORWRITEENABLE3, 0u);
-            C.r_dx11Texture("s_da_sn_tmp0", r2_RT_accum);
-            C.r_dx11Texture("s_da_sn_tmp1", r2_RT_generic1);
+            C.r_Texture("s_da_sn_tmp0", r2_RT_accum);
+            C.r_Texture("s_da_sn_tmp1", r2_RT_generic1);
             C.r_End();
             break;
         default: break;
@@ -1489,7 +1489,7 @@ void da_snow_frame_prepare(CBackend& cmd_list)
         return;
     const SSnowFrame& fr = *g.frame;
 
-    PIX_EVENT_CTX(cmd_list, DA_snow_prepare);
+    GPU_MARK_CTX(cmd_list, DA_snow_prepare);
     const SeasonKey key = season_key(fr);
     const bool season_moved = !(key == g.season);
     g.season = key;
@@ -1526,7 +1526,7 @@ void da_snow_render_grid(CBackend& cmd_list)
     if (!g.grid_geom)
         return;
     g.stat_grid_tiles = grid.count;
-    PIX_EVENT_CTX(cmd_list, DA_snow_grid);
+    GPU_MARK_CTX(cmd_list, DA_snow_grid);
 
     // the albedo under the sky pixels the grid may cover
     cmd_list.set_Element(g.s_grid->E[1]);
@@ -1611,7 +1611,7 @@ void da_snow_apply_layer(CBackend& cmd_list)
     if (!T)
         return;
     const SSnowFrame& fr = *g.frame;
-    PIX_EVENT_CTX(cmd_list, DA_snow_layer);
+    GPU_MARK_CTX(cmd_list, DA_snow_layer);
 
     const env::WeatherFrame& weather = env::frame().weather;
     Fvector sun = weather.sun_dir;

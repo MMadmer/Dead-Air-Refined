@@ -3,8 +3,11 @@
 #include "Layers/Vulkan/Core/gvk_system.h"
 #include "xrCore/ProductVersion.h"
 #include "xrCore/Platform/File.h"
+#include "xrCore/DiskFiles.h"
 
 #include "Layers/Vulkan/Core/gvk_caps.h"
+
+#include <filesystem>
 
 namespace xray::render
 {
@@ -82,6 +85,19 @@ void GetVulkanCache(string_path& cachePath, u32& signature)
     signature = crc32(DAR_VERSION_STRING, sizeof(DAR_VERSION_STRING) - 1, signature);
 }
 
+// The verdicts the removed DirectX renderers kept: nothing reads them.
+void RemoveOldCaches()
+{
+    for (pcstr name : {"render-hardware.cache", "render-hardware-d3d12.cache", "render-caps-d3d12.cache"})
+    {
+        string_path path;
+        FS.update_path(path, "$app_data_root$", name);
+        std::error_code ec;
+        if (std::filesystem::remove(DiskPath(path), ec))
+            Msg("* the old renderer's cache %s was removed", path);
+    }
+}
+
 bool ProbeVulkan(pstr reason, size_t reasonSize)
 {
     // Adapter 0, the one the renderer creates its device on (CHW::CreateDevice).
@@ -99,6 +115,7 @@ bool xrRender_test_vulkan(pstr reason, size_t reasonSize)
 {
     reason[0] = 0;
     // Only a passed probe is kept: a failed one runs again for its reason, which the start shows the player.
+    RemoveOldCaches();
     string_path cachePath;
     u32 signature;
     GetVulkanCache(cachePath, signature);

@@ -1,13 +1,13 @@
 #include "stdafx.h"
-#include "dxUIRender.h"
+#include "UIRender.h"
 
-#include "dxUIShader.h"
+#include "UIShader.h"
 #include "da_item_pictures.h"
 #include "xrEngine/da_media.h"
 
 namespace xray::render
 {
-dxUIRender UIRenderImpl;
+CUIRender UIRenderImpl;
 
 namespace
 {
@@ -160,7 +160,7 @@ void call_card(UIDrawList::Kind kind, u32 base, u32 count, u32& calls)
 }
 } // namespace
 
-void dxUIRender::CreateUIGeom()
+void CUIRender::CreateUIGeom()
 {
     hGeom_TL.create(FVF::F_TL, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
     hGeom_LIT.create(FVF::F_LIT, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
@@ -168,7 +168,7 @@ void dxUIRender::CreateUIGeom()
     VERIFY(hGeom_Shape.stride() == sizeof(ShapeVertex));
 }
 
-void dxUIRender::DestroyUIGeom()
+void CUIRender::DestroyUIGeom()
 {
     VERIFY(!m_open);
     for (const auto& surface : m_surfaces)
@@ -189,7 +189,7 @@ void dxUIRender::DestroyUIGeom()
     hGeom_Shape = nullptr;
 }
 
-void dxUIRender::SetScissor(const Irect* rect)
+void CUIRender::SetScissor(const Irect* rect)
 {
     m_clipped = rect != nullptr;
     if (rect)
@@ -197,12 +197,12 @@ void dxUIRender::SetScissor(const Irect* rect)
     m_cut_motion = m_motion;
 }
 
-void dxUIRender::SetWorld(const Fmatrix& M)
+void CUIRender::SetWorld(const Fmatrix& M)
 {
     m_planes.push_back({M, RCache.get_xform_view(), RCache.get_xform_project()});
 }
 
-LPCSTR dxUIRender::UpdateShaderName(LPCSTR tex_name, LPCSTR sh_name)
+LPCSTR CUIRender::UpdateShaderName(LPCSTR tex_name, LPCSTR sh_name)
 {
     // A Theora frame arrives as YUV and the movie shader turns it to colour; a GIF or another video a
     // mod put in its place under the same name arrives as colour already.
@@ -213,7 +213,7 @@ LPCSTR dxUIRender::UpdateShaderName(LPCSTR tex_name, LPCSTR sh_name)
         return sh_name;
 }
 
-const void* dxUIRender::Shaders::Hold(const ref_shader& shader)
+const void* CUIRender::Shaders::Hold(const ref_shader& shader)
 {
     const void* const key = shader._get();
     if (key != m_last)
@@ -224,7 +224,7 @@ const void* dxUIRender::Shaders::Hold(const ref_shader& shader)
     return key;
 }
 
-void dxUIRender::Shaders::Thin(const UIStream& stream)
+void CUIRender::Shaders::Thin(const UIStream& stream)
 {
     if (m_held.size() <= m_limit)
         return;
@@ -237,13 +237,13 @@ void dxUIRender::Shaders::Thin(const UIStream& stream)
     m_limit = std::max<size_t>(64, m_held.size() * 2);
 }
 
-void dxUIRender::Shaders::Clear()
+void CUIRender::Shaders::Clear()
 {
     m_held.clear();
     m_last = nullptr;
 }
 
-UICommand dxUIRender::Command(const dxUIShader& shader, UIDrawList::Kind kind)
+UICommand CUIRender::Command(const CUIShader& shader, UIDrawList::Kind kind)
 {
     Shaders& shaders = m_open ? m_surfaces[m_open - 1]->shaders : m_loose_shaders;
     UICommand command{.shader = shaders.Hold(shader.Get()), .kind = kind, .in_place = shader.InPlace(),
@@ -256,7 +256,7 @@ UICommand dxUIRender::Command(const dxUIShader& shader, UIDrawList::Kind kind)
     return command;
 }
 
-bool dxUIRender::Cut(UICommand& command, const UIDrawList::Bounds& bounds) const
+bool CUIRender::Cut(UICommand& command, const UIDrawList::Bounds& bounds) const
 {
     command.clipped = m_clipped;
     if (!m_clipped)
@@ -271,8 +271,8 @@ bool dxUIRender::Cut(UICommand& command, const UIDrawList::Bounds& bounds) const
     return cut != UIDrawList::Cut::Nothing;
 }
 
-void dxUIRender::DrawVertices(
-    const dxUIShader& shader, std::span<const UIVertex> vertices, UIDrawList::Kind kind, ePointType type, u32 picture)
+void CUIRender::DrawVertices(
+    const CUIShader& shader, std::span<const UIVertex> vertices, UIDrawList::Kind kind, ePointType type, u32 picture)
 {
     VERIFY(shader.Get());
     if (vertices.empty())
@@ -306,21 +306,21 @@ void dxUIRender::DrawVertices(
     ++m_stats.commands;
 }
 
-void dxUIRender::DrawQuads(IUIShader& shader, std::span<const UIVertex> corners, ePointType type)
+void CUIRender::DrawQuads(IUIShader& shader, std::span<const UIVertex> corners, ePointType type)
 {
     VERIFY(corners.size() % 4 == 0);
-    DrawVertices(static_cast<dxUIShader&>(shader), corners, UIDrawList::Kind::Quads, type);
+    DrawVertices(static_cast<CUIShader&>(shader), corners, UIDrawList::Kind::Quads, type);
 }
 
-void dxUIRender::DrawLines(IUIShader& shader, std::span<const UIVertex> ends, ePointType type)
+void CUIRender::DrawLines(IUIShader& shader, std::span<const UIVertex> ends, ePointType type)
 {
     VERIFY(ends.size() % 2 == 0);
-    DrawVertices(static_cast<dxUIShader&>(shader), ends, UIDrawList::Kind::Lines, type);
+    DrawVertices(static_cast<CUIShader&>(shader), ends, UIDrawList::Kind::Lines, type);
 }
 
-void dxUIRender::DrawShapes(IUIShader& shader, std::span<const UIShapeQuad> shapes)
+void CUIRender::DrawShapes(IUIShader& shader, std::span<const UIShapeQuad> shapes)
 {
-    const dxUIShader& own = static_cast<dxUIShader&>(shader);
+    const CUIShader& own = static_cast<CUIShader&>(shader);
     VERIFY(own.Get());
     if (shapes.empty())
         return;
@@ -343,7 +343,7 @@ void dxUIRender::DrawShapes(IUIShader& shader, std::span<const UIShapeQuad> shap
     ++m_stats.commands;
 }
 
-IUIRender::Picture dxUIRender::DrawModelPicture(const UIModelPicture& model, const Irect& rect, bool upright, u32 color)
+IUIRender::Picture CUIRender::DrawModelPicture(const UIModelPicture& model, const Irect& rect, bool upright, u32 color)
 {
     const u32 w = u32(std::max(rect.width(), 0)), h = u32(std::max(rect.height(), 0));
     const ItemPictureAnswer picture = upright ? da_item_picture(model, h, w) : da_item_picture(model, w, h);
@@ -361,7 +361,7 @@ IUIRender::Picture dxUIRender::DrawModelPicture(const UIModelPicture& model, con
     return Picture::Drawn;
 }
 
-u32 dxUIRender::MakeSurface()
+u32 CUIRender::MakeSurface()
 {
     u32 at = 0;
     while (at < m_surfaces.size() && m_surfaces[at]->taken)
@@ -372,7 +372,7 @@ u32 dxUIRender::MakeSurface()
     return at + 1;
 }
 
-void dxUIRender::DropSurface(u32 surface)
+void CUIRender::DropSurface(u32 surface)
 {
     if (!surface)
         return;
@@ -382,7 +382,7 @@ void dxUIRender::DropSurface(u32 surface)
     m_surfaces[surface - 1]->taken = false;
 }
 
-void dxUIRender::Empty(Surface& surface)
+void CUIRender::Empty(Surface& surface)
 {
     surface.drawn = {};
     surface.held = {};
@@ -397,7 +397,7 @@ void dxUIRender::Empty(Surface& surface)
     surface.whole = surface.changed = false;
 }
 
-bool dxUIRender::OpenSurface(u32 surface)
+bool CUIRender::OpenSurface(u32 surface)
 {
     VERIFY(!m_open);
     m_open = surface;
@@ -408,7 +408,7 @@ bool dxUIRender::OpenSurface(u32 surface)
     return own.whole;
 }
 
-void dxUIRender::CloseSurface()
+void CUIRender::CloseSurface()
 {
     VERIFY(m_open && m_around.empty());
     Surface& own = *m_surfaces[m_open - 1];
@@ -417,9 +417,9 @@ void dxUIRender::CloseSurface()
     m_open = 0;
 }
 
-UIMark dxUIRender::Mark() const { return m_open ? m_surfaces[m_open - 1]->drawn.End() : m_loose.End(); }
+UIMark CUIRender::Mark() const { return m_open ? m_surfaces[m_open - 1]->drawn.End() : m_loose.End(); }
 
-void dxUIRender::Take(const UIMark& from, const UIMark& to)
+void CUIRender::Take(const UIMark& from, const UIMark& to)
 {
     VERIFY(m_open);
     Surface& own = *m_surfaces[m_open - 1];
@@ -427,13 +427,13 @@ void dxUIRender::Take(const UIMark& from, const UIMark& to)
     m_stats.taken += to.command - from.command;
 }
 
-void dxUIRender::EndLoose()
+void CUIRender::EndLoose()
 {
     if (const u32 end = u32(m_loose.commands.size()); end != m_loose_given)
         m_layers.push_back({0, std::exchange(m_loose_given, end), end});
 }
 
-bool dxUIRender::ShowSurface(u32 surface)
+bool CUIRender::ShowSurface(u32 surface)
 {
     VERIFY(!m_open);
     Surface& own = *m_surfaces[surface - 1];
@@ -445,33 +445,33 @@ bool dxUIRender::ShowSurface(u32 surface)
     return true;
 }
 
-u32 dxUIRender::SurfaceDiffers(u32 surface) const
+u32 CUIRender::SurfaceDiffers(u32 surface) const
 {
     const Surface& own = *m_surfaces[surface - 1];
     const u32 at = own.drawn.Differs(own.held);
     return at == own.drawn.commands.size() && at == own.held.commands.size() ? u32(-1) : at;
 }
 
-void dxUIRender::ForgetSurfaces()
+void CUIRender::ForgetSurfaces()
 {
     for (const auto& surface : m_surfaces)
         if (surface->whole && Device.dwTimeContinual - surface->shown_ms > kForgetMs)
             Empty(*surface);
 }
 
-void dxUIRender::BeginMotion(u32 motion)
+void CUIRender::BeginMotion(u32 motion)
 {
     m_motions.Put(motion, m_motion);
     m_around.push_back(std::exchange(m_motion, motion));
 }
 
-void dxUIRender::EndMotion()
+void CUIRender::EndMotion()
 {
     m_motion = m_around.back();
     m_around.pop_back();
 }
 
-bool dxUIRender::MakePages(pcstr name, u32 side, u32 count)
+bool CUIRender::MakePages(pcstr name, u32 side, u32 count)
 {
     VERIFY(count > 1);
     auto it = std::find_if(m_pages.begin(), m_pages.end(), [name](const Pages& pages) { return pages.name == name; });
@@ -505,7 +505,7 @@ bool dxUIRender::MakePages(pcstr name, u32 side, u32 count)
     return true;
 }
 
-void dxUIRender::UpdatePage(pcstr name, u32 page, const Irect& rect, std::span<const u32> texels)
+void CUIRender::UpdatePage(pcstr name, u32 page, const Irect& rect, std::span<const u32> texels)
 {
     VERIFY(texels.size() == size_t(rect.width()) * rect.height());
     const auto it = std::find_if(m_pages.begin(), m_pages.end(), [name](const Pages& pages) { return pages.name == name; });
@@ -516,7 +516,7 @@ void dxUIRender::UpdatePage(pcstr name, u32 page, const Irect& rect, std::span<c
 }
 
 template <class Vertex>
-Vertex* dxUIRender::Vertices::Write(u32 count, u32 format)
+Vertex* CUIRender::Vertices::Write(u32 count, u32 format)
 {
     const u32 bytes = count * sizeof(Vertex);
     if (room < bytes)
@@ -542,16 +542,16 @@ Vertex* dxUIRender::Vertices::Write(u32 count, u32 format)
     return static_cast<Vertex*>(mapped.pData);
 }
 
-void dxUIRender::Vertices::Done() { HW.get_context(CHW::IMM_CTX_ID)->Unmap(buffer, 0); }
+void CUIRender::Vertices::Done() { HW.get_context(CHW::IMM_CTX_ID)->Unmap(buffer, 0); }
 
-void dxUIRender::Vertices::Release()
+void CUIRender::Vertices::Release()
 {
     geometry = nullptr;
     _RELEASE(buffer);
     room = 0;
 }
 
-void dxUIRender::Join(Surface& surface)
+void CUIRender::Join(Surface& surface)
 {
     if (!surface.changed)
     {
@@ -608,14 +608,14 @@ void dxUIRender::Join(Surface& surface)
     }
 }
 
-struct dxUIRender::State
+struct CUIRender::State
 {
     Fmatrix view, project;
     bool clipped{};
     u32 world{};
 };
 
-void dxUIRender::Prepare(State& state, const UIStream& stream, const UIOrder::Call& call)
+void CUIRender::Prepare(State& state, const UIStream& stream, const UIOrder::Call& call)
 {
     const UICommand& command = stream.commands[call.command];
     if (call.clipped || state.clipped)
@@ -643,7 +643,7 @@ void dxUIRender::Prepare(State& state, const UIStream& stream, const UIOrder::Ca
     }
 }
 
-void dxUIRender::DrawSurface(State& state, Surface& surface)
+void CUIRender::DrawSurface(State& state, Surface& surface)
 {
     for (const UIOrder::Call& call : surface.order.Calls())
     {
@@ -654,7 +654,7 @@ void dxUIRender::DrawSurface(State& state, Surface& surface)
     }
 }
 
-void dxUIRender::DrawLoose(State& state, u32 from, u32 to)
+void CUIRender::DrawLoose(State& state, u32 from, u32 to)
 {
     m_loose_order.Make(m_loose, from, to, m_motions);
     const auto draw = [&]<class Vertex>(const UIOrder::Call& call, ref_geom& geometry, u32 vertices_an_element)
@@ -684,13 +684,13 @@ void dxUIRender::DrawLoose(State& state, u32 from, u32 to)
     }
 }
 
-void dxUIRender::Flush()
+void CUIRender::Flush()
 {
     VERIFY(!m_open);
     EndLoose();
     if (!m_layers.empty())
     {
-        PIX_EVENT(ui_draw_list);
+        GPU_MARK(ui_draw_list);
         State state{.view = RCache.get_xform_view(), .project = RCache.get_xform_project()};
         for (const Layer& layer : m_layers)
         {

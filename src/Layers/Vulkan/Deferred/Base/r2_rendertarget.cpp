@@ -90,21 +90,21 @@ public:
             C.r_CullMode(gvk::LEGACY_CULL_NONE);
             if (!is_far)
                 C.PassSET_ZB(TRUE, FALSE, TRUE);
-            C.r_dx11Texture("s_position", r2_RT_P);
-            C.r_dx11Texture("s_diffuse", r2_RT_albedo);
-            C.r_dx11Texture("s_material", r2_material);
-            C.r_dx11Texture("s_accumulator", r2_RT_accum);
-            C.r_dx11Texture("s_lmap", r2_RT_cloud_map);
-            C.r_dx11Texture("s_da_smoke", "$user$da_smoke");
-            C.r_dx11Texture("s_smap", r2_RT_smap_depth);
+            C.r_Texture("s_position", r2_RT_P);
+            C.r_Texture("s_diffuse", r2_RT_albedo);
+            C.r_Texture("s_material", r2_material);
+            C.r_Texture("s_accumulator", r2_RT_accum);
+            C.r_Texture("s_lmap", r2_RT_cloud_map);
+            C.r_Texture("s_da_smoke", "$user$da_smoke");
+            C.r_Texture("s_smap", r2_RT_smap_depth);
             // Ray traced sun shadow (raytracing.md 3.5); a name without a surface where RT is off.
-            C.r_dx11Texture("s_rt_sun", r2_RT_rt_sun);
-            C.r_dx11Texture("s_sun_mm", gvk_RT_sun_mm);
-            C.r_dx11Sampler("smp_nofilter");
-            C.r_dx11Sampler("smp_material");
-            C.r_dx11Sampler("smp_linear");
+            C.r_Texture("s_rt_sun", r2_RT_rt_sun);
+            C.r_Texture("s_sun_mm", gvk_RT_sun_mm);
+            C.r_SamplerState("smp_nofilter");
+            C.r_SamplerState("smp_material");
+            C.r_SamplerState("smp_linear");
             jitter(C);
-            const u32 s = C.r_dx11Sampler("smp_smap");
+            const u32 s = C.r_SamplerState("smp_smap");
             if (is_far && s != u32(-1))
             {
                 C.i_Address(s, gvk::TADDRESS_BORDER);
@@ -120,13 +120,13 @@ public:
         case CRenderTarget::SunFar: lighting("accum_sun_all_far", true); break;
         case CRenderTarget::SunBlocks:
             C.r_Pass("da_fullscreen", "gvk_sun_minmax", FALSE, FALSE, FALSE);
-            C.r_dx11Texture("s_smap", r2_RT_smap_depth);
-            C.r_dx11Sampler("smp_nofilter");
+            C.r_Texture("s_smap", r2_RT_smap_depth);
+            C.r_SamplerState("smp_nofilter");
             C.r_End();
             break;
         case CRenderTarget::SunBlocksSpread:
             C.r_Pass("da_fullscreen", "gvk_sun_minmax_dilate", FALSE, FALSE, FALSE);
-            C.r_dx11Texture("s_sun_tile", gvk_RT_sun_tile);
+            C.r_Texture("s_sun_tile", gvk_RT_sun_tile);
             C.r_End();
             break;
         }

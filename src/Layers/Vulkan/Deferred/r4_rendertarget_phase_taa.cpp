@@ -38,7 +38,7 @@ bool CRenderTarget::taa_follow(bool wanted)
 // this pass resolves the jitter and the temporal shimmer SMAA cannot see.
 void CRenderTarget::phase_taa(const Fmatrix& reproject)
 {
-    PIX_EVENT(phase_taa);
+    GPU_MARK(phase_taa);
     ref_selement& resolve = s_taa->E[m_taa_history_in_resolve ? 1 : 0];
     scene_for(*resolve);
 
@@ -97,7 +97,7 @@ void CRenderTarget::phase_velocity_debug()
     if (!s_velocity_debug)
         return;
 
-    PIX_EVENT(phase_velocity_debug);
+    GPU_MARK(phase_velocity_debug);
 
     u32 Offset = 0;
     FVF::TL* pv = (FVF::TL*)RImplementation.Vertex.Lock(4, g_combine->vb_stride, Offset);

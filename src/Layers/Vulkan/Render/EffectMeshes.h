@@ -74,7 +74,7 @@ class EffectMeshes
 
     const Models& models_of(const effects::Drawn& drawn);
     // The next cloud: a part of a model. None when it cannot be drawn.
-    MeshCloud* next(dxRender_Visual& part, float detail, const xr_vector<Fmatrix>* bones, u32 pose, const effects::Drawn& of, const Fbox& box, Body* body);
+    MeshCloud* next(CRenderVisual& part, float detail, const xr_vector<Fmatrix>* bones, u32 pose, const effects::Drawn& of, const Fbox& box, Body* body);
     void take(const effects::Drawn& of, const Models& models, u32& may, Body* body);
 
 public:

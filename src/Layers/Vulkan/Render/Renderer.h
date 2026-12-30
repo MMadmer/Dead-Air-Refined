@@ -43,7 +43,7 @@ enum class Option : u32;
 namespace xray::render
 {
 class SceneTargets;
-class dxRender_Visual;
+class CRenderVisual;
 struct VisualTables;
 
 // TODO: move it into separate file.
@@ -161,7 +161,7 @@ private:
     // Main thread: the maps are made as something begins to fall and let go some time after the last of it.
     void hold_maps(bool wanted);
 
-    xr_vector<dxRender_Visual*> trees; // the square's trees, which sway and are drawn with what moves
+    xr_vector<CRenderVisual*> trees; // the square's trees, which sway and are drawn with what moves
     u32 drawn_at{};
     u32 wanted_at{};
 };
@@ -363,7 +363,7 @@ public:
     xr_vector<IndexStagingBuffer> nIB, xIB;
     // -wvdbg only: the level shader table's "blender/texture" names, index-aligned with Shaders.
     xr_vector<shared_str> ShaderNames_dbg;
-    xr_vector<dxRender_Visual*> Visuals;
+    xr_vector<CRenderVisual*> Visuals;
     EffectPainter Effects;
 
     // null is a legal "no level" state - created as a level loads, deleted in level_Unload,
@@ -409,8 +409,8 @@ private:
     // so unload has to detach and free them explicitly.
     struct overlay_visual
     {
-        dxRender_Visual* parent;
-        dxRender_Visual* visual;
+        CRenderVisual* parent;
+        CRenderVisual* visual;
     };
     xr_vector<overlay_visual> m_overlay_visuals;
 
@@ -437,7 +437,7 @@ public:
         xr_vector<VertexStagingBuffer> nVB, xVB;
         xr_vector<IndexStagingBuffer> nIB, xIB;
         xr_vector<FSlideWindowItem> swis;
-        xr_vector<dxRender_Visual*> visuals;
+        xr_vector<CRenderVisual*> visuals;
     };
     struct LevelPieces;
     // The streaming's safe point, the top of Calculate (a level without pieces never gets here).
@@ -487,8 +487,8 @@ public:
     // The rain's map if this frame draws the crowns into it: known once Calculate has set the rain's phase up
     // (da_veg.cpp asks after).
     const render_rain* rain_map_this_frame() const { return r_rain.o.active && r_rain.wet ? &r_rain : nullptr; }
-    ShaderElement* rimp_select_sh_static(dxRender_Visual* pVisual, float cdist_sq, u32 phase);
-    ShaderElement* rimp_select_sh_dynamic(dxRender_Visual* pVisual, float cdist_sq, u32 phase);
+    ShaderElement* rimp_select_sh_static(CRenderVisual* pVisual, float cdist_sq, u32 phase);
+    ShaderElement* rimp_select_sh_dynamic(CRenderVisual* pVisual, float cdist_sq, u32 phase);
     VertexElement* getVB_Format(int id, bool alternative = false);
     VertexStagingBuffer* getVB(int id, bool alternative = false);
     IndexStagingBuffer* getIB(int id, bool alternative = false);

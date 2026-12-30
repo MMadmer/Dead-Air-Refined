@@ -17,26 +17,26 @@ void CBlender_smaa::Compile(CBlender_Compile& C)
     {
     case 0: // edge detection: frame -> RG edge mask
         C.r_Pass("da_fullscreen", "smaa_edge_detect", FALSE, FALSE, FALSE);
-        C.r_dx11Texture("s_image", r2_RT_generic0);
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_dx11Sampler("smp_rtlinear");
+        C.r_Texture("s_image", r2_RT_generic0);
+        C.r_SamplerState("smp_nofilter");
+        C.r_SamplerState("smp_rtlinear");
         C.r_End();
         break;
     case 1: // blending weights: edge mask + baked LUTs -> per-pixel weights
         C.r_Pass("da_fullscreen", "smaa_bweight_calc", FALSE, FALSE, FALSE);
-        C.r_dx11Texture("s_edgetex", r2_RT_smaa_edges);
-        C.r_dx11Texture("s_areatex", r2_smaa_area);
-        C.r_dx11Texture("s_searchtex", r2_smaa_search);
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_dx11Sampler("smp_rtlinear");
+        C.r_Texture("s_edgetex", r2_RT_smaa_edges);
+        C.r_Texture("s_areatex", r2_smaa_area);
+        C.r_Texture("s_searchtex", r2_smaa_search);
+        C.r_SamplerState("smp_nofilter");
+        C.r_SamplerState("smp_rtlinear");
         C.r_End();
         break;
     case 2: // neighbourhood blend: weights applied to the frame
         C.r_Pass("da_fullscreen", "smaa_neighbour_blend", FALSE, FALSE, FALSE);
-        C.r_dx11Texture("s_image", r2_RT_generic0);
-        C.r_dx11Texture("s_blendtex", r2_RT_smaa_blend);
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_dx11Sampler("smp_rtlinear");
+        C.r_Texture("s_image", r2_RT_generic0);
+        C.r_Texture("s_blendtex", r2_RT_smaa_blend);
+        C.r_SamplerState("smp_nofilter");
+        C.r_SamplerState("smp_rtlinear");
         C.r_End();
         break;
     }
@@ -51,15 +51,15 @@ void CBlender_taa::Compile(CBlender_Compile& C)
     if (C.iElement < 2)
     {
         C.r_Pass("da_fullscreen", "da_taa", FALSE, FALSE, FALSE);
-        C.r_dx11Texture("s_image", r2_RT_generic0);
-        C.r_dx11Texture("s_taa_history", C.iElement ? r2_RT_taa_resolve : r2_RT_taa_history);
-        C.r_dx11Texture("s_position", r2_RT_P);
+        C.r_Texture("s_image", r2_RT_generic0);
+        C.r_Texture("s_taa_history", C.iElement ? r2_RT_taa_resolve : r2_RT_taa_history);
+        C.r_Texture("s_position", r2_RT_P);
         // The motion vectors of the velocity pass (read only when they were made this frame).
-        C.r_dx11Texture("s_da_taa_velocity", "$user$velocity");
+        C.r_Texture("s_da_taa_velocity", "$user$velocity");
         // The pixels the forward passes painted over the opaque scene (phase_reactive).
-        C.r_dx11Texture("s_reactive", r2_RT_reactive);
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_dx11Sampler("smp_rtlinear");
+        C.r_Texture("s_reactive", r2_RT_reactive);
+        C.r_SamplerState("smp_nofilter");
+        C.r_SamplerState("smp_rtlinear");
         C.r_End();
     }
 }

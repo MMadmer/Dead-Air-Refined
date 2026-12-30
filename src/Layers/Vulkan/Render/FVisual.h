@@ -7,7 +7,7 @@
 
 namespace xray::render
 {
-class Fvisual : public dxRender_Visual, public IRender_Mesh
+class Fvisual : public CRenderVisual, public IRender_Mesh
 {
 public:
     IRender_Mesh* m_fast;
@@ -15,7 +15,7 @@ public:
 public:
     void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override;
     void Load(LPCSTR N, IReader* data, u32 dwFlags) override;
-    void Copy(dxRender_Visual* pFrom) override;
+    void Copy(CRenderVisual* pFrom) override;
     void Release() override;
     bool has_own_vertices() const override { return vStride != 0; }
 

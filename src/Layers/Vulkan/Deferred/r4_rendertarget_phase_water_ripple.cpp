@@ -33,7 +33,7 @@ public:
         if (C.iElement > 1)
             return;
         C.r_ComputePass(size >= 1024 ? "da_ripple_fft_1024" : (size >= 512 ? "da_ripple_fft_512" : "da_ripple_fft_256"));
-        C.r_dx11Texture("s_fft_in", C.iElement ? r2_RT_water_ripple_fft "b" : r2_RT_water_ripple_fft "a");
+        C.r_Texture("s_fft_in", C.iElement ? r2_RT_water_ripple_fft "b" : r2_RT_water_ripple_fft "a");
         C.r_End();
     }
 };
@@ -50,7 +50,7 @@ public:
         if (C.iElement > 0)
             return;
         C.r_ComputePass("da_ripple_propagate");
-        C.r_dx11Texture("s_fft_in", r2_RT_water_ripple_fft "a");
+        C.r_Texture("s_fft_in", r2_RT_water_ripple_fft "a");
         C.r_End();
     }
 };
@@ -301,7 +301,7 @@ void CRenderTarget::phase_water_ripple()
     if (!s_water_ripple || !s_water_ripple_fft || !s_water_ripple_prop)
         return;
 
-    PIX_EVENT(DA_phase_water_ripple);
+    GPU_MARK(DA_phase_water_ripple);
 
     DaRippleStep step;
     if (!da_ripple_prepare(*this, step))

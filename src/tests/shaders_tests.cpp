@@ -57,11 +57,11 @@ bool defined(const DeclaredPermutation& permutation, std::string_view name, std:
 TEST(shaders, a_file_is_read_without_its_comments)
 {
     const SourceFile file = ScanSource("// #include \"no.h\" USE_LINE\n"
-                                       "  #  include <dx11/some.h> // the rest\n"
+                                       "  #  include <lib/some.h> // the rest\n"
                                        "/* USE_BLOCK\n#include \"never.h\"\n*/ float a = 1.0f; #include \"midline.h\"\n"
                                        "#if defined(USE_IF)\n"
                                        "#include \"last.h\"");
-    CHECK(file.includes == (std::vector<std::string>{"dx11/some.h", "last.h"}), "%zu includes", file.includes.size());
+    CHECK(file.includes == (std::vector<std::string>{"lib/some.h", "last.h"}), "%zu includes", file.includes.size());
     CHECK(file.names("USE_IF"));
     CHECK(file.names("a"));
     CHECK(!file.names("USE_LINE"));
@@ -71,7 +71,7 @@ TEST(shaders, a_file_is_read_without_its_comments)
 
 TEST(shaders, a_path_is_spelled_one_way)
 {
-    CHECK(SourcePath("DX11\\Tess.hs") == "dx11/tess.hs");
+    CHECK(SourcePath("LIB\\Tess.hs") == "lib/tess.hs");
     CHECK(SourcePath("./rt/../common.h") == "common.h");
     CHECK(SourcePath("../../common.h") == "common.h");
 }
@@ -132,7 +132,7 @@ TEST(shaders, a_permutation_says_what_the_compiler_is_run_with)
     };
     const auto count = [](const Command& command, const wchar_t* word) { return std::count(command.begin(), command.end(), word); };
     Permutation folder = pixel({{"USE_DOF", "1"}});
-    folder.path = "dx11/test.ps";
+    folder.path = "lib/test.ps";
     const Command engine = PermutationCommand({.waveLanes = 32}, sources, folder);
     CHECK(engine.front() == L"test.ps", "an engine shader is known by its leaf");
     CHECK(follows(engine, L"-E", L"main") && follows(engine, L"-T", L"ps_6_6") && follows(engine, L"-HV", L"2018"));

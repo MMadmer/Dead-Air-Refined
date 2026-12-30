@@ -457,7 +457,7 @@ bool CRenderTarget::phase_froxel_air(CBackend& cmd_list, bool lamps)
 
     if (!cascades && !torch && !lamps)
         return false;
-    PIX_EVENT_CTX(cmd_list, phase_froxel_air);
+    GPU_MARK_CTX(cmd_list, phase_froxel_air);
 
     // The sun's hue at the stock shafts' brightness (they lit the air with a unit-length colour).
     colour = length > EPS_S ? colour.div(length) : Fvector{0.577f, 0.577f, 0.577f};
@@ -532,7 +532,7 @@ void CRenderTarget::phase_froxel_lamps(CBackend& cmd_list, const DaLvAir& air)
         return;
     DaFroxels& f = *m_froxels;
     DaFroxelLamps& l = f.lamps;
-    PIX_EVENT_CTX(cmd_list, phase_froxel_lamps);
+    GPU_MARK_CTX(cmd_list, phase_froxel_lamps);
     detach_outputs(cmd_list);
     if (!begin_lamps(cmd_list, f, false))
         return;
@@ -572,7 +572,7 @@ void CRenderTarget::phase_froxel_apply(CBackend& cmd_list)
     DaFroxelLamps& l = f.lamps;
     if (da_light_grid_frame().air && da_rt_air_lamps_live() && (froxels_ran() || phase_froxel_air(cmd_list, true)))
     {
-        PIX_EVENT_CTX(cmd_list, phase_froxel_lamps);
+        GPU_MARK_CTX(cmd_list, phase_froxel_lamps);
         detach_outputs(cmd_list);
         if (begin_lamps(cmd_list, f, true))
             da_rt_air_lamps_pass(lamp_grid(l), g_frame.range, g_frame.ray, l.uav[0]);
@@ -581,7 +581,7 @@ void CRenderTarget::phase_froxel_apply(CBackend& cmd_list)
     if (!froxels_ran() || (f.glow.square_magnitude() <= 0.f && f.torch <= 0.f && !lamps))
         return;
     g_shown = Device.dwFrame;
-    PIX_EVENT_CTX(cmd_list, phase_froxel_apply);
+    GPU_MARK_CTX(cmd_list, phase_froxel_apply);
     detach_outputs(cmd_list);
     dispatch(cmd_list, &*f.shader->E[1], f.uav[kInt], (f.w + 7) / 8, (f.h + 7) / 8, 1, [&]
     {

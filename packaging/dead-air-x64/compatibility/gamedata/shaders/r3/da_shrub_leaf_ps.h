@@ -2,15 +2,15 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Procedural shrubs, the G-buffer pixel shader of the leaves (docs/dead-air/SHRUBS.md): the species' leaf texture
-// (tools/shrubs/textures) cuts the leaf out of its hull or quad by its coverage (its mips keep the coverage at a
+// The SpeedTree trees' and bushes' G-buffer pixel shader of the leaves (docs/dead-air/SHRUBS.md): the species' leaf texture
+// (tools/shrubs/textures) cuts the leaf out of its quad by its coverage (its mips keep the coverage at a
 // half, so a far leaf neither thins nor swells) and gives it its veins, mottling, margin and relief. Two-sided: the
 // face the camera sees decides the upper or the underside colour and the texture's luminance of that side (the
 // underside's veins raised and paler), turning over smoothly as a leaf passes edge-on; the shading normal is the
 // blade's (rounded a little across it), half the crown's (the leaf's own half fading out as it goes edge-on, so a
 // fluttering leaf never flashes), then the texture's relief in the leaf's own frame - the underside the same sheet
 // seen from below - kept on the viewer's side, the gloss the texture's share of the species' and filtered by the
-// normal's screen variance (Tokuyoshi & Kaplanyan 2021). A card's or a sprig's twig takes the twig colour. The
+// normal's screen variance (Tokuyoshi & Kaplanyan 2021). A sprig's twig takes the twig colour. The
 // translucent foliage codes 27-30 (da_material_codes.h), the light through the lamina, not the veins.
 
 #include "common.h"
@@ -113,7 +113,7 @@ f_deffer	main	(p_shrub_leaf I)
 	up = lerp(up, up * float3(1.03f, 1.02f, 0.9f), D.g * 0.4f * (1.0f - snow));
 	const float3 dn = und_t.rgb * pow(max(Nm.a * 2.0f, 0.0f), 1.0f / 2.2f);
 	float3 albedo = lerp(dn, up, side_k);
-	// A card's or a sprig's twig (a vein at one, no light through it): the twig colour.
+	// A sprig's twig (a vein at one, no light through it): the twig colour.
 	const float twig = saturate((D.g - 0.9f) * 10.0f) * saturate(1.0f - D.b * 20.0f);
 	albedo = lerp(albedo, shrub_leaf_u8x4_f(I.b.y).rgb * pow(max(D.r * 2.0f, 0.0f), 1.0f / 2.2f), twig);
 	SHRUB_SNOWED(snow * side_k * (1.0f - twig));

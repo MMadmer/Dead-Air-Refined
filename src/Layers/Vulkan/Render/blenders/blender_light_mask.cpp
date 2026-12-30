@@ -16,8 +16,8 @@ void CBlender_accum_direct_mask::Compile(CBlender_Compile& C)
     // The stencil mask of the directional light.
     C.r_Pass("stub_notransform_t", "accum_sun_mask_nomsaa", false, FALSE, FALSE, TRUE, gvk::LEGACY_BLEND_ZERO, gvk::LEGACY_BLEND_ONE,
         TRUE, 1);
-    C.r_dx11Texture("s_position", r2_RT_P);
-    C.r_dx11Sampler("smp_nofilter");
+    C.r_Texture("s_position", r2_RT_P);
+    C.r_SamplerState("smp_nofilter");
     C.r_ColorWriteEnable(false, false, false, false);
     C.r_End();
 }

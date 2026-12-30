@@ -4,7 +4,7 @@
 //
 // The trees' and the bushes' SpeedTree models: their flowers, fruits and catkins. Each is a site on a leaf's anchor of the model
 // (da_trees.cpp build_meshes), so it sits on the twig that bears it and moves with it; what it is on
-// the season's day, its look and its size are the shrubs' (da_shrub_bloom.vs, included whole).
+// the season's day, its look and its size are the shrubs' (da_shrub_bloom_vs.h, included whole).
 // A tree at z wears a share of its sites, 1 over its scale squared of them by their own hashes, each grown by that
 // scale - da_tree_mesh_lod: max(1, y exp(z z)) -, so a crown in blossom keeps its cover at every distance. What is
 // seen one by one - an apple, a cone, a catkin - grows little and thins out instead.
@@ -42,7 +42,7 @@ shrub_vtx	bloom_vertex	(uint vid, uint iid)
 	const float order = shrub_u01(shrub_hash(id ^ 0x9e3779b9u));
 	const float worn = u <= 1.0f ? 1.0f : saturate((whole * (1.0f + TREE_BLOOM_THIN_EDGE) - order) / (whole * TREE_BLOOM_THIN_EDGE));
 	const float4 K1 = shrub_seas(V.I.species, 1);
-	const bool catkin = (V.E.w.z & 0xFFu) == 1u, lone = K1.z > K1.x && shrub_prof(V.I.species, 3).w < 2.5f;
+	const bool catkin = (V.E.w.z & 0xFFu) == 1u, lone = K1.z > K1.x && shrub_prof(V.I.species, 2).w < 2.5f;
 	// The fade into the billboard, as the leaves' (da_tree_mesh_leaf_vs.h).
 	const float stay = saturate((tree_mesh_fade(item.y) - 0.9f * V.hash) * 10.0f);
 	V.grow = min(u, catkin ? TREE_BLOOM_CATKIN_GROW : (lone ? TREE_BLOOM_FRUIT_GROW : 1e3f)) * worn * stay;
@@ -55,7 +55,6 @@ void	bloom_sway	(inout float3 q, inout float3 n, inout float3 t, shrub_vtx V, fl
 	tree_mesh_move(q, n, t, V.I, V.E.axis, h, prev);
 }
 
-#define SHRUB_BLOOM_OWN_SITES
 #define SHRUB_BLOOM_DRAW	TREE_MESH_DRAW
 #define SHRUB_BLOOM_SETUP	tree_mesh_setup(tree_draw);
-#include "da_shrub_bloom.vs"
+#include "da_shrub_bloom_vs.h"

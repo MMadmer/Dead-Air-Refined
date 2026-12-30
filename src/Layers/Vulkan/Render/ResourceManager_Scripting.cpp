@@ -15,10 +15,10 @@
 
 namespace xray::render
 {
-class adopt_dx10options
+class adopt_pass_options
 {
 public:
-    bool _dx10_msaa_alphatest_atoc()
+    bool _msaa_alphatest_atoc()
     {
         // Shader scripts of mods still ask; alpha-to-coverage passes are gone.
         return false;
@@ -32,19 +32,19 @@ public:
 };
 
 // wrapper
-class adopt_dx10sampler
+class adopt_sampler_state
 {
     CBlender_Compile* m_pC;
     u32 m_SI; // Sampler index
 
 public:
-    adopt_dx10sampler(CBlender_Compile* compiler, u32 SamplerIndex) : m_pC(compiler), m_SI(SamplerIndex)
+    adopt_sampler_state(CBlender_Compile* compiler, u32 SamplerIndex) : m_pC(compiler), m_SI(SamplerIndex)
     {
         if (u32(-1) == m_SI)
             m_pC = nullptr;
     }
 
-    adopt_dx10sampler(const adopt_dx10sampler& other) : m_pC(other.m_pC), m_SI(other.m_SI)
+    adopt_sampler_state(const adopt_sampler_state& other) : m_pC(other.m_pC), m_SI(other.m_SI)
     {
         if (u32(-1) == m_SI)
             m_pC = nullptr;
@@ -272,43 +272,43 @@ public:
     }
 
     // A sampler bound apart from its texture
-    adopt_dx10sampler _dx10sampler(LPCSTR _name)
+    adopt_sampler_state _sampler_state(LPCSTR _name)
     {
-        u32 s = C->r_dx11Sampler(_name);
-        return adopt_dx10sampler(C, s);
+        u32 s = C->r_SamplerState(_name);
+        return adopt_sampler_state(C, s);
     }
-    adopt_compiler& _dx10texture(LPCSTR _resname, LPCSTR _texname)
+    adopt_compiler& _resource_texture(LPCSTR _resname, LPCSTR _texname)
     {
-        C->r_dx11Texture(_resname, _texname);
+        C->r_Texture(_resname, _texname);
         return *this;
     }
-    adopt_compiler& _dx10Stencil(bool Enable, u32 Func, u32 Mask, u32 WriteMask, u32 Fail, u32 Pass, u32 ZFail)
+    adopt_compiler& _stencil(bool Enable, u32 Func, u32 Mask, u32 WriteMask, u32 Fail, u32 Pass, u32 ZFail)
     {
         C->r_Stencil(Enable, Func, Mask, WriteMask, Fail, Pass, ZFail);
         return *this;
     }
-    adopt_compiler& _dx10StencilRef(u32 Ref)
+    adopt_compiler& _stencil_ref(u32 Ref)
     {
         C->r_StencilRef(Ref);
         return *this;
     }
-    adopt_compiler& _dx10CullMode(u32 Ref)
+    adopt_compiler& _cull_mode(u32 Ref)
     {
         C->r_CullMode((gvk::LegacyCull)Ref);
         return *this;
     }
-    adopt_compiler& _dx10ATOC(bool Enable)
+    adopt_compiler& _atoc(bool Enable)
     {
-        C->RS.SetRS(XRDX11RS_ALPHATOCOVERAGE, Enable);
+        C->RS.SetRS(XRRS_ALPHATOCOVERAGE, Enable);
         return *this;
     }
-    adopt_compiler& _dx10ZFunc(u32 Func)
+    adopt_compiler& _zfunc(u32 Func)
     {
         C->RS.SetRS(gvk::RS_ZFUNC, Func);
         return *this;
     }
 
-    adopt_dx10options _dx10Options() { return adopt_dx10options(); };
+    adopt_pass_options _pass_options() { return adopt_pass_options(); };
 };
 
 class adopt_blend
@@ -335,15 +335,15 @@ void CResourceManager::LS_Load()
         using namespace luabind;
         using namespace luabind::policy;
 
+        // The names the shader scripts call, the game's and the mods', keep their old words (dx10texture and the rest).
         module(luaState)
         [
-            class_<adopt_dx10options>("_dx10options")
-               .def("dx10_msaa_alphatest_atoc", &adopt_dx10options::_dx10_msaa_alphatest_atoc)
-			   .def("getLevel", &adopt_dx10options::_get_level)
-               //.def("",					&adopt_dx10options::_dx10Options		),	// returns options-object
+            class_<adopt_pass_options>("_dx10options")
+               .def("dx10_msaa_alphatest_atoc", &adopt_pass_options::_msaa_alphatest_atoc)
+			   .def("getLevel", &adopt_pass_options::_get_level)
             ,
 
-            class_<adopt_dx10sampler>("_dx10sampler"),
+            class_<adopt_sampler_state>("_dx10sampler"),
 
             class_<adopt_sampler>("_sampler")
                 .def("texture",       &adopt_sampler::_texture,       return_reference_to<1>())
@@ -382,16 +382,16 @@ void CResourceManager::LS_Load()
                 //	For compatibility only
                 .def("dx10color_write_enable", &adopt_compiler::_color_write_enable, return_reference_to<1>())
                 .def("color_write_enable",     &adopt_compiler::_color_write_enable, return_reference_to<1>())
-                .def("dx10texture",            &adopt_compiler::_dx10texture,        return_reference_to<1>())
-                .def("dx10stencil",            &adopt_compiler::_dx10Stencil,        return_reference_to<1>())
-                .def("dx10stencil_ref",        &adopt_compiler::_dx10StencilRef,     return_reference_to<1>())
-                .def("dx10cullmode",           &adopt_compiler::_dx10CullMode,       return_reference_to<1>())
-                .def("dx10atoc",               &adopt_compiler::_dx10ATOC,           return_reference_to<1>())
-                .def("dx10zfunc",              &adopt_compiler::_dx10ZFunc,          return_reference_to<1>())
+                .def("dx10texture",            &adopt_compiler::_resource_texture,        return_reference_to<1>())
+                .def("dx10stencil",            &adopt_compiler::_stencil,        return_reference_to<1>())
+                .def("dx10stencil_ref",        &adopt_compiler::_stencil_ref,     return_reference_to<1>())
+                .def("dx10cullmode",           &adopt_compiler::_cull_mode,       return_reference_to<1>())
+                .def("dx10atoc",               &adopt_compiler::_atoc,           return_reference_to<1>())
+                .def("dx10zfunc",              &adopt_compiler::_zfunc,          return_reference_to<1>())
 
                 .def("sampler",                &adopt_compiler::_sampler)      // returns sampler-object
-                .def("dx10sampler",            &adopt_compiler::_dx10sampler)  // returns sampler-object
-                .def("dx10Options",            &adopt_compiler::_dx10Options), // returns options-object
+                .def("dx10sampler",            &adopt_compiler::_sampler_state)  // returns sampler-object
+                .def("dx10Options",            &adopt_compiler::_pass_options), // returns options-object
 
             class_<adopt_blend>("blend")
                 .enum_("blend")

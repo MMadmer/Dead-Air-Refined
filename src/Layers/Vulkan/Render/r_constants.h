@@ -22,8 +22,8 @@ enum
     RC_int = 1,
     RC_bool = 2,
     RC_sampler = 99, // a sampler state
-    RC_dx11texture = 100, // a texture, a resource apart from its sampler
-    RC_dx11UAV = 101
+    RC_texture = 100, // a texture, a resource apart from its sampler
+    RC_UAV = 101
 };
 enum
 {

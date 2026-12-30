@@ -99,17 +99,17 @@ public:
             C.r_StencilRef(0x01);
         }
         // The leaf and bark texture arrays (tools/shrubs/textures); a shader binds the ones it declares.
-        C.r_dx11Texture("s_shrub_leaf_d", "da\\shrub_leaf_d");
-        C.r_dx11Texture("s_shrub_leaf_n", "da\\shrub_leaf_n");
-        C.r_dx11Texture("s_shrub_bark_d", "da\\shrub_bark_d");
-        C.r_dx11Texture("s_shrub_bark_n", "da\\shrub_bark_n");
+        C.r_Texture("s_shrub_leaf_d", "da\\shrub_leaf_d");
+        C.r_Texture("s_shrub_leaf_n", "da\\shrub_leaf_n");
+        C.r_Texture("s_shrub_bark_d", "da\\shrub_bark_d");
+        C.r_Texture("s_shrub_bark_n", "da\\shrub_bark_n");
         // The sky's light on the snow the plants bear (r3\da_shrub_snow.h).
-        C.r_dx11Texture("env_s0", r2_T_envs0);
-        C.r_dx11Texture("env_s1", r2_T_envs1);
-        C.r_dx11Sampler("smp_base");
+        C.r_Texture("env_s0", r2_T_envs0);
+        C.r_Texture("env_s1", r2_T_envs1);
+        C.r_SamplerState("smp_base");
         // (The leaves' cut-out asks the isotropic level of detail through it: r3\da_shrub_leaf_ps.h.)
-        C.r_dx11Sampler("smp_linear");
-        C.r_dx11Sampler("smp_rtlinear");
+        C.r_SamplerState("smp_linear");
+        C.r_SamplerState("smp_rtlinear");
         C.r_CullMode(gvk::LEGACY_CULL_NONE);
         C.r_End();
     }
@@ -357,17 +357,10 @@ void parse_species(const CInifile::Sect& s, Species& sp, u32 (*class_bits)(pcstr
     read_float(s, "spread_days", sp.spread_days);
     if (pcstr v = da_ini_value(s, "classes"); v && class_bits)
         sp.classes = class_bits(v);
-    read_named(s, "leaf_outline", sp.outline, {"ovate", "elliptic", "lanceolate", "round", "lobed", "narrow"});
-    // (A shoot's stretch of leaves stands as its leaves here.)
+    // (A name the list does not hold, an older file's spray among them, reads as a simple leaf.)
     float kind = 0.f;
-    read_named(s, "leaf_kind", kind, {"simple", "compound", "needle", "spray"});
-    sp.leaf_kind = kind == 3.f ? lkSimple : LeafKind(u32(kind));
-    read_float(s, "leaf_per_node", sp.leaf_per_node);
-    read_float(s, "leaf_phyllo", sp.leaf_phyllo);
-    read_float(s, "leaf_droop", sp.droop);
-    if (sp.leaf_kind == lkCompound)
-        read_float(s, "leaflets", sp.leaflets);
-    read_float(s, "leaflet_angle", sp.leaflet_angle);
+    read_named(s, "leaf_kind", kind, {"simple", "compound", "needle"});
+    sp.leaf_kind = LeafKind(std::min(u32(std::max(kind, 0.f)), u32(lkNeedles)));
     if (pcstr v = da_ini_value(s, "bloom_place"))
         sp.bloom_tip = !strstr(v, "axil") && !strstr(v, "old");
     read_float(s, "bloom_share", sp.bloom_share);
@@ -385,11 +378,9 @@ void parse_species(const CInifile::Sect& s, Species& sp, u32 (*class_bits)(pcstr
     read_floats(s, "autumn_order", sp.autumn_order, 2);
     if (pcstr v = da_ini_value(s, "autumn_inside"))
         sp.autumn_order[1] = atof(v) > 0.5 ? 0.5f : -0.5f;
-    read_float(s, "leaflet_ratio", sp.leaflet_ratio);
     read_float(s, "translucency", sp.translucency);
     read_float(s, "gloss", sp.gloss);
     read_float(s, "flutter", sp.flutter);
-    read_float(s, "fold", sp.fold);
     read_floats(s, "underside", &sp.under_light, 2);
     read_floats(s, "jitter", &sp.jitter_value, 2);
     read_named(s, "bloom_shape", sp.bloom_shape,
@@ -399,17 +390,14 @@ void parse_species(const CInifile::Sect& s, Species& sp, u32 (*class_bits)(pcstr
         {"none", "berry", "hip", "drupe", "pome", "nut", "capsule", "cone", "pod", "cotton", "aggregate"});
     read_float(s, "fruits", sp.fruits);
     read_named(s, "catkin_shape", sp.catkin_shape, {"none", "hanging", "upright"});
-    read_floats(s, "bark", &sp.bark_rough, 3);
-    read_float(s, "needle_density", sp.needle_density);
+    read_float(s, "twig_gloss", sp.twig_gloss);
     read_float(s, "evergreen", sp.evergreen);
-    read_float(s, "lobes", sp.lobes);
     read_floats(s, "autumn_mix", sp.autumn_mix, 4);
-    read_floats(s, "leaf_tex", sp.leaf_tex, 4);
-    read_floats(s, "leaf_hull", sp.leaf_hull, 6);
+    read_floats(s, "leaf_tex", sp.leaf_tex, 2);
     read_float(s, "bark_tex", sp.bark_tex);
     read_float(s, "lichen", sp.lichen);
-    read_floats(s, "leaf_fit", sp.leaf_fit, 4);
-    read_floats(s, "card_fit", sp.card_fit, 3);
+    read_float(s, "leaf_cover", sp.leaf_cover);
+    sp.leaf_cover = std::clamp(sp.leaf_cover, 0.f, 1.f);
     read_float(s, "young_relief", sp.young_relief);
     read_floats(s, "bark_tint", sp.bark_tint, 3);
     read_float(s, "bark_contrast", sp.bark_contrast);
@@ -417,10 +405,6 @@ void parse_species(const CInifile::Sect& s, Species& sp, u32 (*class_bits)(pcstr
     read_float(s, "bark_scale", sp.bark_scale);
     sp.bark_scale = std::clamp(sp.bark_scale, 0.25f, 12.f);
     read_floats(s, "twig_blush", sp.twig_blush, 4);
-    read_float(s, "far_value", sp.far_value);
-    sp.far_value = std::clamp(sp.far_value, 0.25f, 4.f);
-    read_float(s, "far_chroma", sp.far_chroma);
-    sp.far_chroma = std::clamp(sp.far_chroma, 0.f, 2.f);
     // The trees' bark zones: the upper bark's layer and where it takes over.
     read_float(s, "bark_tex_upper", sp.bark_tex_upper);
     read_floats(s, "bark_zone", sp.bark_zone, 2);
@@ -435,8 +419,6 @@ void parse_species(const CInifile::Sect& s, Species& sp, u32 (*class_bits)(pcstr
     sp.twig_r = std::clamp(sp.twig_r, 0.f, 0.1f);
     read_float(s, "crop_spread", sp.crop_spread);
     sp.crop_spread = std::clamp(sp.crop_spread, 0.f, 0.95f);
-    read_float(s, "card_cover", sp.card_cover);
-    sp.card_cover = std::clamp(sp.card_cover, 0.f, 1.f);
     for (u32 k = 0; k < skCount; ++k)
         if (pcstr v = da_ini_value(s, kKeyNames[k]))
             da_parse_curve(v, sp.keys[k]);
@@ -496,26 +478,19 @@ void parse_community(const CInifile::Sect& s, Community& c, u32 max_species, s32
 
 void fill_profile(const Species& S, Fvector4* r)
 {
-    r[0].set(float(S.leaf_kind), S.outline, S.leaflets, deg2rad(S.leaflet_angle));
-    r[1].set(S.translucency, S.gloss, S.flutter, S.fold);
-    r[2].set(S.under_light, S.under_blue, S.jitter_value, S.jitter_hue);
-    r[3].set(S.bloom_shape, S.petals, S.fruit_shape, S.fruits);
-    r[4].set(S.catkin_shape, S.bark_rough, S.twig_gloss, S.lenticels);
-    r[5].set(S.droop, S.needle_density, S.evergreen, S.lobes);
-    r[6].set(S.autumn_mix[0], S.autumn_mix[1], S.autumn_mix[2], S.autumn_mix[3]);
-    r[7].set(S.spread_days, S.leaflet_ratio, deg2rad(S.leaf_phyllo), S.leaf_per_node);
-    r[8].set(S.leaf_tex[0], S.leaf_tex[1], S.leaf_tex[2], S.leaf_tex[3]);
-    r[9].set(S.leaf_hull[0], S.leaf_hull[1], S.leaf_hull[2], S.leaf_hull[3]);
-    r[10].set(S.leaf_hull[4], S.leaf_hull[5], S.bark_tex, S.lichen);
-    r[11].set(S.leaf_fit[0], S.leaf_fit[1], S.leaf_fit[2], S.leaf_fit[3]);
-    r[12].set(S.card_fit[0], S.card_fit[1], S.card_fit[2], S.young_relief);
-    r[13].set(S.bark_tint[0], S.bark_tint[1], S.bark_tint[2], S.bark_contrast);
-    r[14].set(S.prickle_colour[0], S.prickle_colour[1], S.prickle_colour[2], S.bark_scale);
-    r[15].set(S.twig_blush[0], S.twig_blush[1], S.twig_blush[2], S.twig_blush[3]);
-    r[16].set(0.f, S.far_value, S.far_chroma, S.twig_r);
-    r[17].set(S.bark_tex_upper, S.bark_zone[0], S.bark_zone[1], S.bark_zone_age);
-    r[18].set(S.marcescent, 0.f, S.bark_scale_upper > 0.f ? std::clamp(S.bark_scale_upper, 0.25f, 12.f) : S.bark_scale, 0.f);
-    r[19].set(S.crop_spread, S.card_cover, 0.f, 0.f);
+    r[0].set(S.translucency, S.gloss, S.flutter, float(S.leaf_kind));
+    r[1].set(S.under_light, S.under_blue, S.jitter_value, S.jitter_hue);
+    r[2].set(S.bloom_shape, S.petals, S.fruit_shape, S.fruits);
+    r[3].set(S.catkin_shape, S.spread_days, S.twig_gloss, S.crop_spread);
+    r[4].set(S.autumn_mix[0], S.autumn_mix[1], S.autumn_mix[2], S.autumn_mix[3]);
+    r[5].set(S.leaf_tex[0], S.leaf_tex[1], S.bark_tex, S.lichen);
+    r[6].set(S.marcescent, S.young_relief, S.bark_scale_upper > 0.f ? std::clamp(S.bark_scale_upper, 0.25f, 12.f) : S.bark_scale,
+        S.leaf_cover);
+    r[7].set(S.bark_tint[0], S.bark_tint[1], S.bark_tint[2], S.bark_contrast);
+    r[8].set(S.prickle_colour[0], S.prickle_colour[1], S.prickle_colour[2], S.bark_scale);
+    r[9].set(S.twig_blush[0], S.twig_blush[1], S.twig_blush[2], S.twig_blush[3]);
+    r[10].set(0.f, 0.f, 0.f, S.twig_r);
+    r[11].set(S.bark_tex_upper, S.bark_zone[0], S.bark_zone[1], S.bark_zone_age);
 }
 
 void fill_season(const Species& S, float day, Fvector4* r, float lead)
@@ -796,7 +771,7 @@ Census& census()
     xr_flat_hash_map<const FTreeVisual*, u32> part_of;
     const auto& names = RImplementation.ShaderNames_dbg;
     const auto walk = [&](auto&& self, FHierrarhyVisual* hierarchy) -> void {
-        for (dxRender_Visual* child : hierarchy->children)
+        for (CRenderVisual* child : hierarchy->children)
         {
             if (child->Type == MT_LOD)
             {
@@ -804,7 +779,7 @@ Census& census()
                 c.parent = hierarchy;
                 c.flod = child;
                 bool trees = true;
-                for (dxRender_Visual* leaf : static_cast<FHierrarhyVisual*>(child)->children)
+                for (CRenderVisual* leaf : static_cast<FHierrarhyVisual*>(child)->children)
                 {
                     if (leaf->Type != MT_TREE_ST && leaf->Type != MT_TREE_PM)
                     {
@@ -844,7 +819,7 @@ Census& census()
     };
     for (u32 s = 0; s < dsgraph.Sectors.size(); ++s)
     {
-        dxRender_Visual* root = static_cast<CSector*>(dsgraph.Sectors[s])->root();
+        CRenderVisual* root = static_cast<CSector*>(dsgraph.Sectors[s])->root();
         if (root && root->Type == MT_HIERRARHY)
             walk(walk, static_cast<FHierrarhyVisual*>(root));
     }
@@ -1890,7 +1865,7 @@ float da_veg_leaves(u32 species, float lead, float youth)
 {
     const Fvector4* seas = &g.tables[kTabSeas + species * kSeasF4];
     const float out = std::lerp(seas[0].x, seas[3].w, lead), fallen = std::lerp(seas[0].w, seas[5].w, lead);
-    const float marcescent = g.tables[species * kProfF4 + 18].x * std::lerp(0.08f, 1.f, youth);
+    const float marcescent = g.tables[species * kProfF4 + 6].x * std::lerp(0.08f, 1.f, youth);
     return std::max(out * (1.f - fallen), marcescent);
 }
 

@@ -4,10 +4,10 @@
 
 namespace xray::render
 {
-class dxUISequenceVideoItem : public IUISequenceVideoItem
+class CUISequenceVideoItemRender : public IUISequenceVideoItem
 {
 public:
-    dxUISequenceVideoItem();
+    CUISequenceVideoItemRender();
     void Copy(IUISequenceVideoItem& _in) override;
 
     bool HasTexture() override { return !!m_texture; }

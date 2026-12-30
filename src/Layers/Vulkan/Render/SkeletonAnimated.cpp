@@ -707,7 +707,7 @@ void CKinematicsAnimated::Release()
 }
 
 #define PCOPY(a) a = pFrom->a
-void CKinematicsAnimated::Copy(dxRender_Visual* P)
+void CKinematicsAnimated::Copy(CRenderVisual* P)
 {
     inherited::Copy(P);
 

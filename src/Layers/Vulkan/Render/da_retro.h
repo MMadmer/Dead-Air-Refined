@@ -10,7 +10,7 @@
 namespace xray::render
 {
 class CKinematics;
-class dxRender_Visual;
+class CRenderVisual;
 
 namespace retro
 {
@@ -32,7 +32,7 @@ struct RetroView
 {
     struct Sheet
     {
-        dxRender_Visual* visual;
+        CRenderVisual* visual;
         Fmatrix xform;
         Fsphere bounds; // world
         float ssa; // what it was listed with: its level of detail
@@ -56,6 +56,6 @@ u16 da_retro_sheet_of(pcstr texture);
 // The eyes of a model that has just been loaded. From any thread.
 xr_vector<retro::Eye> da_retro_eyes_of(pcstr name, CKinematics& model);
 
-void da_retro_add_sheet(RetroView& view, dxRender_Visual& visual, const Fmatrix& xform, float ssa);
+void da_retro_add_sheet(RetroView& view, CRenderVisual& visual, const Fmatrix& xform, float ssa);
 void da_retro_add_eyes(RetroView& view, const CKinematics& model, const Fmatrix& xform);
 } // namespace xray::render

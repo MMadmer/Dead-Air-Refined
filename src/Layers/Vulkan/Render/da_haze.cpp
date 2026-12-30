@@ -39,10 +39,10 @@ public:
         IBlender::Compile(C);
         C.r_ComputePass("da_haze");
         // (One cube stands under both names of the sky, da_sky.h.)
-        C.r_dx11Texture("s_sky0", r2_T_sky0);
-        C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
-        C.r_dx11Texture("s_da_rain_map", da_rain_map_rt);
-        C.r_dx11Sampler("smp_rtlinear");
+        C.r_Texture("s_sky0", r2_T_sky0);
+        C.r_Texture("s_tonemap", r2_RT_luminance_cur);
+        C.r_Texture("s_da_rain_map", da_rain_map_rt);
+        C.r_SamplerState("smp_rtlinear");
         C.r_End();
     }
 };

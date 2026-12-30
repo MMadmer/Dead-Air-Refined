@@ -9,7 +9,7 @@
 
 #include "stdafx.h"
 #include "da_item_pictures.h"
-#include "dxUIShader.h"
+#include "UIShader.h"
 
 #include "FHierrarhyVisual.h"
 #include "FSkinned.h"
@@ -77,7 +77,7 @@ struct Picture
     };
     State state{State::Wanted};
     Assets::Ticket coming;
-    dxRender_Visual* model{};
+    CRenderVisual* model{};
     u32 slot{kNoSlot};
     bool queued{};
     u32 frame{}, ms{}; // when the interface last asked for it
@@ -89,7 +89,7 @@ using Pictures = xr_unordered_map<Key, Picture, KeyHash>;
 struct Slot
 {
     ref_rt target;
-    dxUIShader shader;
+    CUIShader shader;
     Picture* picture{}; // that lies in it
     u32 holders{};      // surfaces of the interface
 };
@@ -121,9 +121,9 @@ public:
         if (C.iElement)
             return;
         C.r_Pass("da_item_picture", "da_item_picture", FALSE, FALSE, FALSE);
-        C.r_dx11Texture("s_item_position", kPosition);
-        C.r_dx11Texture("s_item_colour", kColour);
-        C.r_dx11Texture("s_item_depth", kDepth);
+        C.r_Texture("s_item_position", kPosition);
+        C.r_Texture("s_item_colour", kColour);
+        C.r_Texture("s_item_depth", kDepth);
         C.r_End();
     }
 };
@@ -157,21 +157,21 @@ void release_scratch()
     g.width = g.height = 0;
 }
 
-ShaderElement* element_of(const dxRender_Visual* part)
+ShaderElement* element_of(const CRenderVisual* part)
 {
     return part->shader ? part->shader->E[SE_R2_NORMAL_HQ]._get() : nullptr;
 }
 
 // The leaves of a visual. False when one is drawn outside the G-buffer (glass, a distortion, a glow): a picture without
 // it would show another thing.
-bool collect_parts(dxRender_Visual* visual, xr_vector<dxRender_Visual*>& out)
+bool collect_parts(CRenderVisual* visual, xr_vector<CRenderVisual*>& out)
 {
     switch (visual->Type)
     {
     case MT_HIERRARHY:
     case MT_SKELETON_ANIM:
     case MT_SKELETON_RIGID:
-        for (dxRender_Visual* child : static_cast<FHierrarhyVisual*>(visual)->children)
+        for (CRenderVisual* child : static_cast<FHierrarhyVisual*>(visual)->children)
             if (!collect_parts(child, out))
                 return false;
         return true;
@@ -191,9 +191,9 @@ bool collect_parts(dxRender_Visual* visual, xr_vector<dxRender_Visual*>& out)
 }
 
 template <typename Visit>
-void for_each_texture(const xr_vector<dxRender_Visual*>& parts, Visit&& visit)
+void for_each_texture(const xr_vector<CRenderVisual*>& parts, Visit&& visit)
 {
-    for (const dxRender_Visual* part : parts)
+    for (const CRenderVisual* part : parts)
         each_texture(*element_of(part), visit);
 }
 
@@ -214,7 +214,7 @@ bool has_model(const Key& key)
 
 bool begin(const Key& key, Picture& p)
 {
-    p.model = static_cast<dxRender_Visual*>(RImplementation.model_Create(key.visual.c_str()));
+    p.model = static_cast<CRenderVisual*>(RImplementation.model_Create(key.visual.c_str()));
     if (IKinematicsAnimated* animated = p.model->dcast_PKinematicsAnimated())
     {
         // Without a motion the bones of an animated skeleton all lie at its root.
@@ -229,12 +229,12 @@ bool begin(const Key& key, Picture& p)
         skeleton->LL_SetBonesVisible(key.bones);
         skeleton->CalculateBones();
     }
-    xr_vector<dxRender_Visual*> parts;
+    xr_vector<CRenderVisual*> parts;
     return collect_parts(p.model, parts) && !parts.empty();
 }
 
 // Every vertex shown, in the model's space.
-void collect_points(dxRender_Visual* model, xr_vector<Fvector>& out)
+void collect_points(CRenderVisual* model, xr_vector<Fvector>& out)
 {
     struct Collector final : SEnumVerticesCallback
     {
@@ -391,9 +391,9 @@ void set_material(CBackend& cmd)
     cmd.apply_lmaterial();
 }
 
-bool draw(const Key& key, Picture& p, const xr_vector<dxRender_Visual*>& parts)
+bool draw(const Key& key, Picture& p, const xr_vector<CRenderVisual*>& parts)
 {
-    PIX_EVENT(da_item_picture);
+    GPU_MARK(da_item_picture);
     const u32 w = key.width * kSamples, h = key.height * kSamples;
     if (!make_scratch(w, h) || !take_slot(key, p))
         return false;
@@ -416,12 +416,12 @@ bool draw(const Key& key, Picture& p, const xr_vector<dxRender_Visual*>& parts)
     const u32 top = texture_top(key);
     for_each_texture(parts, [top](const CTexture& texture) { texture.stream_want(top); });
     // All of them are skinned together before the first draw.
-    for (dxRender_Visual* part : parts)
+    for (CRenderVisual* part : parts)
     {
         if (CSkeletonX* skeleton = skeleton_part(part))
             skeleton->listed();
     }
-    for (dxRender_Visual* part : parts)
+    for (CRenderVisual* part : parts)
     {
         cmd.set_Element(element_of(part));
         cmd.set_xform_world(camera.world);
@@ -507,7 +507,7 @@ void work_queue()
         }
         if (finished == kFinished)
             return false;
-        xr_vector<dxRender_Visual*> parts;
+        xr_vector<CRenderVisual*> parts;
         collect_parts(p.model, parts);
         bool ready = true;
         for_each_texture(parts, [&, top = texture_top(key)](CTexture& texture) { ready &= texture.Prepare(top); });

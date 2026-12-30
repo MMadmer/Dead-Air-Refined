@@ -153,7 +153,7 @@ void CRender::render_lights(light_Package& LP)
 
     const bool shadowed_batches = !LP.v_shadowed.empty();
 
-    PIX_EVENT(SHADOWED_LIGHTS);
+    GPU_MARK(SHADOWED_LIGHTS);
 
     //////////////////////////////////////////////////////////////////////////
     static xr_vector<light*> L_spot_s;
@@ -205,7 +205,7 @@ void CRender::render_lights(light_Package& LP)
         if (!bool(cache) && !bNormal && !bSpecial && !renderDetails && !renderShrubs && !renderTerrain)
             return false;
 
-        PIX_EVENT_CTX(dsgraph.cmd_list, SHADOWED_LIGHT);
+        GPU_MARK_CTX(dsgraph.cmd_list, SHADOWED_LIGHT);
         auto& cmd = dsgraph.cmd_list;
         // The face's clusters culled before its maps are set (da_clusters.h).
         da_clusters_cull(dsgraph, da_clusters_shadow_view(L->X.S.view, L->X.S.project, float(L->X.S.size), 4));
@@ -240,9 +240,9 @@ void CRender::render_lights(light_Package& LP)
         // translucency from the map's colour.
         if (bSpecial)
         {
-            PIX_EVENT_CTX(cmd, SHADOWED_LIGHTS_RENDER_GRAPH);
+            GPU_MARK_CTX(cmd, SHADOWED_LIGHTS_RENDER_GRAPH);
             dsgraph.render_graph(1); // normal level, secondary priority
-            PIX_EVENT_CTX(cmd, SHADOWED_LIGHTS_RENDER_SORTED);
+            GPU_MARK_CTX(cmd, SHADOWED_LIGHTS_RENDER_SORTED);
             dsgraph.render_sorted(); // strict-sorted geoms
         }
         cmd.StateManager.OverrideDepthBias(false);
@@ -352,10 +352,10 @@ void CRender::render_lights(light_Package& LP)
             }
             GpuTimers.End(CGpuTimers::LightSmap);
 
-            PIX_EVENT(UNSHADOWED_LIGHTS);
+            GPU_MARK(UNSHADOWED_LIGHTS);
             frame_target()->phase_accumulator(cmd_list);
 
-            PIX_EVENT(LIGHT_VOLUMES);
+            GPU_MARK(LIGHT_VOLUMES);
             const DaLvAir air = da_lv_draw(cmd_list, L_spot_s, b + 1 == batches ? &lit_unshadowed : nullptr);
             for (light* p_light : L_spot_s)
                 render_indirect(p_light);
@@ -371,7 +371,7 @@ void CRender::render_lights(light_Package& LP)
     if (!shadowed_batches || !rt_faces.empty())
     {
         frame_target()->phase_accumulator(cmd_list);
-        PIX_EVENT(LIGHT_VOLUMES);
+        GPU_MARK(LIGHT_VOLUMES);
         const DaLvAir air = da_lv_draw(cmd_list, rt_faces, shadowed_batches ? nullptr : &lit_unshadowed);
         for (light* p_light : rt_faces)
             render_indirect(p_light);

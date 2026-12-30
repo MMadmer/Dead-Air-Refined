@@ -75,9 +75,9 @@ class EffectVolumes::Pass final : public IBlender
             return;
         c.r_ComputePass(m_name);
         for (const auto& [name, texture] : m_textures)
-            c.r_dx11Texture(name, texture);
+            c.r_Texture(name, texture);
         for (const pcstr sampler : {"smp_nofilter", "smp_rtlinear", "smp_linear"})
-            c.r_dx11Sampler(sampler);
+            c.r_SamplerState(sampler);
         c.r_End();
     }
 
@@ -118,7 +118,7 @@ public:
     }
 };
 
-class EffectVolumes::Volume final : public dxRender_Visual
+class EffectVolumes::Volume final : public CRenderVisual
 {
 public:
     EffectVolumes* owner = nullptr;
@@ -178,7 +178,7 @@ public:
     }
 };
 
-class EffectVolumes::Sheet final : public dxRender_Visual
+class EffectVolumes::Sheet final : public CRenderVisual
 {
 public:
     const EffectVolumes* owner = nullptr;

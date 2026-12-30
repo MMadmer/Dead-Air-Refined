@@ -144,7 +144,7 @@ void render_rain::render()
     auto& dsgraph = RImplementation.get_context(context_id);
     auto& cmd = dsgraph.cmd_list;
     CRenderTarget& T = *frame_target();
-    PIX_EVENT_CTX(cmd, RAIN);
+    GPU_MARK_CTX(cmd, RAIN);
     da_voxel_cut_rain(cmd, RainLight.X.D[0].combine);
 
     if (lay)
@@ -205,7 +205,7 @@ void render_rain::flush()
     cmd_list_imm.set_xform_project(da_jitter_project(Device.mProject));
 
     // Accumulate
-    PIX_EVENT_CTX(cmd_list_imm, RainApply);
+    GPU_MARK_CTX(cmd_list_imm, RainApply);
 
     cmd_list_imm.set_pass_targets(
         frame_target()->rt_Color,

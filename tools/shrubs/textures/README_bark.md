@@ -1,6 +1,6 @@
 # Shrub bark textures
 
-`make_bark_textures.py` builds the bark of the procedural shrubs from scratch (numpy + PIL, no photos): 19 types,
+`make_bark_textures.py` builds the bark of the shrubs from scratch (numpy + PIL, no photos): 19 types,
 each a seamless 512 x 512 tile of **6 x 6 cm** of mature bark (2+ year stems and branches).
 
 ## Scale and orientation

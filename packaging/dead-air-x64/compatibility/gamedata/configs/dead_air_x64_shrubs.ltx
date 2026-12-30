@@ -5,17 +5,12 @@
 name = sal_cin
 ; Salix cinerea L.
 height = 2, 5
-width = 1.1, 1.5
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = sal_cin_s1.st9, sal_cin_s2.st9, sal_cin_s3.st9
 ; leaves, flowers, catkins and fruit
-leaf_kind = spray
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_droop = 0.12
-leaflets = 4
+leaf_kind = simple
 bloom_place = axil
 bloom_share = 0.05
 bloom_size = 0.04
@@ -26,12 +21,9 @@ catkin_droop = -0.7
 bloom_m2 = 40
 catkin_m2 = 110
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lanceolate
-leaflet_ratio = 0.346
 translucency = 0.55
 gloss = 0.05
 flutter = 0.16
-fold = 0.18
 underside = 1.45, 0.22
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -39,20 +31,15 @@ petals = 5
 fruit_shape = cotton
 fruits = 1
 catkin_shape = upright
-bark = 0.6, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.44, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 0, 1, 2, -1
-leaf_hull = 0.105, 0.0938, 0.9977, 0.8438, 0.9396, 0.1094
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 0, 1
 bark_tex = 4
 lichen = 0.45
-leaf_fit = 1.1375, 1.1196, 0.1105, 0.5661
-card_fit = 1.0529, 0.7465, 0.0063
+leaf_cover = 0.558
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1.5
@@ -88,17 +75,12 @@ c_catkin = 85:#CAC5A5
 name = sal_aur
 ; Salix aurita L.
 height = 0.8, 2.5
-width = 1, 1.4
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = sal_aur_s1.st9, sal_aur_s2.st9
 ; leaves, flowers, catkins and fruit
-leaf_kind = spray
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_droop = 0.12
-leaflets = 5
+leaf_kind = simple
 bloom_place = axil
 bloom_share = 0.04
 bloom_size = 0.03
@@ -109,12 +91,9 @@ catkin_droop = -0.7
 bloom_m2 = 50
 catkin_m2 = 130
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.571
 translucency = 0.5
 gloss = 0.04
 flutter = 0.15
-fold = 0.2
 underside = 1.4, 0.15
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -122,20 +101,15 @@ petals = 5
 fruit_shape = cotton
 fruits = 1
 catkin_shape = upright
-bark = 0.6, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.385, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 3, 4, 5, -1
-leaf_hull = 0.0935, 0.1562, 0.2216, 0.2188, 0.934, 0.9583
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 2, 3
 bark_tex = 6
 lichen = 0.4
-leaf_fit = 1.2254, 1.138, 0.191, 0.5211
-card_fit = 1.0593, 0.8973, 0.0064
+leaf_cover = 0.5232
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1.45
@@ -171,17 +145,12 @@ c_catkin = 92:#C6C6A1
 name = sal_pen
 ; Salix pentandra L.
 height = 2.5, 6
-width = 0.6, 0.9
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = sal_pen_s1.st9, sal_pen_s2.st9
 ; leaves, flowers, catkins and fruit
-leaf_kind = spray
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_droop = 0.12
-leaflets = 3
+leaf_kind = simple
 bloom_place = axil
 bloom_share = 0.04
 bloom_size = 0.05
@@ -192,12 +161,9 @@ catkin_droop = -0.3
 bloom_m2 = 25
 catkin_m2 = 60
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lanceolate
-leaflet_ratio = 0.353
 translucency = 0.5
 gloss = 0.35
 flutter = 0.12
-fold = 0.15
 underside = 1.25, 0.1
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -205,20 +171,15 @@ petals = 5
 fruit_shape = cotton
 fruits = 1
 catkin_shape = upright
-bark = 0.4, 0.4, 0
-needle_density = 1
+twig_gloss = 0.4
 evergreen = 0
-lobes = 0
 autumn_mix = 0.48, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 6, 7, 8, -1
-leaf_hull = 0.1011, 0.0938, 0.9953, 0.625, 0.9441, 0.1085
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 4, 5
 bark_tex = 6
 lichen = 0.3
-leaf_fit = 1.138, 1.117, 0.1123, 0.5354
-card_fit = 1.051, 1.0833, 0.0063
+leaf_cover = 0.5284
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1.45
@@ -254,17 +215,12 @@ c_catkin = 150:#AFB182
 name = sal_cap
 ; Salix caprea L.
 height = 2.5, 6
-width = 0.7, 1.1
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = sal_cap_s1.st9, sal_cap_s2.st9
 ; leaves, flowers, catkins and fruit
-leaf_kind = spray
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_droop = 0.12
-leaflets = 3
+leaf_kind = simple
 bloom_place = axil
 bloom_share = 0.05
 bloom_size = 0.06
@@ -275,12 +231,9 @@ catkin_droop = -0.8
 bloom_m2 = 40
 catkin_m2 = 100
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = round
-leaflet_ratio = 0.531
 translucency = 0.5
 gloss = 0.12
 flutter = 0.14
-fold = 0.12
 underside = 1.55, 0.2
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -288,20 +241,15 @@ petals = 5
 fruit_shape = cotton
 fruits = 1
 catkin_shape = upright
-bark = 0.6, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.409, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 9, 10, 11, -1
-leaf_hull = 0.1013, 0.125, 0.9926, 0.7812, 0.9265, 0.0977
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 6, 7
 bark_tex = 5
 lichen = 0.4
-leaf_fit = 1.1969, 1.1028, 0.1691, 0.5639
-card_fit = 1.0564, 0.7987, 0.0063
+leaf_cover = 0.5667
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1.6
@@ -337,17 +285,12 @@ c_catkin = 85:#CAC5A1
 name = sal_acu
 ; Salix acutifolia Willd. (S. daphnoides subsp. acutifolia)
 height = 2, 6
-width = 0.7, 1
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = sal_acu_s1.st9, sal_acu_s2.st9
 ; leaves, flowers, catkins and fruit
-leaf_kind = spray
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_droop = 0.12
-leaflets = 5
+leaf_kind = simple
 bloom_place = axil
 bloom_share = 0.04
 bloom_size = 0.03
@@ -358,12 +301,9 @@ catkin_droop = -0.8
 bloom_m2 = 35
 catkin_m2 = 90
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = narrow
-leaflet_ratio = 0.1
 translucency = 0.55
 gloss = 0.3
 flutter = 0.2
-fold = 0.1
 underside = 1.35, 0.3
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -371,20 +311,15 @@ petals = 5
 fruit_shape = cotton
 fruits = 1
 catkin_shape = upright
-bark = 0.6, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.345, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 12, 13, 14, -1
-leaf_hull = 0.2172, 0.0625, 0.3521, 0.125, 0.9735, 0.9128
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 8, 9
 bark_tex = 4
 lichen = 0.2
-leaf_fit = 1.1475, 1.1263, 0.1236, 0.5152
-card_fit = 1.3583, 1.0818, 0.0081
+leaf_cover = 0.5116
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1.5
@@ -420,17 +355,12 @@ c_catkin = 80:#B6AD93
 name = sal_tri
 ; Salix triandra L.
 height = 2, 6
-width = 0.8, 1.1
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = sal_tri_s1.st9, sal_tri_s2.st9
 ; leaves, flowers, catkins and fruit
-leaf_kind = spray
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_droop = 0.12
-leaflets = 4
+leaf_kind = simple
 bloom_place = axil
 bloom_share = 0.04
 bloom_size = 0.03
@@ -441,12 +371,9 @@ catkin_droop = -0.3
 bloom_m2 = 30
 catkin_m2 = 70
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lanceolate
-leaflet_ratio = 0.25
 translucency = 0.55
 gloss = 0.08
 flutter = 0.18
-fold = 0.12
 underside = 1.25, 0.12
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -454,20 +381,15 @@ petals = 5
 fruit_shape = cotton
 fruits = 1
 catkin_shape = upright
-bark = 0.6, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.3, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 15, 16, 17, -1
-leaf_hull = 0.1829, 0.0938, 0.2279, 0.1562, 0.9484, 0.9503
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 10, 11
 bark_tex = 6
 lichen = 0.2
-leaf_fit = 1.2186, 1.1011, 0.1909, 0.5234
-card_fit = 1.132, 1.0869, 0.0068
+leaf_cover = 0.5324
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1.45
@@ -503,17 +425,12 @@ c_catkin = 115:#B6B240
 name = sal_vim
 ; Salix viminalis L.
 height = 3, 6
-width = 0.6, 0.9
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = sal_vim_s1.st9, sal_vim_s2.st9
 ; leaves, flowers, catkins and fruit
-leaf_kind = spray
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_droop = 0.4
-leaflets = 4
+leaf_kind = simple
 bloom_place = axil
 bloom_share = 0.04
 bloom_size = 0.04
@@ -524,12 +441,9 @@ catkin_droop = -0.8
 bloom_m2 = 40
 catkin_m2 = 110
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = narrow
-leaflet_ratio = 0.08
 translucency = 0.5
 gloss = 0.05
 flutter = 0.24
-fold = 0.15
 underside = 2.2, 0.18
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -537,20 +451,15 @@ petals = 5
 fruit_shape = cotton
 fruits = 1
 catkin_shape = upright
-bark = 0.6, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.278, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 18, 19, 20, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 12, 13
 bark_tex = 4
 lichen = 0.15
-leaf_fit = 1.0816, 1.118, 0.0602, 0.6055
-card_fit = 1.4872, 1.1579, 0.0089
+leaf_cover = 0.6031
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1.5
@@ -586,17 +495,12 @@ c_catkin = 92:#B0B082
 name = sal_ros
 ; Salix rosmarinifolia L. (S. repens subsp. rosmarinifolia)
 height = 0.4, 1
-width = 1, 1.6
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = sal_ros_s1.st9, sal_ros_s2.st9
 ; leaves, flowers, catkins and fruit
-leaf_kind = spray
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_droop = 0.12
-leaflets = 5
+leaf_kind = simple
 bloom_place = axil
 bloom_share = 0.04
 bloom_size = 0.02
@@ -607,12 +511,9 @@ catkin_droop = -0.8
 bloom_m2 = 60
 catkin_m2 = 160
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = narrow
-leaflet_ratio = 0.157
 translucency = 0.5
 gloss = 0.04
 flutter = 0.15
-fold = 0.15
 underside = 1.5, 0.2
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -620,20 +521,15 @@ petals = 5
 fruit_shape = cotton
 fruits = 1
 catkin_shape = upright
-bark = 0.6, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.423, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 21, 22, 23, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 14, 15
 bark_tex = 6
 lichen = 0.1
-leaf_fit = 1.1023, 1.1255, 0.0748, 0.6029
-card_fit = 1.0523, 0.7642, 0.0063
+leaf_cover = 0.6055
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1.45
@@ -669,17 +565,12 @@ c_catkin = 122:#BFC7AD
 name = fra_aln
 ; Frangula alnus Mill. (syn. Rhamnus frangula L.)
 height = 1.5, 4
-width = 0.8, 1.1
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = fra_aln_s1.st9, fra_aln_s2.st9, fra_aln_s3.st9
 ; leaves, flowers, catkins and fruit
-leaf_kind = spray
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_droop = 0.12
-leaflets = 3
+leaf_kind = simple
 bloom_place = axil
 bloom_share = 0.15
 bloom_size = 0.012
@@ -687,12 +578,9 @@ fruit_size = 0.025
 bloom_m2 = 70
 bloom_floret = 0.004
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = elliptic
-leaflet_ratio = 0.636
 translucency = 0.55
 gloss = 0.3
 flutter = 0.1
-fold = 0.12
 underside = 1.2, 0.04
 jitter = 0.15, 0.06
 bloom_shape = corymb
@@ -700,20 +588,15 @@ petals = 5
 fruit_shape = berry
 fruits = 4
 catkin_shape = none
-bark = 0.25, 0.15, 0.6
-needle_density = 1
+twig_gloss = 0.15
 evergreen = 0
-lobes = 0
 autumn_mix = 0.385, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 24, 25, 26, -1
-leaf_hull = 0.0987, 0.1562, 0.9998, 0.7812, 0.9362, 0.0742
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 16, 17
 bark_tex = 1
 lichen = 0.4
-leaf_fit = 1.2338, 1.0683, 0.2016, 0.5308
-card_fit = 1.0858, 0.8874, 0.0065
+leaf_cover = 0.5189
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1
@@ -747,15 +630,12 @@ c_catkin = 145:#D0CBC0
 name = cor_ave
 ; Corylus avellana L.
 height = 2, 6
-width = 0.85, 1.15
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = cor_ave_s1.st9, cor_ave_s2.st9, cor_ave_s3.st9
 ; leaves, flowers, catkins and fruit
-leaf_per_node = 1
-leaf_phyllo = 180
-leaf_droop = 0.12
+leaf_kind = simple
 bloom_place = tip
 bloom_share = 0.22
 bloom_size = 0.008
@@ -766,12 +646,9 @@ catkin_droop = 1
 bloom_m2 = 7
 catkin_m2 = 45
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = round
-leaflet_ratio = 0.842
 translucency = 0.6
 gloss = 0.05
 flutter = 0.1
-fold = 0.1
 underside = 1.2, 0.03
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -779,20 +656,15 @@ petals = 5
 fruit_shape = nut
 fruits = 4
 catkin_shape = hanging
-bark = 0.3, 0.15, 0.5
-needle_density = 1
+twig_gloss = 0.15
 evergreen = 0
-lobes = 0
 autumn_mix = 0.316, 0.5, 0.5, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 27, 28, -1, -1
-leaf_hull = 0.9482, 0.75, 0.9863, 0.9375, 0.071, 0.0563
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 18, 19
 bark_tex = 0
 lichen = 0.45
-leaf_fit = 1.1748, 1.134, 0.1451, 0.5579
-card_fit = 1, 1, 0
+leaf_cover = 0.5562
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1.6
@@ -828,17 +700,12 @@ c_catkin = 74:#C2AB79
 name = euo_eur
 ; Euonymus europaeus L.
 height = 1.5, 4
-width = 0.7, 0.95
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = euo_eur_s1.st9, euo_eur_s2.st9
 ; leaves, flowers, catkins and fruit
-leaf_kind = spray
-leaf_per_node = 2
-leaf_phyllo = 90
-leaf_droop = 0.12
-leaflets = 4
+leaf_kind = simple
 bloom_place = axil
 bloom_share = 0.12
 bloom_size = 0.03
@@ -846,12 +713,9 @@ fruit_size = 0.03
 bloom_m2 = 45
 bloom_floret = 0.009
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = elliptic
-leaflet_ratio = 0.385
 translucency = 0.55
 gloss = 0.15
 flutter = 0.1
-fold = 0.1
 underside = 1.15, 0.02
 jitter = 0.15, 0.06
 bloom_shape = corymb
@@ -859,20 +723,15 @@ petals = 4
 fruit_shape = capsule
 fruits = 4
 catkin_shape = none
-bark = 0.6, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.44, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 29, 30, 31, -1
-leaf_hull = 0.1014, 0.125, 0.991, 0.6875, 0.9364, 0.0938
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 20, 21
 bark_tex = 7
 lichen = 0.3
-leaf_fit = 1.1703, 1.0936, 0.1418, 0.5222
-card_fit = 1.0589, 0.7938, 0.0064
+leaf_cover = 0.5298
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1.45
@@ -906,17 +765,12 @@ c_catkin = 132:#C8B860
 name = euo_ver
 ; Euonymus verrucosus Scop.
 height = 1, 2.5
-width = 0.7, 0.95
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = euo_ver_s1.st9, euo_ver_s2.st9
 ; leaves, flowers, catkins and fruit
-leaf_kind = spray
-leaf_per_node = 2
-leaf_phyllo = 90
-leaf_droop = 0.12
-leaflets = 4
+leaf_kind = simple
 bloom_place = axil
 bloom_share = 0.12
 bloom_size = 0.02
@@ -924,12 +778,9 @@ fruit_size = 0.025
 bloom_m2 = 28
 bloom_floret = 0.007
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.562
 translucency = 0.55
 gloss = 0.15
 flutter = 0.1
-fold = 0.1
 underside = 1.15, 0.02
 jitter = 0.15, 0.06
 bloom_shape = corymb
@@ -937,20 +788,15 @@ petals = 4
 fruit_shape = capsule
 fruits = 3
 catkin_shape = none
-bark = 0.6, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.35, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 32, 33, 34, -1
-leaf_hull = 0.0933, 0.0938, 0.9866, 0.6562, 0.9324, 0.0664
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 22, 23
 bark_tex = 8
 lichen = 0.25
-leaf_fit = 1.1482, 1.0796, 0.1184, 0.5682
-card_fit = 1.0708, 0.8624, 0.0064
+leaf_cover = 0.5553
 young_relief = 0.85
 bark_tint = 1, 1, 1
 bark_contrast = 1.35
@@ -984,27 +830,21 @@ c_catkin = 130:#C8B860
 name = vib_opu
 ; Viburnum opulus L.
 height = 1.5, 4
-width = 0.85, 1.05
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = vib_opu_s1.st9, vib_opu_s2.st9
 ; leaves, flowers, catkins and fruit
-leaf_per_node = 2
-leaf_phyllo = 90
-leaf_droop = 0.12
+leaf_kind = simple
 bloom_place = tip
 bloom_share = 0.3
 bloom_size = 0.08
 fruit_size = 0.07
 bloom_m2 = 9
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lobed
-leaflet_ratio = 0.882
 translucency = 0.6
 gloss = 0.12
 flutter = 0.1
-fold = 0.2
 underside = 1.2, 0.03
 jitter = 0.15, 0.06
 bloom_shape = lacecap
@@ -1012,20 +852,15 @@ petals = 5
 fruit_shape = berry
 fruits = 18
 catkin_shape = none
-bark = 0.6, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 3
 autumn_mix = 0.4, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 35, 36, -1, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 24, 25
 bark_tex = 7
 lichen = 0.3
-leaf_fit = 1.3282, 1.2659, 0.3021, 0.3828
-card_fit = 1, 1, 0
+leaf_cover = 0.3912
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1.45
@@ -1059,29 +894,21 @@ c_catkin = 143:#DBDBC5
 name = lon_xyl
 ; Lonicera xylosteum L.
 height = 1, 2.5
-width = 0.95, 1.25
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = lon_xyl_s1.st9, lon_xyl_s2.st9
 ; leaves, flowers, catkins and fruit
-leaf_kind = spray
-leaf_per_node = 2
-leaf_phyllo = 90
-leaf_droop = 0.12
-leaflets = 4
+leaf_kind = simple
 bloom_place = axil
 bloom_share = 0.15
 bloom_size = 0.02
 fruit_size = 0.014
 bloom_m2 = 70
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = elliptic
-leaflet_ratio = 0.667
 translucency = 0.55
 gloss = 0.04
 flutter = 0.1
-fold = 0.1
 underside = 1.3, 0.05
 jitter = 0.15, 0.06
 bloom_shape = single
@@ -1089,20 +916,15 @@ petals = 5
 fruit_shape = berry
 fruits = 2
 catkin_shape = none
-bark = 0.6, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.455, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 37, 38, 39, -1
-leaf_hull = 0.0835, 0.125, 0.9822, 0.8438, 0.9339, 0.1172
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 26, 27
 bark_tex = 10
 lichen = 0.25
-leaf_fit = 1.184, 1.0823, 0.1523, 0.5905
-card_fit = 1.0916, 0.8863, 0.0065
+leaf_cover = 0.5795
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1
@@ -1136,17 +958,12 @@ c_catkin = 130:#CAD3B0
 name = pad_avi
 ; Padus avium Mill. (Prunus padus L.)
 height = 2.5, 5.5
-width = 0.65, 0.95
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = pad_avi_s1.st9, pad_avi_s2.st9
 ; leaves, flowers, catkins and fruit
-leaf_kind = spray
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_droop = 0.12
-leaflets = 3
+leaf_kind = simple
 bloom_place = tip
 bloom_share = 0.35
 bloom_size = 0.12
@@ -1156,12 +973,9 @@ bloom_m2 = 45
 bloom_floret = 0.013
 bloom_width = 0.26
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.5
 translucency = 0.55
 gloss = 0.06
 flutter = 0.12
-fold = 0.1
 underside = 1.3, 0.05
 jitter = 0.15, 0.06
 bloom_shape = raceme
@@ -1169,20 +983,15 @@ petals = 5
 fruit_shape = berry
 fruits = 12
 catkin_shape = none
-bark = 0.25, 0.15, 0.5
-needle_density = 1
+twig_gloss = 0.15
 evergreen = 0
-lobes = 0
 autumn_mix = 0.353, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 40, 41, 42, -1
-leaf_hull = 0.0952, 0.1562, 0.9989, 0.75, 0.9523, 0.0603
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 28, 29
 bark_tex = 2
 lichen = 0.35
-leaf_fit = 1.2238, 1.0962, 0.1961, 0.4895
-card_fit = 1.0447, 0.9136, 0.0063
+leaf_cover = 0.4905
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1.3
@@ -1216,17 +1025,12 @@ c_catkin = 115:#D0D5CB
 name = ame_spi
 ; Amelanchier spicata (Lam.) K.Koch
 height = 2, 5
-width = 0.5, 0.75
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = ame_spi_s1.st9, ame_spi_s2.st9
 ; leaves, flowers, catkins and fruit
-leaf_kind = spray
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_droop = 0.12
-leaflets = 3
+leaf_kind = simple
 bloom_place = tip
 bloom_share = 0.3
 bloom_size = 0.05
@@ -1235,12 +1039,9 @@ bloom_m2 = 45
 bloom_floret = 0.018
 bloom_width = 0.8
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = round
-leaflet_ratio = 0.824
 translucency = 0.55
 gloss = 0.05
 flutter = 0.1
-fold = 0.08
 underside = 1.2, 0.04
 jitter = 0.15, 0.06
 bloom_shape = raceme
@@ -1248,20 +1049,15 @@ petals = 5
 fruit_shape = berry
 fruits = 6
 catkin_shape = none
-bark = 0.6, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.5, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 43, 44, 45, -1
-leaf_hull = 0.0896, 0.125, 0.1121, 0.1875, 0.901, 0.9996
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 30, 31
 bark_tex = 2
 lichen = 0.3
-leaf_fit = 1.2887, 1.0883, 0.2559, 0.5562
-card_fit = 1.0506, 0.7025, 0.0063
+leaf_cover = 0.5615
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1.3
@@ -1295,30 +1091,21 @@ c_catkin = 120:#E2DCCB
 name = rub_ida
 ; Rubus idaeus L.
 height = 0.8, 2
-width = 1.2, 2
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = rub_ida_s1.st9, rub_ida_s2.st9
 ; leaves, flowers, catkins and fruit
 leaf_kind = compound
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_droop = 0.12
-leaflets = 3
-leaflet_angle = 55
 bloom_place = tip
 bloom_share = 0.3
 bloom_size = 0.015
 fruit_size = 0.017
 bloom_m2 = 45
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.62
 translucency = 0.5
 gloss = 0.05
 flutter = 0.12
-fold = 0.25
 underside = 1.45, 0.12
 jitter = 0.15, 0.06
 bloom_shape = single
@@ -1326,20 +1113,15 @@ petals = 5
 fruit_shape = aggregate
 fruits = 1
 catkin_shape = none
-bark = 0.6, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.375, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 46, 47, -1, 48
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 32, 33
 bark_tex = 14
 lichen = 0
-leaf_fit = 1.3685, 0.9189, 0.3415, 0.5707
-card_fit = 1, 1, 0
+leaf_cover = 0.3101
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1.3
@@ -1373,30 +1155,21 @@ c_catkin = 152:#CDD1C1
 name = rub_cae
 ; Rubus caesius L.
 height = 0.3, 1
-width = 2, 3.5
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = rub_cae_s1.st9, rub_cae_s2.st9
 ; leaves, flowers, catkins and fruit
 leaf_kind = compound
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_droop = 0.12
-leaflets = 3
-leaflet_angle = 55
 bloom_place = axil
 bloom_share = 0.1
 bloom_size = 0.022
 fruit_size = 0.014
 bloom_m2 = 18
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.68
 translucency = 0.5
 gloss = 0.06
 flutter = 0.1
-fold = 0.25
 underside = 1.2, 0.06
 jitter = 0.15, 0.06
 bloom_shape = single
@@ -1404,20 +1177,15 @@ petals = 5
 fruit_shape = aggregate
 fruits = 1
 catkin_shape = none
-bark = 0.6, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.448, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 49, 50, -1, 51
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 34, 35
 bark_tex = 15
 lichen = 0
-leaf_fit = 1.4752, 0.9692, 0.4533, 0.6141
-card_fit = 1, 1, 0
+leaf_cover = 0.3131
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1.4
@@ -1451,30 +1219,21 @@ c_catkin = 148:#E8F2E9
 name = ros_can
 ; Rosa canina L. agg.
 height = 1.5, 3
-width = 1.5, 2
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = ros_can_s1.st9, ros_can_s2.st9
 ; leaves, flowers, catkins and fruit
 leaf_kind = compound
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_droop = 0.12
-leaflets = 7
-leaflet_angle = 65
 bloom_place = tip
 bloom_share = 0.3
 bloom_size = 0.045
 fruit_size = 0.018
 bloom_m2 = 14
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.58
 translucency = 0.5
 gloss = 0.18
 flutter = 0.1
-fold = 0.25
 underside = 1.2, 0.04
 jitter = 0.15, 0.06
 bloom_shape = single
@@ -1482,28 +1241,21 @@ petals = 5
 fruit_shape = hip
 fruits = 1
 catkin_shape = none
-bark = 0.6, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.323, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 52, 53, -1, 54
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 36, 37
 bark_tex = 13
 lichen = 0.05
-leaf_fit = 1.2246, 1.171, 0.1502, 0.6222
-card_fit = 1, 1, 0
+leaf_cover = 0.2733
 young_relief = 0.25
 bark_tint = 0.85, 1, 0.75
 bark_contrast = 1.15
 bark_scale = 1
 prickle_colour = 0.1559, 0.0452, 0.0232
 twig_blush = 0.1946, 0.0685, 0.0343, 0.55
-far_value = 0.8
-far_chroma = 0.7
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 101:1, 102:0, 103:0, 109:0.45, 135:1
 leaf_grow = 101:1, 102:0.3, 135:0.85, 155:1
@@ -1533,30 +1285,21 @@ c_catkin = 150:#E5D1D3
 name = ros_maj
 ; Rosa majalis Herrm. (R. cinnamomea auct.)
 height = 0.8, 1.5
-width = 1, 1.6
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = ros_maj_s1.st9, ros_maj_s2.st9
 ; leaves, flowers, catkins and fruit
 leaf_kind = compound
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_droop = 0.12
-leaflets = 7
-leaflet_angle = 60
 bloom_place = tip
 bloom_share = 0.25
 bloom_size = 0.05
 fruit_size = 0.014
 bloom_m2 = 14
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.5
 translucency = 0.5
 gloss = 0.05
 flutter = 0.1
-fold = 0.25
 underside = 1.3, 0.08
 jitter = 0.15, 0.06
 bloom_shape = single
@@ -1564,20 +1307,15 @@ petals = 5
 fruit_shape = hip
 fruits = 1
 catkin_shape = none
-bark = 0.6, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.48, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 55, 56, -1, 57
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 38, 39
 bark_tex = 13
 lichen = 0.05
-leaf_fit = 1.2069, 1.1656, 0.1406, 0.6725
-card_fit = 1, 1, 0
+leaf_cover = 0.3104
 young_relief = 0.25
 bark_tint = 1.1, 0.88, 0.85
 bark_contrast = 1.15
@@ -1613,17 +1351,12 @@ c_catkin = 140:#CD59B6
 name = cra_mon
 ; Crataegus monogyna Jacq. (also C. sanguinea, C. submollis, C. chlorocarpa)
 height = 1.5, 5
-width = 0.85, 1.05
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = cra_mon_s1.st9, cra_mon_s2.st9, cra_mon_s3.st9
 ; leaves, flowers, catkins and fruit
-leaf_kind = spray
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_droop = 0.12
-leaflets = 4
+leaf_kind = simple
 bloom_place = tip
 bloom_share = 0.35
 bloom_size = 0.05
@@ -1631,12 +1364,9 @@ fruit_size = 0.04
 bloom_m2 = 60
 bloom_floret = 0.013
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lobed
-leaflet_ratio = 0.824
 translucency = 0.5
 gloss = 0.2
 flutter = 0.08
-fold = 0.2
 underside = 1.25, 0.03
 jitter = 0.15, 0.06
 bloom_shape = corymb
@@ -1644,20 +1374,15 @@ petals = 5
 fruit_shape = berry
 fruits = 8
 catkin_shape = none
-bark = 0.6, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 5
 autumn_mix = 0.467, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 58, 59, 60, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 40, 41
 bark_tex = 9
 lichen = 0.35
-leaf_fit = 1.3887, 1.0869, 0.3613, 0.3516
-card_fit = 1.0588, 1.0778, 0.0064
+leaf_cover = 0.3531
 young_relief = 0.25
 bark_tint = 0.76, 0.92, 1
 bark_contrast = 2.6
@@ -1693,18 +1418,12 @@ c_catkin = 135:#D6D4C8
 name = sam_nig
 ; Sambucus nigra L.
 height = 2, 6
-width = 0.95, 1.25
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = sam_nig_s1.st9, sam_nig_s2.st9
 ; leaves, flowers, catkins and fruit
 leaf_kind = compound
-leaf_per_node = 2
-leaf_phyllo = 90
-leaf_droop = 0.12
-leaflets = 5
-leaflet_angle = 62
 bloom_place = tip
 bloom_share = 0.4
 bloom_size = 0.15
@@ -1713,12 +1432,9 @@ fruit_size = 0.1
 bloom_m2 = 7
 bloom_floret = 0.006
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.42
 translucency = 0.5
 gloss = 0.1
 flutter = 0.1
-fold = 0.25
 underside = 1.3, 0.08
 jitter = 0.15, 0.06
 bloom_shape = umbel
@@ -1726,20 +1442,15 @@ petals = 5
 fruit_shape = berry
 fruits = 48
 catkin_shape = none
-bark = 0.8, 0.05, 0.8
-needle_density = 1
+twig_gloss = 0.05
 evergreen = 0
-lobes = 0
 autumn_mix = 0.273, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 61, 62, -1, 63
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 42, 43
 bark_tex = 16
 lichen = 0.35
-leaf_fit = 1.3357, 1.117, 0.2254, 0.533
-card_fit = 1, 1, 0
+leaf_cover = 0.2291
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1
@@ -1773,18 +1484,12 @@ c_catkin = 152:#D7DECC
 name = sam_rac
 ; Sambucus racemosa L.
 height = 1, 3.5
-width = 0.85, 1.15
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = sam_rac_s1.st9, sam_rac_s2.st9
 ; leaves, flowers, catkins and fruit
 leaf_kind = compound
-leaf_per_node = 2
-leaf_phyllo = 90
-leaf_droop = 0.12
-leaflets = 5
-leaflet_angle = 62
 bloom_place = tip
 bloom_share = 0.35
 bloom_size = 0.06
@@ -1794,12 +1499,9 @@ bloom_m2 = 14
 bloom_floret = 0.005
 bloom_width = 0.65
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.36
 translucency = 0.5
 gloss = 0.1
 flutter = 0.1
-fold = 0.25
 underside = 1.25, 0.06
 jitter = 0.15, 0.06
 bloom_shape = panicle
@@ -1807,20 +1509,15 @@ petals = 5
 fruit_shape = berry
 fruits = 48
 catkin_shape = none
-bark = 0.6, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.462, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 64, 65, -1, 66
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 44, 45
 bark_tex = 16
 lichen = 0.25
-leaf_fit = 1.3257, 1.1752, 0.2242, 0.5329
-card_fit = 1, 1, 0
+leaf_cover = 0.1994
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1
@@ -1854,15 +1551,12 @@ c_catkin = 110:#C2BEA6
 name = syr_vul
 ; Syringa vulgaris L.
 height = 2, 6
-width = 0.75, 1
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = syr_vul_s1.st9, syr_vul_s2.st9
 ; leaves, flowers, catkins and fruit
-leaf_per_node = 2
-leaf_phyllo = 90
-leaf_droop = 0.12
+leaf_kind = simple
 bloom_place = tip
 bloom_share = 0.3
 bloom_size = 0.15
@@ -1872,12 +1566,9 @@ bloom_m2 = 9
 bloom_floret = 0.01
 bloom_width = 0.5
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.75
 translucency = 0.45
 gloss = 0.25
 flutter = 0.08
-fold = 0.08
 underside = 1.15, 0.03
 jitter = 0.15, 0.06
 bloom_shape = panicle
@@ -1885,20 +1576,15 @@ petals = 4
 fruit_shape = capsule
 fruits = 24
 catkin_shape = none
-bark = 0.6, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.3, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 67, 68, -1, -1
-leaf_hull = 0.1031, 0.1875, 0.993, 0.625, 0.9251, 0.043
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 46, 47
 bark_tex = 9
 lichen = 0.3
-leaf_fit = 1.3048, 1.078, 0.2709, 0.4878
-card_fit = 1, 1, 0
+leaf_cover = 0.4996
 young_relief = 0.25
 bark_tint = 0.85, 0.95, 1
 bark_contrast = 2.6
@@ -1932,15 +1618,12 @@ c_catkin = 125:#CBC2BF
 name = phi_cor
 ; Philadelphus coronarius L.
 height = 2, 3.5
-width = 0.85, 1.05
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = phi_cor_s1.st9, phi_cor_s2.st9
 ; leaves, flowers, catkins and fruit
-leaf_per_node = 2
-leaf_phyllo = 90
-leaf_droop = 0.12
+leaf_kind = simple
 bloom_place = tip
 bloom_share = 0.3
 bloom_size = 0.07
@@ -1949,12 +1632,9 @@ bloom_m2 = 55
 bloom_floret = 0.028
 bloom_width = 0.85
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.5
 translucency = 0.55
 gloss = 0.04
 flutter = 0.1
-fold = 0.08
 underside = 1.2, 0.03
 jitter = 0.15, 0.06
 bloom_shape = raceme
@@ -1962,20 +1642,15 @@ petals = 4
 fruit_shape = capsule
 fruits = 6
 catkin_shape = none
-bark = 0.7, 0.05, 0
-needle_density = 1
+twig_gloss = 0.05
 evergreen = 0
-lobes = 0
 autumn_mix = 0.364, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 69, 70, -1, -1
-leaf_hull = 0.0778, 0.0938, 0.9818, 0.5938, 0.9392, 0.0625
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 48, 49
 bark_tex = 10
 lichen = 0.2
-leaf_fit = 1.1534, 1.0972, 0.1261, 0.5148
-card_fit = 1, 1, 0
+leaf_cover = 0.5184
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1
@@ -2009,15 +1684,12 @@ c_catkin = 155:#D6D6CF
 name = rib_nig
 ; Ribes nigrum L.
 height = 1, 2
-width = 1, 1.3
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = rib_nig_s1.st9, rib_nig_s2.st9
 ; leaves, flowers, catkins and fruit
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_droop = 0.12
+leaf_kind = simple
 bloom_place = axil
 bloom_share = 0.15
 bloom_size = 0.04
@@ -2027,12 +1699,9 @@ bloom_m2 = 45
 bloom_floret = 0.007
 bloom_width = 0.24
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lobed
-leaflet_ratio = 0.95
 translucency = 0.55
 gloss = 0.05
 flutter = 0.08
-fold = 0.2
 underside = 1.2, 0.03
 jitter = 0.15, 0.06
 bloom_shape = raceme
@@ -2040,20 +1709,15 @@ petals = 5
 fruit_shape = berry
 fruits = 6
 catkin_shape = none
-bark = 0.6, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 5
 autumn_mix = 0.45, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 71, 72, -1, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 50, 51
 bark_tex = 11
 lichen = 0.1
-leaf_fit = 1.6247, 1.0813, 0.5931, 0.4411
-card_fit = 1, 1, 0
+leaf_cover = 0.4369
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1.4
@@ -2087,15 +1751,12 @@ c_catkin = 115:#C8B860
 name = rib_uva
 ; Ribes uva-crispa L. (Grossularia uva-crispa)
 height = 0.6, 1.2
-width = 1.1, 1.5
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = rib_uva_s1.st9, rib_uva_s2.st9
 ; leaves, flowers, catkins and fruit
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_droop = 0.12
+leaf_kind = simple
 bloom_place = old_wood
 bloom_share = 0.12
 bloom_size = 0.01
@@ -2103,12 +1764,9 @@ bloom_droop = 0.8
 fruit_size = 0.014
 bloom_m2 = 55
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = lobed
-leaflet_ratio = 0.923
 translucency = 0.55
 gloss = 0.04
 flutter = 0.08
-fold = 0.2
 underside = 1.2, 0.03
 jitter = 0.15, 0.06
 bloom_shape = single
@@ -2116,20 +1774,15 @@ petals = 5
 fruit_shape = berry
 fruits = 1
 catkin_shape = none
-bark = 0.6, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 3
 autumn_mix = 0.5, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 73, 74, -1, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 52, 53
 bark_tex = 12
 lichen = 0.1
-leaf_fit = 1.5068, 1.3393, 0.4706, 0.5059
-card_fit = 1, 1, 0
+leaf_cover = 0.5056
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1.3
@@ -2164,18 +1817,12 @@ c_catkin = 105:#C8B860
 name = amo_fru
 ; Amorpha fruticosa L.
 height = 1, 3
-width = 0.8, 1.1
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = amo_fru_s1.st9, amo_fru_s2.st9
 ; leaves, flowers, catkins and fruit
 leaf_kind = compound
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_droop = 0.12
-leaflets = 17
-leaflet_angle = 72
 bloom_place = tip
 bloom_share = 0.35
 bloom_size = 0.12
@@ -2185,12 +1832,9 @@ bloom_m2 = 20
 bloom_floret = 0.006
 bloom_width = 0.12
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = ovate
-leaflet_ratio = 0.42
 translucency = 0.55
 gloss = 0.05
 flutter = 0.12
-fold = 0.25
 underside = 1.2, 0.04
 jitter = 0.15, 0.06
 bloom_shape = raceme
@@ -2198,20 +1842,15 @@ petals = 5
 fruit_shape = pod
 fruits = 30
 catkin_shape = none
-bark = 0.6, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.409, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 75, 76, -1, 77
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 54, 55
 bark_tex = 2
 lichen = 0.15
-leaf_fit = 1.1387, 1.2698, 0.1135, 0.7073
-card_fit = 1, 1, 0
+leaf_cover = 0.2356
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1.3
@@ -2245,17 +1884,12 @@ c_catkin = 152:#CDBBF1
 name = pru_cer
 ; Prunus cerasus L. (Cerasus vulgaris)
 height = 2, 5
-width = 0.85, 1.15
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = pru_cer_s1.st9, pru_cer_s2.st9
 ; leaves, flowers, catkins and fruit
-leaf_kind = spray
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_droop = 0.12
-leaflets = 3
+leaf_kind = simple
 bloom_place = old_wood
 bloom_share = 0.3
 bloom_size = 0.022
@@ -2263,12 +1897,9 @@ bloom_droop = 0.3
 fruit_size = 0.025
 bloom_m2 = 120
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = elliptic
-leaflet_ratio = 0.591
 translucency = 0.45
 gloss = 0.3
 flutter = 0.1
-fold = 0.12
 underside = 1.2, 0.03
 jitter = 0.15, 0.06
 bloom_shape = single
@@ -2276,20 +1907,15 @@ petals = 5
 fruit_shape = drupe
 fruits = 1
 catkin_shape = none
-bark = 0.15, 0.3, 0.6
-needle_density = 1
+twig_gloss = 0.3
 evergreen = 0
-lobes = 0
 autumn_mix = 0.409, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 78, 79, 80, -1
-leaf_hull = 0.1102, 0.1875, 0.9978, 0.7188, 0.9266, 0.0664
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 56, 57
 bark_tex = 3
 lichen = 0.25
-leaf_fit = 1.2715, 1.104, 0.2385, 0.488
-card_fit = 1.073, 0.9587, 0.0064
+leaf_cover = 0.4948
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1
@@ -2323,29 +1949,21 @@ c_catkin = 113:#D3D0C6
 name = cyt_sco
 ; Cytisus scoparius (L.) Link (Sarothamnus scoparius)
 height = 1, 2
-width = 0.85, 1.15
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = cyt_sco_s1.st9, cyt_sco_s2.st9
 ; leaves, flowers, catkins and fruit
-leaf_kind = spray
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_droop = 0.12
-leaflets = 6
+leaf_kind = simple
 bloom_place = axil
 bloom_share = 0.35
 bloom_size = 0.022
 fruit_size = 0.03
 bloom_m2 = 220
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = elliptic
-leaflet_ratio = 0.4
 translucency = 0.15
 gloss = 0.05
 flutter = 0.06
-fold = 0.05
 underside = 1.1, 0.02
 jitter = 0.15, 0.06
 bloom_shape = pea
@@ -2353,20 +1971,15 @@ petals = 5
 fruit_shape = pod
 fruits = 1
 catkin_shape = none
-bark = 0.6, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.25, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 81, 82, 84, 83
-leaf_hull = 0.0812, 0.1875, 0.9942, 0.6875, 0.952, 0.1054
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 58, 59
 bark_tex = 17
 lichen = 0.05
-leaf_fit = 1.18, 2.8833, 0.2189, 0.5517
-card_fit = 1.0533, 1.4216, 0.0063
+leaf_cover = 0.353
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1
@@ -2400,29 +2013,21 @@ c_catkin = 132:#CFAA0D
 name = cha_rut
 ; Chamaecytisus ruthenicus (Fisch. ex Wol.) Kl?sk. (Cytisus ruthenicus)
 height = 0.6, 1.8
-width = 0.8, 1.2
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = cha_rut_s1.st9, cha_rut_s2.st9
 ; leaves, flowers, catkins and fruit
-leaf_kind = spray
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_droop = 0.12
-leaflets = 5
+leaf_kind = simple
 bloom_place = axil
 bloom_share = 0.3
 bloom_size = 0.025
 fruit_size = 0.025
 bloom_m2 = 200
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = elliptic
-leaflet_ratio = 0.421
 translucency = 0.45
 gloss = 0.03
 flutter = 0.06
-fold = 0.05
 underside = 1.35, 0.12
 jitter = 0.15, 0.06
 bloom_shape = pea
@@ -2430,20 +2035,15 @@ petals = 5
 fruit_shape = pod
 fruits = 1
 catkin_shape = none
-bark = 0.6, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.5, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 85, 86, 88, 87
-leaf_hull = 0.0871, 0.2812, 0.1214, 0.3438, 0.9185, 0.9936
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 60, 61
 bark_tex = 17
 lichen = 0.05
-leaf_fit = 1.4063, 2.8675, 0.4436, 0.5657
-card_fit = 1.0501, 1.1504, 0.0063
+leaf_cover = 0.3181
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1
@@ -2477,29 +2077,21 @@ c_catkin = 128:#C4AD32
 name = hip_rha
 ; Hippophae rhamnoides L.
 height = 2, 3.5
-width = 1, 1.4
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
 st_models = hip_rha_s1.st9, hip_rha_s2.st9
 ; leaves, flowers, catkins and fruit
-leaf_kind = spray
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_droop = 0.12
-leaflets = 6
+leaf_kind = simple
 bloom_place = old_wood
 bloom_share = 0.45
 bloom_size = 0.004
 fruit_size = 0.03
 bloom_m2 = 110
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = narrow
-leaflet_ratio = 0.114
 translucency = 0.4
 gloss = 0.08
 flutter = 0.12
-fold = 0.12
 underside = 1.9, 0.15
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -2507,20 +2099,15 @@ petals = 5
 fruit_shape = berry
 fruits = 8
 catkin_shape = none
-bark = 0.6, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 0
-lobes = 0
 autumn_mix = 0.385, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 89, 90, 91, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 62, 63
 bark_tex = 9
 lichen = 0.2
-leaf_fit = 1.0804, 1.1383, 0.0554, 0.645
-card_fit = 1.0527, 1.0102, 0.0063
+leaf_cover = 0.653
 young_relief = 0.25
 bark_tint = 0.84, 0.86, 0.88
 bark_contrast = 2.6
@@ -2555,28 +2142,21 @@ c_catkin = 100:#C8B860
 name = jun_com
 ; Juniperus communis L.
 height = 1, 3
-width = 0.35, 0.55
 classes = BUSH, BUSH_GROUP, CONIFER_BUSH
 dead = 0.04
 spread_days = 6
 st_models = jun_com_s1.st9, jun_com_s2.st9, jun_com_s3.st9
 ; leaves, flowers, catkins and fruit
 leaf_kind = needles
-leaf_per_node = 1
-leaf_phyllo = 137.5
-leaf_droop = 0.12
 bloom_place = axil
 bloom_share = 0.06
 bloom_size = 0.004
 fruit_size = 0.008
 bloom_m2 = 90
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = narrow
-leaflet_ratio = 0.475
 translucency = 0.08
 gloss = 0.15
 flutter = 0.04
-fold = 0
 underside = 1.4, 0.15
 jitter = 0.15, 0.06
 bloom_shape = none
@@ -2584,20 +2164,15 @@ petals = 5
 fruit_shape = berry
 fruits = 1
 catkin_shape = none
-bark = 0.85, 0.05, 0
-needle_density = 1
+twig_gloss = 0.05
 evergreen = 1
-lobes = 0
 autumn_mix = 0.286, 0.5, 0.3, 0.35
-; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
-; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
-; species wears it: the young growth's share of its detail, its tint and contrast)
-leaf_tex = 92, 93, -1, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves' cover of their squares;
+; the bark as the species wears it: the young growth's share of its detail, its tint and contrast)
+leaf_tex = 64, 65
 bark_tex = 18
 lichen = 0.15
-leaf_fit = 2.1955, 1.1468, 0.0132, 0.1596
-card_fit = 1, 1, 0
+leaf_cover = 0.1575
 young_relief = 0.25
 bark_tint = 1, 1, 1
 bark_contrast = 1
@@ -2631,19 +2206,15 @@ c_catkin = 118:#C8B860
 name = y_pin_syl
 ; Pinus sylvestris L., young
 height = 1, 5
-width = 0.5, 0.7
 classes = CONIFER_BUSH
 dead = 0.03
 spread_days = 6
 st_models = y_pin_syl_s1.st9, y_pin_syl_s2.st9, y_pin_syl_s3.st9
 leaf_kind = needles
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = narrow
-leaflet_ratio = 0.836
 translucency = 0.1
 gloss = 0.15
 flutter = 0.04
-fold = 0
 underside = 1.2, 0.15
 jitter = 0.15, 0.06
 bloom_shape = cone
@@ -2651,10 +2222,8 @@ petals = 0
 fruit_shape = cone
 fruits = 1
 catkin_shape = none
-bark = 0.85, 0.1, 0
-needle_density = 1
+twig_gloss = 0.1
 evergreen = 1
-lobes = 0
 autumn_mix = 0.3, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -2664,19 +2233,15 @@ autumn_order = 0.1, 0.7
 ; bark on its limbs, its twigs dark)
 twig_r = 0.01
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 94, 95, 96, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 66, 67
 bark_tex = 20
 bark_scale = 8
 lichen = 0.25
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.2281
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.2281
 young_relief = 0.25
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.3796
 ; the upper bark's own tile scale
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 1:1
@@ -2707,19 +2272,15 @@ c_catkin = 133:#B6AE88
 name = y_pic_abi
 ; Picea abies (L.) H. Karst., young
 height = 1, 5
-width = 0.5, 0.7
 classes = CONIFER_BUSH
 dead = 0.03
 spread_days = 6
 st_models = y_pic_abi_s1.st9, y_pic_abi_s2.st9
 leaf_kind = needles
 ; drawing (r3\da_shrub_common.h shrub_prof)
-leaf_outline = narrow
-leaflet_ratio = 0.521
 translucency = 0.08
 gloss = 0.35
 flutter = 0.03
-fold = 0
 underside = 1.15, 0.05
 jitter = 0.15, 0.06
 bloom_shape = cone
@@ -2727,10 +2288,8 @@ petals = 0
 fruit_shape = cone
 fruits = 1
 catkin_shape = none
-bark = 0.5, 0.15, 0
-needle_density = 1.2
+twig_gloss = 0.15
 evergreen = 1
-lobes = 0
 autumn_mix = 0.3, 0.5, 0.3, 0.35
 ; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
 ; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
@@ -2740,18 +2299,14 @@ autumn_order = 0.1, 0.6
 ; bark on its limbs, its twigs dark)
 twig_r = 0.008
 ; textures (tools/shrubs/textures; the tree layers):
-; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
-; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
-; the squares over the elements; the bark as the species wears it
-leaf_tex = 97, 98, 99, -1
-leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone's
+; heights (shares of the tree's height above the ground, or m: its mode); lichen; the leaves' cover of
+; their squares; the bark as the species wears it
+leaf_tex = 68, 69
 bark_tex = 21
 lichen = 0.4
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.2361
-card_fit = 1.0331, 1.0638, 0.0165
+leaf_cover = 0.2361
 young_relief = 0.25
-; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.2824
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 1:1
 leaf_grow = 1:1

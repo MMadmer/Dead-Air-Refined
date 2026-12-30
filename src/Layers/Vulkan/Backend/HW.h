@@ -119,7 +119,7 @@ public:
     ICF gvk::Context* get_context(u32 context_id)
     {
         VERIFY(context_id < R__NUM_CONTEXTS);
-        return d3d_contexts_pool[context_id];
+        return device_contexts[context_id];
     }
 
 public:
@@ -141,7 +141,7 @@ public:
     gvk::FeatureLevel FeatureLevel;
     bool Valid = true;
 
-    gvk::Context* d3d_contexts_pool[R__NUM_CONTEXTS]{};
+    gvk::Context* device_contexts[R__NUM_CONTEXTS]{};
 
     stats_manager stats_manager;
 private:

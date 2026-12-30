@@ -38,11 +38,11 @@ constexpr pcstr k_stock_detail = "DA_STOCK_DETAIL";
 
 static void detail_bind_snow(CBlender_Compile& C)
 {
-    C.r_dx11Texture("s_da_snow_fine", "$user$da_snow_fine");
-    C.r_dx11Texture("s_da_snow_level", "$user$da_snow_level");
-    C.r_dx11Sampler("smp_rtlinear");
-    C.r_dx11Sampler("smp_nofilter");
-    C.r_dx11Sampler("smp_linear");
+    C.r_Texture("s_da_snow_fine", "$user$da_snow_fine");
+    C.r_Texture("s_da_snow_level", "$user$da_snow_level");
+    C.r_SamplerState("smp_rtlinear");
+    C.r_SamplerState("smp_nofilter");
+    C.r_SamplerState("smp_linear");
 }
 
 void CBlender_Detail_Still::Compile(CBlender_Compile& C)

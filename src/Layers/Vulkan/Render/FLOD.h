@@ -40,6 +40,6 @@ public:
 public:
     void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override; // LOD - Level Of Detail  [0.0f - min, 1.0f - max], Ignored
     void Load(LPCSTR N, IReader* data, u32 dwFlags) override;
-    void Copy(dxRender_Visual* pFrom) override;
+    void Copy(CRenderVisual* pFrom) override;
 };
 } // namespace xray::render

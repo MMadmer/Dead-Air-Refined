@@ -75,7 +75,7 @@ void CRenderTarget::begin_exposure()
 
 void CRenderTarget::phase_exposure(bool blurred)
 {
-    PIX_EVENT(phase_exposure);
+    GPU_MARK(phase_exposure);
 
     // The scene's pass ends here: the exposure is compute work.
     for (u32 i = 0; i < 4; ++i)

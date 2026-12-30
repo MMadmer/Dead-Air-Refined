@@ -44,7 +44,7 @@ bool CRenderTarget::upscale_ready() const
 // forward pass); the difference to the finished scene is the mask.
 void CRenderTarget::phase_reactive()
 {
-    PIX_EVENT(phase_reactive);
+    GPU_MARK(phase_reactive);
 
     u_setrt(RCache, rt_Reactive, nullptr, nullptr, static_cast<gvk::DepthStencilView*>(nullptr));
     RCache.SetViewport({ 0.f, 0.f, float(rt_Reactive->dwWidth), float(rt_Reactive->dwHeight), 0.f, 1.f });
@@ -55,7 +55,7 @@ void CRenderTarget::phase_reactive()
 
 void CRenderTarget::phase_upscale_identity()
 {
-    PIX_EVENT(phase_upscale_identity);
+    GPU_MARK(phase_upscale_identity);
 
     u_setrt(RCache, rt_Upscaled, nullptr, nullptr, static_cast<gvk::DepthStencilView*>(nullptr));
     RCache.SetViewport({ 0.f, 0.f, float(rt_Upscaled->dwWidth), float(rt_Upscaled->dwHeight), 0.f, 1.f });
@@ -68,7 +68,7 @@ void CRenderTarget::phase_upscale_identity()
 // the scene depth is brought up to it: the nearest render-size sample, written as depth.
 void CRenderTarget::phase_depth_upscale()
 {
-    PIX_EVENT(phase_depth_upscale);
+    GPU_MARK(phase_depth_upscale);
 
     u_setrt(RCache, Device.dwWidth, Device.dwHeight, nullptr, nullptr, nullptr, get_base_zb());
     RCache.SetViewport({ 0.f, 0.f, float(Device.dwWidth), float(Device.dwHeight), 0.f, 1.f });
@@ -84,7 +84,7 @@ void CRenderTarget::phase_depth_upscale()
 // follow. Everything after it (combine_2, the flares, phase_pp, the UI) runs at display size.
 void CRenderTarget::phase_upscale()
 {
-    PIX_EVENT(phase_upscale);
+    GPU_MARK(phase_upscale);
 
     IUpscaler* upscaler = da_upscaler_current();
     if (!upscaler)

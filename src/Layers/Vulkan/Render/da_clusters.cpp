@@ -171,7 +171,7 @@ struct State
 {
     // The level.
     std::shared_ptr<LevelBuild> build; // until it is on the GPU
-    xr_vector<dxRender_Visual*> source_visuals;
+    xr_vector<CRenderVisual*> source_visuals;
     int build_state{}; // 0 none, 1 building, 3 on the GPU, -1 failed
     xr_vector<VisualRec> visuals; // by source, on the GPU
     // Full and fast, by vertex buffer: its declaration, its page and the index pool; its first vertex in the page.
@@ -878,7 +878,7 @@ bool make_pools()
 
 void release_level_gpu()
 {
-    for (dxRender_Visual* v : g.source_visuals)
+    for (CRenderVisual* v : g.source_visuals)
         if (v)
             v->da_cluster = u32(-1);
     g.geoms[0].clear();
@@ -1001,7 +1001,7 @@ void da_clusters_level_load()
     auto build = std::make_shared<LevelBuild>();
     for (u32 i = 0; i < visuals.size(); ++i)
     {
-        dxRender_Visual* v = visuals[i];
+        CRenderVisual* v = visuals[i];
         if (!v || (v->Type != MT_NORMAL && v->Type != MT_PROGRESSIVE))
             continue;
         Fvisual* f = static_cast<Fvisual*>(v);
@@ -1194,7 +1194,7 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
     V.inst.clear();
     V.table.clear();
     u32 candidates = 0;
-    const auto eligible = [&](dxRender_Visual* v) {
+    const auto eligible = [&](CRenderVisual* v) {
         return v->da_cluster < g.visuals.size() && g.visuals[v->da_cluster].count &&
             !(fade && v->vis.fade.frame == Device.dwFrame && v->vis.fade_draw < 1.f);
     };
@@ -1205,7 +1205,7 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
         const ref_vs& vs = pass->program->vs;
         return vs && vs->signature && vs->signature->position_only;
     };
-    const auto range = [&](dxRender_Visual* v, bool fast, u32& first, u32& count, u32& vb) {
+    const auto range = [&](CRenderVisual* v, bool fast, u32& first, u32& count, u32& vb) {
         const VisualRec& r = g.visuals[v->da_cluster];
         const bool use_fast = fast && r.fast_count;
         first = use_fast ? r.fast_first : r.first;
@@ -1240,7 +1240,7 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
             const bool fast = fast_pass(p.first);
             for (const auto& item : p.second)
             {
-                dxRender_Visual* v = item.pVisual;
+                CRenderVisual* v = item.pVisual;
                 if (!eligible(v))
                     continue;
                 u32 first, count, vb;

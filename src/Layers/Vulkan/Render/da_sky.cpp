@@ -85,13 +85,13 @@ public:
             "da_sky_multiple", "da_sky_model", "da_sky_shares", "da_sky_fit", "da_sky_now", "da_sky_now"};
         C.r_ComputePass(passes[C.iElement]);
         const bool of_small = C.iElement == skyNowSmall;
-        C.r_dx11Texture("s_sky0", of_small ? "$user$sky_small0" : "$user$sky_picture0");
-        C.r_dx11Texture("s_sky1", of_small ? "$user$sky_small1" : "$user$sky_picture1");
-        C.r_dx11Texture("s_sky_multiple", "$user$sky_multiple");
-        C.r_dx11Texture("s_sky_light", "$user$sky_light");
-        C.r_dx11Texture("s_sky_model", da_sky_model_rt);
-        C.r_dx11Texture("s_sky_fit", da_sky_fit_rt);
-        C.r_dx11Sampler("smp_rtlinear");
+        C.r_Texture("s_sky0", of_small ? "$user$sky_small0" : "$user$sky_picture0");
+        C.r_Texture("s_sky1", of_small ? "$user$sky_small1" : "$user$sky_picture1");
+        C.r_Texture("s_sky_multiple", "$user$sky_multiple");
+        C.r_Texture("s_sky_light", "$user$sky_light");
+        C.r_Texture("s_sky_model", da_sky_model_rt);
+        C.r_Texture("s_sky_fit", da_sky_fit_rt);
+        C.r_SamplerState("smp_rtlinear");
         C.r_End();
     }
 };

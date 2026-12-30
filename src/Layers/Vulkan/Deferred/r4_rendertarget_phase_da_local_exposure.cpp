@@ -39,7 +39,7 @@ void CRenderTarget::phase_da_local_exposure()
         m_da_lexp_strength = 0.f;
         return;
     }
-    PIX_EVENT(phase_da_local_exposure);
+    GPU_MARK(phase_da_local_exposure);
 
     RCache.set_CullMode(CULL_NONE);
     RCache.set_Stencil(FALSE);

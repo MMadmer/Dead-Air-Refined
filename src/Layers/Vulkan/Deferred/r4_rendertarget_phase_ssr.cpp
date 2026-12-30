@@ -121,7 +121,7 @@ void CRenderTarget::phase_ssr(CBackend& cmd_list)
         m_ssr->scene_frame + 1 != Device.dwFrame || da_history_reset())
         return;
     DaSsr& s = *m_ssr;
-    PIX_EVENT_CTX(cmd_list, phase_ssr);
+    GPU_MARK_CTX(cmd_list, phase_ssr);
     CGpuTimerScope gpu(CGpuTimers::Ssr);
     if (!da_hzb_range(cmd_list))
         return;

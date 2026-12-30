@@ -34,7 +34,7 @@ using namespace da_veg;
 struct Reed
 {
     FHierrarhyVisual* parent{};
-    dxRender_Visual* flod{};
+    CRenderVisual* flod{};
     u32 next_test{}; // the frame of its next occlusion test
 };
 

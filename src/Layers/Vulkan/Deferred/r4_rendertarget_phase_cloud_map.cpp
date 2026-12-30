@@ -25,7 +25,7 @@ void CRenderTarget::phase_cloud_map()
     if (!s_cloud_map || !rt_cloud_map || !g_pGamePersistent)
         return;
 
-    PIX_EVENT(DA_phase_cloud_map);
+    GPU_MARK(DA_phase_cloud_map);
 
     // Snap the centre to the texel grid so the map's contents do not swim under the camera:
     // the field is evaluated in world space, so a snapped centre only moves which texels

@@ -12,8 +12,8 @@ void CBlender_fxaa::Compile(CBlender_Compile& C)
     IBlender::Compile(C);
 
     C.r_Pass("fxaa_main", "fxaa_main", FALSE, FALSE, FALSE);
-    C.r_dx11Texture("s_base0", r2_RT_generic0);
-    C.r_dx11Sampler("smp_rtlinear");
+    C.r_Texture("s_base0", r2_RT_generic0);
+    C.r_SamplerState("smp_rtlinear");
     C.r_End();
 }
 
@@ -25,36 +25,36 @@ void CBlender_sunshafts::Compile(CBlender_Compile& C)
     {
     case 0:
         C.r_Pass("stub_notransform_aa_aa", "SunShaftsMask", FALSE, FALSE, FALSE);
-        C.r_dx11Texture("sPosition", r2_RT_P);
-        C.r_dx11Texture("sScene", r2_RT_generic0);
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_dx11Sampler("smp_rtlinear");
+        C.r_Texture("sPosition", r2_RT_P);
+        C.r_Texture("sScene", r2_RT_generic0);
+        C.r_SamplerState("smp_nofilter");
+        C.r_SamplerState("smp_rtlinear");
         C.r_End();
         break;
     case 1:
         C.r_Pass("stub_notransform_aa_aa", "SunShaftsMaskBlur", FALSE, FALSE, FALSE);
-        C.r_dx11Texture("sMask", r2_RT_SunShaftsMask);
-        C.r_dx11Sampler("smp_rtlinear");
+        C.r_Texture("sMask", r2_RT_SunShaftsMask);
+        C.r_SamplerState("smp_rtlinear");
         C.r_End();
         break;
     case 2:
         C.r_Pass("stub_notransform_aa_aa", "SunShaftsGeneration", FALSE, FALSE, FALSE);
-        C.r_dx11Texture("sMaskBlur", r2_RT_SunShaftsMaskSmoothed);
-        C.r_dx11Sampler("smp_rtlinear");
+        C.r_Texture("sMaskBlur", r2_RT_SunShaftsMaskSmoothed);
+        C.r_SamplerState("smp_rtlinear");
         C.r_End();
         break;
     case 3:
         C.r_Pass("stub_notransform_aa_aa", "SunShaftsGeneration", FALSE, FALSE, FALSE);
-        C.r_dx11Texture("sMaskBlur", r2_RT_SunShaftsPass0);
-        C.r_dx11Sampler("smp_rtlinear");
+        C.r_Texture("sMaskBlur", r2_RT_SunShaftsPass0);
+        C.r_SamplerState("smp_rtlinear");
         C.r_End();
         break;
     case 4:
         C.r_Pass("stub_notransform_aa_aa", "SunShaftsDisplay", FALSE, FALSE, FALSE);
-        C.r_dx11Texture("sScene", r2_RT_generic0);
-        C.r_dx11Texture("sSunShafts", r2_RT_SunShaftsMaskSmoothed);
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_dx11Sampler("smp_rtlinear");
+        C.r_Texture("sScene", r2_RT_generic0);
+        C.r_Texture("sSunShafts", r2_RT_SunShaftsMaskSmoothed);
+        C.r_SamplerState("smp_nofilter");
+        C.r_SamplerState("smp_rtlinear");
         C.r_End();
         break;
     }
@@ -66,32 +66,32 @@ namespace
 // (elements 1-4).
 void end_display_pass(CBlender_Compile& C, pcstr image, pcstr displayed, pcstr distort)
 {
-    C.r_dx11Texture("s_position", r2_RT_P);
-    C.r_dx11Texture("s_image", C.states_light() ? image : displayed);
-    C.r_dx11Texture("s_bloom", r2_RT_bloom1);
-    C.r_dx11Texture("s_da_bloom", "$user$da_bloom0");
-    C.r_dx11Texture("s_da_lexp", da_lexp_rt);
-    C.r_dx11Texture("s_da_lexp_mean", da_lexp_mean_rt);
-    C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
-    C.r_dx11Texture("s_da_mblur_tiles", r2_RT_da_mblur_near);
-    C.r_dx11Texture("s_da_mblur_vz", r2_RT_da_mblur_vz);
-    C.r_dx11Texture("s_distort", distort);
-    C.r_dx11Texture("s_dirt", "shaders" DELIMITER "s_dirt");
-    C.r_dx11Texture("s_raindrops", "shaders" DELIMITER "s_raindrops");
-    C.r_dx11Texture("s_rainscroll", "shaders" DELIMITER "s_rainscroll");
-    C.r_dx11Texture("s_rainstreak", "shaders" DELIMITER "s_rainstreak");
+    C.r_Texture("s_position", r2_RT_P);
+    C.r_Texture("s_image", C.states_light() ? image : displayed);
+    C.r_Texture("s_bloom", r2_RT_bloom1);
+    C.r_Texture("s_da_bloom", "$user$da_bloom0");
+    C.r_Texture("s_da_lexp", da_lexp_rt);
+    C.r_Texture("s_da_lexp_mean", da_lexp_mean_rt);
+    C.r_Texture("s_tonemap", r2_RT_luminance_cur);
+    C.r_Texture("s_da_mblur_tiles", r2_RT_da_mblur_near);
+    C.r_Texture("s_da_mblur_vz", r2_RT_da_mblur_vz);
+    C.r_Texture("s_distort", distort);
+    C.r_Texture("s_dirt", "shaders" DELIMITER "s_dirt");
+    C.r_Texture("s_raindrops", "shaders" DELIMITER "s_raindrops");
+    C.r_Texture("s_rainscroll", "shaders" DELIMITER "s_rainscroll");
+    C.r_Texture("s_rainstreak", "shaders" DELIMITER "s_rainstreak");
     // The medium pass puts the sun's caustic on the bed while the eye is under water: the
     // field for the depth under the surface, the ripple pair and the surface's own detail
     // map for the lens (da_water_under.h). Silent no-ops for a shader without them.
-    C.r_dx11Texture("s_water_field", r2_RT_water_field);
-    C.r_dx11Texture("s_water_ripple", r2_RT_water_ripple "0");
+    C.r_Texture("s_water_field", r2_RT_water_field);
+    C.r_Texture("s_water_ripple", r2_RT_water_ripple "0");
     // The water standing on the visor.
-    C.r_dx11Texture("s_visor", r2_RT_visor_drops "0");
-    C.r_dx11Texture("s_water_nmap", "water\\water_normal");
-    C.r_dx11Texture("s_blue_noise", r2_blue_noise);
-    C.r_dx11Sampler("smp_linear");
-    C.r_dx11Sampler("smp_nofilter");
-    C.r_dx11Sampler("smp_rtlinear");
+    C.r_Texture("s_visor", r2_RT_visor_drops "0");
+    C.r_Texture("s_water_nmap", "water\\water_normal");
+    C.r_Texture("s_blue_noise", r2_blue_noise);
+    C.r_SamplerState("smp_linear");
+    C.r_SamplerState("smp_nofilter");
+    C.r_SamplerState("smp_rtlinear");
     C.r_End();
 }
 } // namespace
@@ -113,27 +113,27 @@ void CBlender_combine::Compile(CBlender_Compile& C)
         C.r_Stencil(TRUE, gvk::CMP_LESSEQUAL, 0xff, 0x00); // stencil should be >= 1
         C.r_StencilRef(0x01);
 
-        C.r_dx11Texture("s_position", r2_RT_P);
-        C.r_dx11Texture("s_diffuse", r2_RT_albedo);
-        C.r_dx11Texture("s_accumulator", r2_RT_accum);
-        C.r_dx11Texture("s_depth", r2_RT_depth);
-        C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
-        C.r_dx11Texture("s_material", r2_material);
-        C.r_dx11Texture("env_s0", r2_T_envs0);
-        C.r_dx11Texture("env_s1", r2_T_envs1);
-        C.r_dx11Texture("sky_s0", r2_T_sky0);
-        C.r_dx11Texture("sky_s1", r2_T_sky1);
-        C.r_dx11Texture("s_occ", r2_RT_ssao_temp);
-        C.r_dx11Texture("s_rt_gloss", r2_RT_rt_gloss);
-        C.r_dx11Texture("s_rt_gi", r2_RT_rt_gi);
-        C.r_dx11Texture("s_ssr", da_ssr_rt);
-        C.r_dx11Texture("s_marks", r2_RT_marks);
+        C.r_Texture("s_position", r2_RT_P);
+        C.r_Texture("s_diffuse", r2_RT_albedo);
+        C.r_Texture("s_accumulator", r2_RT_accum);
+        C.r_Texture("s_depth", r2_RT_depth);
+        C.r_Texture("s_tonemap", r2_RT_luminance_cur);
+        C.r_Texture("s_material", r2_material);
+        C.r_Texture("env_s0", r2_T_envs0);
+        C.r_Texture("env_s1", r2_T_envs1);
+        C.r_Texture("sky_s0", r2_T_sky0);
+        C.r_Texture("sky_s1", r2_T_sky1);
+        C.r_Texture("s_occ", r2_RT_ssao_temp);
+        C.r_Texture("s_rt_gloss", r2_RT_rt_gloss);
+        C.r_Texture("s_rt_gi", r2_RT_rt_gi);
+        C.r_Texture("s_ssr", da_ssr_rt);
+        C.r_Texture("s_marks", r2_RT_marks);
 
         jitter(C);
 
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_dx11Sampler("smp_material");
-        C.r_dx11Sampler("smp_rtlinear");
+        C.r_SamplerState("smp_nofilter");
+        C.r_SamplerState("smp_material");
+        C.r_SamplerState("smp_rtlinear");
         C.r_End();
         break;
     case 1: // edge filter

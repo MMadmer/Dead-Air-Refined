@@ -12,16 +12,16 @@ namespace xray::render
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
 
-Fvisual::Fvisual() : dxRender_Visual() { m_fast = nullptr; }
+Fvisual::Fvisual() : CRenderVisual() { m_fast = nullptr; }
 Fvisual::~Fvisual()
 {
     xr_delete(m_fast);
 }
 
-void Fvisual::Release() { dxRender_Visual::Release(); }
+void Fvisual::Release() { CRenderVisual::Release(); }
 void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
 {
-    dxRender_Visual::Load(N, data, dwFlags);
+    CRenderVisual::Load(N, data, dwFlags);
 
     u32 fvf = 0;
     VertexElement* vFormat = nullptr;
@@ -187,9 +187,9 @@ void Fvisual::Render(CBackend& cmd_list, float, bool use_fast_geo)
 }
 
 #define PCOPY(a) a = pFrom->a
-void Fvisual::Copy(dxRender_Visual* pSrc)
+void Fvisual::Copy(CRenderVisual* pSrc)
 {
-    dxRender_Visual::Copy(pSrc);
+    CRenderVisual::Copy(pSrc);
 
     Fvisual* pFrom = smart_cast<Fvisual*>(pSrc);
 

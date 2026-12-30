@@ -8,13 +8,13 @@ Sources (tools/trees/data, written by census_trees.py):
                            from its cards, signature rows and placements per level
   tree_photo_colours.json  the 30 ChEZ tree species' measured colours per calendar month and role (the species
                            research of 08.10.2026, METHOD_TREES.md)
-Texture layers: tools/shrubs/textures/out/tree_layers.json (the tree layers in the shrubs' arrays: the species' leaf,
-card and bark layers with their fits; bark_types: every tree bark with its tile's scale), out/leaf_layers.json (the
+Texture layers: tools/shrubs/textures/out/tree_layers.json (the tree layers in the shrubs' arrays: the species' leaf
+and bark layers and their leaves' cover; bark_types: every tree bark with its tile's scale), out/leaf_layers.json (the
 leaf arrays' layers as built: the trees' photographed leaves in place of the generator's) with the shrubs' bark manifest
 and texture_stats.json.
 SpeedTree models: tools/trees/speedtree/models.json (gamedata/meshes/da/trees/<model>.st9 in the asset source).
 
-Each species gets its SpeedTree models, its leaf keys, its drawing keys, its bark zones, its season keys from the
+Each species gets its SpeedTree models, its flower and fruit keys, its drawing keys, its bark zones, its season keys from the
 zone's phenology and its colours from its photos (the shrubs' calibration); communities give the generic broadleaf
 models their species by habitat.
 
@@ -22,7 +22,6 @@ models their species by habitat.
 """
 import colorsys
 import json
-import math
 import os
 import re
 
@@ -45,26 +44,10 @@ MONTH_DAY = dict(zip(MONTHS, [15.5, 45.0, 74.5, 105.0, 135.5, 166.0, 196.5, 227.
 # ======================================================================================================
 # Architecture: archetypes and the species' own keys
 # ======================================================================================================
-# The keys are da_shrub::Arch's (da_shrub_gen.h): the leaves, flowers and fruits the texture layers are fitted to, and
-# the drawing profile's leaf keys (da_veg.cpp parse_species).
-
-
-def cm(a, b=None):
-    return [round(a / 100.0, 4), round((b if b is not None else a) / 100.0, 4)]
-
-
-def spray(n, spacing, per=1):
-    """Leaves drawn as sprays of n at the species' node spacing (a mature crown's 10^5 leaves within the budget)."""
-    return dict(leaf_kind='spray', leaflets=n, leaf_spacing=spacing, leaf_per_node=per, spray_len=round(spacing * n / per, 3))
-
-
-# A broadleaf tree: an ovoid crown.
-BROADLEAF = dict(envelope='ellipsoid', env_base=0.15, leaf_spacing=0.03, leaf_per_node=1,
-                 leaf_phyllo=137.5, leaf_angle=[50, 70], leaf_droop=0.1, petiole=0.02)
-# A young broadleaf with a persistent leader (birch, alder, aspen, the poplars, the young maples and ash).
-EXCURRENT = dict(BROADLEAF, envelope='cone', env_base=0.2)
-# A conifer: a conical crown of needles.
-CONIFER = dict(BROADLEAF, envelope='cone', env_base=0.3, leaf_kind='needles', leaf_angle=[35, 55], leaf_droop=0.04)
+# A species' leaf kind (a SpeedTree model holds single leaves, a compound leaf's leaflets each one, or a conifer's
+# needle tufts) and the keys of its flowers and fruits (da_veg.cpp parse_species).
+BROADLEAF = dict(leaf_kind='simple')
+CONIFER = dict(leaf_kind='needles')
 
 
 def arch(base, **kw):
@@ -74,12 +57,12 @@ def arch(base, **kw):
 SP = {}
 
 
-def species(id_, latin, h, w, a, draw, **extra):
-    """id: the data's species id (t_ where a shrub has it), latin, h: the real tree's height range (m), w: crown width
-    as a share of the height, a: architecture, draw: drawing keys, extra: crown, bark, season and colour details
+def species(id_, latin, h, a, draw, **extra):
+    """id: the data's species id (t_ where a shrub has it), latin, h: the real tree's height range (m), a: its leaf kind
+    and the keys of its flowers and fruits, draw: drawing keys, extra: crown, bark, season and colour details
     (marcescent: the share of its leaves a young tree keeps withered through the winter - its last to fall - until
     bud burst; the engine scales it by the tree's youth, lerp(0.08, 1, y): an old tree keeps a twelfth of it)."""
-    SP[id_] = dict(id=id_, latin=latin, h=h, w=w, arch=a, draw=draw, extra=extra)
+    SP[id_] = dict(id=id_, latin=latin, h=h, arch=a, draw=draw, extra=extra)
 
 
 # ---- Conifers ---------------------------------------------------------------------------------------------------
@@ -89,434 +72,259 @@ def species(id_, latin, h, w, a, draw, **extra):
 # Scots pine: whorls of 4-6 branches at 60-90 deg (upper ascending, lower level with upturned tips), forest-grown a
 # clear bole for two thirds of its height; needles in pairs, 4-7 cm, in tufts at the shoot ends - clumped, cloudy
 # masses with sky between them (SPECIES.md pin_syl).
-species('pin_syl', 'Pinus sylvestris L.', [15, 30], [0.25, 0.5],
-        arch(CONIFER, env_base=0.3, leaf_spacing=0.12, leaf_per_node=2, needle_len=0.05, bloom_place='tip',
-             bloom_size=0.03,
-             bloom_droop=-0.6, fruit_size=0.045),
-        dict(outline='narrow', gloss=0.15, translucency=0.1, flutter=0.04, fold=0.0, underside=[1.2, 0.15],
-             jitter=[0.1, 0.03], bloom_shape='cone', petals=0, fruit_shape='cone', fruits=1, needle_density=1.0),
+species('pin_syl', 'Pinus sylvestris L.', [15, 30],
+        arch(CONIFER, bloom_place='tip', bloom_size=0.03, bloom_droop=-0.6, fruit_size=0.045),
+        dict(outline='narrow', gloss=0.15, translucency=0.1, flutter=0.04, underside=[1.2, 0.15], jitter=[0.1, 0.03],
+             bloom_shape='cone', petals=0, fruit_shape='cone', fruits=1),
         evergreen=True, cone=(0.12, 0.045, 0.6), inner_needles=0.18, autumn_order=(0.1, 0.7), dead=0.04,
-        bark_zone=(3.5, 8.0), bark=[0.85, 0.1, 0.0], lichen=0.25, twig_r=0.01)
+        bark_zone=(3.5, 8.0), twig_gloss=0.1, lichen=0.25, twig_r=0.01)
 # Norway spruce: a narrow spire at every age, main whorls and inter-whorl branches, upper ascending, middle level,
 # lower drooping with curtains of hanging second-order branchlets (comb type); needles single on pegs, 1.5-2.5 cm,
 # all round the shoot; cones 10-16 cm hanging (SPECIES.md pic_abi).
-species('pic_abi', 'Picea abies (L.) H.Karst.', [18, 30], [0.3, 0.4],
-        arch(CONIFER, env_base=0.42, leaf_spacing=0.12, leaf_per_node=1, leaf_angle=[55, 75], needle_len=0.02,
-             bloom_place='tip',
-             bloom_size=0.02, bloom_droop=-0.8, fruit_size=0.13),
-        dict(outline='narrow', gloss=0.35, translucency=0.08, flutter=0.03, fold=0.0, underside=[1.15, 0.05],
-             jitter=[0.1, 0.03], bloom_shape='cone', petals=0, fruit_shape='cone', fruits=1, needle_density=1.2),
+species('pic_abi', 'Picea abies (L.) H.Karst.', [18, 30],
+        arch(CONIFER, bloom_place='tip', bloom_size=0.02, bloom_droop=-0.8, fruit_size=0.13),
+        dict(outline='narrow', gloss=0.35, translucency=0.08, flutter=0.03, underside=[1.15, 0.05], jitter=[0.1, 0.03],
+             bloom_shape='cone', petals=0, fruit_shape='cone', fruits=1),
         evergreen=True, cone=(0.06, 0.13, 1.0), inner_needles=0.08, autumn_order=(0.1, 0.6), dead=0.06,
-        bark_zone=(2.0, 8.0), bark=[0.5, 0.15, 0.0], lichen=0.4, twig_r=0.008)
+        bark_zone=(2.0, 8.0), twig_gloss=0.15, lichen=0.4, twig_r=0.008)
 
 # ---- Native forest trees ------------------------------------------------------------------------------------------
 # Silver birch: acute branch angles (30-50 deg), a fine twig network carrying the long hanging shoots in weeping
 # strands; rhombic leaves 3.5-7 cm on long petioles (they flicker); male catkins closed over the winter, open in April.
-species('bet_pen', 'Betula pendula Roth', [16, 25], [0.35, 0.55],
-        arch(EXCURRENT, **spray(6, 0.022), leaf_len=cm(3.5, 7), leaf_wid=cm(2.5, 5), petiole=0.022, leaf_angle=[40, 60],
-             catkin_len=0.06, catkin_droop=1.0,
-             bloom_place='axil', bloom_size=0.02, fruit_size=0.03),
-        dict(outline='ovate', gloss=0.2, translucency=0.6, flutter=0.25, fold=0.1, underside=[1.25, 0.05],
-             jitter=[0.15, 0.06], bloom_shape='none', fruit_shape='cone', fruits=1, catkin_shape='hanging'),
-        catkin_winter=True, autumn_order=(0.45, 0.4), dead=0.03, bark_zone=(0.5, 3.5),
-        bark=[0.3, 0.2, 0.9], lichen=0.2, twig_r=0.012,
-        browning=0.1)
+species('bet_pen', 'Betula pendula Roth', [16, 25],
+        arch(BROADLEAF, catkin_len=0.06, catkin_droop=1.0, bloom_place='axil', bloom_size=0.02, fruit_size=0.03),
+        dict(outline='ovate', gloss=0.2, translucency=0.6, flutter=0.25, underside=[1.25, 0.05], jitter=[0.15, 0.06],
+             bloom_shape='none', fruit_shape='cone', fruits=1, catkin_shape='hanging'),
+        catkin_winter=True, autumn_order=(0.45, 0.4), dead=0.03, bark_zone=(0.5, 3.5), twig_gloss=0.2, lichen=0.2,
+        twig_r=0.012, browning=0.1)
 # Downy birch: rounder and denser than silver birch, the twigs not weeping, often several crooked stems on bogs; the
 # base greyer, shallowly cracked (no thick black rhytidome); a week later.
-species('bet_pub', 'Betula pubescens Ehrh.', [12, 20], [0.45, 0.7],
-        arch(EXCURRENT, envelope='ellipsoid', **spray(6, 0.02), leaf_len=cm(3, 6), leaf_wid=cm(2.5, 4.5),
-             petiole=0.015, leaf_angle=[45, 65],
-             catkin_len=0.05, catkin_droop=1.0, bloom_place='axil', bloom_size=0.02,
-             fruit_size=0.028),
-        dict(outline='ovate', gloss=0.08, translucency=0.55, flutter=0.2, fold=0.1, underside=[1.3, 0.06],
-             jitter=[0.15, 0.06], bloom_shape='none', fruit_shape='cone', fruits=1, catkin_shape='hanging'),
-        catkin_winter=True, autumn_order=(0.45, 0.4), dead=0.03, bark_zone=(0.3, 1.2),
-        bark=[0.3, 0.15, 0.8], lichen=0.3, twig_r=0.01,
-        browning=0.1)
+species('bet_pub', 'Betula pubescens Ehrh.', [12, 20],
+        arch(BROADLEAF, catkin_len=0.05, catkin_droop=1.0, bloom_place='axil', bloom_size=0.02, fruit_size=0.028),
+        dict(outline='ovate', gloss=0.08, translucency=0.55, flutter=0.2, underside=[1.3, 0.06], jitter=[0.15, 0.06],
+             bloom_shape='none', fruit_shape='cone', fruits=1, catkin_shape='hanging'),
+        catkin_winter=True, autumn_order=(0.45, 0.4), dead=0.03, bark_zone=(0.3, 1.2), twig_gloss=0.15, lichen=0.3,
+        twig_r=0.01, browning=0.1)
 # Aspen: a long clear bole, few thick ascending limbs, a sparse twig network, leaves clustered on short shoots on
 # flattened petioles (the whole crown trembles); grey silky catkins in March, seed cotton in May; copper flush.
-species('pop_tre', 'Populus tremula L.', [18, 25], [0.3, 0.45],
-        arch(EXCURRENT, envelope='ellipsoid', env_base=0.15, **spray(5, 0.02), leaf_len=cm(3.5, 7),
-             leaf_wid=cm(3.5, 7), petiole=0.05, leaf_angle=[45, 70],
-             leaf_droop=0.15, catkin_len=0.07,
-             catkin_droop=1.0, bloom_place='axil', bloom_size=0.03, fruit_size=0.06),
-        dict(outline='round', gloss=0.08, translucency=0.55, flutter=0.5, fold=0.06, underside=[1.3, 0.1],
-             jitter=[0.15, 0.06], bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='hanging'),
-        young_copper=0.45, autumn_order=(0.45, 0.4), dead=0.03, bark_zone=(0.4, 1.8),
-        bark_zone_order='ridges',
-        bark=[0.2, 0.3, 0.6], lichen=0.35, browning=0.1)
+species('pop_tre', 'Populus tremula L.', [18, 25],
+        arch(BROADLEAF, catkin_len=0.07, catkin_droop=1.0, bloom_place='axil', bloom_size=0.03, fruit_size=0.06),
+        dict(outline='round', gloss=0.08, translucency=0.55, flutter=0.5, underside=[1.3, 0.1], jitter=[0.15, 0.06],
+             bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='hanging'),
+        young_copper=0.45, autumn_order=(0.45, 0.4), dead=0.03, bark_zone=(0.4, 1.8), bark_zone_order='ridges',
+        twig_gloss=0.3, lichen=0.35, browning=0.1)
 # Pedunculate oak: wide branch angles, tortuous, nearly horizontal limbs, zigzag twigs branching in tufts; obovate
 # lobed leaves 7-14 cm clustered at the twig ends; catkins with the leaf-out, acorns on long stalks; young oaks keep
 # their dry brown leaves all winter (marcescence).
-species('que_rob', 'Quercus robur L.', [20, 28], [0.55, 0.9],
-        arch(BROADLEAF, **spray(5, 0.012), leaf_len=cm(7, 14), leaf_wid=cm(4, 8), petiole=0.005, leaf_angle=[50, 75],
-             leaf_droop=0.08, catkin_len=0.05,
-             catkin_droop=1.0, bloom_place='axil', bloom_size=0.01, bloom_droop=0.6,
+species('que_rob', 'Quercus robur L.', [20, 28],
+        arch(BROADLEAF, catkin_len=0.05, catkin_droop=1.0, bloom_place='axil', bloom_size=0.01, bloom_droop=0.6,
              fruit_size=0.025),
-        dict(outline='lobed', lobes=7, gloss=0.15, translucency=0.45, flutter=0.1, fold=0.12, underside=[1.25, 0.08],
-             jitter=[0.15, 0.06], bloom_shape='none', fruit_shape='nut', fruits=2, catkin_shape='hanging'),
-        young_copper=0.25, marcescent=0.6, autumn_order=(0.45, -0.3), dead=0.02,
-        bark_zone=(4.0, 10.0), bark=[0.9, 0.15, 0.1], lichen=0.3)
+        dict(outline='lobed', gloss=0.15, translucency=0.45, flutter=0.1, underside=[1.25, 0.08], jitter=[0.15, 0.06],
+             bloom_shape='none', fruit_shape='nut', fruits=2, catkin_shape='hanging'),
+        young_copper=0.25, marcescent=0.6, autumn_order=(0.45, -0.3), dead=0.02, bark_zone=(4.0, 10.0), twig_gloss=0.15,
+        lichen=0.3)
 # Hornbeam: a dense ovoid crown of many fine two-ranked zigzag twigs, coppice regrowth multi-stemmed; ovate pleated
 # leaves 5-10 cm; catkins with the leaves, hanging clusters of three-lobed bracts; smooth fluted grey bark all life.
-species('car_bet', 'Carpinus betulus L.', [15, 20], [0.6, 0.8],
-        arch(BROADLEAF, envelope='ellipsoid', env_base=0.2, **spray(6, 0.025), leaf_phyllo=180, leaf_len=cm(5, 10),
-             leaf_wid=cm(3, 5), petiole=0.01,
-             leaf_angle=[55, 75], catkin_len=0.04, catkin_droop=1.0, bloom_place='tip',
-             bloom_size=0.02,
-             bloom_droop=0.9, fruit_size=0.1),
-        dict(outline='elliptic', gloss=0.1, translucency=0.6, flutter=0.1, fold=0.18, underside=[1.2, 0.05],
-             jitter=[0.15, 0.06], bloom_shape='none', fruit_shape='pod', fruits=8, catkin_shape='hanging'),
-        marcescent=0.4, autumn_order=(0.45, -0.2), dead=0.02, bark_zone=None,
-        bark=[0.15, 0.2, 0.2], lichen=0.35)
+species('car_bet', 'Carpinus betulus L.', [15, 20],
+        arch(BROADLEAF, catkin_len=0.04, catkin_droop=1.0, bloom_place='tip', bloom_size=0.02, bloom_droop=0.9,
+             fruit_size=0.1),
+        dict(outline='elliptic', gloss=0.1, translucency=0.6, flutter=0.1, underside=[1.2, 0.05], jitter=[0.15, 0.06],
+             bloom_shape='none', fruit_shape='pod', fruits=8, catkin_shape='hanging'),
+        marcescent=0.4, autumn_order=(0.45, -0.2), dead=0.02, bark_zone=None, twig_gloss=0.2, lichen=0.35)
 # Norway maple: opposite, stout twigs, branches ascending then spreading into a dense rounded dome; palmate leaves
 # 10-18 cm on long petioles; lime-green upright corymbs before the leaves, wide-angled samaras.
-species('ace_pla', 'Acer platanoides L.', [15, 25], [0.6, 0.85],
-        arch(EXCURRENT, envelope='ellipsoid', env_base=0.15, leaf_kind='simple', leaf_len=cm(10, 18),
-             leaf_wid=cm(12, 20), petiole=0.09, leaf_per_node=2,
-             leaf_phyllo=90, leaf_spacing=0.06, leaf_angle=[55, 75], leaf_droop=0.08, bloom_place='tip',
-             bloom_size=0.07, bloom_droop=-0.3, fruit_size=0.08),
-        dict(outline='lobed', lobes=5, gloss=0.2, translucency=0.6, flutter=0.1, fold=0.08, underside=[1.2, 0.05],
-             jitter=[0.15, 0.06], bloom_shape='corymb', petals=5, fruit_shape='pod', fruits=6),
-        autumn_order=(0.45, -0.35), dead=0.01, bark_zone=(2.0, 6.0),
-        bark=[0.6, 0.15, 0.05], lichen=0.25)
+species('ace_pla', 'Acer platanoides L.', [15, 25],
+        arch(BROADLEAF, leaf_kind='simple', bloom_place='tip', bloom_size=0.07, bloom_droop=-0.3, fruit_size=0.08),
+        dict(outline='lobed', gloss=0.2, translucency=0.6, flutter=0.1, underside=[1.2, 0.05], jitter=[0.15, 0.06],
+             bloom_shape='corymb', petals=5, fruit_shape='pod', fruits=6),
+        autumn_order=(0.45, -0.35), dead=0.01, bark_zone=(2.0, 6.0), twig_gloss=0.15, lichen=0.25)
 # Small-leaved lime: a dense ovoid crown, two-ranked zigzag twigs, the lower branches arching down, sprouts at the
 # base; heart-shaped leaves 3-8 cm, bluish-white below; scented pale yellow flowers in late June, nutlets on bracts.
-species('til_cor', 'Tilia cordata Mill.', [15, 25], [0.55, 0.75],
-        arch(BROADLEAF, env_base=0.2, **spray(6, 0.03), leaf_phyllo=180, leaf_len=cm(3, 8), leaf_wid=cm(3, 7),
-             petiole=0.03,
-             leaf_angle=[55, 75], bloom_place='axil',
-             bloom_size=0.06, bloom_droop=0.8, fruit_size=0.06),
-        dict(outline='round', gloss=0.1, translucency=0.55, flutter=0.12, fold=0.08, underside=[1.5, 0.25],
-             jitter=[0.15, 0.06], bloom_shape='corymb', petals=5, fruit_shape='nut', fruits=4),
-        autumn_order=(0.45, -0.2), dead=0.01, bark_zone=(2.0, 6.0),
-        bark=[0.5, 0.2, 0.1], lichen=0.3, fruit_winter=True)
+species('til_cor', 'Tilia cordata Mill.', [15, 25],
+        arch(BROADLEAF, bloom_place='axil', bloom_size=0.06, bloom_droop=0.8, fruit_size=0.06),
+        dict(outline='round', gloss=0.1, translucency=0.55, flutter=0.12, underside=[1.5, 0.25], jitter=[0.15, 0.06],
+             bloom_shape='corymb', petals=5, fruit_shape='nut', fruits=4),
+        autumn_order=(0.45, -0.2), dead=0.01, bark_zone=(2.0, 6.0), twig_gloss=0.2, lichen=0.3, fruit_winter=True)
 # European ash: a high open crown on a long clean bole, few stout opposite branches upturned at the ends
 # (candelabra), thick grey-green twigs with black buds; pinnate leaves 20-35 cm of 9-13 leaflets, out late (mid May),
 # falling green or pale yellow; purple-black flower tufts before the leaves, samara bunches hanging all winter.
-species('fra_exc', 'Fraxinus excelsior L.', [15, 25], [0.45, 0.65],
-        arch(EXCURRENT, envelope='ellipsoid', env_base=0.15, leaf_kind='compound', leaflets=11, rachis=0.18,
-             leaflet_angle=70, leaf_len=cm(5, 11), leaf_wid=cm(1.5, 3),
-             petiole=0.05, leaf_per_node=2, leaf_phyllo=90, leaf_spacing=0.07, leaf_angle=[45, 65], leaf_droop=0.15,
-             bloom_place='axil',
-             bloom_size=0.05, bloom_droop=0.2, fruit_size=0.12),
-        dict(outline='lanceolate', gloss=0.3, translucency=0.55, flutter=0.15, fold=0.25, underside=[1.2, 0.05],
-             jitter=[0.15, 0.06], bloom_shape='panicle', petals=0, fruit_shape='pod', fruits=12, leaflet_ratio=0.3),
-        autumn_green=0.45, fruit_winter=True, autumn_order=(0.4, 0.0), dead=0.08, bark_zone=(2.0, 6.0),
-        bark=[0.55, 0.25, 0.05], lichen=0.3)
+species('fra_exc', 'Fraxinus excelsior L.', [15, 25],
+        arch(BROADLEAF, leaf_kind='compound', bloom_place='axil', bloom_size=0.05, bloom_droop=0.2, fruit_size=0.12),
+        dict(outline='lanceolate', gloss=0.3, translucency=0.55, flutter=0.15, underside=[1.2, 0.05],
+             jitter=[0.15, 0.06], bloom_shape='panicle', petals=0, fruit_shape='pod', fruits=12),
+        autumn_green=0.45, fruit_winter=True, autumn_order=(0.4, 0.0), dead=0.08, bark_zone=(2.0, 6.0), twig_gloss=0.25,
+        lichen=0.3)
 # European white elm: a broad rounded open crown, spreading branches, fine dense two-ranked zigzag twigs; elliptic
 # leaves 6-12 cm with an oblique base; long-stalked hanging flower tassels in March, green samaras haze the bare
 # crown in late April and fall in May.
-species('ulm_lae', 'Ulmus laevis Pall.', [15, 25], [0.6, 0.9],
-        arch(BROADLEAF, **spray(6, 0.025), leaf_phyllo=180, leaf_len=cm(6, 12), leaf_wid=cm(3, 6), petiole=0.006,
-             leaf_angle=[55, 75], bloom_place='old_wood', bloom_size=0.04,
-             bloom_droop=0.9, fruit_size=0.05),
-        dict(outline='elliptic', gloss=0.08, translucency=0.5, flutter=0.1, fold=0.12, underside=[1.2, 0.05],
-             jitter=[0.15, 0.06], bloom_shape='umbel', petals=0, fruit_shape='pod', fruits=12),
-        autumn_order=(0.45, 0.0), dead=0.08, bark_zone=None, bark=[0.6, 0.1, 0.05],
-        lichen=0.3)
+species('ulm_lae', 'Ulmus laevis Pall.', [15, 25],
+        arch(BROADLEAF, bloom_place='old_wood', bloom_size=0.04, bloom_droop=0.9, fruit_size=0.05),
+        dict(outline='elliptic', gloss=0.08, translucency=0.5, flutter=0.1, underside=[1.2, 0.05], jitter=[0.15, 0.06],
+             bloom_shape='umbel', petals=0, fruit_shape='pod', fruits=12),
+        autumn_order=(0.45, 0.0), dead=0.08, bark_zone=None, twig_gloss=0.1, lichen=0.3)
 # Field elm: mostly suckering stems of 5-15 m (Dutch elm disease), dying stems with dead twigs common; small glossy
 # leaves 4-8 cm, corky twigs.
-species('ulm_min', 'Ulmus minor Mill.', [5, 15], [0.5, 0.8],
-        arch(BROADLEAF, **spray(6, 0.02), leaf_phyllo=180, leaf_len=cm(4, 8), leaf_wid=cm(2, 4), petiole=0.008,
-             leaf_angle=[55, 75], bloom_place='old_wood', bloom_size=0.03,
-             bloom_droop=0.5, fruit_size=0.04),
-        dict(outline='elliptic', gloss=0.3, translucency=0.5, flutter=0.1, fold=0.12, underside=[1.2, 0.05],
-             jitter=[0.15, 0.06], bloom_shape='umbel', petals=0, fruit_shape='pod', fruits=10),
-        autumn_order=(0.45, 0.0), dead=0.15, bark_zone=None, bark=[0.65, 0.1, 0.0],
-        lichen=0.3)
+species('ulm_min', 'Ulmus minor Mill.', [5, 15],
+        arch(BROADLEAF, bloom_place='old_wood', bloom_size=0.03, bloom_droop=0.5, fruit_size=0.04),
+        dict(outline='elliptic', gloss=0.3, translucency=0.5, flutter=0.1, underside=[1.2, 0.05], jitter=[0.15, 0.06],
+             bloom_shape='umbel', petals=0, fruit_shape='pod', fruits=10),
+        autumn_order=(0.45, 0.0), dead=0.15, bark_zone=None, twig_gloss=0.1, lichen=0.3)
 # Rowan (tree form): a loose airy ovoid crown, ascending branches, often several stems; pinnate leaves of 9-19
 # leaflets; white corymbs in mid May, berry clusters orange then red, hanging into the winter.
-species('sor_auc', 'Sorbus aucuparia L.', [5, 12], [0.5, 0.7],
-        arch(BROADLEAF, leaf_kind='compound', leaflets=13, rachis=0.13, leaflet_angle=72, leaf_len=cm(3, 6),
-             leaf_wid=cm(1, 1.8),
-             petiole=0.03, leaf_spacing=0.04, leaf_angle=[40, 60], bloom_place='tip', bloom_size=0.1,
-             bloom_droop=-0.3, fruit_size=0.1),
-        dict(outline='lanceolate', gloss=0.06, translucency=0.55, flutter=0.12, fold=0.25, underside=[1.25, 0.1],
-             jitter=[0.15, 0.06], bloom_shape='corymb', petals=5, fruit_shape='berry', fruits=30, leaflet_ratio=0.3),
-        fruit_winter=True, autumn_order=(0.4, 0.2), dead=0.03, bark_zone=(0.5, 1.5),
-        bark=[0.15, 0.4, 0.6], lichen=0.3)
+species('sor_auc', 'Sorbus aucuparia L.', [5, 12],
+        arch(BROADLEAF, leaf_kind='compound', bloom_place='tip', bloom_size=0.1, bloom_droop=-0.3, fruit_size=0.1),
+        dict(outline='lanceolate', gloss=0.06, translucency=0.55, flutter=0.12, underside=[1.25, 0.1],
+             jitter=[0.15, 0.06], bloom_shape='corymb', petals=5, fruit_shape='berry', fruits=30),
+        fruit_winter=True, autumn_order=(0.4, 0.2), dead=0.03, bark_zone=(0.5, 1.5), twig_gloss=0.4, lichen=0.3)
 
 # ---- Floodplain and wetland trees ---------------------------------------------------------------------------------
 # Black alder: a narrow cone with a persistent leader when young, branches near-perpendicular in regular tiers;
 # rounded-obovate notched leaves 4-9 cm, dark and glossy, falling green or brownish; male catkins purple-brown all
 # winter, open in March; small woody cones, green then black, on the tree all year.
-species('aln_glu', 'Alnus glutinosa (L.) Gaertn.', [18, 25], [0.4, 0.55],
-        arch(EXCURRENT, **spray(5, 0.025), leaf_len=cm(4, 9), leaf_wid=cm(4, 8), petiole=0.02, leaf_angle=[50, 70],
-             catkin_len=0.08,
-             catkin_droop=1.0, bloom_place='axil', bloom_size=0.01, fruit_size=0.018),
-        dict(outline='round', gloss=0.35, translucency=0.45, flutter=0.1, fold=0.06, underside=[1.2, 0.04],
-             jitter=[0.15, 0.06], bloom_shape='none', fruit_shape='cone', fruits=4, catkin_shape='hanging'),
+species('aln_glu', 'Alnus glutinosa (L.) Gaertn.', [18, 25],
+        arch(BROADLEAF, catkin_len=0.08, catkin_droop=1.0, bloom_place='axil', bloom_size=0.01, fruit_size=0.018),
+        dict(outline='round', gloss=0.35, translucency=0.45, flutter=0.1, underside=[1.2, 0.04], jitter=[0.15, 0.06],
+             bloom_shape='none', fruit_shape='cone', fruits=4, catkin_shape='hanging'),
         catkin_winter=True, fruit_all_year=True, autumn_green=0.6, autumn_order=(0.3, 0.2), dead=0.03,
-        bark_zone=(3.0, 8.0), bark=[0.6, 0.35, 0.5], lichen=0.35)
+        bark_zone=(3.0, 8.0), twig_gloss=0.35, lichen=0.35)
 # White willow: a broad rounded to irregular crown, often leaning or several stems, ascending branches, long flexible
 # twigs with drooping tips; lanceolate leaves 5-10 cm, silky white below (the crown flashes silver); catkins with the
 # leaves, seed cotton in late May.
-species('sal_alb', 'Salix alba L.', [15, 25], [0.7, 1.0],
-        arch(BROADLEAF, env_base=0.3, **spray(7, 0.015), leaf_len=cm(5, 10), leaf_wid=cm(1, 2), petiole=0.006,
-             leaf_angle=[30, 50],
-             leaf_droop=0.15, catkin_len=0.05, catkin_droop=-0.3,
-             bloom_place='axil', bloom_size=0.03, fruit_size=0.04),
-        dict(outline='lanceolate', gloss=0.1, translucency=0.55, flutter=0.22, fold=0.15, underside=[2.0, 0.18],
+species('sal_alb', 'Salix alba L.', [15, 25],
+        arch(BROADLEAF, catkin_len=0.05, catkin_droop=-0.3, bloom_place='axil', bloom_size=0.03, fruit_size=0.04),
+        dict(outline='lanceolate', gloss=0.1, translucency=0.55, flutter=0.22, underside=[2.0, 0.18],
              jitter=[0.15, 0.06], bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='upright'),
-        autumn_order=(0.45, 0.4), dead=0.05, bark_zone=(4.0, 10.0),
-        bark=[0.85, 0.3, 0.0], lichen=0.4)
+        autumn_order=(0.45, 0.4), dead=0.05, bark_zone=(4.0, 10.0), twig_gloss=0.3, lichen=0.4)
 # Crack willow: broad irregular ragged crowns along rivers, ditches and village roads, often leaning, broken and
 # resprouting; glossy olive-brown brittle twigs; lanceolate leaves 9-15 cm, glossy green, little silver.
-species('sal_fra', 'Salix x fragilis L.', [15, 22], [0.7, 1.0],
-        arch(BROADLEAF, env_base=0.3, **spray(7, 0.018), leaf_len=cm(9, 15), leaf_wid=cm(1.5, 3), petiole=0.01,
-             leaf_angle=[30, 50],
-             leaf_droop=0.12, catkin_len=0.05, catkin_droop=-0.3,
-             bloom_place='axil', bloom_size=0.03, fruit_size=0.04),
-        dict(outline='lanceolate', gloss=0.35, translucency=0.5, flutter=0.18, fold=0.12, underside=[1.25, 0.08],
+species('sal_fra', 'Salix x fragilis L.', [15, 22],
+        arch(BROADLEAF, catkin_len=0.05, catkin_droop=-0.3, bloom_place='axil', bloom_size=0.03, fruit_size=0.04),
+        dict(outline='lanceolate', gloss=0.35, translucency=0.5, flutter=0.18, underside=[1.25, 0.08],
              jitter=[0.15, 0.06], bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='upright'),
-        autumn_order=(0.45, 0.4), dead=0.06, bark_zone=(4.0, 10.0),
-        bark=[0.85, 0.35, 0.0], lichen=0.4)
+        autumn_order=(0.45, 0.4), dead=0.06, bark_zone=(4.0, 10.0), twig_gloss=0.35, lichen=0.4)
 # Black poplar with the Lombardy poplar (var. italica): the stock poplar cards are fastigiate, so the Lombardy form:
 # branches pressed to the stem, a narrow dark column; triangular-rhombic leaves 5-10 cm on flat petioles (trembling);
 # red male catkins in late March, poplar fluff in late May.
-species('pop_nig', 'Populus nigra L. (incl. var. italica)', [20, 30], [0.2, 0.5],
-        arch(EXCURRENT, envelope='column', env_base=0.3, **spray(5, 0.025), leaf_len=cm(5, 10), leaf_wid=cm(4, 8),
-             petiole=0.04, leaf_angle=[45, 70],
-             leaf_droop=0.15, catkin_len=0.07, catkin_droop=1.0, bloom_place='axil',
-             bloom_size=0.03, fruit_size=0.05),
-        dict(outline='ovate', gloss=0.3, translucency=0.5, flutter=0.35, fold=0.06, underside=[1.2, 0.05],
-             jitter=[0.15, 0.06], bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='hanging'),
-        autumn_order=(0.45, 0.4), dead=0.03, bark_zone=(3.0, 9.0),
-        bark=[0.85, 0.2, 0.1], lichen=0.25)
+species('pop_nig', 'Populus nigra L. (incl. var. italica)', [20, 30],
+        arch(BROADLEAF, catkin_len=0.07, catkin_droop=1.0, bloom_place='axil', bloom_size=0.03, fruit_size=0.05),
+        dict(outline='ovate', gloss=0.3, translucency=0.5, flutter=0.35, underside=[1.2, 0.05], jitter=[0.15, 0.06],
+             bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='hanging'),
+        autumn_order=(0.45, 0.4), dead=0.03, bark_zone=(3.0, 9.0), twig_gloss=0.2, lichen=0.25)
 # White poplar: a broad open irregular crown, white-felted young twigs, lobed leaves white-felted below (the crown
 # flashes white in the wind); bark whitish with black diamond lenticels above a dark fissured base.
-species('pop_alb', 'Populus alba L.', [20, 30], [0.6, 0.9],
-        arch(BROADLEAF, **spray(4, 0.03), leaf_len=cm(6, 12), leaf_wid=cm(5, 10), petiole=0.04, leaf_angle=[45, 70],
-             catkin_len=0.07, catkin_droop=1.0,
-             bloom_place='axil', bloom_size=0.03, fruit_size=0.05),
+species('pop_alb', 'Populus alba L.', [20, 30],
+        arch(BROADLEAF, catkin_len=0.07, catkin_droop=1.0, bloom_place='axil', bloom_size=0.03, fruit_size=0.05),
         # (the felt under the leaf sends most of the light back: translucency under an aspen's 0.55; its white is a
         # close leaf's - the undersides a crown shows from below lie in its shade, at 2.6 every white poplar read
         # beige-white against the sky)
-        dict(outline='lobed', lobes=5, gloss=0.15, translucency=0.3, flutter=0.3, fold=0.08, underside=[1.6, 0.08],
-             jitter=[0.15, 0.06], bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='hanging'),
-        autumn_order=(0.45, 0.4), dead=0.03, bark_zone=(1.0, 4.0),
-        bark_zone_order='ridges',
-        bark=[0.25, 0.3, 0.7], lichen=0.25)
+        dict(outline='lobed', gloss=0.15, translucency=0.3, flutter=0.3, underside=[1.6, 0.08], jitter=[0.15, 0.06],
+             bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='hanging'),
+        autumn_order=(0.45, 0.4), dead=0.03, bark_zone=(1.0, 4.0), bark_zone_order='ridges', twig_gloss=0.3,
+        lichen=0.25)
 # Hybrid black poplar: tall fan-shaped crowns of straight ascending branches, wider at the top, planted in rows along
 # roads and farm yards; stout angled twigs; triangular leaves 7-10 cm, out late with a bronze flush; red male catkins
 # (the planted clones are male: no fluff).
-species('pop_can', 'Populus x canadensis Moench', [25, 35], [0.5, 0.8],
-        arch(BROADLEAF, envelope='vase', env_base=0.35, **spray(4, 0.03), leaf_len=cm(7, 10), leaf_wid=cm(6, 9),
-             petiole=0.05, leaf_angle=[45, 70],
-             leaf_droop=0.12, catkin_len=0.08,
-             catkin_droop=1.0),
-        dict(outline='ovate', gloss=0.3, translucency=0.5, flutter=0.35, fold=0.05, underside=[1.15, 0.03],
-             jitter=[0.15, 0.06], bloom_shape='none', fruit_shape='none', fruits=1, catkin_shape='hanging'),
-        young_copper=0.4, autumn_order=(0.45, 0.35), dead=0.04, bark_zone=(3.0, 9.0),
-        bark=[0.8, 0.2, 0.1], lichen=0.2)
+species('pop_can', 'Populus x canadensis Moench', [25, 35],
+        arch(BROADLEAF, catkin_len=0.08, catkin_droop=1.0),
+        dict(outline='ovate', gloss=0.3, translucency=0.5, flutter=0.35, underside=[1.15, 0.03], jitter=[0.15, 0.06],
+             bloom_shape='none', fruit_shape='none', fruits=1, catkin_shape='hanging'),
+        young_copper=0.4, autumn_order=(0.45, 0.35), dead=0.04, bark_zone=(3.0, 9.0), twig_gloss=0.2, lichen=0.2)
 
 # ---- Village, roadside and planted trees ---------------------------------------------------------------------------
 # Black locust: an open airy irregular crown in tiers, twisted leaning often multi-stemmed trunks, zigzag twigs with
 # paired stipular thorns; pinnate leaves 15-30 cm of 9-23 oval leaflets (a see-through crown); white fragrant hanging
 # racemes in late May, flat dark pods all winter; rope-furrowed bark from an early age.
-species('rob_pse', 'Robinia pseudoacacia L.', [10, 20], [0.5, 0.8],
-        arch(BROADLEAF, leaf_kind='compound', leaflets=15, rachis=0.18, leaflet_angle=75, leaf_len=cm(2.5, 5),
-             leaf_wid=cm(1.5, 2.5),
-             petiole=0.03, leaf_spacing=0.05, leaf_angle=[40, 65], leaf_droop=0.15, bloom_place='axil',
-             bloom_size=0.15,
-             bloom_droop=1.0, fruit_size=0.08),
-        dict(outline='elliptic', gloss=0.06, translucency=0.55, flutter=0.15, fold=0.25, underside=[1.2, 0.05],
-             jitter=[0.15, 0.06], bloom_shape='raceme', petals=5, fruit_shape='pod', fruits=3, leaflet_ratio=0.6),
-        fruit_winter=True, autumn_green=0.4, autumn_order=(0.4, 0.2), dead=0.03, bark_zone=None, bark=[0.9, 0.1, 0.0],
+species('rob_pse', 'Robinia pseudoacacia L.', [10, 20],
+        arch(BROADLEAF, leaf_kind='compound', bloom_place='axil', bloom_size=0.15, bloom_droop=1.0, fruit_size=0.08),
+        dict(outline='elliptic', gloss=0.06, translucency=0.55, flutter=0.15, underside=[1.2, 0.05],
+             jitter=[0.15, 0.06], bloom_shape='raceme', petals=5, fruit_shape='pod', fruits=3),
+        fruit_winter=True, autumn_green=0.4, autumn_order=(0.4, 0.2), dead=0.03, bark_zone=None, twig_gloss=0.1,
         lichen=0.15)
 # Box elder: an irregular sprawling crown, a short trunk splitting into curved limbs, stems leaning and with age
 # almost lying, dense water sprouts; opposite green violet-bloomed twigs; pinnate leaves of 3-5 leaflets; yellow-green
 # tassels before the leaves, samara bunches hanging all winter.
-species('ace_neg', 'Acer negundo L.', [9, 17], [0.7, 1.1],
-        arch(BROADLEAF, env_base=0.3, leaf_kind='compound', leaflets=5, rachis=0.08, leaflet_angle=60,
-             leaf_len=cm(5, 10), leaf_wid=cm(3, 5),
-             petiole=0.06, leaf_per_node=2, leaf_phyllo=90, leaf_spacing=0.07, leaf_angle=[45, 65],
-             bloom_place='axil', bloom_size=0.1, bloom_droop=1.0,
-             fruit_size=0.1),
-        dict(outline='ovate', gloss=0.06, translucency=0.55, flutter=0.12, fold=0.25, underside=[1.2, 0.05],
-             jitter=[0.15, 0.06], bloom_shape='raceme', petals=0, fruit_shape='pod', fruits=10, leaflet_ratio=0.55),
-        fruit_winter=True, autumn_order=(0.4, 0.1), dead=0.03, bark_zone=(1.0, 3.0),
-        bark=[0.45, 0.3, 0.1], lichen=0.15)
+species('ace_neg', 'Acer negundo L.', [9, 17],
+        arch(BROADLEAF, leaf_kind='compound', bloom_place='axil', bloom_size=0.1, bloom_droop=1.0, fruit_size=0.1),
+        dict(outline='ovate', gloss=0.06, translucency=0.55, flutter=0.12, underside=[1.2, 0.05], jitter=[0.15, 0.06],
+             bloom_shape='raceme', petals=0, fruit_shape='pod', fruits=10),
+        fruit_winter=True, autumn_order=(0.4, 0.1), dead=0.03, bark_zone=(1.0, 3.0), twig_gloss=0.3, lichen=0.15)
 # Sycamore maple: a broad dense dome; opposite stout twigs with green buds; dark coarse-toothed five-lobed leaves
 # 10-16 cm, glaucous below; hanging yellow-green racemes in May, samaras at an acute angle; grey bark flaking in
 # irregular plates on old trees.
-species('ace_pse', 'Acer pseudoplatanus L.', [20, 30], [0.6, 0.85],
-        arch(EXCURRENT, envelope='ellipsoid', env_base=0.15, leaf_kind='simple', leaf_len=cm(10, 16),
-             leaf_wid=cm(10, 18), petiole=0.1, leaf_per_node=2,
-             leaf_phyllo=90, leaf_spacing=0.07, leaf_angle=[55, 75], leaf_droop=0.08, bloom_place='tip',
-             bloom_size=0.1, bloom_droop=0.8, fruit_size=0.07),
-        dict(outline='lobed', lobes=5, gloss=0.12, translucency=0.5, flutter=0.1, fold=0.08, underside=[1.4, 0.2],
-             jitter=[0.15, 0.06], bloom_shape='raceme', petals=5, fruit_shape='pod', fruits=8),
-        autumn_order=(0.45, -0.35), dead=0.02, bark_zone=(2.0, 5.0),
-        bark=[0.55, 0.15, 0.05], lichen=0.25)
+species('ace_pse', 'Acer pseudoplatanus L.', [20, 30],
+        arch(BROADLEAF, leaf_kind='simple', bloom_place='tip', bloom_size=0.1, bloom_droop=0.8, fruit_size=0.07),
+        dict(outline='lobed', gloss=0.12, translucency=0.5, flutter=0.1, underside=[1.4, 0.2], jitter=[0.15, 0.06],
+             bloom_shape='raceme', petals=5, fruit_shape='pod', fruits=8),
+        autumn_order=(0.45, -0.35), dead=0.02, bark_zone=(2.0, 5.0), twig_gloss=0.15, lichen=0.25)
 # Horse chestnut: a broad dense ovoid dome, upswept branches with hanging branchlets turning up at their tips,
 # opposite stout twigs with big sticky buds; palmate leaves of 5-7 leaflets 10-25 cm, browned by the leaf miner from
 # July; white candles in May, spiny capsules and conkers in September.
-species('aes_hip', 'Aesculus hippocastanum L.', [20, 25], [0.6, 0.85],
-        arch(BROADLEAF, leaf_kind='compound', leaflets=7, rachis=0.01, leaflet_angle=85, leaf_len=cm(10, 22),
-             leaf_wid=cm(4, 8),
-             petiole=0.12, leaf_per_node=2, leaf_phyllo=90, leaf_spacing=0.08, leaf_angle=[50, 70], bloom_place='tip',
-             bloom_size=0.22, bloom_droop=-1.0,
-             fruit_size=0.05),
-        dict(outline='ovate', gloss=0.1, translucency=0.5, flutter=0.08, fold=0.2, underside=[1.2, 0.04],
-             jitter=[0.15, 0.06], bloom_shape='panicle', petals=5, fruit_shape='capsule', fruits=2, leaflet_ratio=0.4),
-        autumn_order=(0.45, -0.2), dead=0.03, bark_zone=(2.0, 5.0),
-        bark=[0.6, 0.3, 0.05], lichen=0.2)
+species('aes_hip', 'Aesculus hippocastanum L.', [20, 25],
+        arch(BROADLEAF, leaf_kind='compound', bloom_place='tip', bloom_size=0.22, bloom_droop=-1.0, fruit_size=0.05),
+        dict(outline='ovate', gloss=0.1, translucency=0.5, flutter=0.08, underside=[1.2, 0.04], jitter=[0.15, 0.06],
+             bloom_shape='panicle', petals=5, fruit_shape='capsule', fruits=2),
+        autumn_order=(0.45, -0.2), dead=0.03, bark_zone=(2.0, 5.0), twig_gloss=0.3, lichen=0.2)
 # Red oak: a broad, rounded, regular crown, straighter and less tortuous than the pedunculate oak; large leaves with
 # bristle-tipped lobes, red to brown in October; acorns ripening in the second year; smooth grey bark for long.
-species('que_rub', 'Quercus rubra L.', [20, 25], [0.7, 0.9],
-        arch(BROADLEAF, leaf_kind='simple', leaf_len=cm(12, 22), leaf_wid=cm(8, 14), petiole=0.03, leaf_spacing=0.03,
-             leaf_angle=[50, 75],
-             catkin_len=0.06, catkin_droop=1.0, bloom_place='axil', bloom_size=0.01,
+species('que_rub', 'Quercus rubra L.', [20, 25],
+        arch(BROADLEAF, leaf_kind='simple', catkin_len=0.06, catkin_droop=1.0, bloom_place='axil', bloom_size=0.01,
              fruit_size=0.022),
-        dict(outline='lobed', lobes=7, gloss=0.2, translucency=0.5, flutter=0.1, fold=0.1, underside=[1.2, 0.05],
-             jitter=[0.15, 0.06], bloom_shape='none', fruit_shape='nut', fruits=1, catkin_shape='hanging'),
-        marcescent=0.5, autumn_order=(0.45, -0.3), dead=0.01, bark_zone=(3.0, 8.0),
-        bark=[0.45, 0.2, 0.05], lichen=0.2)
+        dict(outline='lobed', gloss=0.2, translucency=0.5, flutter=0.1, underside=[1.2, 0.05], jitter=[0.15, 0.06],
+             bloom_shape='none', fruit_shape='nut', fruits=1, catkin_shape='hanging'),
+        marcescent=0.5, autumn_order=(0.45, -0.3), dead=0.01, bark_zone=(3.0, 8.0), twig_gloss=0.2, lichen=0.2)
 # Green ash: like a small, messy ash, often multi-stemmed; brown buds; pinnate leaves of 7-9 leaflets, yellow in
 # autumn; samaras persisting in the winter; grey-brown diamond-furrowed bark.
-species('fra_pen', 'Fraxinus pennsylvanica Marshall', [15, 20], [0.5, 0.75],
-        arch(BROADLEAF, leaf_kind='compound', leaflets=7, rachis=0.13, leaflet_angle=65, leaf_len=cm(5, 10),
-             leaf_wid=cm(2, 4),
-             petiole=0.05, leaf_per_node=2, leaf_phyllo=90, leaf_spacing=0.07, leaf_angle=[45, 65], leaf_droop=0.12,
-             bloom_place='axil', bloom_size=0.04,
-             bloom_droop=0.2, fruit_size=0.1),
-        dict(outline='lanceolate', gloss=0.2, translucency=0.55, flutter=0.15, fold=0.25, underside=[1.2, 0.05],
-             jitter=[0.15, 0.06], bloom_shape='panicle', petals=0, fruit_shape='pod', fruits=10, leaflet_ratio=0.4),
-        fruit_winter=True, autumn_order=(0.4, 0.1), dead=0.04,
-        bark_zone=None, bark=[0.7, 0.15, 0.0], lichen=0.25)
+species('fra_pen', 'Fraxinus pennsylvanica Marshall', [15, 20],
+        arch(BROADLEAF, leaf_kind='compound', bloom_place='axil', bloom_size=0.04, bloom_droop=0.2, fruit_size=0.1),
+        dict(outline='lanceolate', gloss=0.2, translucency=0.55, flutter=0.15, underside=[1.2, 0.05],
+             jitter=[0.15, 0.06], bloom_shape='panicle', petals=0, fruit_shape='pod', fruits=10),
+        fruit_winter=True, autumn_order=(0.4, 0.1), dead=0.04, bark_zone=None, twig_gloss=0.15, lichen=0.25)
 
 # ---- Orchard relics -------------------------------------------------------------------------------------------------
 # Apple (feral and relic): a broad, rounded, low, gnarled crown on crooked limbs, spur shoots, water sprouts and dead
 # limbs on the abandoned trees; ovate leaves 4-9 cm, downy below; white-pink blossom in early May, apples from August.
-species('mal_dom', 'Malus domestica Borkh.', [5, 10], [0.9, 1.3],
-        arch(BROADLEAF, env_base=0.2, **spray(5, 0.015), leaf_len=cm(4, 9), leaf_wid=cm(3, 5), petiole=0.02,
-             leaf_angle=[45, 65], bloom_place='old_wood', bloom_size=0.06,
-             bloom_droop=0.1, fruit_size=0.06),
-        dict(outline='ovate', gloss=0.1, translucency=0.45, flutter=0.08, fold=0.1, underside=[1.35, 0.1],
-             jitter=[0.15, 0.06], bloom_shape='corymb', petals=5, fruit_shape='pome', fruits=1),
-        autumn_order=(0.4, -0.1), dead=0.1, bark_zone=None, bark=[0.7, 0.15, 0.05],
-        lichen=0.4)
+species('mal_dom', 'Malus domestica Borkh.', [5, 10],
+        arch(BROADLEAF, bloom_place='old_wood', bloom_size=0.06, bloom_droop=0.1, fruit_size=0.06),
+        dict(outline='ovate', gloss=0.1, translucency=0.45, flutter=0.08, underside=[1.35, 0.1], jitter=[0.15, 0.06],
+             bloom_shape='corymb', petals=5, fruit_shape='pome', fruits=1),
+        autumn_order=(0.4, -0.1), dead=0.1, bark_zone=None, twig_gloss=0.15, lichen=0.4)
 # Pear and wild pear: a narrow, steep, pyramidal-ovoid crown, branches ascending at acute angles, spur shoots and
 # thorny spurs on the wild trees; rounded glossy leathery leaves on long petioles; white blossom in late April, small
 # hard pears in September; dark grey bark cracked into small square blocks.
-species('pyr_com', 'Pyrus communis L. (incl. P. pyraster)', [10, 20], [0.45, 0.65],
-        arch(BROADLEAF, **spray(5, 0.015), leaf_len=cm(3, 7), leaf_wid=cm(2.5, 5), petiole=0.03, leaf_angle=[45, 65],
-             bloom_place='old_wood', bloom_size=0.06,
-             fruit_size=0.04),
-        dict(outline='round', gloss=0.4, translucency=0.4, flutter=0.15, fold=0.08, underside=[1.15, 0.03],
-             jitter=[0.15, 0.06], bloom_shape='corymb', petals=5, fruit_shape='pome', fruits=2),
-        autumn_order=(0.4, -0.1), dead=0.05, bark_zone=None, bark=[0.8, 0.1, 0.0],
-        lichen=0.35)
+species('pyr_com', 'Pyrus communis L. (incl. P. pyraster)', [10, 20],
+        arch(BROADLEAF, bloom_place='old_wood', bloom_size=0.06, fruit_size=0.04),
+        dict(outline='round', gloss=0.4, translucency=0.4, flutter=0.15, underside=[1.15, 0.03], jitter=[0.15, 0.06],
+             bloom_shape='corymb', petals=5, fruit_shape='pome', fruits=2),
+        autumn_order=(0.4, -0.1), dead=0.05, bark_zone=None, twig_gloss=0.1, lichen=0.35)
 # Sour cherry (the shrubs' pru_cer grown as a tree): a rounded crown with drooping thin branches; glossy dark green
 # elliptic leaves; white blossom in late April, red cherries in late June and July; glossy red-brown bark with
 # horizontal lenticels, peeling in rings. (The stock cherry trees reach 16-24 m: wild cherry's size, sour cherry's
 # look; the height range runs to the old village cherries' 20 m.)
-species('t_pru_cer', 'Prunus cerasus L.', [3, 20], [0.85, 1.15],
-        arch(BROADLEAF, **spray(4, 0.025), leaf_len=cm(4, 7), leaf_wid=cm(2.5, 4), petiole=0.012, leaf_angle=[45, 65],
-             bloom_place='old_wood',
-             bloom_size=0.03, bloom_droop=0.3, fruit_size=0.02),
-        dict(outline='elliptic', gloss=0.35, translucency=0.45, flutter=0.1, fold=0.12, underside=[1.2, 0.03],
-             jitter=[0.15, 0.06], bloom_shape='umbel', petals=5, fruit_shape='drupe', fruits=2),
-        photos='pru_cer', autumn_order=(0.4, -0.2), dead=0.08, bark_zone=None,
-        bark=[0.15, 0.4, 0.7], lichen=0.25)
+species('t_pru_cer', 'Prunus cerasus L.', [3, 20],
+        arch(BROADLEAF, bloom_place='old_wood', bloom_size=0.03, bloom_droop=0.3, fruit_size=0.02),
+        dict(outline='elliptic', gloss=0.35, translucency=0.45, flutter=0.1, underside=[1.2, 0.03], jitter=[0.15, 0.06],
+             bloom_shape='umbel', petals=5, fruit_shape='drupe', fruits=2),
+        photos='pru_cer', autumn_order=(0.4, -0.2), dead=0.08, bark_zone=None, twig_gloss=0.4, lichen=0.25)
 # Plum: dense low sparry crowns, root-sucker thickets filling the former gardens, sometimes thorny; dull green
 # oblong-elliptic leaves; white blossom in late April, blue-purple or yellow plums in August and September.
-species('pru_dom', 'Prunus domestica L.', [4, 12], [0.7, 1.0],
-        arch(BROADLEAF, **spray(5, 0.015), leaf_len=cm(4, 10), leaf_wid=cm(2.5, 5), petiole=0.015, leaf_angle=[45, 65],
-             bloom_place='old_wood',
-             bloom_size=0.04, fruit_size=0.035),
-        dict(outline='elliptic', gloss=0.08, translucency=0.45, flutter=0.08, fold=0.12, underside=[1.25, 0.05],
+species('pru_dom', 'Prunus domestica L.', [4, 12],
+        arch(BROADLEAF, bloom_place='old_wood', bloom_size=0.04, fruit_size=0.035),
+        dict(outline='elliptic', gloss=0.08, translucency=0.45, flutter=0.08, underside=[1.25, 0.05],
              jitter=[0.15, 0.06], bloom_shape='umbel', petals=5, fruit_shape='drupe', fruits=1),
-        autumn_order=(0.4, -0.1), dead=0.08, bark_zone=(1.0, 3.0), bark=[0.45, 0.2, 0.3],
-        lichen=0.35)
+        autumn_order=(0.4, -0.1), dead=0.08, bark_zone=(1.0, 3.0), twig_gloss=0.2, lichen=0.35)
 # Walnut: a broad, rounded, open crown on thick spreading limbs, stout twigs, few of them; pinnate leaves of 5-9 large
 # aromatic leaflets with a bronze-purple flush in May, falling early after the first frosts; green husked nuts
 # splitting black; smooth silver-grey bark, dark and deeply fissured on old trunks.
-species('jug_reg', 'Juglans regia L.', [15, 25], [0.8, 1.1],
-        arch(BROADLEAF, leaf_kind='compound', leaflets=7, rachis=0.2, leaflet_angle=70, leaf_len=cm(6, 15),
-             leaf_wid=cm(3, 7),
-             petiole=0.07, leaf_spacing=0.06, leaf_angle=[45, 65], leaf_droop=0.12, catkin_len=0.1,
-             catkin_droop=1.0, bloom_place='tip',
-             bloom_size=0.01, fruit_size=0.045),
-        dict(outline='elliptic', gloss=0.08, translucency=0.5, flutter=0.1, fold=0.25, underside=[1.15, 0.03],
-             jitter=[0.15, 0.06], bloom_shape='none', fruit_shape='nut', fruits=2, catkin_shape='hanging',
-             leaflet_ratio=0.5),
-        young_copper=0.55, autumn_order=(0.4, 0.0), dead=0.03,
-        bark_zone=(2.0, 6.0), bark=[0.7, 0.2, 0.05], lichen=0.2)
+species('jug_reg', 'Juglans regia L.', [15, 25],
+        arch(BROADLEAF, leaf_kind='compound', catkin_len=0.1, catkin_droop=1.0, bloom_place='tip', bloom_size=0.01,
+             fruit_size=0.045),
+        dict(outline='elliptic', gloss=0.08, translucency=0.5, flutter=0.1, underside=[1.15, 0.03], jitter=[0.15, 0.06],
+             bloom_shape='none', fruit_shape='nut', fruits=2, catkin_shape='hanging'),
+        young_copper=0.55, autumn_order=(0.4, 0.0), dead=0.03, bark_zone=(2.0, 6.0), twig_gloss=0.2, lichen=0.2)
 
 
 def mean(v):
     return 0.5 * (v[0] + v[1])
-
-
-# ======================================================================================================
-# The leaf elements: the texture layers' own (tools/shrubs/textures/tree_leaf_botany.py)
-# ======================================================================================================
-# The species' leaf keys are the texture botany's (tree_leaf_botany.py), which lie inside the species' ranges of the
-# floras, so every species takes them: its leaf (length, width, petiole), a compound leaf's leaflets, rachis and leaflet
-# angle, a palmate leaf's fan, a conifer's tuft (the needles' length, the stretch of shoot), a simple leaf's spray - the
-# leaves on it, their spacing, pairs, phyllotaxis and angle (the big-leaved maples and the red oak too: they grow in
-# sprays like the rest). The branching and a compound species' leaf spacing stay its own (where its leaves stand on the
-# shoots).
-SPRAY_KEYS = ('leaflets', 'leaf_spacing', 'leaf_per_node', 'leaf_phyllo', 'leaf_angle', 'spray_len')
-# (The palmate fan: the generator's compound element is 2 * leaflet * sin(leaflet_angle) wide; the botany's is 1.15
-# leaflets - tree_leaf_botany.py PALMATE - with no rachis.)
-PALMATE_ANGLE = round(math.degrees(math.asin(1.15 / 2.0)), 1)
-BOTANY = {}
-
-
-def _module(path, name):
-    """A tool script of the repository as a module (None where it does not exist)."""
-    import importlib.util
-    if not os.path.exists(path):
-        return None
-    spec = importlib.util.spec_from_file_location(name, path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-def align_to_botany():
-    """Every species' leaf elements to the texture botany's; BOTANY: the keys that changed per species."""
-    tb = _module(os.path.join(TEX_DIR, 'tree_leaf_botany.py'), 'tree_leaf_botany')
-    if tb is None:
-        return
-    shrubs = None
-    for sid, s in SP.items():
-        src = tb.SHARED.get(sid, sid)
-        if src in tb.TREES:
-            b, bd = tb.TREES[src]['arch'], tb.TREES[src].get('draw', {})
-        else:
-            # (A tree wearing a shrub's layers - the sour cherry - has the shrub's elements.)
-            if shrubs is None:
-                shrubs = _module(os.path.join(REPO, 'tools', 'shrubs', 'make_shrubs.py'), 'make_shrubs')
-            if shrubs is None or src not in shrubs.SP:
-                continue
-            b, bd = shrubs.SP[src]['arch'], shrubs.SP[src].get('draw', {})
-        a, kind = s['arch'], b.get('leaf_kind', 'simple')
-        new = {}
-        if kind == 'needles':
-            new.update(needle_len=b['needle_len'], leaf_spacing=b['leaf_spacing'])
-        else:
-            new.update(leaf_len=list(b['leaf_len']), leaf_wid=list(b['leaf_wid']), petiole=b.get('petiole', 0.01))
-            if kind == 'compound':
-                new.update(leaflets=b['leaflets'], rachis=b['rachis'], leaflet_angle=b['leaflet_angle'])
-            elif kind == 'palmate':
-                new.update(leaflets=b['leaflets'], rachis=0.0, leaflet_angle=PALMATE_ANGLE)
-            elif b.get('spray_len'):
-                # (A simple leaf with a spray card grows in sprays: the generator's spray element is the card's own
-                # stretch of shoot, sprays_on.)
-                new.update({k: (list(b[k]) if isinstance(b[k], (list, tuple)) else b[k]) for k in SPRAY_KEYS if k in b})
-                new['leaf_kind'] = 'spray'
-        diff = {k: (a.get(k), v) for k, v in new.items() if a.get(k) != v}
-        a.update(new)
-        if kind in ('compound', 'palmate') and 'leaflet_ratio' in bd:
-            if s['draw'].get('leaflet_ratio') != bd['leaflet_ratio']:
-                diff['leaflet_ratio'] = (s['draw'].get('leaflet_ratio'), bd['leaflet_ratio'])
-            s['draw']['leaflet_ratio'] = bd['leaflet_ratio']
-        BOTANY[sid] = diff
 
 
 # ======================================================================================================
@@ -1023,24 +831,11 @@ def _json(path):
 
 # (The leaf arrays' layers as build_arrays.py built them; the generator's manifest before the first build.)
 LEAF_TEX = _json(os.path.join(TEX_DIR, 'out', 'leaf_layers.json')) or _json(os.path.join(TEX_DIR, 'leaf_manifest.json'))
-LEAF_HULLS = _json(os.path.join(TEX_DIR, 'leaf_hulls.json'))
 TEX_STATS = _json(os.path.join(TEX_DIR, 'texture_stats.json'))
 BARK_TEX = _json(os.path.join(TEX_DIR, 'bark_manifest.json'))
 
 
-def _tree_layers():
-    """tree_layers.json per species id: {"species": {id: entry}}, {id: entry} or a list of entries with an id."""
-    d = _json(TREE_LAYERS)
-    if isinstance(d, list):
-        return {e.get('id') or e.get('species'): e for e in d if isinstance(e, dict)}
-    if isinstance(d.get('species'), dict):
-        return d['species']
-    if isinstance(d.get('species'), list):
-        return {e.get('id') or e.get('species'): e for e in d['species'] if isinstance(e, dict)}
-    return {k: v for k, v in d.items() if isinstance(v, dict)}
-
-
-TREE_TEX = _tree_layers()
+TREE_TEX = _json(TREE_LAYERS).get('species', {})
 # The bark layers' tile scales (tree_layers.json bark_types: a tile is 6 cm times the scale, the engine's bark_scale).
 BARK_TYPES = (lambda d: d.get('bark_types') if isinstance(d, dict) and isinstance(d.get('bark_types'), dict) else {})(
     _json(TREE_LAYERS))
@@ -1065,80 +860,21 @@ def bark_names():
     return names + [n for n, v in sorted(BARK_TYPES.items(), key=lambda kv: kv[1]['index']) if v['index'] >= len(names)]
 
 
-def _flat(e, prefix=''):
-    """An entry's values with nested groups flattened (leaf: {a: ..} -> leaf_a; bark: {upper: ..} -> bark_upper)."""
-    out = {}
-    for k, v in e.items():
-        if isinstance(v, dict):
-            out.update(_flat(v, prefix + k + '_'))
-            if prefix == '' and 'base' in v:
-                out.setdefault(k, v['base'])
-        else:
-            out[prefix + k] = v
-    return out
-
-
-def _layer(v, names):
-    """A layer index from an index or a layer name (-1 none)."""
-    if isinstance(v, bool) or v is None:
-        return -1
-    if isinstance(v, (int, float)):
-        return int(v) if v >= 0 else -1
-    if isinstance(v, str):
-        if v in names:
-            return names.index(v)
-        if v.lstrip('-').isdigit():
-            return int(v)
-    if isinstance(v, (list, tuple)) and v:
-        return _layer(v[0], names)
-    return -1
-
-
-def _pick(e, names, *keys):
-    for k in keys:
-        if k in e:
-            i = _layer(e[k], names)
-            if i >= 0:
-                return i
-    return -1
-
-
 def tree_entry(sid):
-    """The species' tree layers, normalised (tree_layers.json)."""
-    leaf_names = [l['name'] for l in LEAF_TEX.get('layers', [])]
-    names = bark_names()
-    e = None
-    for k in (sid, sid[2:] if sid.startswith('t_') else None, 't_' + sid):
-        if k and k in TREE_TEX:
-            e = _flat(TREE_TEX[k])
-            break
+    """The species' tree layers (tree_layers.json species): its leaf layers a and b, its lower and upper bark, its
+    leaves' cover of their squares."""
+    e = next((TREE_TEX[k] for k in (sid, sid[2:] if sid.startswith('t_') else None, 't_' + sid) if k and k in TREE_TEX),
+             None)
     if e is None:
         raise SystemExit('%s: no layers in tools/shrubs/textures/out/tree_layers.json' % sid)
-    src = 'tree layers (tools/shrubs/textures/out/tree_layers.json)'
-    needles = SP[sid]['arch'].get('leaf_kind') == 'needles'
-    a = _pick(e, leaf_names, *(('needles', 'needles_a', 'needle', 'sprig', 'leaf_a', 'a', 'leaf') if needles else
-                               ('leaf_a', 'a', 'leaf', 'leaf_leaf_a', 'needles')))
-    b = _pick(e, leaf_names, 'needles_b', 'leaf_b', 'b', 'leaf_leaf_b')
-    out = {'source': 'tree', 'note': src,
-           'tex': [a, b if b >= 0 else a, _pick(e, leaf_names, 'card', 'spray', 'spray_card', 'leaf_card'),
-                   _pick(e, leaf_names, 'leaflet', 'leaf_leaflet')],
-           'bark': _pick(e, names, 'bark', 'bark_base', 'base', 'bark_lower'),
-           'bark_upper': _pick(e, names, 'bark_upper', 'upper', 'bark_top'),
-           'fit': e.get('leaf_fit') or e.get('fit_leaf'), 'card_fit': e.get('card_fit') or e.get('fit_card'),
-           'hull': e.get('leaf_hull') or e.get('hull'),
-           'cover': e.get('cover', e.get('coverage', e.get('leaf_cover'))), 'card_cover': e.get('card_cover', 0.0)}
-    if isinstance(out['cover'], dict):
-        out['cover'] = None
-    if out['bark'] < 0:
-        out['bark'] = 0
-    if out['bark_upper'] < 0:
-        out['bark_upper'] = out['bark']
-    out['hull_key'] = sid if sid in LEAF_HULLS else (sid[2:] if sid.startswith('t_') and sid[2:] in LEAF_HULLS else None)
-    return out
+    a, b, bark, upper = (int(e[k]) for k in ('leaf_a', 'leaf_b', 'bark', 'bark_upper'))
+    bark = max(bark, 0)
+    return {'note': 'tree layers (tools/shrubs/textures/out/tree_layers.json)', 'tex': [a, b if b >= 0 else a],
+            'bark': bark, 'bark_upper': upper if upper >= 0 else bark, 'cover': float(e['leaf_cover'])}
 
 
 def textures(sid):
-    """The species' layers: leaf a, b, card, leaflet, the hull, the bark base and upper, the stats for the fits."""
+    """The species' layers: leaves a and b, the bark base and upper, the far tiers' bark colour."""
     names = bark_names()
     out = tree_entry(sid)
     # (The photographed barks wear their own colours. The far tiers' bark is the upper layer's where a zone has one:
@@ -1160,50 +896,14 @@ def texture_source():
 
 def texture_lines(sid):
     t = TEXTURES[sid]
-    a_ = SP[sid]['arch']
     layers = LEAF_TEX.get('layers', [])
-    tex = list(t['tex'])
-    a = tex[0]
+    a, b = t['tex']
     # (Leaf b is drawn in a's square: a b of another size goes, as the shrubs'. A photographed layer's square is its
     # element, whatever its size.)
-    if 0 <= tex[1] < len(layers) and tex[1] != a and 0 <= a < len(layers) and not layers[a].get('photo'):
-        ba, bb = layers[a]['box_mm'], layers[tex[1]]['box_mm']
+    if 0 <= b < len(layers) and b != a and 0 <= a < len(layers) and not layers[a].get('photo'):
+        ba, bb = layers[a]['box_mm'], layers[b]['box_mm']
         if any(abs(bb[i] - ba[i]) > 0.12 * ba[i] for i in range(2)):
-            tex[1] = a
-    kind = a_.get('leaf_kind', 'simple')
-    hull = t['hull'] or LEAF_HULLS.get(t.get('hull_key') or '', [1.0, 0.3333, 1.0, 0.6667, 1.0, 1.0])
-    box = lambda i: [x / 1000.0 for x in layers[i]['box_mm']] if 0 <= i < len(layers) else None
-    pet = a_.get('petiole', 0.01)
-    ll, lw = mean(a_['leaf_len']) if a_.get('leaf_len') else 0.05, mean(a_['leaf_wid']) if a_.get('leaf_wid') else 0.03
-    fit = [1.0, 1.0, 0.0]
-    if t['fit']:
-        fit = list(t['fit'])[:3]
-    elif box(a):
-        bl, bw = box(a)
-        if kind == 'compound':
-            n = max(round(a_.get('leaflets', 1)), 1)
-            le = a_.get('rachis', 0.05) + ll * (1.0 if n % 2 else 0.5)
-            we = max(2.0 * ll * math.sin(math.radians(a_.get('leaflet_angle', 60))), lw)
-            fit = [bl / le, bw / we, (0.006 * bl + pet) / le]
-        elif kind == 'needles':
-            le, we = a_.get('leaf_spacing', 0.05) * 1.1, 2.0 * a_.get('needle_len', 0.014)
-            fit = [bl / le, bw / we, 0.006 * bl / le]
-        else:
-            fit = [bl / ll, bw / lw, ((0.016 if layers[a]['kind'] == 'simple' else 0.006) * bl + pet) / ll]
-    cl = tex[3] if tex[3] >= 0 else a
-    cover = t['cover'] if t['cover'] is not None else \
-        (TEX_STATS.get('leaf_cover', {}).get(layers[cl]['name'], 0.0) if 0 <= cl < len(layers) else 0.0)
-    if t['fit'] and len(t['fit']) > 3 and t['cover'] is None:
-        cover = t['fit'][3]
-    # (A spray species without a spray card keeps the card fit at one: it draws its leaves alone at every tier.)
-    card = [1.0, 1.0, 0.0]
-    if t['card_fit']:
-        card = list(t['card_fit'])[:3]
-    elif kind == 'spray' and box(tex[2]):
-        bl, bw = box(tex[2])
-        splay = math.radians(mean(a_.get('leaf_angle', [45, 60])))
-        le, we = max(a_.get('spray_len', 0.1), 0.03), 2.0 * ll * math.sin(splay) + lw
-        card = [bl / le, bw / we, 0.006 * bl / le]
+            b = a
     ex = SP[sid]['extra']
     zone = ex.get('bark_zone')
     # (One bark all the way up: no upper layer, -1.)
@@ -1214,21 +914,17 @@ def texture_lines(sid):
     share = bool(zone) and not ex.get('base')
     zone_out = [round(float(x) / mean(SP[sid]['h']), 4) for x in zone] if share else [float(x) for x in (zone or (0.0, 0.0))]
     lines = ['; textures (tools/shrubs/textures; %s):' % src,
-             '; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking',
-             '; over between the zone\'s heights (shares of the tree\'s height above the ground, or m: its mode); lichen;',
-             '; the squares over the elements; the bark as the species wears it'] + [
+             '; leaf layers a and b; the bark of the lower trunk and the upper bark taking over between the zone\'s',
+             '; heights (shares of the tree\'s height above the ground, or m: its mode); lichen; the leaves\' cover of',
+             '; their squares; the bark as the species wears it'] + [
             '; ' + x for x in t.get('bark_note', [])] + [
-            'leaf_tex = %s' % fmt([float(x) for x in tex]), 'leaf_hull = %s' % fmt([float(x) for x in hull]),
+            'leaf_tex = %s' % fmt([float(a), float(b)]),
             'bark_tex = %s' % fmt(float(t['bark'])), 'bark_tex_upper = %s' % fmt(float(upper)),
             'bark_zone = %s' % fmt(zone_out), 'bark_zone_mode = %s' % ('share' if share else 'height'),
             'bark_zone_order = %s' % ex.get('bark_zone_order', 'fissures'),
             'lichen = %s' % fmt(round(ex.get('lichen', 0.25), 3)),
-            'leaf_fit = %s' % fmt([round(x, 4) for x in fit + [cover]]),
-            'card_fit = %s' % fmt([round(x, 4) for x in card]),
+            'leaf_cover = %s' % fmt(round(t['cover'], 4)),
             'young_relief = %s' % fmt(ex.get('young_relief', 0.25)), 'bark_scale = %s' % fmt(layer_scale(t.get('scale_layer', t['bark'])))]
-    if t['card_cover'] > 0.0:
-        lines += ['; the spray card\'s own coverage of its square (the far mass\'s clumps)',
-                  'card_cover = %s' % fmt(round(t['card_cover'], 4))]
     up = upper_bark_scale(upper) if upper != t['bark'] else None
     if up:
         lines += ['; the upper bark\'s own tile scale', 'bark_scale_upper = %s' % fmt(up)]
@@ -1624,7 +1320,7 @@ def make_variant(base, vid, zone, note):
     a = {k: (dict(v) if isinstance(v, dict) else list(v) if isinstance(v, list) else v) for k, v in s['arch'].items()}
     ex = dict(s['extra'], bark_zone=zone, base=base, photos=src_of(base))
     ex.pop('bark_zone_order', None)
-    SP[vid] = dict(id=vid, latin='%s - %s' % (s['latin'], note), h=list(s['h']), w=list(s['w']), arch=a,
+    SP[vid] = dict(id=vid, latin='%s - %s' % (s['latin'], note), h=list(s['h']), arch=a,
                    draw=dict(s['draw']), extra=ex, base=base)
     PHENO[vid] = PHENO[base]
 
@@ -1813,9 +1509,8 @@ def kind_lines():
 # ======================================================================================================
 # The file
 # ======================================================================================================
-# (The leaf keys the drawing profile reads: da_veg.cpp parse_species.)
-LEAF_ORDER = ['leaf_kind', 'leaf_per_node', 'leaf_phyllo', 'leaf_angle', 'leaf_droop', 'leaflets', 'leaflet_angle',
-              'bloom_place', 'bloom_share', 'bloom_size', 'bloom_droop', 'bloom_from', 'fruit_size', 'catkin_share',
+# (The leaf, flower and fruit keys the drawing profile reads: da_veg.cpp parse_species.)
+LEAF_ORDER = ['leaf_kind', 'bloom_place', 'bloom_share', 'bloom_size', 'bloom_droop', 'bloom_from', 'fruit_size', 'catkin_share',
               'catkin_len', 'catkin_droop']
 # An inflorescence's florets: a flower's diameter (m) and, of a long one, its breadth over its length.
 FLORETS = {
@@ -1824,9 +1519,8 @@ FLORETS = {
     'fra_exc': (0.004, 0.6), 'fra_pen': (0.003, 0.6), 'rob_pse': (0.018, 0.36), 'ace_neg': (0.004, 0.35), 'ace_pse': (0.007, 0.26),
     'aes_hip': (0.02, 0.45),
 }
-DRAW_ORDER = ['leaf_outline', 'leaflet_ratio', 'translucency', 'gloss', 'flutter', 'fold', 'underside', 'jitter',
-              'bloom_shape', 'petals', 'fruit_shape', 'fruits', 'catkin_shape', 'bark', 'needle_density', 'evergreen',
-              'lobes', 'autumn_mix']
+DRAW_ORDER = ['translucency', 'gloss', 'flutter', 'underside', 'jitter', 'bloom_shape', 'petals', 'fruit_shape',
+              'fruits', 'catkin_shape', 'twig_gloss', 'evergreen', 'autumn_mix']
 SEASON_ORDER = ['leaf_out', 'leaf_grow', 'autumn', 'fallen', 'bloom', 'bloom_stage', 'fruit', 'ripe', 'catkin',
                 'catkin_grow', 'autumn_spread', 'fruit_keep']
 COLOUR_ORDER = ['c_young', 'c_summer', 'c_autumn_a', 'c_autumn_b', 'c_dead', 'c_under', 'c_bark', 'c_twig', 'c_petal',
@@ -1862,7 +1556,6 @@ def species_section(n, sid):
     a = dict(s['arch'])
     lines = ['[tree_species_%d]' % n, 'name = %s' % sid, '; %s' % s['latin']]
     lines.append('height = %s' % fmt([float(x) for x in s['h']]))
-    lines.append('width = %s' % fmt([float(x) for x in s['w']]))
     lines.append('classes = TREE, YOUNG')
     # (A variant wears its base species' models.)
     base = s.get('base', sid)
@@ -1871,10 +1564,8 @@ def species_section(n, sid):
         lines.append('st_stand = %s' % ', '.join('%s.st9' % m for m in SPEEDTREE[base]['stand']))
     # A SpeedTree model holds single leaves (a compound leaf's leaflets each one) or a conifer's needle tufts: its
     # broadleaves are drawn as simple leaves, never as sprays or whole compound leaves.
-    if a.get('leaf_kind') in ('spray', 'compound'):
+    if a['leaf_kind'] != 'needles':
         a['leaf_kind'] = 'simple'
-        for k in ('leaflets', 'rachis', 'leaflet_angle', 'spray_len'):
-            a.pop(k, None)
     lines.append('spread_days = 5')
     lines.append('; the leaves, flowers and fruits (da_shrub_gen.h)')
     a['bloom_share'], a['catkin_share'], _, spread, a['bloom_from'] = BEARING[base]
@@ -1889,28 +1580,12 @@ def species_section(n, sid):
     ck['c_bark'] = bark_colour(sid)
     # Autumn: the share of colour B, its pull to the lit leaves, the margin first, browning (the shrubs' keys).
     autumn_mix = [ck['b_share'], 0.5, 0.3, ex.get('browning', 0.35)]
-    ratio = d.get('leaflet_ratio', 0.55)
-    if a.get('leaf_kind', 'simple') in ('spray', 'simple'):
-        # (A spray's near leaves are drawn at this width over their length - the maples' wider than long: 1.24, 1.14.)
-        ratio = round(min(max(mean(a['leaf_wid']) / mean(a['leaf_len']), 0.08), 1.6), 3)
-    layers = LEAF_TEX.get('layers', [])
-    sprig = TEXTURES[sid]['tex'][0]
-    if a.get('leaf_kind') == 'needles' and 0 <= sprig < len(layers):
-        bl, bw = layers[sprig]['box_mm']
-        ratio = round(min(max(bw / bl, 0.08), 0.95), 3)
-    fold = d['fold']
-    if a.get('leaf_kind') == 'compound':
-        fold = max(fold, 0.25)
-    elif d.get('lobes', 0) > 0:
-        fold = max(fold, 0.2)
-    vals = {'leaf_outline': d['outline'], 'leaflet_ratio': ratio, 'translucency': d['translucency'], 'gloss': d['gloss'],
-            'flutter': d['flutter'], 'fold': fold, 'underside': d['underside'],
+    vals = {'translucency': d['translucency'], 'gloss': d['gloss'], 'flutter': d['flutter'], 'underside': d['underside'],
             'jitter': [max(d['jitter'][0], 0.15), max(d['jitter'][1], 0.06)],
             'bloom_shape': d.get('bloom_shape', 'none'), 'petals': d.get('petals', 5),
             'fruit_shape': d.get('fruit_shape', 'none'), 'fruits': d.get('fruits', 1),
-            'catkin_shape': d.get('catkin_shape', 'none'), 'bark': ex.get('bark', [0.6, 0.1, 0.0]),
-            'needle_density': d.get('needle_density', 1.0), 'evergreen': 1 if ex.get('evergreen') else 0,
-            'lobes': d.get('lobes', 0), 'autumn_mix': autumn_mix}
+            'catkin_shape': d.get('catkin_shape', 'none'), 'twig_gloss': ex.get('twig_gloss', 0.1),
+            'evergreen': 1 if ex.get('evergreen') else 0, 'autumn_mix': autumn_mix}
     lines.append('; drawing (r3\\da_shrub_common.h shrub_prof)')
     for k in DRAW_ORDER:
         lines.append('%s = %s' % (k, fmt(vals[k])))
@@ -1947,50 +1622,6 @@ def write_bytes(path, data):
     os.replace(tmp, path)
 
 
-def elements(sid):
-    """The generator's leaf element (da_shrub_gen.cpp leaf_at, tufts_on) and spray element (sprays_on) of a species at
-    its mean sizes, (length, width) m; the spray's None where the species has no sprays (a simple or compound species'
-    far cards are the generator's own stretches of its shoots)."""
-    a = SP[sid]['arch']
-    kind = a.get('leaf_kind', 'simple')
-    ll = mean(a['leaf_len']) if a.get('leaf_len') else 0.05
-    lw = mean(a['leaf_wid']) if a.get('leaf_wid') else 0.03
-    if kind == 'needles':
-        return (a.get('leaf_spacing', 0.05) * 1.1, 2.0 * a.get('needle_len', 0.014)), None
-    if kind == 'compound':
-        n = max(round(a.get('leaflets', 1)), 1)
-        leaf = (a.get('rachis', 0.05) + ll * (1.0 if n % 2 else 0.5),
-                max(2.0 * ll * math.sin(math.radians(a.get('leaflet_angle', 60))), lw))
-    else:
-        leaf = (ll, lw)
-    if kind != 'spray':
-        return leaf, None
-    splay = math.radians(mean(a.get('leaf_angle', [45, 60])))
-    return leaf, (max(a.get('spray_len', 0.03), 0.03), 2.0 * ll * math.sin(splay) + lw)
-
-
-FIT_CHECK = {}
-
-
-def check_fits():
-    """Each species' elements against the ones its layers' squares were fitted to (tree_layers.json element,
-    card_element); where a leaf element differs (over 1 %) its fit is reckoned again from the layers' boxes."""
-    for sid in SP:
-        e = TREE_TEX.get(sid)
-        # (A photographed species' squares are its leaves, each at its own size.)
-        if not isinstance(e, dict) or 'element' not in e or e.get('photo'):
-            continue
-        leaf, spray = elements(sid)
-        el, ce = e.get('element') or {}, e.get('card_element') or {}
-        off = lambda m, w: max(abs(m[0] / w['length'] - 1.0), abs(m[1] / w['width'] - 1.0)) if w else 0.0
-        r = dict(leaf=leaf, leaf_wp3=(el.get('length'), el.get('width')), leaf_off=off(leaf, el),
-                 card=spray, card_wp3=(ce.get('length'), ce.get('width')),
-                 card_off=off(spray, ce) if spray else None)
-        if r['leaf_off'] > 0.01:
-            TEXTURES[sid]['fit'] = None
-        FIT_CHECK[sid] = r
-
-
 # (The engine's tables: da_veg_internal.h kTreeSpecies, a community's species[16].)
 TREE_SPECIES_MAX = 80
 COMMUNITY_SPECIES_MAX = 16
@@ -1999,10 +1630,8 @@ COMMUNITIES_MAX = 64
 
 
 def main():
-    align_to_botany()
     for sid in list(SP.keys()):
         TEXTURES[sid] = textures(sid)
-    check_fits()
     for name in COMMUNITIES:
         COMMUNITIES[name] = modelled_shares(COMMUNITIES[name])
     burnt_variants()
@@ -2055,9 +1684,7 @@ def doc_tables(ids, decisions):
     for n, sid in enumerate(ids, 1):
         s = SP[sid]
         a, d, ex, ph = s['arch'], s['draw'], s['extra'], PHENO[sid]
-        leaf = a.get('leaf_kind', 'simple')
-        if leaf in ('compound', 'spray'):
-            leaf += ' (%d)' % a.get('leaflets', 0)
+        leaf = a['leaf_kind']
         cat = d.get('catkin_shape', 'none')
         if ex.get('cone'):
             cat = 'cones %g cm' % (ex['cone'][1] * 100)
@@ -2100,32 +1727,23 @@ def doc_tables(ids, decisions):
         for vid, b in sorted(DEAD_NOTES.items()):
             L.append('| %s | %s | %g-%g | %d | %d |' % (vid, b['base'], b['zone'][0], b['zone'][1], len(b['kinds']),
                                                        b['placements']))
-    # The leaf elements against the layers' (tree_leaf_botany.py) and the barks.
-    L += ['', '### Leaf elements and barks', '',
-          'The generator\'s elements at the species\' mean sizes against the ones the layers\' squares were fitted to '
-          '(`tree_layers.json` `element`, `card_element`; m); `card`: the spray species\' sprays. The bark: its layers '
-          'and the tile scale (the upper layer\'s after a slash: `bark_scale_upper`). Dead wood wears its layers as '
-          'they are (the dead and charred variants\' own weathered barks).', '',
-          '| species | taken from the botany | leaf element | layers\' | spray | layers\' card | bark (scale) |',
-          '|---|---|---|---|---|---|---|']
+    # The barks.
+    L += ['', '### Barks', '',
+          'The bark: its layers and the tile scale (the upper layer\'s after a slash: `bark_scale_upper`). Dead wood '
+          'wears its layers as they are (the dead and charred variants\' own weathered barks).', '',
+          '| species | bark (scale) |', '|---|---|']
     names = bark_names()
     nm = lambda i: names[i] if 0 <= i < len(names) else '-'
     for sid in ids:
         if SP[sid].get('base'):
             continue
-        f = FIT_CHECK.get(sid)
         t = TEXTURES[sid]
-        took = ', '.join(sorted(BOTANY.get(sid, {}))) or '-'
-        el = lambda v: '%.3f x %.3f' % tuple(v) if v and None not in v else '-'
         zone = SP[sid]['extra'].get('bark_zone')
         bark = nm(t['bark']) + (' / ' + nm(t['bark_upper']) if zone and t['bark_upper'] >= 0 and
                                 t['bark_upper'] != t['bark'] else '')
         up = upper_bark_scale(t['bark_upper']) if zone and t['bark_upper'] != t['bark'] else None
-        L.append('| %s | %s | %s | %s | %s | %s | %s (%g%s) |' % (
-            sid, took, el(f['leaf']) if f else '-', el(f['leaf_wp3']) if f else '-',
-            el(f['card']) if f and f['card'] else '-',
-            el(f['card_wp3']) if f else '-', bark, layer_scale(t.get('scale_layer', t['bark'])),
-            ' / %g' % up if up else ''))
+        L.append('| %s | %s (%g%s) |' % (sid, bark, layer_scale(t.get('scale_layer', t['bark'])),
+                                          ' / %g' % up if up else ''))
     # Kinds by class and pick.
     by = {}
     for key, (value, sp, comm, why) in decisions.items():
@@ -2237,23 +1855,18 @@ def write_docs(ids, decisions, kinds, fams):
          '8 days ahead of the old trees\', its marcescence, 1 - y of its flowers, fruit and cones |',
          '| `sapling` | `[tree_kinds]` flag | the stock\'s sapling models (the inventory\'s flag): young trees whatever '
          'their height |',
-         '', 'The leaf elements are the texture botany\'s '
-         '(`tools/shrubs/textures/tree_leaf_botany.py`: the sizes the layers are drawn at, their squares fitted to '
-         'them); the barks are photographed tiles graded to their species\' photographs (no `bark_tint` or '
+         '', 'The leaves are their layers\' photographs; the barks are photographed tiles graded to their species\' '
+         'photographs (no `bark_tint` or '
          '`bark_contrast`: the engine\'s 1), `bark_scale` the tile scale of the layer on the most wood.', '',
          '`[tree_kinds]` carries no flags but `dead`, `red`, `conifer`, `sapling` and `habitat`, and no keys '
          'but `species`, `community`, `h`, `cb` and `w`.', '',
          '## Inputs a re-run picks up', '',
          '- `tools/shrubs/textures/out/tree_layers.json` (the tree layers in the shrubs\' arrays): `species` - per '
-         'species id the layers `leaf_a`, `leaf_b`, `card`, `leaflet`, `needles`, `bark`, `bark_upper` with '
-         '`leaf_fit`, `card_fit`, `leaf_hull`, a photographed species\' `card_cover` (its card\'s coverage of its '
-         'square, the species\' `card_cover` key) (computed from the layers\' `box_mm` as the shrubs\' are where an entry '
-         'has none); `bark_types` - the `char` layer of the burnt variants and every bark layer\'s tile scale (the '
+         'species id the layers `leaf_a`, `leaf_b`, `bark`, `bark_upper` and the leaves\' `leaf_cover` of their '
+         'squares; `bark_types` - the `char` layer of the burnt variants and every bark layer\'s tile scale (the '
          'species\' `bark_scale`: its lower bark\'s, a burnt variant\'s main bark\'s, a snag\'s char\'s); the far '
          'tiers\' bark from `texture_stats.json`. `bark_types` gives the dead barks too (`deadwood_bark`, '
          '`deadwood_bare`: the dead variants).',
-         '- `tools/shrubs/textures/tree_leaf_botany.py`: the leaf elements (sizes, sprays, compound leaves, tufts) the '
-         'species take.',
          '- `tools/trees/speedtree/models.json` (the SpeedTree models): `gamedata/meshes/da/trees/*.st9` in the asset '
          'source.',
          '- `tools/trees/data/*.json`: re-run `census_trees.py` only when the levels or the inventory change.', '',
@@ -2284,8 +1897,7 @@ def update_trees_md(ids, decisions):
            '`configs/dead_air_x64_trees.ltx` is written by `tools/trees/make_trees.py` (never edit the ltx) from the census '
            '`tools/trees/data/tree_kinds.json` (`tools/trees/census_trees.py`: the engine\'s keys on the raw levels, '
            'parity with every `[shrub_kinds]` key and `[shrub_families]` row) and the species research '
-           '(`tools/trees/data/tree_photo_colours.json`), the leaf elements of the texture botany '
-           '(`tools/shrubs/textures/tree_leaf_botany.py`) and the texture layers (`tools/shrubs/textures/out/'
+           '(`tools/trees/data/tree_photo_colours.json`) and the texture layers (`tools/shrubs/textures/out/'
            'tree_layers.json`). %d species (`[tree_species_N]`: %d of the research, %d burnt variants `_brn`/`_char`, '
            '%d dead variants `_dead`), %d communities, kinds: %s. Tables, rules and the keys beyond the shrubs\': '
            '[TREE_DATA.md](TREE_DATA.md).' % (

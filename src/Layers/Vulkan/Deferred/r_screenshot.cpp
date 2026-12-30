@@ -1,7 +1,7 @@
 #include "stdafx.h"
 
 #include "Layers/Vulkan/Image/gvk_image.h"
-#include "Layers/Vulkan/Render/dxUIRender.h"
+#include "Layers/Vulkan/Render/UIRender.h"
 #include "xrCore/Platform/File.h"
 #include "xrCore/Platform/System.h"
 #include "xrCore/Threading/TaskManager.hpp"

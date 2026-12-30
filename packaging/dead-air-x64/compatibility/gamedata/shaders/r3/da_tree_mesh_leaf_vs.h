@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The trees' and the bushes' SpeedTree models: the foliage's vertex shader. Each leaf of the model is a procedural leaf under
+// The trees' and the bushes' SpeedTree models: the foliage's vertex shader. Each leaf of the model is drawn by
 // da_shrub_leaf.ps: its season (when it comes out and falls, by its orders, da_trees.cpp build_meshes), its size growing
 // about its anchor, its colour, a withered leaf's, a dead tree bare; the texture's layer, mirror and flutter by its
 // identity (a hash of its anchor). Every vertex of a leaf moves with its anchor's limb and the trunk, a bush's with the axis
@@ -21,7 +21,6 @@
 // length - its farthest vertex from the anchor, model metres - and its width over its length (half floats), its middle
 // off its anchor (half floats) and its identity (16 bits).
 
-#define SHRUB_LEAF_NO_MAIN
 #include "da_shrub_leaf_vs.h"
 #include "da_tree_mesh_vs.h"
 
@@ -94,7 +93,7 @@ v2p_shrub_leaf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID TREE_MESH_
 	const float3 mid_m = anchor + float3(shrub_h2(lb.z), f16tof32(lb.w & 0xFFFFu));
 #ifdef TREE_MESH_LEAF_DEPTH
 	// (Depth-only: the card shrunk about its middle to its texture's coverage of it, its area kept.)
-	const float3 o = shrub_world_dir(I, mid_m + (V.p - mid_m) * (sc * sqrt(saturate(shrub_prof(sp, 11).w * tm_card))) - anchor) * grow;
+	const float3 o = shrub_world_dir(I, mid_m + (V.p - mid_m) * (sc * sqrt(saturate(shrub_prof(sp, 6).w * tm_card))) - anchor) * grow;
 #else
 	const float3 o = shrub_world_dir(I, mid_m + (V.p - mid_m) * sc - anchor) * grow;
 #endif
@@ -109,13 +108,14 @@ v2p_shrub_leaf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID TREE_MESH_
 #else
 	const float3 mid = normalize(cross(n, side) + float3(0.0f, 1e-5f, 0.0f));
 	const float tip = saturate(1.0f - V.uv.y);
-	const float amp = shrub_prof(sp, 1).z;
+	const float amp = shrub_prof(sp, 0).z;
 	const float3 q = tree_mesh_leaf_at(I, aw, o, side, mid, tip, hash, amp, lit, la.w, h, false, n, tw);
 #endif
-	const uint kind = uint(shrub_prof(sp, 0).x + 0.5f) == SHRUB_LEAF_NEEDLES ? SHRUB_LEAF_NEEDLES : SHRUB_LEAF_SIMPLE;
+	const uint kind = uint(shrub_prof(sp, 0).w + 0.5f) == SHRUB_LEAF_NEEDLES ? SHRUB_LEAF_NEEDLES : SHRUB_LEAF_SIMPLE;
 	const float layer = shrub_leaf_layer(sp, hash);
-	// (The texture's +u is the file's tangent: the look's side times the mirror.)
-	const float mirror = ((V.flags & 1u) != 0u ? 1.0f : -1.0f) * (determinant((float3x3)I.xf) < 0.0f ? -1.0f : 1.0f);
+	// (The texture's +u runs against the file's tangent: a SpeedTree leaf's tangent points toward -u. The look takes the
+	// side that the mirror turns into +u, and the mirror that keeps cross(+u, normal) toward the tip.)
+	const float mirror = ((V.flags & 1u) != 0u ? -1.0f : 1.0f) * (determinant((float3x3)I.xf) < 0.0f ? -1.0f : 1.0f);
 	const float2 uv = float2(V.uv.x, 1.0f - V.uv.y);
 	const float leaf_flags = shrub_leaf_flags(kind, mirror, hash);
 #ifdef SHRUB_SHADOW
@@ -146,7 +146,7 @@ v2p_shrub_leaf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID TREE_MESH_
 		// The crown's normal: from its middle out, a little up.
 		const float3 cw = aw - shrub_world(I, tm_b.xyz);
 		const float3 crown = cw / max(length(cw), 1e-3f) + float3(0.0f, 0.3f, 0.0f);
-		shrub_leaf_look(O, I, sp, K0, F.rank, F.fall, F.withered, lit, hash, kind, false, n, tw * mirror, mirror, crown, to_eye, view_z,
+		shrub_leaf_look(O, I, sp, K0, F.rank, F.fall, F.withered, lit, hash, kind, n, -tw * mirror, mirror, crown, to_eye, view_z,
 			px_w, layer, 0.0f, uint(leaf_flags + 0.5f), anchor, n0);
 	}
 	O.hpos = mul(m_WVP, float4(q, 1.0f));

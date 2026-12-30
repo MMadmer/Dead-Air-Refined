@@ -99,22 +99,22 @@ void CBlender_Particle::Compile(CBlender_Compile& C)
             break; // ALPHA-ADD
         };
         {
-            C.r_dx11Texture("s_base", C.L_textures[0]);
-            u32 hSampler = C.r_dx11Sampler("smp_base");
+            C.r_Texture("s_base", C.L_textures[0]);
+            u32 hSampler = C.r_SamplerState("smp_base");
             if (oClamp.value && (hSampler != (u32)-1))
                 C.i_Address(hSampler, gvk::TADDRESS_CLAMP);
             //	Igor: soft particles
-            C.r_dx11Texture("s_position", "$user$position");
-            C.r_dx11Sampler("smp_nofilter");
+            C.r_Texture("s_position", "$user$position");
+            C.r_SamplerState("smp_nofilter");
             // The lit particles' vertex shader (shaders/r3/da_particle_light.h): the sun's visibility, the exposure.
-            C.r_dx11Texture("s_froxel_cur", "$user$da_froxel_cur");
-            C.r_dx11Texture("s_da_smoke", "$user$da_smoke");
-            C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
-            C.r_dx11Texture("env_s0", r2_T_envs0);
-            C.r_dx11Texture("env_s1", r2_T_envs1);
-            C.r_dx11Texture("s_da_lights", "$user$da_lights");
-            C.r_dx11Texture("s_da_light_grid", "$user$da_light_grid");
-            C.r_dx11Sampler("smp_rtlinear");
+            C.r_Texture("s_froxel_cur", "$user$da_froxel_cur");
+            C.r_Texture("s_da_smoke", "$user$da_smoke");
+            C.r_Texture("s_tonemap", r2_RT_luminance_cur);
+            C.r_Texture("env_s0", r2_T_envs0);
+            C.r_Texture("env_s1", r2_T_envs1);
+            C.r_Texture("s_da_lights", "$user$da_lights");
+            C.r_Texture("s_da_light_grid", "$user$da_light_grid");
+            C.r_SamplerState("smp_rtlinear");
         }
         C.r_End();
         break;
@@ -147,13 +147,13 @@ void CBlender_Particle::Compile(CBlender_Compile& C)
             break; // ALPHA-ADD
         };
         {
-            C.r_dx11Texture("s_base", C.L_textures[0]);
-            u32 hSampler = C.r_dx11Sampler("smp_base");
+            C.r_Texture("s_base", C.L_textures[0]);
+            u32 hSampler = C.r_SamplerState("smp_base");
             if (oClamp.value && (hSampler != (u32)-1))
                 C.i_Address(hSampler, gvk::TADDRESS_CLAMP);
             //	Igor: soft particles
-            C.r_dx11Texture("s_position", "$user$position");
-            C.r_dx11Sampler("smp_nofilter");
+            C.r_Texture("s_position", "$user$position");
+            C.r_SamplerState("smp_nofilter");
         }
         C.r_End();
         break;

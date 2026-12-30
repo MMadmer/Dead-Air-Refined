@@ -61,13 +61,13 @@ void CBlender_LmEbB::Compile(CBlender_Compile& C)
             C.r_Pass("lmapE", "lmapE", TRUE, TRUE, FALSE, TRUE, gvk::LEGACY_BLEND_SRCALPHA, gvk::LEGACY_BLEND_INVSRCALPHA, TRUE, 0);
         else
             C.r_Pass("lmapE", "lmapE", TRUE);
-        C.r_dx11Texture("s_base", C.L_textures[0]);
-        C.r_dx11Sampler("smp_base");
-        C.r_dx11Texture("s_lmap", C.L_textures[1]);
-        C.r_dx11Sampler("smp_linear");
-        C.r_dx11Texture("s_hemi", C.L_textures[2].c_str());
-        C.r_dx11Sampler("smp_rtlinear");
-        C.r_dx11Texture("s_env", oT2_Name);
+        C.r_Texture("s_base", C.L_textures[0]);
+        C.r_SamplerState("smp_base");
+        C.r_Texture("s_lmap", C.L_textures[1]);
+        C.r_SamplerState("smp_linear");
+        C.r_Texture("s_hemi", C.L_textures[2].c_str());
+        C.r_SamplerState("smp_rtlinear");
+        C.r_Texture("s_env", oT2_Name);
         C.r_End();
         break;
     }

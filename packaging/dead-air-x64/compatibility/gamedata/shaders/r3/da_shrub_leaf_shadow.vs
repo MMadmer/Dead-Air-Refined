@@ -1,8 +1,0 @@
-#pragma hlsl 2021
-// Copyright (c) 2026 Grizzly
-// Released under the MIT licence, see License.txt
-//
-// Procedural shrubs: the leaves in the sun cascades (da_shrub_leaf_vs.h).
-
-#define SHRUB_SHADOW
-#include "da_shrub_leaf_vs.h"

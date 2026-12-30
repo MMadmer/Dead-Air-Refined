@@ -2,7 +2,7 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/NightVision.h"
-#include "Layers/Vulkan/Render/dxEnvironmentRender.h"
+#include "Layers/Vulkan/Render/EnvironmentRender.h"
 #include "Layers/Vulkan/Render/FrameMemory.h"
 #include "Layers/Vulkan/Render/SceneOutput.h"
 #include "Layers/Vulkan/Render/xms_glows.h"
@@ -86,7 +86,7 @@ void CRenderTarget::restore_scene()
 
 void CRenderTarget::phase_fxaa()
 {
-    PIX_EVENT(phase_fxaa);
+    GPU_MARK(phase_fxaa);
     scene_for(*s_fxaa->E[0]);
 
     const float width = static_cast<float>(Device.dwRenderWidth);
@@ -112,7 +112,7 @@ void CRenderTarget::phase_fxaa()
 
 void CRenderTarget::phase_sunshafts()
 {
-    PIX_EVENT(phase_sunshafts);
+    GPU_MARK(phase_sunshafts);
 
     const float width = static_cast<float>(Device.dwRenderWidth);
     const float height = static_cast<float>(Device.dwRenderHeight);
@@ -219,7 +219,7 @@ void CRenderTarget::pass_combine(FrameEnd& end)
 
     // Draw full-screen quad textured with our scene image
     {
-        PIX_EVENT(combine_1);
+        GPU_MARK(combine_1);
         CGpuTimerScope gpu_combine1(CGpuTimers::Combine1);
         // Compute params
         const env::WeatherFrame& weather = env::frame().weather;
@@ -307,7 +307,7 @@ void CRenderTarget::pass_combine(FrameEnd& end)
 // measured from it, and the bloom and the reactive mask tell from it what the forward passes did to the scene.
 void CRenderTarget::pass_grab()
 {
-    PIX_EVENT(opaque_scene_grab);
+    GPU_MARK(opaque_scene_grab);
     // The layer does not copy from a target that is bound: the next pass binds its own.
     for (u32 slot = 0; slot < 3; ++slot)
         RCache.set_RT(nullptr, slot);
@@ -343,7 +343,7 @@ void CRenderTarget::pass_reflections()
 void CRenderTarget::pass_forward(FrameEnd& end)
 {
     {
-        PIX_EVENT(Forward_rendering);
+        GPU_MARK(Forward_rendering);
         u_setrt(RCache, rt_Generic_0, nullptr, nullptr, rt_Render_Depth);
         RCache.set_CullMode(CULL_CCW);
         RCache.set_Stencil(FALSE);
@@ -398,7 +398,7 @@ void CRenderTarget::pass_distortion(const FrameEnd& end)
 {
     if (!end.distort)
         return;
-    PIX_EVENT(render_distort_objects);
+    GPU_MARK(render_distort_objects);
     CGpuTimerScope gpu_distort(CGpuTimers::CombineDistort);
     u_setrt(RCache, rt_Generic_1, nullptr, nullptr, rt_Render_Depth); // Now RT is a distortion mask
     RCache.ClearRT(rt_Generic_1, color_rgba(127, 127, 0, 127));
@@ -487,7 +487,7 @@ void CRenderTarget::pass_display(FrameEnd& end)
     RCache.set_Stencil(FALSE);
 
     {
-        PIX_EVENT(combine_2);
+        GPU_MARK(combine_2);
 
         const float w = float(Device.dwWidth), h = float(Device.dwHeight);
         const u32 offset = filter_quad(
@@ -556,7 +556,7 @@ void CRenderTarget::pass_display(FrameEnd& end)
     }
     RCache.set_Stencil(FALSE);
 
-    PIX_EVENT(LENS_FLARES);
+    GPU_MARK(LENS_FLARES);
     // Both are drawn over the finished picture: a night vision tube shows them as light of its own (the bloom).
     if (g_night_vision.Current().level < 0.5f)
     {
@@ -570,7 +570,7 @@ void CRenderTarget::pass_post_process(const FrameEnd& end)
 {
     if (end.post_process)
     {
-        PIX_EVENT(phase_pp);
+        GPU_MARK(phase_pp);
         CGpuTimerScope gpu(CGpuTimers::PostPP);
         phase_pp();
     }
@@ -582,7 +582,7 @@ void CRenderTarget::pass_post_process(const FrameEnd& end)
 
 void CRenderTarget::phase_combine()
 {
-    PIX_EVENT(phase_combine);
+    GPU_MARK(phase_combine);
 
     // Neighbours of one timer are measured together.
     struct Step
@@ -673,7 +673,7 @@ void CRenderTarget::phase_wallmarks()
 // masks. phase_wallmarks undoes them.
 void CRenderTarget::phase_combine_volumetric()
 {
-    PIX_EVENT(phase_combine_volumetric);
+    GPU_MARK(phase_combine_volumetric);
     u32 Offset = 0;
 
     //	TODO: Remove half pixel offset here

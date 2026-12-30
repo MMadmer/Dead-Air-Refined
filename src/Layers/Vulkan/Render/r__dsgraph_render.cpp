@@ -16,7 +16,7 @@
 #include "da_clusters.h"
 #include "LightTrack.h"
 #include "FSkinned.h"
-#include "dxUIRender.h"
+#include "UIRender.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 
 extern float psHUD_FOV;
@@ -29,7 +29,7 @@ extern float r_ssaHZBvsTEX;
 
 // A world matrix of negative determinant (the left-handed hud, the actor's mirrored shadow) turns the visual's
 // triangles over. Not a particle's: it draws world-space quads built to face the camera, the matrix unused.
-ICF bool draws_mirrored(const dxRender_Visual* visual, const Fmatrix& m)
+ICF bool draws_mirrored(const CRenderVisual* visual, const Fmatrix& m)
 {
     return visual->Type != MT_PARTICLE_EFFECT &&
         m.i.x * (m.j.y * m.k.z - m.j.z * m.k.y) - m.i.y * (m.j.x * m.k.z - m.j.z * m.k.x) +
@@ -56,12 +56,12 @@ struct TreeBatchSegment
 };
 
 // The share of its pixels a visual draws this frame: what the main view's walk gave it (r__dsgraph_build.cpp).
-float fade_cover(const dxRender_Visual* visual)
+float fade_cover(const CRenderVisual* visual)
 {
     return visual->vis.fade.frame == Device.dwFrame ? visual->vis.fade_draw : 1.f;
 }
 
-FTreeVisual* get_tree_visual(dxRender_Visual* visual)
+FTreeVisual* get_tree_visual(CRenderVisual* visual)
 {
     switch (visual->Type)
     {
@@ -720,7 +720,7 @@ void R_dsgraph_structure::render_static_parallel(bool fade)
 
 void R_dsgraph_structure::render_graph(u32 _priority)
 {
-    PIX_EVENT_CTX(cmd_list, dsgraph_render_graph);
+    GPU_MARK_CTX(cmd_list, dsgraph_render_graph);
     RImplementation.BasicStats.Primitives.Begin(); // XXX: Refactor a bit later
 
     cmd_list.set_xform_world(Fidentity);
@@ -748,7 +748,7 @@ void R_dsgraph_structure::render_graph(u32 _priority)
     // Sorting by SSA and changes minimizations
     // Render several passes
     {
-        PIX_EVENT_CTX(cmd_list, dsgraph_render_static);
+        GPU_MARK_CTX(cmd_list, dsgraph_render_static);
 
         for (u32 iPass = 0; iPass < SHADER_PASSES_MAX && o.smap_draw != 2; ++iPass)
         {
@@ -841,7 +841,7 @@ void R_dsgraph_structure::render_graph(u32 _priority)
         GpuTimers.Begin(CGpuTimers::SceneDynamic);
     if (_priority != 0 || !render_matrix_parallel(fade))
     {
-        PIX_EVENT_CTX(cmd_list, dsgraph_render_dynamic);
+        GPU_MARK_CTX(cmd_list, dsgraph_render_dynamic);
 
         for (u32 iPass = 0; iPass < SHADER_PASSES_MAX; ++iPass)
         {
@@ -944,7 +944,7 @@ void render_item(u32 context_id, const T& item)
 {
     auto& dsgraph = RImplementation.get_context(context_id);
 
-    dxRender_Visual* V = item.second.pVisual;
+    CRenderVisual* V = item.second.pVisual;
     VERIFY(V && V->shader._get());
     dsgraph.cmd_list.set_Element(item.second.se);
     dsgraph.cmd_list.set_xform_world(item.second.Matrix);
@@ -985,7 +985,7 @@ ICF void sort_back_to_front_render_and_clean(u32 context_id, T& vec)
 // HUD render
 void R_dsgraph_structure::render_hud()
 {
-    PIX_EVENT_CTX(cmd_list, dsgraph_render_hud);
+    GPU_MARK_CTX(cmd_list, dsgraph_render_hud);
 
     if (!mapHUD.empty())
     {
@@ -1000,7 +1000,7 @@ void R_dsgraph_structure::render_hud_ui()
     CCustomHUD* levelHud = g_pWorld->pHUD;
     VERIFY(levelHud && levelHud->RenderActiveItemUIQuery());
 
-    PIX_EVENT_CTX(cmd_list, dsgraph_render_hud_ui);
+    GPU_MARK_CTX(cmd_list, dsgraph_render_hud_ui);
 
     hud_transform_helper helper{ *this };
 
@@ -1020,7 +1020,7 @@ void R_dsgraph_structure::render_hud_ui()
 // strict-sorted render
 void R_dsgraph_structure::render_sorted()
 {
-    PIX_EVENT_CTX(cmd_list, dsgraph_render_sorted);
+    GPU_MARK_CTX(cmd_list, dsgraph_render_sorted);
 
     sort_back_to_front_render_and_clean(context_id, mapSorted);
 
@@ -1035,7 +1035,7 @@ void R_dsgraph_structure::render_sorted()
 // strict-sorted render
 void R_dsgraph_structure::render_emissive()
 {
-    PIX_EVENT_CTX(cmd_list, dsgraph_render_emissive);
+    GPU_MARK_CTX(cmd_list, dsgraph_render_emissive);
 
     sort_front_to_back_render_and_clean(context_id, mapEmissive);
 
@@ -1050,7 +1050,7 @@ void R_dsgraph_structure::render_emissive()
 // strict-sorted render
 void R_dsgraph_structure::render_wmarks()
 {
-    PIX_EVENT(dsgraph_render_wmarks);
+    GPU_MARK(dsgraph_render_wmarks);
 
     sort_front_to_back_render_and_clean(context_id, mapWmark);
 }
@@ -1059,7 +1059,7 @@ void R_dsgraph_structure::render_wmarks()
 // strict-sorted render
 void R_dsgraph_structure::render_distort()
 {
-    PIX_EVENT(dsgraph_render_distort);
+    GPU_MARK(dsgraph_render_distort);
 
     sort_back_to_front_render_and_clean(context_id, mapDistort);
 

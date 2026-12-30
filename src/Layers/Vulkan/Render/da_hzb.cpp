@@ -34,7 +34,7 @@ public:
         if (C.iElement > 0)
             return;
         C.r_ComputePass(m_cs);
-        C.r_dx11Texture("s_depth_src", kDepthName);
+        C.r_Texture("s_depth_src", kDepthName);
         C.r_End();
     }
 };

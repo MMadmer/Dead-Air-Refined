@@ -72,7 +72,7 @@ float R_dsgraph_structure::fade_gate(VisFade& fade, bool in_range)
     return share();
 }
 
-ICF float CalcSSA(float& distSQ, Fvector& C, dxRender_Visual* V)
+ICF float CalcSSA(float& distSQ, Fvector& C, CRenderVisual* V)
 {
     float R = V->vis.sphere.R + 0;
     distSQ = Device.vCameraPosition.distance_to_sqr(C) + EPS;
@@ -85,7 +85,7 @@ ICF float CalcSSA(float& distSQ, Fvector& C, float R)
 }
 
 void R_dsgraph_structure::insert_dynamic(
-    const ScenePart& part, IRenderable* root, dxRender_Visual* pVisual, Fvector& Center, float share)
+    const ScenePart& part, IRenderable* root, CRenderVisual* pVisual, Fvector& Center, float share)
 {
     const Fmatrix& xform = part.xform;
 
@@ -198,7 +198,7 @@ void R_dsgraph_structure::insert_dynamic(
     }
 }
 
-void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual, float cover)
+void R_dsgraph_structure::insert_static(CRenderVisual* pVisual, float cover)
 {
     if (o.rt_skip_static && pVisual->rt_static)
         return;
@@ -297,7 +297,7 @@ void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual, float cover)
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void R_dsgraph_structure::add_part(const ScenePart& part, IRenderable* root)
 {
-    add_leafs_dynamic(part, root, static_cast<dxRender_Visual*>(part.visual));
+    add_leafs_dynamic(part, root, static_cast<CRenderVisual*>(part.visual));
 }
 
 void R_dsgraph_structure::add_viewer_parts(std::span<const ScenePart> parts)
@@ -331,7 +331,7 @@ float R_dsgraph_structure::add_impostor(const ScenePart& part, IRenderable* root
     return share;
 }
 
-void R_dsgraph_structure::add_leafs_dynamic(const ScenePart& part, IRenderable* root, dxRender_Visual* pVisual, float share)
+void R_dsgraph_structure::add_leafs_dynamic(const ScenePart& part, IRenderable* root, CRenderVisual* pVisual, float share)
 {
     if (!pVisual)
         return;
@@ -413,7 +413,7 @@ void R_dsgraph_structure::add_statics(const CSector& sector)
     // A fill of a lamp's shadow cache keeps every caster: the slot outlives the camera's distance to them.
     const bool fill = o.smap_cache == 1;
     const bool fades = fade_view();
-    const auto add_leaf = [&](dxRender_Visual* visual, float cover) {
+    const auto add_leaf = [&](CRenderVisual* visual, float cover) {
         if (cover > 0.f)
             insert_static(visual, fades && ps_r__fade_qa > 0.f ? ps_r__fade_qa : cover);
     };
@@ -450,7 +450,7 @@ void R_dsgraph_structure::add_statics(const CSector& sector)
             const u64 bit = u64(1) << i;
             if (o.use_hom && !hom.visible(group.box(i), group.next_tests[i]))
                 continue;
-            dxRender_Visual* visual = group.visuals[i];
+            CRenderVisual* visual = group.visuals[i];
             const float cover = fades && (group.fading & bit) ? group.cover[i] : 1.f;
             if (!(group.impostors & bit))
             {
@@ -536,7 +536,7 @@ bool R_dsgraph_structure::build_subspace_static()
         ;
     else if (o.smap_cache == 2 && o.smap_trees)
     {
-        for (dxRender_Visual* tree : *o.smap_trees)
+        for (CRenderVisual* tree : *o.smap_trees)
         {
             float distSQ;
             if (CalcSSA(distSQ, tree->vis.sphere.P, tree) > r_ssaDISCARD)

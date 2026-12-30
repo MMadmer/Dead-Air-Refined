@@ -74,9 +74,9 @@ void CKinematics::make_whole()
 {
     if (m_torn_parts.empty() && m_whole_parts.empty())
         return;
-    for (xr_vector<dxRender_Visual*>* const parts : {&children, &children_invisible})
-        std::erase_if(*parts, [&](dxRender_Visual* const part) { return std::ranges::contains(m_torn_parts, part); });
-    for (dxRender_Visual*& part : m_torn_parts)
+    for (xr_vector<CRenderVisual*>* const parts : {&children, &children_invisible})
+        std::erase_if(*parts, [&](CRenderVisual* const part) { return std::ranges::contains(m_torn_parts, part); });
+    for (CRenderVisual*& part : m_torn_parts)
         RImplementation.model_Delete(reinterpret_cast<IRenderVisual*&>(part), false);
     m_torn_parts.clear();
     children.insert(children.end(), m_whole_parts.begin(), m_whole_parts.end());
@@ -111,7 +111,7 @@ const CKinematics::Fingers& CKinematics::fingers_of(const u16 bone)
         return fingers;
     xr_vector<SkinVertex> corners;
     for (const auto* const parts : {&children, &children_invisible, &m_whole_parts})
-        for (dxRender_Visual* const part : *parts)
+        for (CRenderVisual* const part : *parts)
             if (CSkeletonX* const skin = skeleton_part(part); skin && !std::ranges::contains(m_torn_parts, part))
                 skin->TakeFaces(corners);
     fingers.mesh = std::make_unique<SkinStrands>(bind_places(), bone, corners);
@@ -164,9 +164,9 @@ void CKinematics::LL_Tear(const BoneSet& gone, const std::span<const std::pair<u
     const auto left = std::ranges::find_if(*bones, [](const CBoneData* bone) { return strstr(bone->name.c_str(), "_l_thigh"); });
     const bool turned = left != bones->end() && skeleton[(*left)->GetSelfID()].place.x > 0.f;
     SkinCut cut(skeleton, lost, {0.f, 0.f, turned ? -1.f : 1.f});
-    for (xr_vector<dxRender_Visual*>* const parts : {&children, &children_invisible})
+    for (xr_vector<CRenderVisual*>* const parts : {&children, &children_invisible})
     {
-        for (dxRender_Visual*& part : *parts)
+        for (CRenderVisual*& part : *parts)
         {
             CSkeletonX* const skin = skeleton_part(part);
             if (!skin || !skin->partly_on(gone) && !skin->on_any(parted))

@@ -503,8 +503,8 @@ IC bool CBackend::ApplyVertexLayout()
         // the Cordon). So a refusal is looked at here instead of being remembered as a null nobody sees.
         gvk::InputLayout* pLayout = nullptr;
 
-        const gvk::Result made = HW.pDevice->CreateInputLayout(&decl->dx11_dcl_code[0],
-            u32(decl->dx11_dcl_code.size()) - 1, m_pInputSignature->data(),
+        const gvk::Result made = HW.pDevice->CreateInputLayout(&decl->input_elements[0],
+            u32(decl->input_elements.size()) - 1, m_pInputSignature->data(),
             m_pInputSignature->size(), &pLayout);
 
         // Repairing the missing uv set - ONLY for the _lmh family: the material declares a
@@ -518,18 +518,18 @@ IC bool CBackend::ApplyVertexLayout()
         if ((gvk::Failed(made) || !pLayout) && vs_name && strstr(vs_name, "_lmh"))
         {
             xr_vector<gvk::InputElementDesc> patched;
-            patched.reserve(decl->dx11_dcl_code.size() + 1);
+            patched.reserve(decl->input_elements.size() + 1);
 
             bool has_tc1 = false;
             const gvk::InputElementDesc* tc0 = nullptr;
-            for (size_t i = 0; i + 1 < decl->dx11_dcl_code.size(); ++i)
+            for (size_t i = 0; i + 1 < decl->input_elements.size(); ++i)
             {
-                const auto& e = decl->dx11_dcl_code[i];
+                const auto& e = decl->input_elements[i];
                 patched.push_back(e);
                 if (!e.SemanticName || xr_strcmp(e.SemanticName, "TEXCOORD") != 0)
                     continue;
                 if (e.SemanticIndex == 0)
-                    tc0 = &decl->dx11_dcl_code[i];
+                    tc0 = &decl->input_elements[i];
                 else if (e.SemanticIndex == 1)
                     has_tc1 = true;
             }
@@ -566,9 +566,9 @@ IC bool CBackend::ApplyVertexLayout()
             if (fail_count <= 10)
             {
                 string512 semantics{};
-                for (size_t i = 0; i + 1 < decl->dx11_dcl_code.size(); ++i)
+                for (size_t i = 0; i + 1 < decl->input_elements.size(); ++i)
                 {
-                    const auto& e = decl->dx11_dcl_code[i];
+                    const auto& e = decl->input_elements[i];
                     if (!e.SemanticName)
                         continue;
                     string64 one;

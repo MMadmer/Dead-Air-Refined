@@ -204,7 +204,7 @@ public:
             return;
         C.r_ComputePass(m_cs);
         for (const auto& [name, texture] : m_textures)
-            C.r_dx11Texture(name, texture);
+            C.r_Texture(name, texture);
         C.r_End();
     }
 };

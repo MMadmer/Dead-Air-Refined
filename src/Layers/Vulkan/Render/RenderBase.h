@@ -10,7 +10,7 @@
 
 namespace xray::render
 {
-// Common part of interface implementation for all D3D renderers
+// The part of the render interface every renderer shares.
 class CRenderBase : public IRender
 {
 public:

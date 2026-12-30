@@ -464,7 +464,7 @@ what it drew. Same save, same 30 seconds, same rig, uncapped (`rs_fps_limit 0`, 
    instance per pass. **66.83 -> 69.40 FPS (+3.8%)**; `hw_Render_dump` self 15.16% -> 7.85% with
    the copy moving into `memcpy`, `CDetailManager::Render` inclusive 21.34% -> 18.72%.
 8. **The instance array shared a constant buffer with everything else the pass sets.**
-   `dx11ConstantBuffer::Flush` re-uploads the WHOLE buffer on every flush - `D3D_MAP_WRITE_DISCARD`
+   `CConstantBuffer::Flush` re-uploads the WHOLE buffer on every flush - `D3D_MAP_WRITE_DISCARD`
    leaves anything not written undefined, so a partial upload is not an option. With `array` in
    `$Globals`, every batch of 61 instances re-uploaded the seven per-pass constants and the header
    with it. `array` now lives in its own `cbuffer DetailInstances`, so the per-batch flush carries

@@ -124,7 +124,7 @@ void FProgressive::KeepOneWindow(u16 tris, u16 verts)
 }
 
 #define PCOPY(a) a = pFrom->a
-void FProgressive::Copy(dxRender_Visual* pSrc)
+void FProgressive::Copy(CRenderVisual* pSrc)
 {
     Fvisual::Copy(pSrc);
     FProgressive* pFrom = (FProgressive*)pSrc;

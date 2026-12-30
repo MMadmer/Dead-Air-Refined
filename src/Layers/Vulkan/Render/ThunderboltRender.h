@@ -4,10 +4,10 @@
 
 namespace xray::render
 {
-class dxThunderboltRender : public IThunderboltRender
+class CThunderboltRender : public IThunderboltRender
 {
 public:
-    dxThunderboltRender();
+    CThunderboltRender();
 
     void Copy(IThunderboltRender& _in) override;
 

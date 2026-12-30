@@ -4,7 +4,7 @@
 
 namespace xray::render
 {
-class dxRender_Visual;
+class CRenderVisual;
 
 namespace R_dsgraph
 {
@@ -12,14 +12,14 @@ namespace R_dsgraph
 struct _NormalItem
 {
     float ssa;
-    dxRender_Visual* pVisual;
+    CRenderVisual* pVisual;
 };
 
 struct _MatrixItem
 {
     float ssa;
     IRenderable* pObject;
-    dxRender_Visual* pVisual;
+    CRenderVisual* pVisual;
     Fmatrix Matrix; // matrix (copy)
 };
 
@@ -30,7 +30,7 @@ struct _MatrixItemS
     // _MatrixItem begin
     float ssa;
     IRenderable* pObject;
-    dxRender_Visual* pVisual;
+    CRenderVisual* pVisual;
     Fmatrix Matrix; // matrix (copy)
     // _MatrixItem end
     ShaderElement* se;
@@ -39,7 +39,7 @@ struct _MatrixItemS
 struct _LodItem
 {
     float ssa;
-    dxRender_Visual* pVisual;
+    CRenderVisual* pVisual;
 };
 
 // NORMAL

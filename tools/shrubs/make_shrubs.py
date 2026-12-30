@@ -19,7 +19,6 @@ classes is listed by its content key, every compile of it by its signature.
 import colorsys
 import glob
 import json
-import math
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -41,385 +40,247 @@ FLORA_BY_ID.setdefault('lon_xyl', {'latin': 'Lonicera xylosteum L.', 'phenology'
 MAX_SPECIES = 48
 
 # ======================================================================================================
-# Architecture: archetypes and the species' own keys (the file takes their leaf, flower and fruit keys)
+# The species: their leaves, flowers and fruits, drawing and season keys
 # ======================================================================================================
 
 
-def level(density, start, end, angle, phyllo, len_, up, outward, wobble, radius, seg, min_len, per_node=1, jitter=0.3):
-    return dict(density=density, start=start, end=end, angle=angle, phyllo=phyllo, per_node=per_node, len=len_,
-                len_jitter=jitter, up=up, outward=outward, wobble=wobble, radius=radius, seg_len=seg, min_len=min_len)
-
-
-# The woody framework is the archetype's rules (stems, two or three levels of branches); the leafy shoots that fill
-# the crown's lit shell grow from it toward the light (fill_*: their length, the shell's depth, the clumps, their
-# turn upward, the stems' bare foot) - the framework only has to reach within a shoot's length of the shell.
-#
-# Basitonic multi-stem shrubs: stems from the root crown fanning into a vase, laterals on their upper part, the
-# leafy shoots filling a broad rounded crown (hazel, alder buckthorn, guelder rose, elders, lilac).
-VASE = dict(envelope='vase', env_base=0.32, stems=[5, 12], root_r=0.25, stem_spread=[6, 38], stem_len=[0.8, 1.0],
-            stem_up=0.05, stem_arch=0.15, stem_wobble=0.12, stem_radius=0.028, stem_seg=0.16, leader=0, whorl_step=0,
-            levels=2,
-            l1=level(2.2, 0.12, 0.97, [55, 40], 137.5, [0.42, 0.18], 0.05, 0.45, 0.2, 0.5, 0.15, 0.12),
-            l2=level(4.0, 0.15, 1.0, [55, 45], 137.5, [0.48, 0.25], -0.04, 0.25, 0.25, 0.6, 0.08, 0.05),
-            shoot_len=0.35, lai=3.6, fill_len=[0.12, 0.45], fill_shell=0.6, fill_clump=0.55, fill_up=0.25, fill_from=0.1,
-            spur_share=0.0, spur_leaves=[2, 4], leaf_spacing=0.045, leaf_per_node=1, leaf_phyllo=137.5,
-            leaf_angle=[45, 70], leaf_flat=0.5, leaf_droop=0.12, petiole=0.01, tip_shrink=0.5)
-# A dense dome of many spreading stems, foliage to the ground (grey and eared willows).
-DOME = dict(VASE, envelope='dome', env_base=0.6, stems=[12, 26], root_r=0.45, stem_spread=[10, 45],
-            stem_len=[0.75, 1.0], stem_up=0.35, stem_arch=0.35, stem_radius=0.025,
-            l1=level(2.6, 0.25, 0.97, [50, 40], 137.5, [0.4, 0.16], 0.12, 0.4, 0.22, 0.5, 0.14, 0.1),
-            l2=level(5.0, 0.15, 1.0, [50, 40], 137.5, [0.5, 0.28], 0.08, 0.2, 0.25, 0.6, 0.07, 0.04),
-            lai=4.0, fill_len=[0.15, 0.45], fill_shell=0.65, fill_clump=0.45, fill_up=0.35, fill_from=0.12)
-# Long straight rods fanning from the base, leafy along their length, few short laterals (osier, sharp-leaved and
-# almond willows, serviceberry, cinnamon rose).
-RODS = dict(VASE, envelope='vase', env_base=0.42, stems=[14, 30], root_r=0.3, stem_spread=[5, 32],
-            stem_len=[0.72, 1.0], stem_up=0.12, stem_arch=0.12, stem_wobble=0.08, stem_radius=0.016, stem_seg=0.2, levels=2,
-            l1=level(1.4, 0.2, 0.95, [32, 24], 137.5, [0.3, 0.12], 0.3, 0.2, 0.15, 0.55, 0.15, 0.1),
-            l2=level(2.5, 0.3, 1.0, [35, 25], 137.5, [0.4, 0.2], 0.2, 0.05, 0.2, 0.6, 0.08, 0.05),
-            shoot_len=2.0, lai=3.0, fill_len=[0.12, 0.4], fill_shell=0.8, fill_clump=0.4, fill_up=0.6, fill_from=0.18,
-            leaf_flat=0.35, leaf_angle=[30, 50])
-# Arching canes: long stems climbing then bending over under their own weight (dog rose, raspberry).
-CANES = dict(VASE, envelope='fountain', env_base=0.3, stems=[5, 12], root_r=0.22, stem_spread=[10, 42],
-             stem_len=[0.95, 1.15], stem_up=0.32, stem_arch=1.15, stem_wobble=0.1, stem_radius=0.011, stem_seg=0.14,
-             levels=2,
-             l1=level(4.5, 0.35, 1.0, [52, 45], 140, [0.24, 0.14], 0.3, 0.25, 0.2, 0.6, 0.08, 0.05),
-             l2=level(6.0, 0.2, 1.0, [50, 40], 140, [0.4, 0.25], 0.2, 0.1, 0.3, 0.7, 0.05, 0.03),
-             shoot_len=0.35, lai=3.2, spur_leaves=[2, 3], fill_len=[0.08, 0.3], fill_shell=0.7, fill_clump=0.5,
-             fill_up=0.3, fill_from=0.2)
-# A small tree on one to three stems: a clear foot, an oval crown (rowan, bird cherry, apple, pear, box elder).
-TREELET = dict(VASE, envelope='ellipsoid', env_base=0.12, stems=[1, 3], root_r=0.08, stem_spread=[2, 14],
-               stem_len=[1.0, 1.0], stem_up=0.3, stem_arch=0.0, stem_wobble=0.08, stem_radius=0.05, stem_seg=0.2,
-               levels=3,
-               l1=level(2.4, 0.22, 0.95, [52, 38], 137.5, [0.45, 0.16], 0.12, 0.3, 0.18, 0.55, 0.18, 0.15),
-               l2=level(3.6, 0.15, 1.0, [50, 40], 137.5, [0.48, 0.26], 0.0, 0.15, 0.24, 0.6, 0.09, 0.05),
-               l3=level(4.0, 0.25, 1.0, [48, 40], 137.5, [0.4, 0.25], 0.0, 0.05, 0.3, 0.6, 0.06, 0.05),
-               shoot_len=0.3, lai=3.4, fill_len=[0.12, 0.5], fill_shell=0.6, fill_clump=0.55, fill_up=0.3, fill_from=0.25)
-# Green switches: a broom of thin green twigs with small leaves (Scotch and Russian broom).
-BROOM = dict(RODS, envelope='vase', env_base=0.35, stems=[10, 24], stem_spread=[6, 40], stem_up=0.2, stem_arch=0.25,
-             stem_radius=0.006, stem_seg=0.12, levels=2,
-             l1=level(5.0, 0.25, 0.95, [35, 26], 137.5, [0.38, 0.16], 0.3, 0.2, 0.2, 0.7, 0.07, 0.04),
-             l2=level(6.0, 0.2, 1.0, [32, 26], 137.5, [0.42, 0.22], 0.25, 0.1, 0.25, 0.7, 0.05, 0.03),
-             shoot_len=0.6, lai=1.8, spur_leaves=[2, 3], fill_len=[0.08, 0.3], fill_shell=0.8, fill_clump=0.35,
-             fill_up=0.7, fill_from=0.15)
-# Juniper: a narrow column of many short upright shoots in needles.
-JUNIPER = dict(VASE, envelope='column', env_base=0.6, stems=[1, 4], root_r=0.1, stem_spread=[2, 12],
-               stem_len=[0.85, 1.0], stem_up=0.4, stem_arch=0.0, stem_radius=0.03, levels=2,
-               l1=level(6.0, 0.06, 0.97, [35, 25], 137.5, [0.32, 0.12], 0.35, 0.1, 0.15, 0.5, 0.08, 0.05),
-               l2=level(8.0, 0.1, 1.0, [35, 28], 137.5, [0.45, 0.3], 0.3, 0.05, 0.2, 0.6, 0.05, 0.03),
-               leaf_kind='needles', shoot_len=0.45, lai=3.4, spur_leaves=[0, 0], leaf_spacing=0.05, needle_len=0.014,
-               tip_shrink=0.8, fill_len=[0.05, 0.2], fill_shell=0.75, fill_clump=0.3, fill_up=0.6, fill_from=0.0)
-# A low tangle of trailing canes (dewberry).
-LOW = dict(CANES, envelope='cushion', env_base=0.6, stems=[6, 14], root_r=0.3, stem_spread=[35, 75], stem_len=[1.1, 1.5],
-           stem_up=0.15, stem_arch=1.6, stem_radius=0.006, levels=2, lai=2.6, fill_len=[0.06, 0.25], fill_shell=0.9,
-           fill_clump=0.4, fill_up=0.4, fill_from=0.1)
+# A species' leaf kind and its leaves' defaults: a SpeedTree model holds the leaves one by one, the textures draw them
+# at these sizes (tools/shrubs/textures).
+LEAVES = dict(leaf_kind='simple', petiole=0.01)
+NEEDLES = dict(leaf_kind='needles', petiole=0.01, leaf_spacing=0.05, needle_len=0.014)
 
 
 def arch(base, **kw):
-    """An architecture: the archetype with the species' own keys (l1/l2/l3 replace their level or patch it)."""
-    a = dict(base)
-    for lv in ('l1', 'l2', 'l3'):
-        a[lv] = dict(base[lv]) if lv in base else None
-    for k, v in kw.items():
-        if k in ('l1', 'l2', 'l3') and isinstance(v, dict):
-            a[k] = dict(a[k] or {}, **v)
-        else:
-            a[k] = v
-    return a
+    """A species' leaves, flowers and fruits: the defaults with its own keys."""
+    return dict(base, **kw)
 
 
 def cm(a, b=None):
     return [round(a / 100.0, 4), round((b if b is not None else a) / 100.0, 4)]
 
 
-def spray(n, spacing, per=1):
-    """Leaves drawn as sprays of n at the species' own node spacing (per: leaves per node)."""
-    return dict(leaf_kind='spray', leaflets=n, leaf_spacing=spacing, leaf_per_node=per,
-                spray_len=round(spacing * n / per, 3))
-
-
-# The species. h: the real plant's height range (m), w: crown width as a share of the height, classes: the stock
-# classes it stands in for, draw: drawing keys (outline, gloss, translucency, flutter, fold, underside light and
-# blue shift, value and hue jitter, bloom/fruit/catkin shapes, a leaflet's width over its length), extra: season
-# details (marcescent, evergreen, persistence).
+# The species. h: the real plant's height range (m), classes: the stock classes it stands in for, draw: drawing keys
+# (gloss, translucency, flutter, underside light and blue shift, value and hue jitter, bloom/fruit/catkin shapes, a
+# compound leaf's leaflet's width over its length), extra: season details (marcescent, evergreen, persistence).
 SP = {}
 
 
-def species(id_, h, w, classes, a, draw, **extra):
-    SP[id_] = dict(id=id_, h=h, w=w, classes=classes, arch=a, draw=draw, extra=extra)
+def species(id_, h, classes, a, draw, **extra):
+    SP[id_] = dict(id=id_, h=h, classes=classes, arch=a, draw=draw, extra=extra)
 
 
 B, G, T, C = 'BUSH', 'BUSH_GROUP', 'THICKET', 'CONIFER_BUSH'
 SHRUB = [B, G, T]
 
 # ---- Willows -------------------------------------------------------------------------------------------------
-# The willows' many small and narrow leaves crowd their shoots: sprays (leaflets = leaves per spray_len of shoot).
-species('sal_cin', [2, 5], [1.1, 1.5], SHRUB,
-        arch(DOME, root_r=0.65, **spray(4, 0.025), leaf_len=cm(4, 9), leaf_wid=cm(1.5, 3), petiole=0.006,
-             leaf_angle=[35, 55], leaf_flat=0.35, catkin_share=0.2, catkin_len=0.03,
-             catkin_droop=-0.7, bloom_place='axil', bloom_share=0.05, bloom_size=0.04, fruit_size=0.04),
-        dict(outline='lanceolate', gloss=0.05, translucency=0.55, flutter=0.16, fold=0.18, underside=[1.45, 0.22],
-             jitter=[0.08, 0.03], bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='upright'),
+# The willows' many small and narrow leaves crowd their shoots: sprays (their leaf textures, tools/shrubs/textures).
+species('sal_cin', [2, 5], SHRUB,
+        arch(LEAVES, leaf_kind='spray', leaf_len=cm(4, 9), leaf_wid=cm(1.5, 3), petiole=0.006, catkin_share=0.2,
+             catkin_len=0.03, catkin_droop=-0.7, bloom_place='axil', bloom_share=0.05, bloom_size=0.04,
+             fruit_size=0.04),
+        dict(outline='lanceolate', gloss=0.05, translucency=0.55, flutter=0.16, underside=[1.45, 0.22], jitter=[0.08,
+             0.03], bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='upright'),
         catkin_winter=True)
-species('sal_aur', [0.8, 2.5], [1.0, 1.4], SHRUB,
-        arch(DOME, stems=[10, 22], root_r=0.3, **spray(5, 0.018), leaf_len=cm(2, 5),
-             leaf_wid=cm(1, 3), petiole=0.006, leaf_angle=[40, 60], leaf_flat=0.4,
-             catkin_share=0.2, catkin_len=0.025, catkin_droop=-0.7, bloom_place='axil', bloom_share=0.04,
-             bloom_size=0.03, fruit_size=0.03),
-        dict(outline='ovate', gloss=0.04, translucency=0.5, flutter=0.15, fold=0.2, underside=[1.4, 0.15],
-             jitter=[0.08, 0.03], bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='upright'),
+species('sal_aur', [0.8, 2.5], SHRUB,
+        arch(LEAVES, leaf_kind='spray', leaf_len=cm(2, 5), leaf_wid=cm(1, 3), petiole=0.006, catkin_share=0.2,
+             catkin_len=0.025, catkin_droop=-0.7, bloom_place='axil', bloom_share=0.04, bloom_size=0.03,
+             fruit_size=0.03),
+        dict(outline='ovate', gloss=0.04, translucency=0.5, flutter=0.15, underside=[1.4, 0.15], jitter=[0.08, 0.03],
+             bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='upright'),
         catkin_winter=True)
-species('sal_pen', [2.5, 6], [0.6, 0.9], SHRUB,
-        arch(TREELET, stems=[3, 6], root_r=0.2, stem_spread=[6, 28], **spray(3, 0.035),
-             leaf_len=cm(5, 12), leaf_wid=cm(2, 4), petiole=0.008, leaf_flat=0.55,
-             catkin_share=0.15, catkin_len=0.04, catkin_droop=-0.3, bloom_place='axil', bloom_share=0.04,
-             bloom_size=0.05, fruit_size=0.05),
-        dict(outline='lanceolate', gloss=0.35, translucency=0.5, flutter=0.12, fold=0.15, underside=[1.25, 0.1],
-             jitter=[0.06, 0.02], bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='upright'))
-species('sal_cap', [2.5, 6], [0.7, 1.1], SHRUB,
-        arch(TREELET, stems=[3, 6], root_r=0.2, stem_spread=[6, 30], l1=dict(density=2.2, angle=[50, 38], outward=0.35),
-             **spray(3, 0.035), leaf_len=cm(5, 11), leaf_wid=cm(2.5, 6), petiole=0.012, leaf_flat=0.55, lai=3.4,
-             catkin_share=0.22, catkin_len=0.03, catkin_droop=-0.8, bloom_place='axil', bloom_share=0.05,
-             bloom_size=0.06, fruit_size=0.06),
-        dict(outline='round', gloss=0.12, translucency=0.5, flutter=0.14, fold=0.12, underside=[1.55, 0.2],
-             jitter=[0.07, 0.03], bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='upright'),
+species('sal_pen', [2.5, 6], SHRUB,
+        arch(LEAVES, leaf_kind='spray', leaf_len=cm(5, 12), leaf_wid=cm(2, 4), petiole=0.008, catkin_share=0.15,
+             catkin_len=0.04, catkin_droop=-0.3, bloom_place='axil', bloom_share=0.04, bloom_size=0.05,
+             fruit_size=0.05),
+        dict(outline='lanceolate', gloss=0.35, translucency=0.5, flutter=0.12, underside=[1.25, 0.1], jitter=[0.06,
+             0.02], bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='upright'))
+species('sal_cap', [2.5, 6], SHRUB,
+        arch(LEAVES, leaf_kind='spray', leaf_len=cm(5, 11), leaf_wid=cm(2.5, 6), petiole=0.012, catkin_share=0.22,
+             catkin_len=0.03, catkin_droop=-0.8, bloom_place='axil', bloom_share=0.05, bloom_size=0.06,
+             fruit_size=0.06),
+        dict(outline='round', gloss=0.12, translucency=0.5, flutter=0.14, underside=[1.55, 0.2], jitter=[0.07, 0.03],
+             bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='upright'),
         catkin_winter=True)
-species('sal_acu', [2, 6], [0.7, 1.0], SHRUB,
-        arch(RODS, **spray(5, 0.02), leaf_len=cm(6, 13), leaf_wid=cm(0.7, 1.2),
-             petiole=0.01, lai=2.8, catkin_share=0.2, catkin_len=0.03, catkin_droop=-0.8,
-             bloom_place='axil', bloom_share=0.04, bloom_size=0.03, fruit_size=0.03),
-        dict(outline='narrow', gloss=0.3, translucency=0.55, flutter=0.2, fold=0.1, underside=[1.35, 0.3],
-             jitter=[0.06, 0.02], bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='upright'),
+species('sal_acu', [2, 6], SHRUB,
+        arch(LEAVES, leaf_kind='spray', leaf_len=cm(6, 13), leaf_wid=cm(0.7, 1.2), petiole=0.01, catkin_share=0.2,
+             catkin_len=0.03, catkin_droop=-0.8, bloom_place='axil', bloom_share=0.04, bloom_size=0.03,
+             fruit_size=0.03),
+        dict(outline='narrow', gloss=0.3, translucency=0.55, flutter=0.2, underside=[1.35, 0.3], jitter=[0.06, 0.02],
+             bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='upright'),
         catkin_winter=True)
-species('sal_tri', [2, 6], [0.8, 1.1], SHRUB,
-        arch(RODS, stems=[10, 22], stem_spread=[6, 40], stem_arch=0.2, l1=dict(density=2.2, len=[0.35, 0.15]),
-             **spray(4, 0.025), leaf_len=cm(4, 10), leaf_wid=cm(1, 2.5), petiole=0.012,
-             leaf_angle=[35, 55], catkin_share=0.15, catkin_len=0.05, catkin_droop=-0.3,
-             bloom_place='axil', bloom_share=0.04, bloom_size=0.03, fruit_size=0.03),
-        dict(outline='lanceolate', gloss=0.08, translucency=0.55, flutter=0.18, fold=0.12, underside=[1.25, 0.12],
-             jitter=[0.07, 0.03], bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='upright'))
-species('sal_vim', [3, 6], [0.6, 0.9], SHRUB,
-        arch(RODS, stems=[14, 30], sag=0.3, **spray(4, 0.03), leaf_len=cm(10, 18),
-             leaf_wid=cm(0.6, 1.4), petiole=0.006, leaf_droop=0.4, lai=2.2, catkin_share=0.2,
+species('sal_tri', [2, 6], SHRUB,
+        arch(LEAVES, leaf_kind='spray', leaf_len=cm(4, 10), leaf_wid=cm(1, 2.5), petiole=0.012, catkin_share=0.15,
+             catkin_len=0.05, catkin_droop=-0.3, bloom_place='axil', bloom_share=0.04, bloom_size=0.03,
+             fruit_size=0.03),
+        dict(outline='lanceolate', gloss=0.08, translucency=0.55, flutter=0.18, underside=[1.25, 0.12], jitter=[0.07,
+             0.03], bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='upright'))
+species('sal_vim', [3, 6], SHRUB,
+        arch(LEAVES, leaf_kind='spray', leaf_len=cm(10, 18), leaf_wid=cm(0.6, 1.4), petiole=0.006, catkin_share=0.2,
              catkin_len=0.03, catkin_droop=-0.8, bloom_place='axil', bloom_share=0.04, bloom_size=0.04,
              fruit_size=0.04),
-        dict(outline='narrow', gloss=0.05, translucency=0.5, flutter=0.24, fold=0.15, underside=[2.2, 0.18],
-             jitter=[0.06, 0.02], bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='upright'),
+        dict(outline='narrow', gloss=0.05, translucency=0.5, flutter=0.24, underside=[2.2, 0.18], jitter=[0.06, 0.02],
+             bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='upright'),
         catkin_winter=True)
-species('sal_ros', [0.4, 1.0], [1.0, 1.6], SHRUB,
-        arch(RODS, stems=[16, 32], root_r=0.35, stem_spread=[8, 45], stem_radius=0.005, stem_arch=0.3,
-             **spray(5, 0.014), leaf_len=cm(2, 5), leaf_wid=cm(0.3, 0.8), petiole=0.002,
-             lai=2.4, fill_len=[0.08, 0.25], catkin_share=0.2, catkin_len=0.017, catkin_droop=-0.8,
-             bloom_place='axil', bloom_share=0.04, bloom_size=0.02, fruit_size=0.02),
-        dict(outline='narrow', gloss=0.04, translucency=0.5, flutter=0.15, fold=0.15, underside=[1.5, 0.2],
-             jitter=[0.06, 0.02], bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='upright'))
+species('sal_ros', [0.4, 1.0], SHRUB,
+        arch(LEAVES, leaf_kind='spray', leaf_len=cm(2, 5), leaf_wid=cm(0.3, 0.8), petiole=0.002, catkin_share=0.2,
+             catkin_len=0.017, catkin_droop=-0.8, bloom_place='axil', bloom_share=0.04, bloom_size=0.02,
+             fruit_size=0.02),
+        dict(outline='narrow', gloss=0.04, translucency=0.5, flutter=0.15, underside=[1.5, 0.2], jitter=[0.06, 0.02],
+             bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='upright'))
 
 # ---- Forest and edge shrubs ----------------------------------------------------------------------------------
-species('fra_aln', [1.5, 4], [0.8, 1.1], SHRUB,
-        arch(VASE, stems=[3, 9], stem_spread=[6, 36], stem_arch=0.25, l1=dict(phyllo=160, angle=[62, 50], density=1.9),
-             **spray(3, 0.035), leaf_len=cm(4, 7), leaf_wid=cm(2.5, 4.5), petiole=0.01, lai=3.0, fill_clump=0.65,
-             fill_up=0.2, bloom_place='axil', bloom_share=0.15, bloom_size=0.012, fruit_size=0.025),
-        dict(outline='elliptic', gloss=0.3, translucency=0.55, flutter=0.1, fold=0.12, underside=[1.2, 0.04],
-             jitter=[0.07, 0.03], bloom_shape='corymb', petals=5, fruit_shape='berry', fruits=4))
-species('cor_ave', [2, 6], [0.85, 1.15], SHRUB,
-        arch(VASE, stems=[7, 16], stem_spread=[5, 38], stem_arch=0.22, stem_up=0.03, env_base=0.36, sag=0.4,
-             l1=dict(phyllo=180, angle=[60, 45], outward=0.5, density=2.0, up=0.0), l2=dict(phyllo=180, up=-0.1),
-             leaf_len=cm(7, 12), leaf_wid=cm(6, 10), petiole=0.012, leaf_spacing=0.05, leaf_phyllo=180, lai=4.0,
-             leaf_flat=0.62, tip_shrink=0.45, fill_len=[0.15, 0.5], fill_up=0.15, fill_from=0.2, catkin_share=0.28,
-             catkin_len=0.055, catkin_droop=1.0, bloom_place='tip', bloom_share=0.22, bloom_size=0.008,
-             fruit_size=0.035),
-        dict(outline='round', gloss=0.05, translucency=0.6, flutter=0.1, fold=0.1, underside=[1.2, 0.03],
-             jitter=[0.07, 0.03], bloom_shape='none', fruit_shape='nut', fruits=4, catkin_shape='hanging'),
+species('fra_aln', [1.5, 4], SHRUB,
+        arch(LEAVES, leaf_kind='spray', leaf_len=cm(4, 7), leaf_wid=cm(2.5, 4.5), petiole=0.01, bloom_place='axil',
+             bloom_share=0.15, bloom_size=0.012, fruit_size=0.025),
+        dict(outline='elliptic', gloss=0.3, translucency=0.55, flutter=0.1, underside=[1.2, 0.04], jitter=[0.07, 0.03],
+             bloom_shape='corymb', petals=5, fruit_shape='berry', fruits=4))
+species('cor_ave', [2, 6], SHRUB,
+        arch(LEAVES, leaf_len=cm(7, 12), leaf_wid=cm(6, 10), petiole=0.012, catkin_share=0.28, catkin_len=0.055,
+             catkin_droop=1.0, bloom_place='tip', bloom_share=0.22, bloom_size=0.008, fruit_size=0.035),
+        dict(outline='round', gloss=0.05, translucency=0.6, flutter=0.1, underside=[1.2, 0.03], jitter=[0.07, 0.03],
+             bloom_shape='none', fruit_shape='nut', fruits=4, catkin_shape='hanging'),
         catkin_winter=True, autumn_margin=True)
-species('euo_eur', [1.5, 4], [0.7, 0.95], SHRUB,
-        arch(VASE, stems=[4, 12], stem_spread=[3, 30], stem_up=0.15, env_base=0.3, fill_from=0.08, sag=0.5,
-             l1=dict(per_node=2, phyllo=90, angle=[45, 36], density=1.5, start=0.1), l2=dict(per_node=2, phyllo=90, density=3.0),
-             **spray(4, 0.045, 2), leaf_len=cm(3, 10), leaf_wid=cm(1.2, 3.8), petiole=0.008, leaf_phyllo=90,
-             lai=3.2, fill_up=0.3, bloom_place='axil', bloom_share=0.12, bloom_size=0.03,
-             fruit_size=0.03),
-        dict(outline='elliptic', gloss=0.06, translucency=0.55, flutter=0.1, fold=0.1, underside=[1.15, 0.02],
-             jitter=[0.07, 0.03], bloom_shape='corymb', petals=4, fruit_shape='capsule', fruits=4))
-species('euo_ver', [1, 2.5], [0.7, 0.95], SHRUB,
-        arch(VASE, stems=[3, 8], stem_spread=[3, 30], stem_up=0.2, stem_radius=0.012, env_base=0.3, fill_from=0.08, sag=0.5,
-             l1=dict(per_node=2, phyllo=90, angle=[48, 38], density=1.8, start=0.1), l2=dict(per_node=2, phyllo=90, density=3.5),
-             **spray(4, 0.03, 2), leaf_len=cm(2, 6), leaf_wid=cm(1, 3.5), petiole=0.004, leaf_phyllo=90,
-             lai=3.0, fill_clump=0.65, fill_len=[0.1, 0.35], bloom_place='axil', bloom_share=0.12,
-             bloom_size=0.02, fruit_size=0.025),
-        dict(outline='ovate', gloss=0.06, translucency=0.55, flutter=0.1, fold=0.1, underside=[1.15, 0.02],
-             jitter=[0.07, 0.03], bloom_shape='corymb', petals=4, fruit_shape='capsule', fruits=3))
-species('vib_opu', [1.5, 4], [0.85, 1.05], SHRUB,
-        arch(VASE, stems=[6, 14], root_r=0.4, stem_arch=0.22, l1=dict(per_node=2, phyllo=90), l2=dict(per_node=2, phyllo=90),
-             leaf_len=cm(6, 11), leaf_wid=cm(5, 10), petiole=0.025, leaf_per_node=2, leaf_phyllo=90,
-             leaf_spacing=0.055, lai=3.4, leaf_flat=0.6, bloom_place='tip', bloom_share=0.3, bloom_size=0.08,
-             fruit_size=0.07),
-        dict(outline='lobed', lobes=3, gloss=0.06, translucency=0.6, flutter=0.1, fold=0.08, underside=[1.2, 0.03],
-             jitter=[0.07, 0.03], bloom_shape='lacecap', petals=5, fruit_shape='berry', fruits=18),
+species('euo_eur', [1.5, 4], SHRUB,
+        arch(LEAVES, leaf_kind='spray', leaf_len=cm(3, 10), leaf_wid=cm(1.2, 3.8), petiole=0.008, bloom_place='axil',
+             bloom_share=0.12, bloom_size=0.03, fruit_size=0.03),
+        dict(outline='elliptic', gloss=0.06, translucency=0.55, flutter=0.1, underside=[1.15, 0.02], jitter=[0.07,
+             0.03], bloom_shape='corymb', petals=4, fruit_shape='capsule', fruits=4))
+species('euo_ver', [1, 2.5], SHRUB,
+        arch(LEAVES, leaf_kind='spray', leaf_len=cm(2, 6), leaf_wid=cm(1, 3.5), petiole=0.004, bloom_place='axil',
+             bloom_share=0.12, bloom_size=0.02, fruit_size=0.025),
+        dict(outline='ovate', gloss=0.06, translucency=0.55, flutter=0.1, underside=[1.15, 0.02], jitter=[0.07, 0.03],
+             bloom_shape='corymb', petals=4, fruit_shape='capsule', fruits=3))
+species('vib_opu', [1.5, 4], SHRUB,
+        arch(LEAVES, leaf_len=cm(6, 11), leaf_wid=cm(5, 10), petiole=0.025, bloom_place='tip', bloom_share=0.3,
+             bloom_size=0.08, fruit_size=0.07),
+        dict(outline='lobed', gloss=0.06, translucency=0.6, flutter=0.1, underside=[1.2, 0.03], jitter=[0.07, 0.03],
+             bloom_shape='lacecap', petals=5, fruit_shape='berry', fruits=18),
         fruit_winter=True)
-species('lon_xyl', [1, 2.5], [0.95, 1.25], SHRUB,
-        arch(VASE, stems=[6, 14], stem_spread=[4, 44], stem_arch=0.2, l1=dict(per_node=2, phyllo=90),
-             l2=dict(per_node=2, phyllo=90), **spray(4, 0.035, 2), leaf_len=cm(3, 6), leaf_wid=cm(2, 4), petiole=0.006,
-             leaf_phyllo=90, lai=3.2, fill_len=[0.1, 0.35], fill_from=0.15, bloom_place='axil',
+species('lon_xyl', [1, 2.5], SHRUB,
+        arch(LEAVES, leaf_kind='spray', leaf_len=cm(3, 6), leaf_wid=cm(2, 4), petiole=0.006, bloom_place='axil',
              bloom_share=0.15, bloom_size=0.02, fruit_size=0.014),
-        dict(outline='elliptic', gloss=0.04, translucency=0.55, flutter=0.1, fold=0.1, underside=[1.3, 0.05],
-             jitter=[0.07, 0.03], bloom_shape='single', petals=5, fruit_shape='berry', fruits=2))
-species('pad_avi', [2.5, 5.5], [0.65, 0.95], SHRUB,
-        arch(TREELET, stems=[3, 7], root_r=0.2, stem_spread=[6, 28], stem_arch=0.25, fill_from=0.3,
-             l1=dict(up=-0.05, angle=[55, 45]), l2=dict(up=-0.15),
-             **spray(3, 0.045), leaf_len=cm(6, 11), leaf_wid=cm(3, 5.5), petiole=0.015, lai=3.4,
-             bloom_place='tip', bloom_share=0.35, bloom_size=0.12, bloom_droop=0.7, fruit_size=0.1),
-        dict(outline='ovate', gloss=0.06, translucency=0.55, flutter=0.12, fold=0.1, underside=[1.3, 0.05],
-             jitter=[0.07, 0.03], bloom_shape='raceme', petals=5, fruit_shape='berry', fruits=12))
-species('ame_spi', [2, 5], [0.5, 0.75], SHRUB,
-        arch(RODS, stems=[10, 24], stem_spread=[4, 28], **spray(3, 0.03), leaf_len=cm(3, 5.5), leaf_wid=cm(2.5, 4.5),
-             petiole=0.01, leaf_flat=0.55, lai=3.0, l1=dict(density=2.0, len=[0.32, 0.14]), fill_len=[0.08, 0.3],
-             bloom_place='tip', bloom_share=0.3, bloom_size=0.05, fruit_size=0.05),
-        dict(outline='round', gloss=0.05, translucency=0.55, flutter=0.1, fold=0.08, underside=[1.2, 0.04],
-             jitter=[0.07, 0.03], bloom_shape='raceme', petals=5, fruit_shape='berry', fruits=6))
-species('rub_ida', [0.8, 2], [1.2, 2.0], SHRUB,
+        dict(outline='elliptic', gloss=0.04, translucency=0.55, flutter=0.1, underside=[1.3, 0.05], jitter=[0.07, 0.03],
+             bloom_shape='single', petals=5, fruit_shape='berry', fruits=2))
+species('pad_avi', [2.5, 5.5], SHRUB,
+        arch(LEAVES, leaf_kind='spray', leaf_len=cm(6, 11), leaf_wid=cm(3, 5.5), petiole=0.015, bloom_place='tip',
+             bloom_share=0.35, bloom_size=0.12, bloom_droop=0.7, fruit_size=0.1),
+        dict(outline='ovate', gloss=0.06, translucency=0.55, flutter=0.12, underside=[1.3, 0.05], jitter=[0.07, 0.03],
+             bloom_shape='raceme', petals=5, fruit_shape='berry', fruits=12))
+species('ame_spi', [2, 5], SHRUB,
+        arch(LEAVES, leaf_kind='spray', leaf_len=cm(3, 5.5), leaf_wid=cm(2.5, 4.5), petiole=0.01, bloom_place='tip',
+             bloom_share=0.3, bloom_size=0.05, fruit_size=0.05),
+        dict(outline='round', gloss=0.05, translucency=0.55, flutter=0.1, underside=[1.2, 0.04], jitter=[0.07, 0.03],
+             bloom_shape='raceme', petals=5, fruit_shape='berry', fruits=6))
+species('rub_ida', [0.8, 2], SHRUB,
         # A thicket of upright, barely branched canes, leafy all along, their tips nodding (not a dome of shoots).
-        arch(CANES, envelope='vase', env_base=0.55, stems=[12, 24], root_r=0.8, stem_spread=[3, 22], stem_arch=0.9,
-             stem_up=0.5, levels=1, l1=dict(density=4, len=[0.18, 0.1], start=0.15), shoot_len=2.0, fill_from=0.1,
-             leaf_kind='compound', leaflets=3, rachis=0.05, leaflet_angle=55, leaf_len=cm(5, 9), leaf_wid=cm(3, 6),
-             petiole=0.04, leaf_spacing=0.06, lai=3.2, fill_len=[0.05, 0.15], fill_shell=0.35, bloom_place='tip',
-             bloom_share=0.3, bloom_size=0.015, fruit_size=0.017),
-        dict(gloss=0.05, translucency=0.5, flutter=0.12, fold=0.0, underside=[1.45, 0.12], jitter=[0.07, 0.03],
+        arch(LEAVES, leaf_kind='compound', leaflets=3, rachis=0.05, leaflet_angle=55, leaf_len=cm(5, 9),
+             leaf_wid=cm(3, 6), petiole=0.04, bloom_place='tip', bloom_share=0.3, bloom_size=0.015, fruit_size=0.017),
+        dict(gloss=0.05, translucency=0.5, flutter=0.12, underside=[1.45, 0.12], jitter=[0.07, 0.03],
              bloom_shape='single', petals=5, fruit_shape='aggregate', fruits=1, leaflet_ratio=0.62))
-species('rub_cae', [0.3, 1.0], [2.0, 3.5], SHRUB,
-        arch(LOW, leaf_kind='compound', leaflets=3, rachis=0.035, leaflet_angle=55, leaf_len=cm(4, 7),
-             leaf_wid=cm(3, 5), petiole=0.04, leaf_spacing=0.06, lai=2.6, bloom_place='axil', bloom_share=0.1,
-             bloom_size=0.022, fruit_size=0.014),
-        dict(gloss=0.06, translucency=0.5, flutter=0.1, fold=0.0, underside=[1.2, 0.06], jitter=[0.07, 0.03],
+species('rub_cae', [0.3, 1.0], SHRUB,
+        arch(LEAVES, leaf_kind='compound', leaflets=3, rachis=0.035, leaflet_angle=55, leaf_len=cm(4, 7),
+             leaf_wid=cm(3, 5), petiole=0.04, bloom_place='axil', bloom_share=0.1, bloom_size=0.022, fruit_size=0.014),
+        dict(gloss=0.06, translucency=0.5, flutter=0.1, underside=[1.2, 0.06], jitter=[0.07, 0.03],
              bloom_shape='single', petals=5, fruit_shape='aggregate', fruits=1, leaflet_ratio=0.68))
-species('ros_can', [1.5, 3], [1.5, 2.0], SHRUB,
+species('ros_can', [1.5, 3], SHRUB,
         # Long canes climbing, then bowing over into a mound under their own weight, leafy along their length.
-        # (Canes 1-3 cm across at the base, in short segments: an arching cane of 14 cm segments bent in elbows.)
-        arch(CANES, stems=[8, 16], stem_len=[1.1, 1.3], stem_up=0.35, stem_arch=2.4, shoot_len=0.9, fill_from=0.05,
-             stem_radius=0.0075, stem_seg=0.09,
-             # (Hooked prickles on a broad flat foot, five to ten millimetres: thinner ones read as pimples.)
-             prickle_spacing=0.05, prickle_len=0.008, prickle_hook=1, prickle_base=0.45,
-             # (Laterals leave the arching canes at thirty to fifty degrees and curve up gently: a steep turn up read
-             # as a hose's elbow.)
-             l1=dict(start=0.08, up=0.25, angle=[48, 34]),
-             leaf_kind='compound', leaflets=7, rachis=0.06, leaflet_angle=65, leaf_len=cm(2, 2.8),
-             leaf_wid=cm(1.1, 1.6), petiole=0.012, leaf_spacing=0.035, bloom_place='tip', bloom_share=0.3,
-             bloom_size=0.045, fruit_size=0.018),
-        dict(gloss=0.18, translucency=0.5, flutter=0.1, fold=0.0, underside=[1.2, 0.04], jitter=[0.07, 0.03],
+        arch(LEAVES, leaf_kind='compound', leaflets=7, rachis=0.06, leaflet_angle=65, leaf_len=cm(2, 2.8),
+             leaf_wid=cm(1.1, 1.6), petiole=0.012, bloom_place='tip', bloom_share=0.3, bloom_size=0.045,
+             fruit_size=0.018),
+        dict(gloss=0.18, translucency=0.5, flutter=0.1, underside=[1.2, 0.04], jitter=[0.07, 0.03],
              bloom_shape='single', petals=5, fruit_shape='hip', fruits=1, leaflet_ratio=0.58),
+        # (Canes 1-3 cm across at the base, in short segments: an arching cane of 14 cm segments bent in elbows.)
+        # (Hooked prickles on a broad flat foot, five to ten millimetres: thinner ones read as pimples.)
+        # (Laterals leave the arching canes at thirty to fifty degrees and curve up gently: a steep turn up read
+        # as a hose's elbow.)
         fruit_winter=True)
-species('ros_maj', [0.8, 1.5], [1.0, 1.6], SHRUB,
-        arch(RODS, stems=[14, 30], root_r=0.4, stem_spread=[5, 34], stem_radius=0.006, stem_up=0.25, prickle_spacing=0.04,
-             prickle_len=0.004,
-             leaf_kind='compound', leaflets=7, rachis=0.05, leaflet_angle=60, leaf_len=cm(2, 3), leaf_wid=cm(1, 1.5),
-             petiole=0.01, leaf_spacing=0.03, lai=2.6, fill_len=[0.06, 0.2], bloom_place='tip', bloom_share=0.25,
-             bloom_size=0.05, fruit_size=0.014),
-        dict(gloss=0.05, translucency=0.5, flutter=0.1, fold=0.0, underside=[1.3, 0.08], jitter=[0.07, 0.03],
+species('ros_maj', [0.8, 1.5], SHRUB,
+        arch(LEAVES, leaf_kind='compound', leaflets=7, rachis=0.05, leaflet_angle=60, leaf_len=cm(2, 3),
+             leaf_wid=cm(1, 1.5), petiole=0.01, bloom_place='tip', bloom_share=0.25, bloom_size=0.05, fruit_size=0.014),
+        dict(gloss=0.05, translucency=0.5, flutter=0.1, underside=[1.3, 0.08], jitter=[0.07, 0.03],
              bloom_shape='single', petals=5, fruit_shape='hip', fruits=1, leaflet_ratio=0.5),
         fruit_winter=True)
-species('cra_mon', [1.5, 5], [0.85, 1.05], SHRUB,
+species('cra_mon', [1.5, 5], SHRUB,
         # Straighter stems (sinuous ones read as noodles), branched and leafy low (bare poles read as dead); zigzag
+        arch(LEAVES, leaf_kind='spray', leaf_len=cm(3, 5.5), leaf_wid=cm(2.5, 4.5), petiole=0.015, bloom_place='tip',
+             bloom_share=0.35, bloom_size=0.05, fruit_size=0.04),
         # twigs (straight ones read as pick-up sticks) clothed in spur shoots, the thorns on the young wood (the old
+        dict(outline='lobed', gloss=0.25, translucency=0.5, flutter=0.08, underside=[1.25, 0.03], jitter=[0.06, 0.03],
+             bloom_shape='corymb', petals=5, fruit_shape='berry', fruits=8),
         # trunks carry none: toothpicks stuck in them); the branches kinked every nine centimetres (eighteen read as
         # straight dowels at arm's length).
-        arch(TREELET, stems=[3, 6], root_r=0.18, stem_spread=[10, 36], stem_wobble=0.08,
-             l1=dict(density=2.8, wobble=0.2, start=0.12, seg_len=0.09),
-             prickle_spacing=0.07, prickle_len=0.015, prickle_base=0.12, prickle_young=0.6, zig=0.36,
-             l2=dict(density=4.5, wobble=0.28), **spray(4, 0.03), leaf_len=cm(3, 5.5),
-             leaf_wid=cm(2.5, 4.5), petiole=0.015, lai=3.6, spur_share=0.45, spur_leaves=[3, 5], fill_len=[0.08, 0.25],
-             fill_from=0.12, bloom_place='tip', bloom_share=0.35, bloom_size=0.05, fruit_size=0.04),
-        dict(outline='lobed', lobes=5, gloss=0.25, translucency=0.5, flutter=0.08, fold=0.08, underside=[1.25, 0.03],
-             jitter=[0.06, 0.03], bloom_shape='corymb', petals=5, fruit_shape='berry', fruits=8),
         fruit_winter=True)
-species('sam_nig', [2, 6], [0.95, 1.25], SHRUB,
-        arch(VASE, stems=[3, 9], stem_radius=0.035, stem_arch=0.3, l1=dict(per_node=2, phyllo=90, up=-0.05),
-             l2=dict(per_node=2, phyllo=90, up=-0.15),
-             leaf_kind='compound', leaflets=5, rachis=0.14, leaflet_angle=62, leaf_len=cm(7, 11), leaf_wid=cm(3, 4.5),
-             petiole=0.05, leaf_per_node=2, leaf_phyllo=90, leaf_spacing=0.08, lai=3.2, bloom_place='tip',
-             bloom_share=0.4, bloom_size=0.15, bloom_droop=-0.4, fruit_size=0.10),
-        dict(gloss=0.04, translucency=0.5, flutter=0.1, fold=0.0, underside=[1.3, 0.08], jitter=[0.07, 0.03],
-             bloom_shape='umbel', petals=5, fruit_shape='berry', fruits=48, leaflet_ratio=0.42))
-species('sam_rac', [1, 3.5], [0.85, 1.15], SHRUB,
-        arch(VASE, stems=[3, 9], stem_radius=0.025, l1=dict(per_node=2, phyllo=90), l2=dict(per_node=2, phyllo=90),
-             leaf_kind='compound', leaflets=5, rachis=0.11, leaflet_angle=62, leaf_len=cm(6, 9), leaf_wid=cm(2.2, 3.5),
-             petiole=0.04, leaf_per_node=2, leaf_phyllo=90, leaf_spacing=0.07, lai=3.0, bloom_place='tip',
-             bloom_share=0.35, bloom_size=0.06, bloom_droop=-0.7, fruit_size=0.05),
-        dict(gloss=0.04, translucency=0.5, flutter=0.1, fold=0.0, underside=[1.25, 0.06], jitter=[0.07, 0.03],
+species('sam_nig', [2, 6], SHRUB,
+        arch(LEAVES, leaf_kind='compound', leaflets=5, rachis=0.14, leaflet_angle=62, leaf_len=cm(7, 11),
+             leaf_wid=cm(3, 4.5), petiole=0.05, bloom_place='tip', bloom_share=0.4, bloom_size=0.15, bloom_droop=-0.4,
+             fruit_size=0.10),
+        dict(gloss=0.04, translucency=0.5, flutter=0.1, underside=[1.3, 0.08], jitter=[0.07, 0.03], bloom_shape='umbel',
+             petals=5, fruit_shape='berry', fruits=48, leaflet_ratio=0.42))
+species('sam_rac', [1, 3.5], SHRUB,
+        arch(LEAVES, leaf_kind='compound', leaflets=5, rachis=0.11, leaflet_angle=62, leaf_len=cm(6, 9),
+             leaf_wid=cm(2.2, 3.5), petiole=0.04, bloom_place='tip', bloom_share=0.35, bloom_size=0.06,
+             bloom_droop=-0.7, fruit_size=0.05),
+        dict(gloss=0.04, translucency=0.5, flutter=0.1, underside=[1.25, 0.06], jitter=[0.07, 0.03],
              bloom_shape='panicle', petals=5, fruit_shape='berry', fruits=48, leaflet_ratio=0.36))
-species('syr_vul', [2, 6], [0.75, 1.0], SHRUB,
-        arch(VASE, stems=[10, 24], root_r=0.4, stem_spread=[3, 26], stem_up=0.15, stem_arch=0.05, env_base=0.4,
-             l1=dict(per_node=2, phyllo=90, angle=[38, 30], up=0.2, density=1.6), l2=dict(per_node=2, phyllo=90, up=0.1,
-                                                                                          density=2.8),
-             leaf_len=cm(5, 11), leaf_wid=cm(4, 8), petiole=0.02, leaf_per_node=2, leaf_phyllo=90, leaf_spacing=0.05,
-             lai=4.6, fill_up=0.4, bloom_place='tip', bloom_share=0.3, bloom_size=0.15, bloom_droop=-0.6,
-             fruit_size=0.1),
-        dict(outline='ovate', gloss=0.12, translucency=0.45, flutter=0.08, fold=0.08, underside=[1.15, 0.03],
-             jitter=[0.06, 0.03], bloom_shape='panicle', petals=4, fruit_shape='capsule', fruits=24),
+species('syr_vul', [2, 6], SHRUB,
+        arch(LEAVES, leaf_len=cm(5, 11), leaf_wid=cm(4, 8), petiole=0.02, bloom_place='tip', bloom_share=0.3,
+             bloom_size=0.15, bloom_droop=-0.6, fruit_size=0.1),
+        dict(outline='ovate', gloss=0.12, translucency=0.45, flutter=0.08, underside=[1.15, 0.03], jitter=[0.06, 0.03],
+             bloom_shape='panicle', petals=4, fruit_shape='capsule', fruits=24),
         fruit_winter=True, leaves_fall_green=True)
-species('phi_cor', [2, 3.5], [0.85, 1.05], SHRUB,
-        arch(VASE, stems=[6, 16], stem_arch=0.3, l1=dict(per_node=2, phyllo=90), l2=dict(per_node=2, phyllo=90),
-             leaf_len=cm(4, 9), leaf_wid=cm(2, 4.5), petiole=0.007, leaf_per_node=2, leaf_phyllo=90,
-             leaf_spacing=0.045, lai=3.4, bloom_place='tip', bloom_share=0.3, bloom_size=0.07, fruit_size=0.05),
-        dict(outline='ovate', gloss=0.04, translucency=0.55, flutter=0.1, fold=0.08, underside=[1.2, 0.03],
-             jitter=[0.07, 0.03], bloom_shape='raceme', petals=4, fruit_shape='capsule', fruits=6),
+species('phi_cor', [2, 3.5], SHRUB,
+        arch(LEAVES, leaf_len=cm(4, 9), leaf_wid=cm(2, 4.5), petiole=0.007, bloom_place='tip', bloom_share=0.3,
+             bloom_size=0.07, fruit_size=0.05),
+        dict(outline='ovate', gloss=0.04, translucency=0.55, flutter=0.1, underside=[1.2, 0.03], jitter=[0.07, 0.03],
+             bloom_shape='raceme', petals=4, fruit_shape='capsule', fruits=6),
         fruit_winter=True)
-species('rib_nig', [1, 2], [1.0, 1.3], SHRUB,
-        arch(VASE, stems=[6, 14], stem_spread=[8, 42], stem_radius=0.012, stem_arch=0.2, leaf_len=cm(4, 8),
-             leaf_wid=cm(4, 8), petiole=0.035, leaf_spacing=0.05, lai=3.2, fill_len=[0.1, 0.35], fill_from=0.12,
-             bloom_place='axil', bloom_share=0.15, bloom_size=0.04, bloom_droop=0.8, fruit_size=0.06),
-        dict(outline='lobed', lobes=5, gloss=0.05, translucency=0.55, flutter=0.08, fold=0.08, underside=[1.2, 0.03],
-             jitter=[0.07, 0.03], bloom_shape='raceme', petals=5, fruit_shape='berry', fruits=6))
-species('rib_uva', [0.6, 1.2], [1.1, 1.5], SHRUB,
-        arch(VASE, stems=[6, 14], stem_spread=[15, 58], stem_arch=0.55, stem_radius=0.008, leaf_len=cm(2, 4.5),
-             prickle_spacing=0.04, prickle_len=0.009, prickle_base=0.2,
-             leaf_wid=cm(2, 4), petiole=0.015, leaf_spacing=0.03, lai=2.8, spur_share=0.4, spur_leaves=[3, 5],
-             fill_len=[0.06, 0.22], fill_from=0.1, bloom_place='old_wood', bloom_share=0.12, bloom_size=0.01,
-             bloom_droop=0.8, fruit_size=0.014),
-        dict(outline='lobed', lobes=3, gloss=0.04, translucency=0.55, flutter=0.08, fold=0.08, underside=[1.2, 0.03],
-             jitter=[0.07, 0.03], bloom_shape='single', petals=5, fruit_shape='berry', fruits=1))
+species('rib_nig', [1, 2], SHRUB,
+        arch(LEAVES, leaf_len=cm(4, 8), leaf_wid=cm(4, 8), petiole=0.035, bloom_place='axil', bloom_share=0.15,
+             bloom_size=0.04, bloom_droop=0.8, fruit_size=0.06),
+        dict(outline='lobed', gloss=0.05, translucency=0.55, flutter=0.08, underside=[1.2, 0.03], jitter=[0.07, 0.03],
+             bloom_shape='raceme', petals=5, fruit_shape='berry', fruits=6))
+species('rib_uva', [0.6, 1.2], SHRUB,
+        arch(LEAVES, leaf_len=cm(2, 4.5), leaf_wid=cm(2, 4), petiole=0.015, bloom_place='old_wood', bloom_share=0.12,
+             bloom_size=0.01, bloom_droop=0.8, fruit_size=0.014),
+        dict(outline='lobed', gloss=0.04, translucency=0.55, flutter=0.08, underside=[1.2, 0.03], jitter=[0.07, 0.03],
+             bloom_shape='single', petals=5, fruit_shape='berry', fruits=1))
 
 # ---- Village and road shrubs ---------------------------------------------------------------------------------
-species('amo_fru', [1, 3], [0.8, 1.1], SHRUB,
-        arch(VASE, stems=[6, 16], stem_up=0.15, stem_spread=[4, 30], leaf_kind='compound', leaflets=17, rachis=0.16,
-             leaflet_angle=72, leaf_len=cm(2, 3.5), leaf_wid=cm(0.8, 1.4), petiole=0.02, leaf_spacing=0.06, lai=3.0,
-             fill_up=0.4, bloom_place='tip', bloom_share=0.35, bloom_size=0.12, bloom_droop=-0.8, fruit_size=0.1),
-        dict(gloss=0.05, translucency=0.55, flutter=0.12, fold=0.0, underside=[1.2, 0.04], jitter=[0.06, 0.03],
+species('amo_fru', [1, 3], SHRUB,
+        arch(LEAVES, leaf_kind='compound', leaflets=17, rachis=0.16, leaflet_angle=72, leaf_len=cm(2, 3.5),
+             leaf_wid=cm(0.8, 1.4), petiole=0.02, bloom_place='tip', bloom_share=0.35, bloom_size=0.12,
+             bloom_droop=-0.8, fruit_size=0.1),
+        dict(gloss=0.05, translucency=0.55, flutter=0.12, underside=[1.2, 0.04], jitter=[0.06, 0.03],
              bloom_shape='raceme', petals=5, fruit_shape='pod', fruits=30, leaflet_ratio=0.42),
         fruit_winter=True)
-species('pru_cer', [2, 5], [0.85, 1.15], SHRUB,
-        arch(TREELET, stems=[3, 7], root_r=0.2, stem_spread=[8, 34], l1=dict(up=-0.05), l2=dict(up=-0.2), spur_share=0.35,
-             spur_leaves=[3, 5], **spray(3, 0.03), leaf_len=cm(4, 7), leaf_wid=cm(2.5, 4), petiole=0.012, lai=3.6,
-             fill_from=0.25, bloom_place='old_wood', bloom_share=0.3, bloom_size=0.022, bloom_droop=0.3,
-             fruit_size=0.025),
-        dict(outline='elliptic', gloss=0.3, translucency=0.45, flutter=0.1, fold=0.12, underside=[1.2, 0.03],
-             jitter=[0.06, 0.03], bloom_shape='single', petals=5, fruit_shape='drupe', fruits=1))
-species('cyt_sco', [1, 2], [0.85, 1.15], SHRUB,
-        arch(BROOM, **spray(6, 0.013), leaf_len=cm(1, 2), leaf_wid=cm(0.4, 0.8),
-             petiole=0.003, leaf_angle=[15, 30], lai=1.1, bloom_place='axil', bloom_share=0.35,
-             bloom_size=0.022, fruit_size=0.03),
-        dict(outline='elliptic', gloss=0.05, translucency=0.15, flutter=0.06, fold=0.05, underside=[1.1, 0.02],
-             jitter=[0.06, 0.03], bloom_shape='pea', petals=5, fruit_shape='pod', fruits=1),
+species('pru_cer', [2, 5], SHRUB,
+        arch(LEAVES, leaf_kind='spray', leaf_len=cm(4, 7), leaf_wid=cm(2.5, 4), petiole=0.012, bloom_place='old_wood',
+             bloom_share=0.3, bloom_size=0.022, bloom_droop=0.3, fruit_size=0.025),
+        dict(outline='elliptic', gloss=0.3, translucency=0.45, flutter=0.1, underside=[1.2, 0.03], jitter=[0.06, 0.03],
+             bloom_shape='single', petals=5, fruit_shape='drupe', fruits=1))
+species('cyt_sco', [1, 2], SHRUB,
+        arch(LEAVES, leaf_kind='spray', leaf_len=cm(1, 2), leaf_wid=cm(0.4, 0.8), petiole=0.003, bloom_place='axil',
+             bloom_share=0.35, bloom_size=0.022, fruit_size=0.03),
+        dict(outline='elliptic', gloss=0.05, translucency=0.15, flutter=0.06, underside=[1.1, 0.02], jitter=[0.06,
+             0.03], bloom_shape='pea', petals=5, fruit_shape='pod', fruits=1),
         green_twigs=True)
-species('cha_rut', [0.6, 1.8], [0.8, 1.2], SHRUB,
-        arch(BROOM, stems=[6, 16], **spray(5, 0.016), leaf_len=cm(1.4, 2.4),
-             leaf_wid=cm(0.6, 1.0), petiole=0.008, leaf_angle=[40, 60], bloom_place='axil',
+species('cha_rut', [0.6, 1.8], SHRUB,
+        arch(LEAVES, leaf_kind='spray', leaf_len=cm(1.4, 2.4), leaf_wid=cm(0.6, 1.0), petiole=0.008, bloom_place='axil',
              bloom_share=0.3, bloom_size=0.025, fruit_size=0.025),
-        dict(outline='elliptic', gloss=0.03, translucency=0.45, flutter=0.06, fold=0.05, underside=[1.35, 0.12],
-             jitter=[0.06, 0.03], bloom_shape='pea', petals=5, fruit_shape='pod', fruits=1))
-species('hip_rha', [2, 3.5], [1.0, 1.4], SHRUB,
-        arch(VASE, stems=[6, 14], stem_spread=[10, 50], stem_wobble=0.2, l1=dict(wobble=0.35), l2=dict(wobble=0.35),
-             prickle_spacing=0.07, prickle_len=0.015, prickle_base=0.12, prickle_young=0.5, zig=0.25,
-             **spray(6, 0.015), leaf_len=cm(4, 6.5), leaf_wid=cm(0.4, 0.8), petiole=0.002,
-             leaf_angle=[25, 45], lai=4.2, fill_len=[0.1, 0.35], fill_from=0.1, spur_share=0.25,
+        dict(outline='elliptic', gloss=0.03, translucency=0.45, flutter=0.06, underside=[1.35, 0.12], jitter=[0.06,
+             0.03], bloom_shape='pea', petals=5, fruit_shape='pod', fruits=1))
+species('hip_rha', [2, 3.5], SHRUB,
+        arch(LEAVES, leaf_kind='spray', leaf_len=cm(4, 6.5), leaf_wid=cm(0.4, 0.8), petiole=0.002,
              bloom_place='old_wood', bloom_share=0.45, bloom_size=0.004, fruit_size=0.03),
-        dict(outline='narrow', gloss=0.08, translucency=0.4, flutter=0.12, fold=0.12, underside=[1.9, 0.15],
-             jitter=[0.06, 0.03], bloom_shape='none', fruit_shape='berry', fruits=8),
+        dict(outline='narrow', gloss=0.08, translucency=0.4, flutter=0.12, underside=[1.9, 0.15], jitter=[0.06, 0.03],
+             bloom_shape='none', fruit_shape='berry', fruits=8),
         fruit_winter=True)
 
 # ---- Pine-forest floor shrubs ---------------------------------------------------------------------------------
-species('jun_com', [1, 3], [0.35, 0.55], [B, G, C],
-        arch(JUNIPER, stems=[5, 14], root_r=0.25, leaf_spacing=0.028, lai=6.0, shoot_len=1.0, fill_shell=0.9, sag=0.3,
-             l2=dict(density=12), bloom_place='axil', bloom_share=0.06, bloom_size=0.004, fruit_size=0.008),
-        dict(outline='narrow', gloss=0.15, translucency=0.08, flutter=0.04, fold=0.0, underside=[1.4, 0.15],
-             jitter=[0.05, 0.02], bloom_shape='none', fruit_shape='berry', fruits=1, needle_density=1.0,
-             leaflet_ratio=0.043),
+species('jun_com', [1, 3], [B, G, C],
+        arch(NEEDLES, leaf_spacing=0.028, bloom_place='axil', bloom_share=0.06, bloom_size=0.004, fruit_size=0.008),
+        dict(outline='narrow', gloss=0.15, translucency=0.08, flutter=0.04, underside=[1.4, 0.15], jitter=[0.05, 0.02],
+             bloom_shape='none', fruit_shape='berry', fruits=1),
         evergreen=True, fruit_winter=True)
 
 
@@ -541,9 +402,8 @@ GLAUCOUS_HEX = '#7A8A84'
 GREY = {'sal_cin': 0.07, 'sal_aur': 0.05}
 GREY_HEX = '#878F7E'
 # Bark: furrow depth (0 smooth .. 1 deeply furrowed), the young twigs' gloss, lenticels (the flora's bark notes).
-BARK = {'pru_cer': [0.15, 0.3, 0.6], 'fra_aln': [0.25, 0.15, 0.6], 'sam_nig': [0.8, 0.05, 0.8],
-        'cor_ave': [0.3, 0.15, 0.5], 'pad_avi': [0.25, 0.15, 0.5], 'sal_pen': [0.4, 0.4, 0], 'syr_vul': [0.6, 0.1, 0],
-        'jun_com': [0.85, 0.05, 0], 'phi_cor': [0.7, 0.05, 0]}
+TWIG_GLOSS = {'pru_cer': 0.3, 'fra_aln': 0.15, 'sam_nig': 0.05, 'cor_ave': 0.15, 'pad_avi': 0.15, 'sal_pen': 0.4,
+              'syr_vul': 0.1, 'jun_com': 0.05, 'phi_cor': 0.05}
 # A leaf's own value and hue step at the least (the species' jitter): photos of a crown show leaves a sixth lighter
 # or darker than their neighbours and a little yellower or bluer; less read as one sheet of olive paper.
 JITTER_MIN = [0.15, 0.06]
@@ -591,11 +451,6 @@ PRICKLE = {'ros_can': '#6E3C2A', 'ros_maj': '#6A3424', 'cra_mon': '#5A4234', 'hi
 # The young growth's flush on its upper, sunlit side and its share (a dog rose's green canes redden where the sun
 # falls on them; uniform green read as a garden hose).
 BLUSH = {'ros_can': ('#7A4A34', 0.55), 'ros_maj': ('#7A3428', 0.4)}
-# The far parts' value and chroma on their open, light top against the species' near leaves where its own calibration
-# is off (the default one): a dog rose's young leaflets on the tips of its open arching canes gather into far tops a
-# quarter lighter and two fifths more saturated than its near ones at 40 m (a trim of the whole colour left them pale).
-FAR_VALUE = {'ros_can': 0.8}
-FAR_CHROMA = {'ros_can': 0.7}
 
 
 def _manifest(name):
@@ -607,7 +462,6 @@ def _manifest(name):
 
 
 LEAF_TEX = _manifest('leaf_manifest.json')
-LEAF_HULLS = _manifest('leaf_hulls.json')
 TEX_STATS = _manifest('texture_stats.json')
 BARK_TEX = _manifest('bark_manifest.json')
 
@@ -622,69 +476,34 @@ def bark_layer(sid):
 
 
 def texture_lines(sid):
-    """The species' texture layers, its near leaf's hull and its lichen (r3/da_shrub_common.h rows 8..10)."""
+    """The species' texture layers, its leaves' cover of their squares, its bark and lichen (r3/da_shrub_common.h
+    rows 5 to 9)."""
     e = LEAF_TEX.get('species', {}).get(sid, {})
     a = e.get('a', 0)
-    tex = [a, e.get('b', a), e.get('card', -1), e.get('leaflet', -1)]
+    b = e.get('b', a)
     layers = LEAF_TEX.get('layers', [])
-    # Leaf b is drawn in a's square (one fit per species): a b of another size would be squeezed, so it goes.
-    if 0 <= tex[1] < len(layers) and tex[1] != a and 0 <= a < len(layers):
-        ba, bb = layers[a]['box_mm'], layers[tex[1]]['box_mm']
+    # Leaf b is drawn in a's square: a b of another size would be squeezed, so it goes.
+    if 0 <= b < len(layers) and b != a and 0 <= a < len(layers):
+        ba, bb = layers[a]['box_mm'], layers[b]['box_mm']
         if any(abs(bb[i] - ba[i]) > 0.12 * ba[i] for i in range(2)):
-            tex[1] = a
-    # The near leaf's hull holds both leaves (build_arrays.py fits it to their coverage); quads ignore it.
-    hull = LEAF_HULLS.get(sid, [1.0, 0.3333, 1.0, 0.6667, 1.0, 1.0])
-    # The textures' squares against the leaf elements: a
-    # leaf element starts at the blade (past its petiole) and is the blade's length and width, a compound one the
-    # rachis and the terminal leaflet as long and the splayed leaflets as wide, a spray its stretch of shoot, a tuft
-    # its leaf spacing; a texture's square holds the petiole too and a margin round the object (box_mm). Per draw:
-    # the square's length and width over the element's, and how far behind the element's base it starts (a share
-    # of the element's length).
-    a_ = SP[sid]['arch']
-    kind = a_.get('leaf_kind', 'simple')
-    box = lambda i: [x / 1000.0 for x in layers[i]['box_mm']] if 0 <= i < len(layers) else None
-    pet = a_.get('petiole', 0.01)
-    ll, lw = mean(a_['leaf_len']) if a_.get('leaf_len') else 0.05, mean(a_['leaf_wid']) if a_.get('leaf_wid') else 0.03
-    fit = [1.0, 1.0, 0.0]
-    if box(a):
-        bl, bw = box(a)
-        if kind == 'compound':
-            n = max(round(a_.get('leaflets', 1)), 1)
-            le = a_.get('rachis', 0.05) + ll * (1.0 if n % 2 else 0.5)
-            we = max(2.0 * ll * math.sin(math.radians(a_.get('leaflet_angle', 60))), lw)
-            fit = [bl / le, bw / we, (0.006 * bl + pet) / le]
-        elif kind == 'needles':
-            le, we = a_.get('leaf_spacing', 0.05) * 1.1, 2.0 * a_.get('needle_len', 0.014)
-            fit = [bl / le, bw / we, 0.006 * bl / le]
-        else:
-            fit = [bl / ll, bw / lw, ((0.016 if layers[a]['kind'] == 'simple' else 0.006) * bl + pet) / ll]
-    # The clusters' cells are the leaflet (a compound leaf's) or leaf a: their coverage of the square.
-    cl = tex[3] if tex[3] >= 0 else a
-    cover = TEX_STATS.get('leaf_cover', {}).get(layers[cl]['name'], 0.0) if 0 <= cl < len(layers) else 0.0
-    card = [1.0, 1.0, 0.0]
-    if kind == 'spray' and box(tex[2]):
-        bl, bw = box(tex[2])
-        splay = math.radians(mean(a_.get('leaf_angle', [45, 60])))
-        le, we = max(a_.get('spray_len', 0.1), 0.03), 2.0 * ll * math.sin(splay) + lw
-        card = [bl / le, bw / we, 0.006 * bl / le]
+            b = a
+    # (The leaves' coverage of their squares: their layers' mean.)
+    covers = [TEX_STATS.get('leaf_cover', {}).get(layers[i]['name'], 0.0) for i in range(a, b + 1) if 0 <= i < len(layers)]
+    cover = sum(covers) / len(covers) if covers else 0.0
     bark = bark_layer(sid)
     names = [t['name'] for t in BARK_TEX.get('types', [])]
     contrast = BARK_CONTRAST.get(names[bark], 1.0) if 0 <= bark < len(names) else 1.0
-    return ['; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the',
-            '; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the',
-            '; species wears it: the young growth\'s share of its detail, its tint and contrast)',
-            'leaf_tex = %s' % fmt([float(x) for x in tex]), 'leaf_hull = %s' % fmt([float(x) for x in hull]),
-            'bark_tex = %s' % fmt(float(bark)),
+    return ['; textures (tools/shrubs/textures: leaf layers a and b; bark; lichen; the leaves\' cover of their squares;',
+            '; the bark as the species wears it: the young growth\'s share of its detail, its tint and contrast)',
+            'leaf_tex = %s' % fmt([float(a), float(b)]), 'bark_tex = %s' % fmt(float(bark)),
             # (Soft blotches over a tenth of an old stem at most, half covering its bark, r3/da_shrub_wood.ps.)
-            'lichen = %s' % fmt(round(LICHEN.get(sid, 0.2), 3)),
-            'leaf_fit = %s' % fmt([round(x, 4) for x in fit + [cover]]), 'card_fit = %s' % fmt([round(x, 4) for x in card]),
+            'lichen = %s' % fmt(round(LICHEN.get(sid, 0.2), 3)), 'leaf_cover = %s' % fmt(round(cover, 4)),
             'young_relief = %s' % fmt(YOUNG_RELIEF.get(sid, 0.25)),
             'bark_tint = %s' % fmt(BARK_TINT.get(sid, [1.0, 1.0, 1.0])), 'bark_contrast = %s' % fmt(contrast),
             'bark_scale = %s' % fmt(BARK_SCALE.get(sid, 1.0))] + (
             ['prickle_colour = %s' % fmt([round(x, 4) for x in to_lin(hex_rgb(PRICKLE[sid]))])] if sid in PRICKLE else []) + (
             ['twig_blush = %s' % fmt([round(x, 4) for x in to_lin(hex_rgb(BLUSH[sid][0]))] + [BLUSH[sid][1]])]
-            if sid in BLUSH else []) + (['far_value = %s' % fmt(FAR_VALUE[sid])] if sid in FAR_VALUE else []) + (
-            ['far_chroma = %s' % fmt(FAR_CHROMA[sid])] if sid in FAR_CHROMA else []) + (
+            if sid in BLUSH else []) + (
             ['crop_spread = %s' % fmt(FRUIT_CROP[sid]['crop_spread'])] if sid in FRUIT_CROP else [])
 
 
@@ -1157,10 +976,10 @@ def young_section(n, sid):
     scale = next((x for x in body if x.startswith('bark_scale_upper')), None)
     if upper:
         body = [x for x in body if not x.startswith(('bark_tex', 'bark_zone', 'bark_scale'))]
-        at = next(i for i, x in enumerate(body) if x.startswith('leaf_hull')) + 1
+        at = next(i for i, x in enumerate(body) if x.startswith('leaf_tex')) + 1
         body[at:at] = ['bark_tex' + upper[len('bark_tex_upper'):]] + (['bark_scale' + scale[len('bark_scale_upper'):]] if scale else [])
     return ['[shrub_species_%d]' % n, 'name = %s' % sid, '; %s' % y['latin'], 'height = %s' % fmt([float(x) for x in y['h']]),
-            'width = 0.5, 0.7', 'classes = CONIFER_BUSH', 'dead = 0.03', 'spread_days = 6', 'st_models = %s' % ', '.join(st_models(sid)),
+            'classes = CONIFER_BUSH', 'dead = 0.03', 'spread_days = 6', 'st_models = %s' % ', '.join(st_models(sid)),
             'leaf_kind = needles'] + body
 
 
@@ -1171,11 +990,9 @@ def st_models(sid):
 # ======================================================================================================
 # The file
 # ======================================================================================================
-LEAF_ORDER = ['leaf_kind', 'leaf_per_node', 'leaf_phyllo', 'leaf_droop', 'leaflets', 'leaflet_angle', 'bloom_place',
-              'bloom_share', 'bloom_size', 'bloom_droop', 'fruit_size', 'catkin_share', 'catkin_len', 'catkin_droop']
-DRAW_ORDER = ['leaf_outline', 'leaflet_ratio', 'translucency', 'gloss', 'flutter', 'fold', 'underside', 'jitter',
-              'bloom_shape', 'petals', 'fruit_shape', 'fruits', 'catkin_shape', 'bark', 'needle_density', 'evergreen',
-              'lobes', 'autumn_mix']
+LEAF_ORDER = ['leaf_kind', 'bloom_place', 'bloom_share', 'bloom_size', 'bloom_droop', 'fruit_size', 'catkin_share', 'catkin_len', 'catkin_droop']
+DRAW_ORDER = ['translucency', 'gloss', 'flutter', 'underside', 'jitter', 'bloom_shape', 'petals', 'fruit_shape',
+              'fruits', 'catkin_shape', 'twig_gloss', 'evergreen', 'autumn_mix']
 
 
 def fmt(v):
@@ -1214,7 +1031,6 @@ def species_section(n, sid):
     latin = fl.get('latin') or {'lon_xyl': 'Lonicera xylosteum L.'}.get(sid, sid)
     lines.append('; %s' % latin.replace('\u0142', 'l').encode('ascii', 'replace').decode('ascii'))
     lines.append('height = %s' % fmt([float(x) for x in s['h']]))
-    lines.append('width = %s' % fmt([float(x) for x in s['w']]))
     lines.append('classes = %s' % ', '.join(s['classes']))
     lines.append('dead = 0.04')
     lines.append('spread_days = 6')
@@ -1222,44 +1038,28 @@ def species_section(n, sid):
     assert models, sid
     lines.append('st_models = %s' % ', '.join(models))
     lines.append('; leaves, flowers, catkins and fruit')
+    # (A spray's leaves are single leaves to the engine.)
+    if a['leaf_kind'] == 'spray':
+        a['leaf_kind'] = 'simple'
     for k in LEAF_ORDER:
         if k in a:
             lines.append('%s = %s' % (k, fmt(a[k])))
     lines += ['%s = %d' % (k, v) for k, v in zip(('bloom_m2', 'catkin_m2'), BEARS[sid]) if v]
     lines += ['%s = %g' % kv for kv in zip(('bloom_floret', 'bloom_width'), FLORETS.get(sid, ()))]
     d = dict(s['draw'])
-    d.setdefault('outline', 'ovate')
     lines.append('; drawing (r3\\da_shrub_common.h shrub_prof)')
     ex = s['extra']
     ck = colour_keys(sid)
     # Autumn: the share of colour B (the photos' second kind), its pull to the lit leaves, the margin first, browning.
     autumn_mix = [ck['b_share'], 0.5, 0.5 if ex.get('autumn_margin') else 0.3, 0.35]
-    # A spray leaf's width over its length from its sizes, a compound leaf's leaflet from the flora.
-    # (A simple leaf's own, which the clusters draw their leaves by.)
-    ratio = d.get('leaflet_ratio', 0.55)
-    if a.get('leaf_kind', 'simple') in ('spray', 'simple'):
-        ratio = round(min(max(mean(a['leaf_wid']) / mean(a['leaf_len']), 0.08), 0.95), 3)
-    # A needle species' clusters draw its sprig texture: the sprig's own proportions, not a needle's.
-    sprig = LEAF_TEX.get('species', {}).get(sid, {}).get('a', -1)
-    if a.get('leaf_kind') == 'needles' and 0 <= sprig < len(LEAF_TEX.get('layers', [])):
-        bl, bw = LEAF_TEX['layers'][sprig]['box_mm']
-        ratio = round(min(max(bw / bl, 0.08), 0.95), 3)
-    # A compound leaf folds along its rachis and a lobed one along its midrib as a blade does (they are drawn folded
-    # near): at least a seventh of a right angle, a compound one a quarter.
-    fold = d['fold']
-    if a.get('leaf_kind') == 'compound':
-        fold = max(fold, 0.25)
-    elif d.get('lobes', 0) > 0:
-        fold = max(fold, 0.2)
-    vals = {'leaf_outline': d['outline'], 'leaflet_ratio': ratio, 'translucency': d['translucency'],
-            'gloss': GLOSS.get(sid, d['gloss']), 'flutter': d['flutter'],
-            'fold': fold, 'underside': d['underside'],
+    vals = {'translucency': d['translucency'], 'gloss': GLOSS.get(sid, d['gloss']), 'flutter': d['flutter'],
+            'underside': d['underside'],
             'jitter': [max(d['jitter'][0], JITTER_MIN[0]), max(d['jitter'][1], JITTER_MIN[1])],
             'bloom_shape': d.get('bloom_shape', 'none'), 'petals': d.get('petals', 5),
             'fruit_shape': d.get('fruit_shape', 'none'), 'fruits': d.get('fruits', 1),
             'catkin_shape': d.get('catkin_shape', 'none'),
-            'bark': BARK.get(sid, [0.6, 0.1, 0.0]), 'needle_density': d.get('needle_density', 1.0),
-            'evergreen': 1 if ex.get('evergreen') else 0, 'lobes': d.get('lobes', 0), 'autumn_mix': autumn_mix}
+            'twig_gloss': TWIG_GLOSS.get(sid, 0.1), 'evergreen': 1 if ex.get('evergreen') else 0,
+            'autumn_mix': autumn_mix}
     for k in DRAW_ORDER:
         lines.append('%s = %s' % (k, fmt(vals[k])))
     lines += texture_lines(sid)

@@ -4,7 +4,7 @@
 -- The archive's version of this script never bound s_image, while the shader it selects reads
 -- s_image for both the reflection march and the refracted background - so on the two levels that
 -- use this material the surface was sampling whatever texture the previous draw had left in the
--- slot. A texture the .s script does not name is never bound: r_dx11Texture returns silently.
+-- slot. A texture the .s script does not name is never bound: r_Texture returns silently.
 local tex_base                = "water\\water_water"
 local tex_nmap                = "water\\water_normal"
 local tex_dist                = "water\\water_dudv"

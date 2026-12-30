@@ -306,7 +306,7 @@ class cl_xms_ui_time : public R_frame_setup
 };
 static cl_xms_ui_time binder_xms_ui_time;
 
-// (xms_ui_rect and xms_ui_uv change with every static: dxUIRender::Flush sets them.)
+// (xms_ui_rect and xms_ui_uv change with every static: CUIRender::Flush sets them.)
 
 // the cursor in pixels, and over the screen 0..1
 class cl_xms_ui_cursor : public R_draw_setup
@@ -1154,10 +1154,10 @@ static class cl_da_rt : public R_draw_setup
 void CBlender_Compile::SetMapping()
 {
     // The depth buffer as the G-buffer left it, for every pass that reads it (da_depth.h).
-    r_dx11Texture("s_depth_copy", r2_RT_depth_copy);
+    r_Texture("s_depth_copy", r2_RT_depth_copy);
 
     // The haze of the frame (da_haze_at of da_fog_common.h), between the cells of its volume and never past them.
-    r_dx11Texture("s_da_haze", da_haze_rt);
+    r_Texture("s_da_haze", da_haze_rt);
     if (const ref_constant S = program.ps ? program.ps->constants.get("smp_da_haze") : ref_constant{})
     {
         i_Address(S->samp.index, gvk::TADDRESS_CLAMP);
@@ -1165,7 +1165,7 @@ void CBlender_Compile::SetMapping()
     }
 
     // The wetness of the ground (da_wet_at of da_wetness.h), the level's edge going on for ever.
-    r_dx11Texture("s_da_ground_wet", da_ground_wet_rt);
+    r_Texture("s_da_ground_wet", da_ground_wet_rt);
     if (const ref_constant S = program.ps ? program.ps->constants.get("smp_da_ground_wet") : ref_constant{})
     {
         i_Address(S->samp.index, gvk::TADDRESS_CLAMP);
@@ -1376,7 +1376,7 @@ void CBlender_Compile::SetMapping()
         {
             string64 name;
             xr_sprintf(name, "$user$%s", volume + 2);
-            r_dx11Texture(volume, name);
+            r_Texture(volume, name);
         }
         // (At the slot of the stage that samples them: the merged table keeps one slot of a sampler for all.)
         const auto repeat = [this](const auto& stage)

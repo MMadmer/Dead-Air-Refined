@@ -37,7 +37,7 @@ struct FTreeVisualWind
     float gate; // 1: the root carries foliage and stands (FTreeVisual::rigid false), the wind moves it
 };
 
-class FTreeVisual : public dxRender_Visual, public IRender_Mesh
+class FTreeVisual : public CRenderVisual, public IRender_Mesh
 {
 private:
     struct _5color
@@ -105,7 +105,7 @@ public:
     void FillInstanceData(CBackend& cmd_list, FTreeVisualInstanceData& data) const;
     static void SetupInstancedGlobals(CBackend& cmd_list);
     void Load(LPCSTR N, IReader* data, u32 dwFlags) override;
-    void Copy(dxRender_Visual* pFrom) override;
+    void Copy(CRenderVisual* pFrom) override;
     void Release() override;
 
     FTreeVisual();
@@ -123,7 +123,7 @@ public:
     void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override; // LOD - Level Of Detail  [0.0f - min, 1.0f - max], Ignored
     bool GetInstancedDraw(float LOD, VisualDraw& draw) override;
     void Load(LPCSTR N, IReader* data, u32 dwFlags) override;
-    void Copy(dxRender_Visual* pFrom) override;
+    void Copy(CRenderVisual* pFrom) override;
     void Release() override;
 
 private:
@@ -148,7 +148,7 @@ public:
     bool GetInstancedDraw(float LOD, VisualDraw& draw) override;
     bool window(u32 index, VisualDraw& draw) const override;
     void Load(LPCSTR N, IReader* data, u32 dwFlags) override;
-    void Copy(dxRender_Visual* pFrom) override;
+    void Copy(CRenderVisual* pFrom) override;
     void Release() override;
 
 private:

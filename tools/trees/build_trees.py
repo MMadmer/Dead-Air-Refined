@@ -2,7 +2,7 @@
 # Released under the MIT licence, see License.txt
 """The trees' leaf layers to the game's data in one run (docs/dead-air/TREES.md), every stage doing only what changed:
 
-1. textures/leaf_layers.py - the species' leaf layers, branch cards and master sets (a species whose code, table,
+1. textures/leaf_layers.py - the species' leaf layers and master sets (a species whose code, table,
    colour and sources are unchanged is kept);
 2. shrubs/textures/build_arrays.py - the texture arrays (a slice already encoded is kept) and tree_layers.json;
 3. make_trees.py - the species' config and TREE_DATA.md.

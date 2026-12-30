@@ -15,7 +15,7 @@ namespace tests
 {
 struct RenderDevice
 {
-    gvk::Context*& context = xray::render::HW.d3d_contexts_pool[xray::render::CHW::IMM_CTX_ID];
+    gvk::Context*& context = xray::render::HW.device_contexts[xray::render::CHW::IMM_CTX_ID];
 
     explicit RenderDevice(void (*const with)(gvk::DeviceCreateInfo& info) = nullptr)
     {

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Grizzly
 # Released under the MIT licence, see License.txt
-"""Leaf texture layers of the procedural shrubs (docs/dead-air/SHRUBS.md; the sizes from tools/shrubs/make_shrubs.py).
+"""Leaf texture layers of the shrubs (docs/dead-air/SHRUBS.md; the sizes from tools/shrubs/make_shrubs.py).
 The trees' layers are photographed ones (tools/trees/textures/leaf_layers.py); only the sour cherry tree's alias
 (tree_leaf_botany.SHARED) is written here: it wears the shrub's layers.
 
@@ -9,7 +9,7 @@ millimetres at 512 x SS texels and box-filtered to 512 (README_leaf.md: the chan
 
   build/leaf/<layer>_d.png   R upper luminance x0.5, G vein mask, B transmission, A coverage
   build/leaf/<layer>_n.png   RG upper tangent normal (0.5 + 0.5 n), B gloss, A underside luminance x0.5
-  leaf_manifest.json         the layers in array order, each species' a / b / card / leaflet layer
+  leaf_manifest.json         the layers in array order, each species' a and b layers
   build/leaf_sheet.png       review: every layer lit as the engine lights it, and its coverage
   build/leaf_review_*.png    review pages: lit, at the object's real proportions, underside, coverage
   build/leaf_crop_*.png      review: full-resolution crops
@@ -427,19 +427,6 @@ COMPOUND = {
 }
 # Trifoliate spray leaves (the brooms): petiole and three leaflets.
 TRIFOLIATE = {'cyt_sco': dict(ratio=0.42, spread=40.0), 'cha_rut': dict(ratio=0.45, spread=44.0)}
-# The cards' shoots: twig radius (mm), its bark, buds, stipules (length mm), thorns.
-CARD = {
-    'sal_cin': dict(r=1.3, tex='hair', bud=2.6), 'sal_aur': dict(r=1.1, tex='bark', bud=2.2, stip=5.0),
-    'sal_pen': dict(r=1.4, tex='gloss', bud=2.8, stip=2.0), 'sal_cap': dict(r=1.7, tex='hair', bud=3.2, stip=2.5),
-    'sal_acu': dict(r=1.2, tex='gloss', bud=2.6), 'sal_tri': dict(r=1.3, tex='ridged', bud=2.4, stip=3.5),
-    'sal_vim': dict(r=1.5, tex='hair', bud=3.0), 'sal_ros': dict(r=0.8, tex='hair', bud=1.6),
-    'fra_aln': dict(r=1.4, tex='lent', bud=2.6), 'euo_eur': dict(r=1.5, tex='ridged4', bud=2.4),
-    'euo_ver': dict(r=1.2, tex='warts', bud=2.2), 'lon_xyl': dict(r=1.1, tex='hair', bud=2.0),
-    'pad_avi': dict(r=1.5, tex='lent', bud=3.4), 'ame_spi': dict(r=1.1, tex='lent', bud=3.0),
-    'cra_mon': dict(r=1.4, tex='lent', bud=1.8, thorn=11.0), 'pru_cer': dict(r=1.4, tex='lent', bud=2.6),
-    'cyt_sco': dict(r=1.0, tex='ridged', bud=0.0), 'cha_rut': dict(r=0.9, tex='hair', bud=0.0),
-    'hip_rha': dict(r=1.2, tex='scales', bud=1.6, thorn=9.0),
-}
 # The spray species with a second leaf layer (all of them).
 B_SPRAY = {'sal_cin', 'sal_pen', 'sal_cap', 'sal_tri', 'sal_vim', 'sal_acu', 'fra_aln', 'euo_eur', 'pad_avi',
            'pru_cer', 'lon_xyl', 'cra_mon', 'ame_spi', 'hip_rha', 'euo_ver', 'sal_aur', 'sal_ros', 'cyt_sco',
@@ -504,17 +491,14 @@ class Canvas:
 
 
 class Pose:
-    """A part's place: origin, direction (theta from +Y toward +X), foreshortening along / across, mirror, and the
-    normal its plane faces (cards)."""
+    """A part's place: origin, direction (theta from +Y toward +X), foreshortening along / across, mirror."""
 
-    def __init__(self, ox=0.0, oy=0.0, theta=0.0, fa=1.0, fb=1.0, flip=False, nb=(0.0, 0.0, 1.0)):
+    def __init__(self, ox=0.0, oy=0.0, theta=0.0, fa=1.0, fb=1.0, flip=False):
         self.ox, self.oy = float(ox), float(oy)
         self.d = (math.sin(theta), math.cos(theta))
         n = (math.cos(theta), -math.sin(theta))
         self.n = (-n[0], -n[1]) if flip else n
         self.fa, self.fb = float(fa), float(fb)
-        v = np.asarray(nb, float)
-        self.nb = tuple(v / np.linalg.norm(v))
 
     def to_canvas(self, a, b):
         return (self.ox + self.d[0] * a * self.fa + self.n[0] * b * self.fb,
@@ -1412,16 +1396,11 @@ def major_dist(bl, A, B, pose, cv, bb, own, cap, step=3):
     return np.asarray(im, F32)
 
 
-def normals(H, cv, nb):
+def normals(H, cv):
     gy, gx = np.gradient(H, cv.dy, cv.dx)
     nx = -gx * F32(NSTR)
     ny = -gy * F32(NSTR)
-    if nb != (0.0, 0.0, 1.0):
-        nx = nx + F32(nb[0])
-        ny = ny + F32(nb[1])
-        nzz = np.full(H.shape, nb[2], F32)
-    else:
-        nzz = np.ones(H.shape, F32)
+    nzz = np.ones(H.shape, F32)
     inv = 1.0 / np.sqrt(nx * nx + ny * ny + nzz * nzz)
     return nx * inv, ny * inv, nzz * inv
 
@@ -1634,17 +1613,17 @@ def render_blade(cv, bl, pose):
     lam_m = (cov > 0.6) & (acc.g < 0.05)
     if lam_m.sum() > 50:
         R = R / F32(float(R[lam_m].mean()))
-    nx, ny, nzz = normals(Hh, cv, pose.nb)
+    nx, ny, nzz = normals(Hh, cv)
     cv.over(bb, cov, dict(R=R, G=acc.g, B=np.minimum(Bt, 1.0), nx=nx, ny=ny, nz=nzz, gl=np.clip(gl, 0.0, 1.0), un=un))
 
 
 def needle_part(c, ax, r0, a, phi, L, W, T, shade, twist=0.0, tilt=0.0, zc=0.0):
-    """A juniper needle in 3D, projected on the card. Its base sits on the shoot (point c, direction ax on the card,
+    """A juniper needle in 3D, projected on the layer. Its base sits on the shoot (point c, direction ax on the layer,
     radius r0) at azimuth phi (0 to the side, 90 toward the viewer); it leaves the shoot at a toward the shoot's tip:
     direction cos(a) axis + sin(a) (cos(phi) side + sin(phi) viewer). Its section is a flattened ellipse W x T, the
     upper face (with the white band) turned to the shoot and its tip, the keeled lower face outward; twist turns it a
     little out of its radial plane (no needle stands exactly radial). tilt: the shoot's tip turned that angle toward
-    the viewer (the card sees it a little from its tip's side), zc the depth of its point c."""
+    the viewer (the layer sees it a little from its tip's side), zc the depth of its point c."""
     ax = np.asarray(ax, float) / np.linalg.norm(ax)
     sd = np.array([ax[1], -ax[0]])
     ca, sa, cp, sp_ = math.cos(a), math.sin(a), math.cos(phi), math.sin(phi)
@@ -1656,7 +1635,7 @@ def needle_part(c, ax, r0, a, phi, L, W, T, shade, twist=0.0, tilt=0.0, zc=0.0):
         # Turned about the needle's own normal: its direction swings toward its width (and back).
         ct, st = math.cos(twist), math.sin(twist)
         d3, w3 = d3 * ct + w3 * st, w3 * ct - d3 * st
-    # The shoot frame tilted into the card's: (side, axis, viewer) -> (side, card axis, depth).
+    # The shoot frame tilted into the layer's: (side, axis, viewer) -> (side, layer axis, depth).
     cb, sb = math.cos(tilt), math.sin(tilt)
 
     def tl(v):
@@ -1883,7 +1862,7 @@ def petiole_props(P, seed):
                 tex='petiole', streak=0.035, seed=seed)
 
 
-def add_leaf(parts, sid, x, y, theta, fa=1.0, fb=1.0, flip=False, nb=(0.0, 0.0, 1.0), scale=1.0, seed=0, z=0.0,
+def add_leaf(parts, sid, x, y, theta, fa=1.0, fb=1.0, flip=False, scale=1.0, seed=0, z=0.0,
              blem=0, petiole=True, chlor=0.0, brown=False):
     """One leaf of the species (its petiole and blade; a trifoliate leaf's three leaflets) at (x, y)."""
     P = MORPH[sid]
@@ -1908,7 +1887,7 @@ def add_leaf(parts, sid, x, y, theta, fa=1.0, fb=1.0, flip=False, nb=(0.0, 0.0, 
             sdx, sdy = math.sin(th) * fa, math.cos(th) * fa
             parts.append(('tube', z + 0.005, np.array([[bx, by], [bx + sdx * (st + 0.3), by + sdy * (st + 0.3)]]),
                           np.array([0.6, 0.45]) * P['pet_r'], petiole_props(P, seed + q)))
-            parts.append(('blade', z + 0.01 + 0.001 * q, bl, Pose(bx + sdx * st, by + sdy * st, th, fa, fb, flip, nb)))
+            parts.append(('blade', z + 0.01 + 0.001 * q, bl, Pose(bx + sdx * st, by + sdy * st, th, fa, fb, flip)))
         return
     lobes = LOBES.get(sid)
     bl = build_blade(P, L, W, seed, lobes=lobes, blem=blem, chlor=chlor, brown=brown)
@@ -1935,7 +1914,7 @@ def add_leaf(parts, sid, x, y, theta, fa=1.0, fb=1.0, flip=False, nb=(0.0, 0.0, 
                 parts.append(('tube', z + 0.005, np.array([[gx, gy], [gx + 0.01, gy + 0.01]]), np.array([gr, gr]),
                               dict(R=0.85, G=1.0, B=0.1, gl=0.7, tex='gland', streak=0.0, seed=seed + q)))
         x, y = x + d[0] * pd, y + d[1] * pd
-    parts.append(('blade', z + 0.01, bl, Pose(x, y, theta, fa, fb * bl.xscale, flip, nb)))
+    parts.append(('blade', z + 0.01, bl, Pose(x, y, theta, fa, fb * bl.xscale, flip)))
 
 
 def scene_leaf(sid, var):
@@ -1948,27 +1927,7 @@ def scene_leaf(sid, var):
     add_leaf(parts, sid, 0.0, 0.0, 0.0, seed=seed, blem=(1 if b else 0), chlor=(0.6 if b else 0.0),
              brown=(b and rng.random() < 0.5))
     kind = 'lobed' if sid in LOBES else 'simple'
-    return dict(parts=parts, hull=(kind == 'simple'), kind=kind)
-
-
-def scene_leaflet(sid):
-    """A compound species' single leaflet (the middle distance's cells)."""
-    P = MORPH[sid]
-    a = SPEC[sid]['arch']
-    if sid in TRIFOLIATE:
-        L = mm(mean2(a['leaf_len'])) * 0.92
-        W = L * TRIFOLIATE[sid]['ratio']
-    else:
-        L = mm(mean2(a['leaf_len']))
-        W = L * SPEC[sid]['draw'].get('leaflet_ratio', 0.55)
-    seed = seed_of(sid, 'leaflet')
-    bl = build_blade(P, L, W, seed)
-    parts = []
-    stalk = max(0.04 * L, 0.8)
-    parts.append(('tube', 0.0, tube_pts(0.0, 0.0, 0.0, stalk + 0.6, 4), np.full(4, max(0.18, P['pet_r'] * 0.45)),
-                  petiole_props(P, seed)))
-    parts.append(('blade', 0.1, bl, Pose(0.0, stalk, 0.0)))
-    return dict(parts=parts, hull=True, kind='simple')
+    return dict(parts=parts, inset=(kind == 'simple'), kind=kind)
 
 
 def scene_compound(sid, var):
@@ -2049,106 +2008,9 @@ def scene_compound(sid, var):
     if st > 0.3:
         parts.append(('tube', 0.2, tube_pts(x0, top, th, st + 0.6, 4), np.full(4, rr * 0.5), petiole_props(P, seed)))
     parts.append(('blade', 0.4, bl, Pose(x0 + math.sin(th) * st, top + math.cos(th) * st, th)))
-    return dict(parts=parts, hull=False, kind='compound')
+    return dict(parts=parts, inset=False, kind='compound')
 
 
-def twig_props(sid, seed):
-    c = CARD[sid]
-    tex_ = c['tex']
-    return dict(R=0.9, G=1.0, B=0.0, gl=0.45 if tex_ == 'gloss' else 0.25, tex=tex_, streak=0.06, seed=seed)
-
-
-def scene_card(sid):
-    """A spray: its stretch of shoot seen from the side with the leaves round it."""
-    a = SPEC[sid]['arch']
-    c = CARD[sid]
-    seed = seed_of(sid, 'card')
-    rng = np.random.default_rng(seed)
-    n = max(int(round(a['leaflets'])), 1)
-    per = int(a.get('leaf_per_node', 1))
-    phyl = a.get('leaf_phyllo', 137.5) * DEG
-    splay = mean2(a['leaf_angle']) * DEG
-    L, W, pet = species_dims(sid)
-    spray = mm(a['spray_len'])
-    proj = (pet + L) * math.cos(splay)
-    Lc = max(spray, proj + 0.5 * spray)
-    nodes = int(math.ceil(n / per))
-    y_lo, y_hi = 0.07 * Lc, max(Lc - proj - 0.02 * Lc, 0.12 * Lc)
-    ys = np.linspace(y_lo, y_hi, nodes) if nodes > 1 else np.array([y_lo])
-    if nodes > 1:
-        ys += rng.uniform(-0.15, 0.15, nodes) * (y_hi - y_lo) / (nodes - 1)
-    r_tw = c['r']
-    # The shoot: a little zigzag at the nodes, tapering.
-    knots = [(0.0, -0.5)]
-    for q, y in enumerate(ys):
-        knots.append(((0.25 if q % 2 else -0.25) * r_tw + rng.uniform(-0.1, 0.1), y))
-    knots.append((rng.uniform(-0.4, 0.4) * r_tw, Lc + 0.5))
-    kn = np.array(knots)
-    yy = np.linspace(-0.5, Lc + 0.5, 60)
-    xx = np.interp(yy, kn[:, 1], kn[:, 0])
-    tw = np.stack([xx, yy], 1)
-    parts = [('tube', 0.0, tw, np.linspace(r_tw, 0.85 * r_tw, 60), twig_props(sid, seed))]
-    az0 = rng.uniform(0.0, 2.0 * math.pi)
-    for j in range(n):
-        node = j // per
-        m = j % per
-        y = float(ys[node])
-        az = az0 + node * phyl + m * math.pi + rng.uniform(-0.35, 0.35)
-        if per == 1 and math.cos(az) * (1.0 if node % 2 else -1.0) < 0.0:
-            az = math.pi - az
-        s = splay + rng.uniform(-8.0, 8.0) * DEG
-        dx, dy = math.sin(s) * math.cos(az), math.cos(s)
-        th = math.atan2(dx, dy)
-        fa = math.hypot(dx, dy)
-        roll = rng.uniform(0.0, 65.0) * DEG
-        fb = 0.5 + 0.5 * math.cos(roll)
-        tilt = math.acos(min(fb, 1.0)) * float(rng.choice([-1.0, 1.0]))
-        pitch = math.acos(min(fa, 1.0)) * (1.0 if math.sin(az) > 0 else -1.0) * 0.6
-        nbv = (math.cos(th) * math.sin(tilt) + math.sin(th) * math.sin(pitch),
-               -math.sin(th) * math.sin(tilt) + math.cos(th) * math.sin(pitch), 1.0)
-        depth = math.sin(az)
-        x0 = float(np.interp(y, yy, xx)) + r_tw * 0.75 * math.cos(az)
-        add_leaf(parts, sid, x0, y, th, fa, fb, flip=bool(rng.random() < 0.5), nb=nbv,
-                 scale=rng.uniform(0.86, 1.05), seed=seed_of(seed, j), z=depth)
-        # (the draws the cards' former blemishes took: the layouts stay)
-        if rng.random() >= 0.15:
-            rng.random()
-        if c.get('bud', 0.0) > 0.0:
-            bl_ = c['bud'] * rng.uniform(0.8, 1.1)
-            bx = float(np.interp(y, yy, xx)) + math.copysign(r_tw * 0.6, dx if abs(dx) > 1e-3 else 1.0)
-            bth = math.copysign(12.0 * DEG, dx if abs(dx) > 1e-3 else 1.0)
-            parts.append(('tube', depth - 0.002, tube_pts(bx, y + 0.3, bth, bl_, 6),
-                          np.array([0.45, 0.6, 0.62, 0.55, 0.35, 0.05]) * bl_ / 2.6,
-                          dict(R=0.82, G=1.0, B=0.0, gl=0.45, tex='bud', scale_len=bl_ * 0.45, streak=0.03,
-                               seed=seed + j)))
-        if c.get('stip', 0.0) > 0.0:
-            Ps = dict(MORPH[sid], smax=0.5, eb=0.5, ea=0.6, full=1.3, acu=None, cord=None,
-                      margin='glandular', tooth=0.1, period=0.8, vtype='none', tert=None, areole=0.4, rug=0.0,
-                      asym=0.0)
-            for sg in (1.0, -1.0):
-                ls = c['stip'] * rng.uniform(0.8, 1.1)
-                bl = build_blade(Ps, ls, ls * 0.75, seed_of(seed, j, 'st', sg))
-                ox = x0 + math.sin(th) * pet * fa * 0.2
-                parts.append(('blade', depth + 0.004, bl,
-                              Pose(ox, y + 0.3, th + sg * 50.0 * DEG, fa, fb, sg < 0, nbv)))
-    if c.get('thorn'):
-        y = float(rng.uniform(0.3, 0.6) * Lc)
-        sg = float(rng.choice([-1.0, 1.0]))
-        x0 = float(np.interp(y, yy, xx))
-        th = sg * rng.uniform(40.0, 55.0) * DEG
-        ln = c['thorn'] * rng.uniform(0.8, 1.1)
-        parts.append(('tube', 0.001, tube_pts(x0, y, th, ln, 8, 0.03 * sg),
-                      np.linspace(0.75 * r_tw, 0.04, 8), twig_props(sid, seed + 99)))
-    return dict(parts=parts, hull=False, kind='card')
-
-
-# The juniper sprig (the whorls' step along the shoot and turn from the last, mm and degrees; the needles' angle to
-# the shoot, length, width, thickness, twist; the shoot's radius; the share of the needles' own section normals; the
-# view: the shoot's tip turned that much toward the viewer, so the needles in front cross the ones behind - the
-# engine shows the sprig broadside, and a juniper shoot seen square from its side is a herringbone, a fern frond in a
-# row of cards; seen 40 degrees off its side it is the prickly brush a bush shows; its small turns between whorls;
-# the drawn shoot's length, mm: the shipped layers' 1.1 x 35 mm of leaf spacing - the species' spacing in
-# make_shrubs.py moved on since, and its elements scale the square to their own length by leaf_fit).
 JUNIPER = dict(step=(3.0, 3.6), turn=(25.0, 55.0), ang=(45.0, 75.0), length=12.5, ljit=0.25, width=(1.3, 1.7),
                thick=(0.6, 0.8), twist=14.0, r0=0.3, nsec=0.8, tilt=40.0, tilt_end=None, wobble=6.0, sprig=38.5)
 
@@ -2177,7 +2039,7 @@ def scene_needles(var):
         c = np.array([np.interp(y, cum, pts[:, 0]), np.interp(y, cum, pts[:, 1])])
         k = min(int(np.searchsorted(cum, y)), len(pts) - 1)
         ax = pts[k] - pts[k - 1]
-        # The shoot's own small turns between whorls (in the card and in depth).
+        # The shoot's own small turns between whorls (in the layer and in depth).
         wa = rng.normal(0.0, J['wobble']) * DEG
         ax = np.array([ax[0] * math.cos(wa) + ax[1] * math.sin(wa), -ax[0] * math.sin(wa) + ax[1] * math.cos(wa)])
         te = J['tilt_end'] if J['tilt_end'] is not None else J['tilt']
@@ -2191,17 +2053,13 @@ def scene_needles(var):
                                      y * math.tan(tilt)))
         az += rng.uniform(*J['turn']) * DEG
         y += rng.uniform(*J['step']) * kz
-    return dict(parts=parts, hull=False, kind='needles')
+    return dict(parts=parts, inset=False, kind='needles')
 
 
 def build_scene(sid, var):
     kind = SPEC[sid]['arch'].get('leaf_kind', 'simple')
     if sid == 'jun_com':
         return scene_needles(var)
-    if var == 'card':
-        return scene_card(sid)
-    if var == 'leaflet':
-        return scene_leaflet(sid)
     if kind == 'compound':
         return scene_compound(sid, var)
     sc = scene_leaf(sid, var)
@@ -2239,7 +2097,9 @@ def fit_box(scene, at_least=None):
         ys.append(Y)
     X = np.concatenate(xs)
     Y = np.concatenate(ys)
-    v0, v1 = (0.016, 0.984) if scene['hull'] else (0.006, 0.99)
+    # (A single leaf leaves the element's margin in its square - the petiole's end at v 0.016, the tip at 0.984, as the
+    # trees' elements; a compound leaf or a needle shoot spans nearly all of it.)
+    v0, v1 = (0.016, 0.984) if scene['inset'] else (0.006, 0.99)
     Lb = (Y.max() - Y.min()) / (v1 - v0)
     Wb = 2.0 * np.abs(X).max() / 0.94
     if at_least:
@@ -2314,90 +2174,6 @@ def finalize(cv, ss):
     n[..., 2] = np.where(have, np.clip(np.round(gl * 255.0), 0, 255), 128)
     n[..., 3] = np.where(have, np.clip(np.round(un * 128.0), 0, 255), 128)
     return d, n, cov
-
-
-def compute_hull(alpha8):
-    """Base (u .5, v 0), three pairs (v_i, full width w_i <= 1), tip (u .5, v 1): the least-area such polygon holding
-    every texel with any coverage, 1.5 texels of slack across and 2 along. Knots on texel rows; for each knot triple
-    the middle half width is searched and the outer ones are the least that hold their segments."""
-    n = alpha8.shape[0]
-    cols = (np.arange(n) + 0.5) / n - 0.5
-    hw = np.where(alpha8 > 0, np.abs(cols)[None, :] + 0.5 / n, 0.0).max(axis=1)
-    nd = np.where(hw > 0, hw + 1.5 / n, 0.0)
-    nr = nd.copy()
-    for k in (1, 2):
-        nr[k:] = np.maximum(nr[k:], nd[:-k])
-        nr[:-k] = np.maximum(nr[:-k], nd[k:])
-    # The requirement at the row boundaries v = k / n (the polygon is linear between knots on boundaries).
-    need = np.maximum(np.concatenate([[0.0], nr]), np.concatenate([nr, [0.0]]))
-    vk = np.arange(n + 1) / n
-    H2 = np.linspace(0.0, 0.5, 129)
-
-    def solve(k1, k2, k3):
-        v1, v2, v3 = vk[k1], vk[k2], vk[k3]
-        if need[0] > 0 or need[n] > 0:
-            return None
-        s1 = slice(1, k1)
-        L1 = max(need[k1], float((need[s1] * v1 / vk[s1]).max()) if k1 > 1 else 0.0)
-        s4 = slice(k3 + 1, n)
-        L3 = max(need[k3], float((need[s4] * (1.0 - v3) / (1.0 - vk[s4])).max()) if k3 + 1 < n else 0.0)
-        if L1 > 0.5 or L3 > 0.5 or need[k2] > 0.5:
-            return None
-        H = H2[H2 >= need[k2]]
-        lam = (vk[k1 + 1:k2] - v1) / (v2 - v1)
-        nq = need[k1 + 1:k2]
-        h1 = np.full(H.shape, L1)
-        if len(lam):
-            h1 = np.maximum(h1, ((nq[None, :] - lam[None, :] * H[:, None]) / (1.0 - lam[None, :])).max(axis=1))
-        mu = (vk[k2 + 1:k3] - v2) / (v3 - v2)
-        nm = need[k2 + 1:k3]
-        h3 = np.full(H.shape, L3)
-        if len(mu):
-            h3 = np.maximum(h3, ((nm[None, :] - (1.0 - mu[None, :]) * H[:, None]) / mu[None, :]).max(axis=1))
-        ok = (h1 <= 0.5) & (h3 <= 0.5)
-        if not ok.any():
-            return None
-        area = h1 * v2 + H * (v3 - v1) + h3 * (1.0 - v2)
-        area = np.where(ok, area, np.inf)
-        i = int(np.argmin(area))
-        return float(area[i]), (v1, h1[i]), (v2, H[i]), (v3, h3[i])
-
-    best = None
-    step = n // 32
-    grid = range(step, n, step)
-    for k1 in grid:
-        for k2 in range(k1 + step, n, step):
-            for k3 in range(k2 + step, n, step):
-                r = solve(k1, k2, k3)
-                if r and (best is None or r[0] < best[0]):
-                    best = r + ((k1, k2, k3),)
-    if best is None:
-        return [[0.02, 1.0], [0.5, 1.0], [0.98, 1.0]]
-    # Refined about the coarse best.
-    c1, c2, c3 = best[4]
-    f = step // 4
-    for k1 in range(max(c1 - step, 1), c1 + step + 1, f):
-        for k2 in range(max(c2 - step, k1 + 1), c2 + step + 1, f):
-            for k3 in range(max(c3 - step, k2 + 1), min(c3 + step + 1, n), f):
-                r = solve(k1, k2, k3)
-                if r and r[0] < best[0]:
-                    best = r + ((k1, k2, k3),)
-    return [[round(float(v), 5), round(float(min(2.0 * h + 2e-4, 1.0)), 5)] for v, h in best[1:4]]
-
-
-def hull_slack(alpha8, hull):
-    """The least slack (texels) between the hull and the covered texels' corners (negative: a texel sticks out)."""
-    n = alpha8.shape[0]
-    kv = np.array([0.0] + [h[0] for h in hull] + [1.0])
-    kh = np.array([0.0] + [0.5 * h[1] for h in hull] + [0.0])
-    rows, cols = np.nonzero(alpha8 > 0)
-    need = np.abs((cols + 0.5) / n - 0.5) + 0.5 / n
-    v_lo, v_hi = rows / n, (rows + 1.0) / n
-    have = np.minimum(np.interp(v_lo, kv, kh), np.interp(v_hi, kv, kh))
-    for k in range(1, 4):
-        inside = (kv[k] > v_lo) & (kv[k] < v_hi)
-        have = np.where(inside, np.minimum(have, kh[k]), have)
-    return float(((have - need) * n).min())
 
 
 def write_png(path, arr):
@@ -2477,8 +2253,6 @@ def run_layer(job):
     name = '%s_%s' % (sid, var)
     write_png(os.path.join(OUT, name + '_d.png'), d)
     write_png(os.path.join(OUT, name + '_n.png'), n)
-    hull = compute_hull(d[..., 3]) if scene['hull'] else None
-    slack = hull_slack(d[..., 3], hull) if hull else None
     cols = np.nonzero((d[..., 3] > 0).any(axis=0))[0]
     rows = np.nonzero((d[..., 3] > 0).any(axis=1))[0]
     ext = [float(cols[0]) / SIZE, float(cols[-1] + 1) / SIZE, float(rows[0]) / SIZE, float(rows[-1] + 1) / SIZE] \
@@ -2486,9 +2260,9 @@ def run_layer(job):
     lam = (d[..., 3] > 200) & (d[..., 1] < 10)
     met = layer_metrics(d, n)
     review = dict(lit=shade(d, n), und=shade(d, n, under=True), al=np.ascontiguousarray(d[..., 3][::-1]))
-    return dict(name=name, species=sid, var=var, kind=scene['kind'], hull=hull, met=met, review=review,
+    return dict(name=name, species=sid, var=var, kind=scene['kind'], met=met, review=review,
                 box_mm=[round(float(Lb), 2), round(float(Wb), 2)],
-                form=scene.get('form'), ext=ext, secs=time.time() - t0, slack=slack,
+                form=scene.get('form'), ext=ext, secs=time.time() - t0,
                 r_mean=float(d[..., 0][lam].mean() / 128.0) if lam.any() else 0.0)
 
 
@@ -2498,15 +2272,10 @@ def layer_jobs():
         kind = MS.SP[sid]['arch'].get('leaf_kind', 'simple')
         if sid == 'jun_com':
             jobs += [(sid, 'a'), (sid, 'b')]
-        elif kind == 'compound':
-            jobs += [(sid, 'a'), (sid, 'b'), (sid, 'leaflet')]
         elif kind == 'spray':
             jobs.append((sid, 'a'))
             if sid in B_SPRAY:
                 jobs.append((sid, 'b'))
-            if sid in TRIFOLIATE:
-                jobs.append((sid, 'leaflet'))
-            jobs.append((sid, 'card'))
         else:
             jobs += [(sid, 'a'), (sid, 'b')]
     return jobs
@@ -2590,8 +2359,8 @@ def sheets(results, prefix=''):
             page.paste(ph, (x + T + (T - ph.size[0]) // 2, y + 16 + (T - ph.size[1]) // 2))
             page.paste(und.resize((T, T), Image.LANCZOS), (x + 2 * T, y + 16))
             page.paste(al.resize((T, T), Image.LANCZOS), (x + 3 * T, y + 16))
-            ImageDraw.Draw(page).text((x + 2, y + 2), '%s  %s  %.0fx%.0f mm  R %.2f  %s' % (
-                r['name'], r['kind'], L, W, r['r_mean'], r['hull'] or ''), fill=(230, 230, 230))
+            ImageDraw.Draw(page).text((x + 2, y + 2), '%s  %s  %.0fx%.0f mm  R %.2f' % (
+                r['name'], r['kind'], L, W, r['r_mean']), fill=(230, 230, 230))
         tmp = os.path.join(BUILD, '%sleaf_review_%02d.tmp.png' % (prefix, pg + 1))
         page.save(tmp)
         os.replace(tmp, os.path.join(BUILD, '%sleaf_review_%02d.png' % (prefix, pg + 1)))
@@ -2611,11 +2380,11 @@ def write_manifest(results):
     layers = []
     species = {}
     for i, r in enumerate(results):
-        e = dict(name=r['name'], species=r['species'], kind=r['kind'], hull=r['hull'], box_mm=r['box_mm'])
+        e = dict(name=r['name'], species=r['species'], kind=r['kind'], box_mm=r['box_mm'])
         if r.get('form'):
             e['form'] = r['form']
         layers.append(e)
-        sp = species.setdefault(r['species'], dict(a=-1, b=-1, card=-1, leaflet=-1))
+        sp = species.setdefault(r['species'], dict(a=-1, b=-1))
         sp[r['var']] = i
     for sid, sp in species.items():
         if sp['b'] < 0:
@@ -2654,7 +2423,7 @@ def main():
     t0 = time.time()
     order = {j: i for i, j in enumerate(jobs)}
     # The slow layers first.
-    heavy = sorted(jobs, key=lambda j: (j[1] not in ('card', 'b', 'a'),
+    heavy = sorted(jobs, key=lambda j: (j[1] not in ('b', 'a'),
                                        SPEC[j[0]]['arch'].get('leaf_kind') not in ('compound', 'needles')))
     with ProcessPoolExecutor(max_workers=args.workers) as ex:
         res = list(ex.map(run_layer, [(s, v, args.ss) for s, v in heavy]))
@@ -2665,8 +2434,6 @@ def main():
         e = r['ext']
         if e[0] < 0.015 or e[1] > 0.985 or e[3] > 0.997:
             warn = '  !extent'
-        if r['slack'] is not None:
-            warn += '  hull slack %.1f' % r['slack'] + (' !' if r['slack'] < 1.0 else '')
         m = r['met']
         if 'r_p5' in m:
             warn += '  R p5 %.2f p95 %.2f' % (m['r_p5'], m['r_p95'])

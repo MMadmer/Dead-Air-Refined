@@ -51,8 +51,8 @@ static inline gvk::Result CreateIndexBuffer(IndexBufferHandle* ppBuffer, const v
 
 struct VertexFormatPairs
 {
-    gvk::DeclType m_dx9FMT;
-    gvk::Format m_dx11FMT;
+    gvk::DeclType m_legacy;
+    gvk::Format m_format;
 };
 
 VertexFormatPairs VertexFormatList[] = {{gvk::DECLTYPE_FLOAT1, gvk::FORMAT_R32_FLOAT},
@@ -77,13 +77,13 @@ VertexFormatPairs VertexFormatList[] = {{gvk::DECLTYPE_FLOAT1, gvk::FORMAT_R32_F
     // gvk::DECLTYPE_DEC3N Not available
     {gvk::DECLTYPE_FLOAT16_2, gvk::FORMAT_R16G16_FLOAT}, {gvk::DECLTYPE_FLOAT16_4, gvk::FORMAT_R16G16B16A16_FLOAT}};
 
-gvk::Format ConvertVertexFormat(gvk::DeclType dx9FMT)
+gvk::Format ConvertVertexFormat(gvk::DeclType legacy_fmt)
 {
     size_t arrayLength = sizeof(VertexFormatList) / sizeof(VertexFormatList[0]);
     for (size_t i = 0; i < arrayLength; ++i)
     {
-        if (VertexFormatList[i].m_dx9FMT == dx9FMT)
-            return VertexFormatList[i].m_dx11FMT;
+        if (VertexFormatList[i].m_legacy == legacy_fmt)
+            return VertexFormatList[i].m_format;
     }
 
     VERIFY(!"ConvertVertexFormat didn't find appropriate vertex format!");
@@ -92,8 +92,8 @@ gvk::Format ConvertVertexFormat(gvk::DeclType dx9FMT)
 
 struct VertexSemanticPairs
 {
-    gvk::DeclUsage m_dx9Semantic;
-    LPCSTR m_dx11Semantic;
+    gvk::DeclUsage m_usage;
+    LPCSTR m_semantic;
 };
 
 VertexSemanticPairs VertexSemanticList[] = {
@@ -118,8 +118,8 @@ LPCSTR ConvertSemantic(gvk::DeclUsage Semantic)
     size_t arrayLength = sizeof(VertexSemanticList) / sizeof(VertexSemanticList[0]);
     for (size_t i = 0; i < arrayLength; ++i)
     {
-        if (VertexSemanticList[i].m_dx9Semantic == Semantic)
-            return VertexSemanticList[i].m_dx11Semantic;
+        if (VertexSemanticList[i].m_usage == Semantic)
+            return VertexSemanticList[i].m_semantic;
     }
 
     VERIFY(!"ConvertSemantic didn't find appropriate input semantic!");

@@ -61,7 +61,7 @@ void CRenderTarget::phase_sky_velocity()
     if (!s_sky_velocity)
         return;
 
-    PIX_EVENT(DA_phase_sky_velocity);
+    GPU_MARK(DA_phase_sky_velocity);
 
     u_setrt(RCache, rt_Velocity, nullptr, nullptr, static_cast<gvk::DepthStencilView*>(nullptr));
     RCache.SetViewport({ 0.f, 0.f, float(rt_Velocity->dwWidth), float(rt_Velocity->dwHeight), 0.f, 1.f });
@@ -118,7 +118,7 @@ void CRenderTarget::phase_water_velocity()
         return;
     }
 
-    PIX_EVENT(DA_phase_water_velocity);
+    GPU_MARK(DA_phase_water_velocity);
 
     u_setrt(RCache, rt_Velocity, nullptr, nullptr, rt_Render_Depth);
     RCache.SetViewport({ 0.f, 0.f, float(rt_Velocity->dwWidth), float(rt_Velocity->dwHeight), 0.f, 1.f });

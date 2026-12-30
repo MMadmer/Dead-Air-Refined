@@ -13,7 +13,7 @@ namespace xray::render
 namespace
 {
 // What a part of a model draws with a share of its detail.
-VisualDraw window_of(dxRender_Visual& part, const float detail)
+VisualDraw window_of(CRenderVisual& part, const float detail)
 {
     const auto whole = [](const Fvisual& of) { return VisualDraw{of.rm_geom._get(), of.vBase, of.vCount, of.iBase, of.dwPrimitives}; };
     const auto one = [&](const FProgressive& of) {
@@ -32,7 +32,7 @@ VisualDraw window_of(dxRender_Visual& part, const float detail)
 }
 } // namespace
 
-bool MeshCloud::show(dxRender_Visual& part, const float detail, const xr_vector<Fmatrix>* const bones, const u32 pose)
+bool MeshCloud::show(CRenderVisual& part, const float detail, const xr_vector<Fmatrix>* const bones, const u32 pose)
 {
     m_part = &part;
     shader = part.shader;

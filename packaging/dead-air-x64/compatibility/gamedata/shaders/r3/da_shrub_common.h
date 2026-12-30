@@ -2,13 +2,10 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Procedural vegetation (docs/dead-air/SHRUBS.md, TREES.md): what the vegetation vertex shaders share - the layouts
-// of the engine's buffers (da_veg_internal.h mirrors every number here), the records of a template (axes, wood,
-// leaves, blooms, clusters, blobs; the trees' junctions), the frame's instances and
-// chunks, the species and season tables, the element's fate in a chunk (the pixel floor's survivors and a tier's
-// crossfade, both by the element's own hash, the survivors grown to keep the area), the bend of the axis hierarchy
-// under the wind service's field and motors, and a tree's trunk sway on its stock root's oscillator. SM5 only (FXC
-// and DXC): Load4 on raw buffers.
+// What the vegetation's shaders share (docs/dead-air/TREES.md): the engine's buffers and their layouts (da_veg_internal.h
+// mirrors every number here), the frame's instances, the species and season tables, a bush's axes and their turn under
+// the wind service's field and motors (da_tree_mesh_bend.cs bends them), a tree's trunk sway on its stock root's
+// oscillator, and the shading that the SpeedTree models' wood, leaves and blooms share.
 #ifndef DA_SHRUB_COMMON_H
 #define DA_SHRUB_COMMON_H
 
@@ -19,43 +16,17 @@
 #include "da_raw_buffer.h"
 
 // ---- Buffers ---------------------------------------------------------------------------------------------
-ByteAddressBuffer	da_shrub_elems	: register(t0);	// template elements, SHRUB_REC bytes each
-ByteAddressBuffer	da_shrub_axes	: register(t1);	// template axes, SHRUB_AXIS_REC bytes each
+ByteAddressBuffer	da_shrub_axes	: register(t1);	// the bushes' axes, PLANT_AXIS_REC bytes each (da_tree_mesh_bend.h)
 DA_RAW(da_shrub_inst, t2);						// the frame's instances, SHRUB_INST_REC bytes each
-ByteAddressBuffer	da_shrub_chunks	: register(t3);	// the frame's chunks, 16 bytes each; past SHRUB_CUT_WORDS the trees'
-													// GPU cut's lists (da_tree_cut.cs), a word an element
 DA_RAW(da_shrub_tables, t4);					// species and season tables, float4 units
-DA_RAW(da_shrub_bend, t5);						// the frame's bends, SHRUB_BEND_REC bytes a chunk slot (da_shrub_bend.cs)
-ByteAddressBuffer	da_shrub_aux	: register(t6);	// the trees' junction records, SHRUB_AUX_SLOT bytes a slot
+DA_RAW(da_shrub_bend, t5);						// the frame's axis bends, PLANT_BEND_REC bytes each (da_tree_mesh_bend.cs)
 
-#define SHRUB_REC			32
-#define SHRUB_AXIS_REC		32
 #define SHRUB_INST_REC		112
-#define SHRUB_CHUNK			64		// elements per chunk
-#define SHRUB_BEND_REC		36		// a chunk slot's bend (the frame's slots, then the view's a frame back)
-#define SHRUB_BLOB_GROW		1.4f	// a blob's radius over its clusters' spread (da_shrub_gen.cpp kBlobGrow)
-#define SHRUB_AUX_SLOT		32		// a junction record is two slots
-// The cut's lists in the chunk buffer: past its chunk records (da_veg_internal.h kMaxChunks of them: a vertex shader
-// has eight resource slots, the far wood's bark array the last).
-#define SHRUB_CUT_WORDS		4194304u
 
-// Element kinds (da_shrub_draw.y).
-#define SHRUB_K_WOOD		0u
-#define SHRUB_K_LEAF		1u
-#define SHRUB_K_BLOOM		2u
-#define SHRUB_K_CLUSTER		3u
-#define SHRUB_K_BLOB		4u
-
-// Draws the shaders tell apart (da_veg_internal.h Draw), and how many there are.
-#define SHRUB_DRAWS			15
-#define SHRUB_DR_LEAF_CUT	3u
-#define SHRUB_DR_SPRAY_CUT	8u
-#define SHRUB_DR_NEEDLE2	11u
-
-uniform float4	da_shrub_draw;	// x vertices per element, y kind, z draw (da_veg_internal.h Draw), w pass (0 view, 1.. cascade)
-uniform float4	da_shrub_chunk0;	// x the draw's first chunk (a cut draw's first word), y the wood's QA view (r__dbg_wood,
-								// 0 off), z 1: a draw of the trees' GPU cut, w 2: QA, the leaves' and the clusters'
-								// pixels discarded at once (r__dbg_trees 65536)
+uniform float4	da_shrub_draw;	// x, y and z unused (zero), w the pass (0 the view, 1.. the cascades, 4 the rain's
+								// occlusion map: every plant at rest)
+uniform float4	da_shrub_chunk0;	// x and z unused (zero), y the wood's QA view (r__dbg_wood, 0 off), w 2: QA, the
+								// leaves' pixels discarded at once (r__dbg_trees 65536)
 uniform float4	da_shrub_cam;	// xyz camera (world), w metres of a render pixel per metre of view depth
 uniform float4	da_shrub_fwd;	// xyz camera forward, w frame & 63
 uniform float4	da_shrub_time;	// x time, y previous time, z 1 = motion vectors, w shadow texel (m) of a cascade pass
@@ -69,64 +40,45 @@ uniform float4	da_shrub_sun;	// xyz towards the sun (world), w snow on the branc
 // The world's up in view space (the pixel shaders' way to the world: m_V reads zero there in these passes), w 1: the
 // billboards' bake.
 uniform float4	da_shrub_up;
-uniform float4	da_shrub_bend_cap;	// x the bend buffer's slots of this frame, y of a frame back (the view's); past them the
-							// vertex shaders walk the chain of axes themselves
-uniform float4	da_shrub_bend_axis;	// the plants bent by their axes (da_shrub_axis_bend.cs): x the bend buffer's first axis
-							// record, y the axis records of this frame, z of them a frame back (the view's plants first)
 
 // ---- Tables ----------------------------------------------------------------------------------------------
 // The shrubs' species rows 0..47, the trees' 48..127.
 #define SHRUB_SPECIES		128
-#define SHRUB_PROF_F4		20
+#define SHRUB_PROF_F4		12
 #define SHRUB_SEAS_F4		16
 #define SHRUB_T_PROF		0
 #define SHRUB_T_SEAS		(SHRUB_SPECIES * SHRUB_PROF_F4)
-#define SHRUB_T_TOTAL		(SHRUB_T_SEAS + SHRUB_SPECIES * SHRUB_SEAS_F4)
 
 float4	shrub_t4	(uint f4)	{ return asfloat(DA_LOAD4(da_shrub_tables, f4 * 16u)); }
 
-// Species s, row r (da_shrubs.cpp fill_profile):
-//  0 leaf kind (SHRUB_LEAF_*), outline (SHRUB_OUT_*), leaflets (a spray's leaves), leaflet angle (rad)
-//  1 translucency, gloss, flutter amplitude (rad), fold across the midrib (rad)
-//  2 underside lightness (x the upper colour), underside blue shift, leaf value jitter, leaf hue jitter
-//  3 bloom shape (da_shrubs.cpp bloom_shape: 0 none .. 8 lacecap), petals, fruit shape (fruit_shape: 0 none .. 10
+// Species s, row r (da_veg.cpp fill_profile):
+//  0 translucency, gloss, flutter amplitude (rad), leaf kind (SHRUB_LEAF_*)
+//  1 underside lightness (x the upper colour), underside blue shift, leaf value jitter, leaf hue jitter
+//  2 bloom shape (da_veg.cpp bloom_shape: 0 none .. 8 lacecap), petals, fruit shape (fruit_shape: 0 none .. 10
 //    aggregate), fruits per bloom
-//  4 catkin shape (0 none, 1 hanging, 2 upright), bark roughness, twig gloss, lenticels
-//  5 leaf droop, needle density, evergreen (0/1), leaf lobes (0 none, n lobes)
-//  6 autumn mix: share of colour B, its pull to the lit leaves, the colour wave's start at the margin, browning
+//  3 catkin shape (0 none, 1 hanging, 2 upright), phenology spread between plants (days), twig gloss, how far one
+//    plant's crop falls short of the best one's (shrub_fruit_keep: 0 every plant alike .. 0.95 some next to bare)
+//  4 autumn mix: share of colour B, its pull to the lit leaves, the colour wave's start at the margin, browning
 //    before the fall
-//  7 phenology spread between bushes (days), a leaflet's (a spray leaf's) width over its length, the leaves'
-//    phyllotaxis step (rad: pi two-ranked, 2.4 spiral, pi/2 crossed pairs), leaves per node (1 alternate, 2
-//    opposite)
-//  8 the leaf texture's layers: the leaf a, the leaf b (a second leaf, or a again), the spray card, a compound leaf's
-//    leaflet (-1 none)
-//  9 the near leaf's hull in its texture (four rows of a pair, build_arrays.py): the base row's width, the second
-//    row's place along and width, the third row's place
-// 10 the third row's width, the tip row's width, the bark texture's layer, the lichen on the old wood (0..1)
-// 11 the leaf texture's square over the element: its length, its width, how far behind the element's base it starts
-//    (a share of the element's length: the petiole and the margin the generator's element leaves out); w the
-//    coverage of the clusters' leaf layer (its leaf's share of its square)
-// 12 the same for the spray card; w the share of the bark's relief and detail the young growth keeps
-// 13 the bark texture's tint (linear rgb) and its contrast about the tile's mean (a power of the luminance ratio)
-// 14 the prickles' or thorns' colour (linear rgb; black: the young twig's), the bark tile's size over 6 cm
-// 15 the young growth's flush on its upper, sunlit side (linear rgb) and its share there
-// 16 the species' mean leaf element by area over its templates (m2: a leaf, a compound leaf, a spray, a needle tuft),
-//    the far parts' value and chroma on their open, light top against the near leaves; trees: the radius (m) under
-//    which the wood wears the young twig's skin (0 none)
-// 17 trees: the upper bark's layer (-1 none), the zone it takes over in (two heights above the root, or two radii:
-//    w 1 = by the wood's age, its radius)
-// 18 the share of its leaves a sapling keeps withered through the winter (trees: marcescence, young oaks, hornbeam),
-//    the bark tiles' stretch along the stem (1 square), the upper bark's tile size over 6 cm and its contrast (row 14
-//    w's and row 13 w's when it has none of its own)
-// 19 how far one plant's crop falls short of the best one's (shrub_fruit_keep), the spray card's own coverage of its
-//    square (0: row 11 w's), unused, unused
+//  5 the leaf texture's layers: the first and the last of the species' leaves (a shrub's a and b, a photographed
+//    tree's several), the bark texture's layer, the lichen on the old wood (0..1)
+//  6 the share of its leaves a sapling keeps withered through the winter (trees: marcescence, young oaks, hornbeam),
+//    the share of the bark's relief and detail the young growth keeps, the upper bark's tile size over 6 cm (row 8
+//    w's when it has none of its own), the leaf layer's coverage of its square (its leaf's share)
+//  7 the bark texture's tint (linear rgb) and its contrast about the tile's mean (a power of the luminance ratio)
+//  8 the prickles' or thorns' colour (linear rgb; black: the young twig's), the bark tile's size over 6 cm
+//  9 the young growth's flush on its upper, sunlit side (linear rgb) and its share there
+// 10 xyz zero; w trees: the radius (m) under which the wood wears the young twig's skin (0 none)
+// 11 trees: the upper bark's layer (-1 none), the zone it takes over in (two heights above the root, two radii, or
+//    two shares of the tree's height), its mode (0 heights, 1 the wood's age by its radius, 2 shares; 4 more where
+//    the upper bark takes the lower's ridges first)
 float4	shrub_prof	(uint s, uint r)	{ return shrub_t4(SHRUB_T_PROF + s * SHRUB_PROF_F4 + r); }
 
-// ---- Textures (tools/shrubs/textures: our own procedural sets, one layer a leaf or a bark) -----------------
+// ---- Textures (tools/shrubs/textures: one layer a leaf or a bark) -----------------------------------------
 // A leaf layer: u across the leaf (the midrib at 0.5, the widest part spanning the width), v along it (0 the
 // petiole's base, 1 the tip), drawn at the species' proportions and stretched to the leaf's length and width.
 // A bark layer: a 6 cm tile of the mature bark, u round the stem, v along it, tiling both ways.
-Texture2DArray	s_shrub_leaf_d;		// r upper luminance x 0.5, g veins (1 midrib, rachis, a card's twig), b transmission, a coverage
+Texture2DArray	s_shrub_leaf_d;		// r upper luminance x 0.5, g veins (1 midrib, rachis, a sprig's twig), b transmission, a coverage
 Texture2DArray	s_shrub_leaf_n;		// rg the upper side's normal, b gloss, a underside luminance x 0.5
 Texture2DArray	s_shrub_bark_d;		// rgb albedo (gamma), a cavity
 Texture2DArray	s_shrub_bark_n;		// rg normal, b gloss, a lichen mask
@@ -135,7 +87,7 @@ Texture2DArray	s_shrub_bark_n;		// rg normal, b gloss, a lichen mask
 // A leaf's layer: one of the species' leaves a..b (a photographed tree's several, a shrub's a and b) by the leaf's hash.
 float	shrub_leaf_layer	(uint s, float h)
 {
-	const float4 T = shrub_prof(s, 8);
+	const float4 T = shrub_prof(s, 5);
 	return T.x + min(floor(frac(h * 5.37f) * (max(T.y - T.x, 0.0f) + 1.0f)), max(T.y - T.x, 0.0f));
 }
 
@@ -156,7 +108,7 @@ float3	shrub_unpack_n	(float2 rg)
 //  3 young leaf, 4 summer leaf, 5 autumn A, 6 autumn B, 7 dead leaf, 8 leaf underside (linear rgb)
 //  9 bark, 10 young twig, 11 petals, 12 flower centre, 13 unripe fruit, 14 ripe fruit, 15 catkin; the colours' w 0
 //    but 11's, the flower's size, and 13's, the fruit group's (m: a bloom element is the larger of the two,
-//    da_shrub_bloom.vs draws each at its own), 12's, a floret's size in its flower's, and 14's, a long flower's breadth over
+//    da_shrub_bloom_vs.h draws each at its own), 12's, a floret's size in its flower's, and 14's, a long flower's breadth over
 //    its length (0: the shape's own); trees: 3's, 4's and 5's w the leaf out, growth and fallen share of row
 //    0 the policy's spring lead ahead (dead_air_x64_trees.ltx young_lead days) while that day has more leaves on - in
 //    spring -, else today's (shrub_seas_lead)
@@ -165,26 +117,15 @@ float4	shrub_seas	(uint s, uint r)	{ return shrub_t4(SHRUB_T_SEAS + s * SHRUB_SE
 // The share of its fruits a fruit group of bush `seed` carries today: the species' season row (the fruits a
 // corymb or a cyme sets of its flowers, then the birds' toll through the winter - a hawthorn's haws are eaten
 // by January, a guelder rose's bitter berries stay) times the bush's own crop (one hawthorn laden, the next with
-// a few clusters: row 19 x, how far a crop falls short of the best one's).
+// a few clusters: row 3 w, how far a crop falls short of the best one's).
 float	shrub_fruit_keep	(uint sp, uint seed)
 {
-	const float spread = shrub_prof(sp, 19).x;
+	const float spread = shrub_prof(sp, 3).w;
 	return shrub_seas(sp, 2).w * (1.0f - spread * frac(float(seed) * (7.31f / 65536.0f) + 0.13f));
 }
 
-#define SHRUB_OUT_OVATE		0u	// hazel, alder buckthorn, bird cherry
-#define SHRUB_OUT_ELLIPTIC	1u	// spindle, honeysuckle, dogwood
-#define SHRUB_OUT_LANCEOLATE	2u	// willows
-#define SHRUB_OUT_ROUND		3u	// goat willow, apple, aspen
-#define SHRUB_OUT_LOBED		4u	// guelder rose, hawthorn, currant
-#define SHRUB_OUT_NARROW	5u	// purple and osier willows, broom
-
 #define SHRUB_LEAF_SIMPLE	0u
-#define SHRUB_LEAF_COMPOUND	1u
 #define SHRUB_LEAF_NEEDLES	2u
-#define SHRUB_LEAF_SPRAY	3u
-// The leaves a near spray stands as (da_shrubs.cpp kSprayLeaves).
-#define SHRUB_SPRAY_LEAVES	6u
 
 // A leaf's flags (the leaf shaders' tex.w): its kind (SHRUB_LEAF_*), 8 if mirrored, 16 x its bite (0..15).
 float	shrub_leaf_flags	(uint kind, float mirror, float hash)
@@ -210,10 +151,10 @@ void	shrub_leaf_bite	(float2 uv, uint flags, float layer)
 	}
 }
 
-// The self-shadowing the far shadow maps lose (their casters are clusters and blobs, the near cascade's own leaves end
-// some fifteen metres out): an element darkens by its own shade inside the crown (its sky visibility, which goes
-// with the sun it gets) as the bush leaves the near cascade - measured at 10 and 40 m, the same bushes read up to two
-// fifths lighter far away, a tenth with this. light: the element's sky visibility, dist: its view depth (m).
+// The self-shadowing the far shadow maps lose (the near cascade's own leaves end some fifteen metres out): an element
+// darkens by its own shade inside the crown (its sky visibility, which goes with the sun it gets) as the bush leaves
+// the near cascade - measured at 10 and 40 m, the same bushes read up to two fifths lighter far away, a tenth with
+// this. light: the element's sky visibility, dist: its view depth (m).
 float	shrub_far_shade	(float light, float dist)
 {
 	return lerp(1.0f, lerp(0.5f, 1.0f, saturate(light)), smoothstep(14.0f, 22.0f, dist));
@@ -267,30 +208,9 @@ float3	shrub_oct	(uint v)
 		n.xz = (1.0f - abs(n.zx)) * float2(n.x >= 0.0f ? 1.0f : -1.0f, n.z >= 0.0f ? 1.0f : -1.0f);
 	return normalize(n);
 }
-// The same at 12 bits a coordinate, the low 24 bits of v (da_shrubs.cpp oct12).
-float3	shrub_oct12	(uint v)
-{
-	const float2 e = float2(float(v & 0xFFFu), float((v >> 12) & 0xFFFu)) * (2.0f / 4095.0f) - 1.0f;
-	float3 n = float3(e.x, 1.0f - abs(e.x) - abs(e.y), e.y);
-	if (n.y < 0.0f)
-		n.xz = (1.0f - abs(n.zx)) * float2(n.x >= 0.0f ? 1.0f : -1.0f, n.z >= 0.0f ? 1.0f : -1.0f);
-	return normalize(n);
-}
-// A leaf's side from its midrib and its roll (eight bits over a turn) from the level side across it (da_shrubs.cpp
-// leaf_roll8).
-float3	shrub_leaf_side	(float3 dir, uint roll8)
-{
-	const float3 c = abs(dir.y) < 0.99f ? normalize(cross(float3(0.0f, 1.0f, 0.0f), dir))
-		: normalize(cross(dir, float3(1.0f, 0.0f, 0.0f)));
-	float s, co;
-	sincos((float(roll8 & 0xFFu) * (2.0f / 255.0f) - 1.0f) * 3.14159265f, s, co);
-	return c * co + cross(dir, c) * s;
-}
 
 // ---- Records ---------------------------------------------------------------------------------------------
-// An axis (32 bytes): a base xyz, w parent (24 bits, 0xFFFFFF none) | level (8); b x direction (oct), y length |
-// attach (f16), z flex | frequency (f16), w base radius (f16) | phase (16).
-#define SHRUB_NO_AXIS		0xFFFFFFu
+// A bush's axis as da_tree_mesh_bend.cs plant_axis reads it (PLANT_AXIS_REC bytes, da_tree_mesh_bend.h).
 struct shrub_axis
 {
 	float3	base;
@@ -305,37 +225,9 @@ struct shrub_axis
 	float	phase;
 };
 
-shrub_axis	shrub_axis_load	(uint index)
-{
-	const uint4 a = da_shrub_axes.Load4(index * SHRUB_AXIS_REC);
-	const uint4 b = da_shrub_axes.Load4(index * SHRUB_AXIS_REC + 16u);
-	shrub_axis X;
-	X.base = asfloat(a.xyz);
-	X.parent = a.w & SHRUB_NO_AXIS;
-	X.level = a.w >> 24;
-	X.dir = shrub_oct(b.x);
-	const float2 la = shrub_h2(b.y), ff = shrub_h2(b.z);
-	X.len = la.x; X.attach = la.y; X.flex = ff.x; X.freq = ff.y;
-	X.r = f16tof32(b.w & 0xFFFFu);
-	X.phase = float(b.w >> 16) * (1.0f / 65536.0f);
-	return X;
-}
-
-// An element (32 bytes): a xyz position (template space), w axis (16) | a (8) | b (8); b four words by kind:
-//  wood    x direction (oct), y length | base radius, z tip radius | arclength s0, w level (8) | light (8) |
-//          hash (16)
-//  leaf    x midrib (oct), y roll (8) | crown normal (oct12), z length | width, w arclength (f16) | light (8) |
-//          hash (8); a rank, b fall
-//  bloom   x direction (oct), y size | arclength, z kind (8) | hash (24), w light (8); a rank
-//  cluster x crown normal (oct), y radius | leaf area, z arclength (f16) | light (8) | blooms (8), w leaves (16) |
-//          hash (16); a rank, b fall
-//  blob    x crown normal (oct), y radius | leaf area, z bloom share (8) | light (8) | hash (16), w arclength on the
-//          first stem (f16); a rank, b fall
-// (light: the light the element gets past the crown, da_shrub_gen.cpp sky_visibility.)
-// A tree's elements (the wide layout: a template of a million axes): w axis (24) | a (8); the leaves', spray cards',
-// clusters' and blobs' x their direction or crown normal at twelve bits (oct12) | b (8); the wood's and blooms' x as
-// above (a wood's a: bit 0 within its axis's junction's reach - the template's junction table names its record; a bloom
-// has no b).
+// A site of a model's blooms as da_tree_mesh_bloom.vs bloom_vertex fills it for da_shrub_bloom_vs.h: p its place (model
+// space), axis its motion's word (da_tree_mesh_vs.h tree_mesh_move), a its rank; w x its direction (oct), y its size
+// (f16, the low half), z its kind (0 a flower and its fruit, 1 a catkin), w the crown's light there (8 bits); b unused.
 struct shrub_elem
 {
 	float3	p;
@@ -343,44 +235,6 @@ struct shrub_elem
 	float	a, b;
 	uint4	w;
 };
-
-shrub_elem	shrub_elem_load	(uint index, bool wide)
-{
-	const uint4 a = da_shrub_elems.Load4(index * SHRUB_REC);
-	shrub_elem E;
-	E.p = asfloat(a.xyz);
-	E.w = da_shrub_elems.Load4(index * SHRUB_REC + 16u);
-	[flatten] if (wide)
-	{
-		E.axis = a.w & SHRUB_NO_AXIS;
-		E.a = float(a.w >> 24) / 255.0f;
-		E.b = float(E.w.x >> 24) / 255.0f;
-	}
-	else
-	{
-		E.axis = a.w & 0xFFFFu;
-		E.a = float((a.w >> 16) & 0xFFu) / 255.0f;
-		E.b = float(a.w >> 24) / 255.0f;
-	}
-	return E;
-}
-
-// A leaf's midrib, a card's direction, a cluster's or a blob's crown normal from the record's x (wide: oct12).
-float3	shrub_elem_dir	(shrub_elem E, bool wide)	{ return wide ? shrub_oct12(E.w.x) : shrub_oct(E.w.x); }
-
-// The element's own hash (0..1) for its fate in a chunk, by kind.
-float	shrub_elem_hash	(shrub_elem E, uint kind)
-{
-	if (kind == SHRUB_K_WOOD)
-		return float(E.w.w >> 16) / 65536.0f;
-	if (kind == SHRUB_K_LEAF)
-		return (float(E.w.w >> 24) + 0.5f) / 256.0f;
-	if (kind == SHRUB_K_BLOOM)
-		return float(E.w.z >> 8) / 16777216.0f;
-	if (kind == SHRUB_K_CLUSTER)
-		return float(E.w.w >> 16) / 65536.0f;
-	return float(E.w.z >> 16) / 65536.0f;
-}
 
 // An instance (SHRUB_INST_REC, 112 bytes): rows 0..2 of the template-to-world 3x4 transform; then x species (8) |
 // flags (8: 1 dead, 2 a tree, 4 a Red Forest pine's dead rust-red needles kept all year) | phenology offset (8,
@@ -390,9 +244,9 @@ float	shrub_elem_hash	(shrub_elem E, uint kind)
 // tree's trunk sway on its stock root's oscillator (da_trees.cpp record_tail): x the downwind push per metre now, y a
 // frame back (f16 pairs), z the tree's height above its root | the top of its wood on the collision (f16), w the
 // template's first aux slot
-// (24) | its youth (8); then x the plant's first record in the frame's axis bends (da_shrub_axis_bend.cs, all ones
-// none: its chunks bend by their slots), y its template's axes, z (Vulkan) how many
-// levels of them turn (da_tree_mesh_bend.h), w (Vulkan, a tree) the wind motors that reach it: bits 0-7 this frame's
+// (24) | its youth (8); then x the plant's first record in the frame's axis bends (da_tree_mesh_bend.cs, all ones
+// none), y its template's axes, z how many
+// levels of them turn (da_tree_mesh_bend.h), w (a tree) the wind motors that reach it: bits 0-7 this frame's
 // rows, 8-15 the previous frame's (da_veg.cpp motor_mask), 16 and 17 the field of the local sources now and then
 // (da_wind_local_reaches).
 struct shrub_inst
@@ -464,7 +318,7 @@ shrub_inst	shrub_inst_load	(uint index)
 
 // The plant's place in the season as a share of the season keys' order: its own few days early or late (the species'
 // spread between plants).
-float	shrub_early	(shrub_inst I, uint sp)	{ return I.pheno * shrub_prof(sp, 7).x * (1.0f / 120.0f); }
+float	shrub_early	(shrub_inst I, uint sp)	{ return I.pheno * shrub_prof(sp, 3).y * (1.0f / 120.0f); }
 // The species' season row 0 as a young tree has it (lead: its share of the policy's spring lead): its buds break and
 // its leaves grow ahead of the old trees' (the phenological escape of the understorey saplings); autumn keeps the old
 // trees' dates (the table's lead state is today's then).
@@ -478,7 +332,7 @@ float4	shrub_seas_lead	(uint sp, float lead)
 }
 // The share of a tree's leaves that hang on withered through the winter (marcescence): its species' on a sapling, a
 // twelfth of it on an old tree.
-float	shrub_marcescent	(shrub_inst I, uint sp)	{ return I.tree ? shrub_prof(sp, 18).x * lerp(0.08f, 1.0f, I.youth) : 0.0f; }
+float	shrub_marcescent	(shrub_inst I, uint sp)	{ return I.tree ? shrub_prof(sp, 6).x * lerp(0.08f, 1.0f, I.youth) : 0.0f; }
 // A leaf's constants to its pixels (da_shrub_leaf_vs.h, da_shrub_leaf_ps.h): four 8-bit values, the colour's three at
 // half scale (a lit, snowed leaf's albedo in the G-buffer's encoding runs a little over one).
 uint	shrub_leaf_u8x4	(float3 rgb, float w)
@@ -489,14 +343,6 @@ uint	shrub_leaf_u8x4	(float3 rgb, float w)
 float4	shrub_leaf_u8x4_f	(uint v)
 {
 	return float4(float3(v & 0xFFu, (v >> 8) & 0xFFu, (v >> 16) & 0xFFu) * (2.0f / 255.0f), float(v >> 24) * (1.0f / 255.0f));
-}
-
-// The far tiers' plant state in one interpolated value (da_shrub_mass.h shrub_mass_unpack): 0 alive, 1 dead, 2 a Red
-// Forest pine's red needles, the marcescent share and the spring lead at eight bits each.
-float	shrub_mass_state	(shrub_inst I, uint sp)
-{
-	const uint state = I.dead ? 1u : (I.red ? 2u : 0u);
-	return float(state | (uint(round(saturate(shrub_marcescent(I, sp)) * 255.0f)) << 2) | (uint(round(I.lead * 255.0f)) << 10));
 }
 
 float3	shrub_world	(shrub_inst I, float3 p)	{ return mul(I.xf, float4(p, 1.0f)); }
@@ -513,77 +359,20 @@ float3	shrub_world_nrm	(shrub_inst I, float3 n)
 }
 
 // ---- The element of a vertex -------------------------------------------------------------------------------
-// A chunk (16 bytes): x instance record, y first element, z count (8) | crossfade lo (8) | hi (8) | flags (8: 0x80
-// rigid - no bend of their own, a tree's trunk sway alone; the low six k: the share 1 - k/63 of its parts kept past the floor, their cover made up - da_shrub_cluster_vs.h), w keep
-// (f16): the share of the instance's elements the pixel floor kept (the survivors grow by 1/sqrt(keep) to hold the area)
-// | its bend slot (16: the frame's chunks that bend numbered in order, da_veg.cpp number_bends - the rigid ones take
-// none).
-#define SHRUB_CHUNK_RIGID	0x80000000u
-#define SHRUB_SLOT_RIGID	0xFFFFFFFFu
-// A chunk of a plant bent by its axes: its slot field all ones, its elements read their axis's record.
-#define SHRUB_CHUNK_AXES	0xFFFFu
-#define SHRUB_SLOT_AXIS		0xFFFFFFFEu
-uint	shrub_chunk_slot	(uint4 C, uint local)
-{
-	if ((C.z & SHRUB_CHUNK_RIGID) != 0u)
-		return SHRUB_SLOT_RIGID;
-	return (C.w >> 16) == SHRUB_CHUNK_AXES ? SHRUB_SLOT_AXIS : (C.w >> 16) * SHRUB_CHUNK + local;
-}
+// A site's vertex as da_tree_mesh_bloom.vs bloom_vertex makes it for da_shrub_bloom_vs.h.
 struct shrub_vtx
 {
 	bool		valid;
 	uint		corner;		// vertex of the element
-	uint		index;		// element index
+	uint		index;		// unused
 	shrub_elem	E;
 	shrub_inst	I;
-	float		keep;
-	float		grow;		// size factor: the pixel floor's growth and the crossfade's shrink
-	float		thin;		// the share of the parts kept past the floor (their cover made up: da_shrub_cluster_vs.h)
+	float		keep;		// unused
+	float		grow;		// size factor: the thinning's growth, its edge's and the fade's shrink
+	float		thin;		// unused
 	float		hash;
-	uint		slot;		// the element's slot in the frame's chunks (its bend record; SHRUB_SLOT_RIGID none)
+	uint		slot;		// unused
 };
-
-// A draw of the trees' GPU cut: its elements are in the view and over the wire rule already (the vertex shaders' own
-// tests would only run again).
-bool	shrub_cut_draw	()	{ return da_shrub_chunk0.z > 0.5f; }
-
-shrub_vtx	shrub_vertex	(uint vid, uint iid, uint kind)
-{
-	shrub_vtx V = (shrub_vtx)0;
-	const uint per = uint(da_shrub_draw.x);
-	uint chunk = uint(da_shrub_chunk0.x) + iid, local = vid / per;
-	V.corner = vid - local * per;
-	// A draw of the trees' GPU cut (da_tree_cut.cs): an instance's elements are words of its draw's list - the chunk (18
-	// bits), the element in it (6) and its crossfade's shrink (8: the cut decided its window); all ones the list's tail.
-	float cut_fade = -1.0f;
-	[branch] if (da_shrub_chunk0.z > 0.5f)
-	{
-		const uint word = da_shrub_chunks.Load(SHRUB_CUT_WORDS + (uint(da_shrub_chunk0.x) + iid * SHRUB_CHUNK + local) * 4u);
-		if (word == 0xFFFFFFFFu)
-			return V;
-		chunk = word & 0x3FFFFu;
-		local = (word >> 18) & 0x3Fu;
-		cut_fade = float(word >> 24) / 255.0f;
-	}
-	const uint4 C = da_shrub_chunks.Load4(chunk * 16u);
-	V.slot = shrub_chunk_slot(C, local);
-	V.thin = 1.0f - float((C.z >> 24) & 0x3Fu) / 63.0f;
-	if (local >= (C.z & 0xFFu))
-		return V;
-	V.index = C.y + local;
-	V.I = shrub_inst_load(C.x);
-	V.E = shrub_elem_load(V.index, V.I.tree);
-	V.keep = max(f16tof32(C.w & 0xFFFFu), 1e-3f);
-	V.hash = shrub_elem_hash(V.E, kind);
-	// The tier's crossfade: the elements whose hash is inside [lo, hi) stand; the ones crossing an end shrink
-	// away over a tenth of the hash range instead of popping (exact motion vectors, no screen-door dither).
-	const float lo = float((C.z >> 8) & 0xFFu) / 255.0f, hi = float((C.z >> 16) & 0xFFu) / 255.0f;
-	const float fade = cut_fade >= 0.0f ? cut_fade
-		: saturate((V.hash - lo) * 10.0f + (lo <= 0.0f ? 1.0f : 0.0f)) * saturate((hi - V.hash) * 10.0f + (hi >= 1.0f ? 1.0f : 0.0f));
-	V.grow = rsqrt(V.keep) * fade;
-	V.valid = fade > 0.0f;
-	return V;
-}
 
 // ---- Wind ------------------------------------------------------------------------------------------------
 // The bend of a point attached to axis `a` at arclength s (template space p), in world space. Every axis of the
@@ -733,166 +522,6 @@ void	shrub_axis_turn_of	(shrub_axis X, shrub_inst I, shrub_wind W, out float3 ba
 // grafted tree's six levels put the twig tips at impossible angles in a storm.
 static const float SHRUB_CHAIN_TURN = 0.6f;
 
-// The bend of a point attached to axis `axis` at arclength s by walking its chain of axes from its own out (the
-// slots the bend buffer has no room for: a frame of more chunks than it grew to); seven at most (a shrub's five - a
-// thorn on a shoot of a hawthorn's third level -, a tree's leaf on a shoot of its third level).
-void	shrub_bend_chain	(inout float3 q, inout float3 n, inout float3 t, uint axis, float s, shrub_inst I, bool prev)
-{
-	const shrub_wind W = shrub_wind_at(I, prev);
-	uint a = axis;
-	float at = s;
-	float left = SHRUB_CHAIN_TURN;
-	[loop] for (uint lvl = 0u; lvl < 7u; ++lvl)
-	{
-		const shrub_axis X = shrub_axis_load(I.axis0 + a);
-		float3 base, k;
-		float A;
-		shrub_axis_turn_of(X, I, W, base, k, A);
-		[branch] if (A > 0.0f)
-		{
-			const float turn = min(A * sqrt(saturate(at / max(X.len, 1e-3f))), left);
-			left -= turn;
-			float sn, cs;
-			sincos(turn, sn, cs);
-			q = base + shrub_rotate(q - base, k, sn, cs);
-			n = shrub_rotate(n, k, sn, cs);
-			t = shrub_rotate(t, k, sn, cs);
-		}
-		if (X.parent == SHRUB_NO_AXIS)
-			break;
-		at = X.attach;
-		a = X.parent;
-	}
-}
-
-// The bend of a point attached to axis `axis` at arclength s, its normal and its tangent turned along, as the frame's
-// bend record of the element has it (da_shrub_bend.cs: the chain of axes from the stem out composed once an element,
-// not again for every vertex of it): the element's own axis turns it by its angle at the point's share of the axis,
-// then the turns of the axes it hangs from, composed into one rotation and a translation. prev: a frame back (the
-// view's slots only).
-void	shrub_bend	(inout float3 q, inout float3 n, inout float3 t, uint slot, uint axis, float s, shrub_inst I, bool prev)
-{
-	// (A rigid chunk's elements ride a tree's fixed stock axes: no bend of their own, the trunk's sway alone. The rain's
-	// occlusion map, pass 4, takes every plant at rest: caught at a new phase on each of its slow redraws, the crowns
-	// reshuffled the wet patches under them.)
-	[branch] if (slot == SHRUB_SLOT_RIGID || da_shrub_draw.w > 3.5f)
-		return;
-	uint b;
-	[branch] if (slot == SHRUB_SLOT_AXIS)
-	{
-		// (A plant bent by its axes: the record of the element's axis, this frame's or a frame back; an axis past its
-		// template's would be another plant's.)
-		const uint r = I.axis_bend + axis;
-		[branch] if (I.axis_bend == 0xFFFFFFFFu || axis >= I.axis_count || r >= uint(prev ? da_shrub_bend_axis.z : da_shrub_bend_axis.y))
-		{
-			shrub_bend_chain(q, n, t, axis, s, I, prev);
-			return;
-		}
-		b = (uint(da_shrub_bend_axis.x) + (prev ? uint(da_shrub_bend_axis.y) : 0u) + r) * SHRUB_BEND_REC;
-	}
-	else
-	{
-		const uint cap = uint(prev ? da_shrub_bend_cap.y : da_shrub_bend_cap.x);
-		[branch] if (slot >= cap)
-		{
-			shrub_bend_chain(q, n, t, axis, s, I, prev);
-			return;
-		}
-		b = (prev ? uint(da_shrub_bend_cap.x) + slot : slot) * SHRUB_BEND_REC;
-	}
-	const float4 Q = asfloat(da_shrub_bend.Load4(b));
-	const float3 T = asfloat(da_shrub_bend.Load3(b + 16u));
-	const uint2 kA = da_shrub_bend.Load2(b + 28u);
-	const float A = asfloat(kA.y);
-	[branch] if (A > 0.0f)
-	{
-		const shrub_axis X = shrub_axis_load(I.axis0 + axis);
-		const float3 base = shrub_world(I, X.base), k = shrub_oct(kA.x);
-		float sn, cs;
-		sincos(A * sqrt(saturate(s / max(X.len, 1e-3f))), sn, cs);
-		q = base + shrub_rotate(q - base, k, sn, cs);
-		n = shrub_rotate(n, k, sn, cs);
-		t = shrub_rotate(t, k, sn, cs);
-	}
-	q = shrub_qrot(Q, q) + T;
-	n = shrub_qrot(Q, n);
-	t = shrub_qrot(Q, t);
-}
-
-// The same bend in two steps, for several points of one element (a leaf's corners): its record's loads and its own
-// turn once, then the points.
-struct shrub_bend_rec
-{
-	uint	mode;		// 0 none, 1 the frame's record, 2 the chain walked a point
-	bool	turn;		// the element's own turn about its axis
-	float3	base, k;
-	float	sn, cs;
-	float4	Q;
-	float3	T;
-};
-
-shrub_bend_rec	shrub_bend_of	(uint slot, uint axis, float s, shrub_inst I, bool prev)
-{
-	shrub_bend_rec B = (shrub_bend_rec)0;
-	[branch] if (slot == SHRUB_SLOT_RIGID || da_shrub_draw.w > 3.5f)
-		return B;
-	uint b;
-	[branch] if (slot == SHRUB_SLOT_AXIS)
-	{
-		const uint r = I.axis_bend + axis;
-		[branch] if (I.axis_bend == 0xFFFFFFFFu || axis >= I.axis_count || r >= uint(prev ? da_shrub_bend_axis.z : da_shrub_bend_axis.y))
-		{
-			B.mode = 2u;
-			return B;
-		}
-		b = (uint(da_shrub_bend_axis.x) + (prev ? uint(da_shrub_bend_axis.y) : 0u) + r) * SHRUB_BEND_REC;
-	}
-	else
-	{
-		const uint cap = uint(prev ? da_shrub_bend_cap.y : da_shrub_bend_cap.x);
-		[branch] if (slot >= cap)
-		{
-			B.mode = 2u;
-			return B;
-		}
-		b = (prev ? uint(da_shrub_bend_cap.x) + slot : slot) * SHRUB_BEND_REC;
-	}
-	B.mode = 1u;
-	B.Q = asfloat(da_shrub_bend.Load4(b));
-	B.T = asfloat(da_shrub_bend.Load3(b + 16u));
-	const uint2 kA = da_shrub_bend.Load2(b + 28u);
-	const float A = asfloat(kA.y);
-	B.turn = A > 0.0f;
-	[branch] if (B.turn)
-	{
-		const shrub_axis X = shrub_axis_load(I.axis0 + axis);
-		B.base = shrub_world(I, X.base);
-		B.k = shrub_oct(kA.x);
-		sincos(A * sqrt(saturate(s / max(X.len, 1e-3f))), B.sn, B.cs);
-	}
-	return B;
-}
-
-void	shrub_bend_by	(shrub_bend_rec B, inout float3 q, inout float3 n, inout float3 t, uint axis, float s, shrub_inst I, bool prev)
-{
-	[branch] if (B.mode == 2u)
-	{
-		shrub_bend_chain(q, n, t, axis, s, I, prev);
-		return;
-	}
-	[branch] if (B.mode == 0u)
-		return;
-	[branch] if (B.turn)
-	{
-		q = B.base + shrub_rotate(q - B.base, B.k, B.sn, B.cs);
-		n = shrub_rotate(n, B.k, B.sn, B.cs);
-		t = shrub_rotate(t, B.k, B.sn, B.cs);
-	}
-	q = shrub_qrot(B.Q, q) + B.T;
-	n = shrub_qrot(B.Q, n);
-	t = shrub_qrot(B.Q, t);
-}
-
 // A tree's trunk sway (docs/dead-air/TREES.md): the stock tree's bend (da_tree_bend.h) on its root's oscillator - the
 // downwind push per metre that the CPU takes from FTreeVisual's wind state (da_trees.cpp record_tail) times the
 // point's height and its share of the tree's (the stock trunk's profile), the tree rule's motors, the stock soft cap at
@@ -940,21 +569,6 @@ float3	shrub_tree_sway	(float3 q, shrub_inst I, float h, bool prev)	{ return shr
 // The height of a world point above the instance's root (a tree's trunk sway).
 float	shrub_root_height	(shrub_inst I, float3 p)	{ return p.y - I.xf[1].w; }
 
-// Is an element out of the view with all its reach - its own size and how far the wind and the motors can carry it
-// (the bend's tip angles are held under fifty degrees: a point h metres up its chain moves at most some 0.9 h)? The
-// main pass only (the cascades see other parts of the bush). A camera inside a big bush leaves half its leaves
-// behind it, and a near willow's sprays ran their whole chain of bends for every vertex of them all.
-bool	shrub_out_of_view	(shrub_inst I, float3 p, float size)
-{
-	const float3 root = float3(I.xf[0].w, I.xf[1].w, I.xf[2].w);
-	const float r = 0.3f + size + 0.9f * max(p.y - root.y, 0.0f);
-	const float4 c = mul(m_WVP, float4(p, 1.0f));
-	// A side plane's distance in clip units is the world's times the length of its normal (sqrt(P^2 + 1) of the
-	// projection's scale on that axis: a scope's narrow field of view makes it many times the world's).
-	const float mx = r * sqrt(m_P._11 * m_P._11 + 1.0f), my = r * sqrt(m_P._22 * m_P._22 + 1.0f);
-	return c.w < -r || c.x - c.w > mx || -c.x - c.w > mx || c.y - c.w > my || -c.y - c.w > my;
-}
-
 // ---- Shared shading --------------------------------------------------------------------------------------
 // The G-buffer holds albedo the way the stock textures store it (sRGB-encoded); the keys are linear.
 float3	shrub_to_albedo	(float3 linear_rgb)	{ return pow(max(linear_rgb, 0.0f), 1.0f / 2.2f); }
@@ -968,8 +582,8 @@ float	shrub_face_hemi	(float hemi, float3 n_view)
 	return hemi * lerp(1.0f, 0.3f, saturate(-dot(n_view, da_shrub_up.xyz)));
 }
 
-// The light inside a crown (x, the G-buffer's occlusion): the sky an element sees past the leaves (da_shrub_gen.cpp
-// sky_visibility, baked with every leaf on and grown), the crown thinned to the leaf area on now (its optical depth
+// The light inside a crown (x, the G-buffer's occlusion): the sky an element sees past the leaves (the model's
+// ambient occlusion, with every leaf on and grown), the crown thinned to the leaf area on now (its optical depth
 // goes with its leaf area: the visibility to the power of the share of the leaves out, grown and not fallen; a bare
 // or dead bush's wood sees the whole sky), over the light the leaves scatter onto each other. That floor goes with
 // the leaves' albedo (a pale or a yellow crown is lighter inside), and the scattered light went through and off
@@ -1041,7 +655,7 @@ float3	shrub_live_green	(float3 c)
 float4	shrub_leaf_colour_k	(uint s, float4 K0, float rank, float fall, float light, float h, float pheno)
 {
 	const float4 K2 = shrub_seas(s, 2);
-	const float4 P2 = shrub_prof(s, 2), P6 = shrub_prof(s, 6);
+	const float4 P1 = shrub_prof(s, 1), P4 = shrub_prof(s, 4);
 	const float3 young = shrub_seas(s, 3).rgb, summer = shrub_seas(s, 4).rgb;
 	const float3 aut_a = shrub_seas(s, 5).rgb, aut_b = shrub_seas(s, 6).rgb, dead = shrub_seas(s, 7).rgb;
 	// Young leaves are the flush colour for their first weeks out.
@@ -1051,19 +665,14 @@ float4	shrub_leaf_colour_k	(uint s, float4 K0, float rank, float fall, float lig
 	// order puts it, the first to fall first.
 	const float spread = max(K2.z, 0.02f);
 	const float a = saturate((K0.z + pheno - fall * (1.0f - spread)) / spread);
-	const float b_share = saturate(P6.x + P6.y * (light - 0.5f) + (frac(h * 7.31f) - 0.5f) * 0.6f);
+	const float b_share = saturate(P4.x + P4.y * (light - 0.5f) + (frac(h * 7.31f) - 0.5f) * 0.6f);
 	const float3 autumn = lerp(aut_a, aut_b, step(frac(h * 3.17f), b_share));
 	c = lerp(c, autumn, smoothstep(0.0f, 0.6f, a));
-	c = lerp(c, dead, smoothstep(1.0f - 0.4f * P6.w, 1.0f, a) * P6.w);
+	c = lerp(c, dead, smoothstep(1.0f - 0.4f * P4.w, 1.0f, a) * P4.w);
 	// Per leaf a value and a hue step (the species' jitter).
-	c *= 1.0f + P2.z * (frac(h * 13.7f) * 2.0f - 1.0f);
-	c = lerp(c, c.gbr * float3(1.0f, 1.0f, 0.9f), P2.w * frac(h * 29.3f) * 0.5f);
+	c *= 1.0f + P1.z * (frac(h * 13.7f) * 2.0f - 1.0f);
+	c = lerp(c, c.gbr * float3(1.0f, 1.0f, 0.9f), P1.w * frac(h * 29.3f) * 0.5f);
 	return float4(max(c, 0.0f), a);
-}
-
-float4	shrub_leaf_colour	(uint s, float rank, float fall, float light, float h, float pheno)
-{
-	return shrub_leaf_colour_k(s, shrub_seas(s, 0), rank, fall, light, h, pheno);
 }
 
 // The colour of a crown's middle leaf now, without any one leaf's draw: the young flush or the summer green, then
@@ -1072,13 +681,13 @@ float4	shrub_leaf_colour	(uint s, float rank, float fall, float light, float h, 
 float3	shrub_leaf_colour_mean	(uint s)
 {
 	const float4 K0 = shrub_seas(s, 0), K2 = shrub_seas(s, 2);
-	const float4 P6 = shrub_prof(s, 6);
+	const float4 P4 = shrub_prof(s, 4);
 	const float3 c0 = lerp(shrub_seas(s, 3).rgb, shrub_live_green(shrub_seas(s, 4).rgb), saturate((K0.x - 0.5f) * 4.0f));
 	const float spread = max(K2.z, 0.02f);
 	const float a = saturate((K0.z - 0.5f * (1.0f - spread)) / spread);
-	const float3 autumn = lerp(shrub_seas(s, 5).rgb, shrub_seas(s, 6).rgb, saturate(P6.x));
+	const float3 autumn = lerp(shrub_seas(s, 5).rgb, shrub_seas(s, 6).rgb, saturate(P4.x));
 	const float3 c = lerp(c0, autumn, smoothstep(0.0f, 0.6f, a));
-	return max(lerp(c, shrub_seas(s, 7).rgb, smoothstep(1.0f - 0.4f * P6.w, 1.0f, a) * P6.w), 0.0f);
+	return max(lerp(c, shrub_seas(s, 7).rgb, smoothstep(1.0f - 0.4f * P4.w, 1.0f, a) * P4.w), 0.0f);
 }
 
 #endif // DA_SHRUB_COMMON_H

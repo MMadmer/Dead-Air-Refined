@@ -20,7 +20,7 @@ public:
     ~CSkeletonX_ST() override;
     void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override;
     void Load(const char* N, IReader* data, u32 dwFlags) override;
-    void Copy(dxRender_Visual* pFrom) override;
+    void Copy(CRenderVisual* pFrom) override;
 
     // What it draws at its coarsest; the whole mesh, and false, while its chain is being made.
     bool coarsest(VisualDraw& draw) const;
@@ -54,7 +54,7 @@ public:
     CSkeletonX_PM() {}
     void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override;
     void Load(const char* N, IReader* data, u32 dwFlags) override;
-    void Copy(dxRender_Visual* pFrom) override;
+    void Copy(CRenderVisual* pFrom) override;
 
 protected:
     Faces _Faces() override
@@ -68,7 +68,7 @@ private:
 };
 
 // The part of a skeleton the visual is, or null.
-inline CSkeletonX* skeleton_part(dxRender_Visual* visual)
+inline CSkeletonX* skeleton_part(CRenderVisual* visual)
 {
     switch (visual->Type)
     {

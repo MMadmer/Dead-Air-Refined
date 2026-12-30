@@ -57,21 +57,21 @@ void CBlender_Model_EbB::Compile(CBlender_Compile& C)
         case 1:
             vsname = psname = "model_env_lq";
             C.r_Pass(vsname, psname, TRUE, TRUE, FALSE, TRUE, gvk::LEGACY_BLEND_SRCALPHA, gvk::LEGACY_BLEND_INVSRCALPHA, TRUE, 0);
-            C.r_dx11Texture("s_base", C.L_textures[0]);
-            C.r_dx11Texture("s_env", oT2_Name);
+            C.r_Texture("s_base", C.L_textures[0]);
+            C.r_Texture("s_env", oT2_Name);
             // The weather's sky and the scene's light for the glass (model_env_lq.ps, da_particle_light.h).
-            C.r_dx11Texture("sky_s0", r2_T_sky0);
-            C.r_dx11Texture("sky_s1", r2_T_sky1);
-            C.r_dx11Texture("s_froxel_cur", "$user$da_froxel_cur");
-            C.r_dx11Texture("s_da_smoke", "$user$da_smoke");
-            C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
-            C.r_dx11Texture("env_s0", r2_T_envs0);
-            C.r_dx11Texture("env_s1", r2_T_envs1);
-            C.r_dx11Texture("s_da_lights", "$user$da_lights");
-            C.r_dx11Texture("s_da_light_grid", "$user$da_light_grid");
+            C.r_Texture("sky_s0", r2_T_sky0);
+            C.r_Texture("sky_s1", r2_T_sky1);
+            C.r_Texture("s_froxel_cur", "$user$da_froxel_cur");
+            C.r_Texture("s_da_smoke", "$user$da_smoke");
+            C.r_Texture("s_tonemap", r2_RT_luminance_cur);
+            C.r_Texture("env_s0", r2_T_envs0);
+            C.r_Texture("env_s1", r2_T_envs1);
+            C.r_Texture("s_da_lights", "$user$da_lights");
+            C.r_Texture("s_da_light_grid", "$user$da_light_grid");
 
-            C.r_dx11Sampler("smp_base");
-            C.r_dx11Sampler("smp_rtlinear");
+            C.r_SamplerState("smp_base");
+            C.r_SamplerState("smp_rtlinear");
             C.r_End();
             break;
         }
@@ -96,9 +96,9 @@ void CBlender_Model_EbB::Compile(CBlender_Compile& C)
         case SE_R2_SHADOW: // smap
             C.r_Pass("shadow_direct_model", "dumb", FALSE, TRUE, TRUE, FALSE);
             // C.r_Sampler		("s_base",C.L_textures[0]);
-            C.r_dx11Texture("s_base", C.L_textures[0]);
-            C.r_dx11Sampler("smp_base");
-            C.r_dx11Sampler("smp_linear");
+            C.r_Texture("s_base", C.L_textures[0]);
+            C.r_SamplerState("smp_base");
+            C.r_SamplerState("smp_linear");
             C.r_ColorWriteEnable(false, false, false, false);
             C.r_End();
             break;

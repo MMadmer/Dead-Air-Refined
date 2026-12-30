@@ -103,7 +103,7 @@ u32 CBlender_Compile::r_Sampler(
     const u32 stage = i_Sampler(_name);
     if (u32(-1) != stage)
     {
-        r_dx11Texture(_name, texture);
+        r_Texture(_name, texture);
 
         // force ANISO-TF for "s_base"
         if ((0 == xr_strcmp(_name, "s_base")) && (fmin == gvk::TEXF_LINEAR))

@@ -189,32 +189,32 @@ void SimulatorStates::UpdateDesc(gvk::BlendDesc& desc) const
         {
             switch (S.v1)
             {
-            case XRDX11RS_ALPHATOCOVERAGE:
+            case XRRS_ALPHATOCOVERAGE:
                 for (int i = 0; i < 8; ++i)
                     desc.AlphaToCoverageEnable = S.v2 ? 1 : 0;
                 break;
 
-            case XRDX11RS_INDEPENDENTBLEND:
+            case XRRS_INDEPENDENTBLEND:
                 desc.IndependentBlendEnable = S.v2 ? 1 : 0;
                 break;
 
-            case XRDX11RS_ALPHABLENDENABLE1:
+            case XRRS_ALPHABLENDENABLE1:
                 desc.RenderTarget[1].BlendEnable = S.v2 ? 1 : 0;
                 break;
 
-            case XRDX11RS_SRCBLEND1:
+            case XRRS_SRCBLEND1:
                 desc.RenderTarget[1].SrcBlend = StateUtils::ConvertBlendArg((gvk::LegacyBlend)S.v2);
                 break;
 
-            case XRDX11RS_DESTBLEND1:
+            case XRRS_DESTBLEND1:
                 desc.RenderTarget[1].DestBlend = StateUtils::ConvertBlendArg((gvk::LegacyBlend)S.v2);
                 break;
 
-            case XRDX11RS_SRCBLENDALPHA1:
+            case XRRS_SRCBLENDALPHA1:
                 desc.RenderTarget[1].SrcBlendAlpha = StateUtils::ConvertBlendArg((gvk::LegacyBlend)S.v2);
                 break;
 
-            case XRDX11RS_DESTBLENDALPHA1:
+            case XRRS_DESTBLENDALPHA1:
                 desc.RenderTarget[1].DestBlendAlpha = StateUtils::ConvertBlendArg((gvk::LegacyBlend)S.v2);
                 break;
 
@@ -343,7 +343,7 @@ void SimulatorStates::UpdateDesc(gvk::SamplerDesc descArray[gvk::COMMONSHADER_SA
                 }
                 break;
 
-            case XRDX11SAMP_ANISOTROPICFILTER:
+            case XRSAMP_ANISOTROPICFILTER:
                 if (S.v3)
                     desc.Filter = (gvk::Filter)(desc.Filter | FilterAnisotropic);
                 // desc.Filter |= FilterAnisotropic;
@@ -352,7 +352,7 @@ void SimulatorStates::UpdateDesc(gvk::SamplerDesc descArray[gvk::COMMONSHADER_SA
                 // desc.Filter &= ~FilterAnisotropic;
                 break;
 
-            case XRDX11SAMP_COMPARISONFILTER:
+            case XRSAMP_COMPARISONFILTER:
                 if (S.v3)
                     desc.Filter = (gvk::Filter)(desc.Filter | FilterComparison);
                 // desc.Filter |= FilterComparison;
@@ -382,7 +382,7 @@ void SimulatorStates::UpdateDesc(gvk::SamplerDesc descArray[gvk::COMMONSHADER_SA
                 desc.MaxAnisotropy = S.v3;
                 break;
 
-            case XRDX11SAMP_COMPARISONFUNC:
+            case XRSAMP_COMPARISONFUNC:
                 desc.ComparisonFunc = (gvk::ComparisonFunc)S.v3;
                 break;
 
@@ -395,7 +395,7 @@ void SimulatorStates::UpdateDesc(gvk::SamplerDesc descArray[gvk::COMMONSHADER_SA
             }
             break;
 
-            case XRDX11SAMP_MINLOD:
+            case XRSAMP_MINLOD:
                 desc.MinLOD = (float)S.v3;
                 break;
 

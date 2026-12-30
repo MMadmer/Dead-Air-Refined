@@ -35,7 +35,7 @@ void CBlender_Compile::r_Stencil(BOOL Enable, u32 Func, u32 Mask, u32 WriteMask,
 
 void CBlender_Compile::r_StencilRef(u32 Ref) { RS.SetRS(gvk::RS_STENCILREF, Ref); }
 void CBlender_Compile::r_CullMode(gvk::LegacyCull Mode) { RS.SetRS(gvk::RS_CULLMODE, (u32)Mode); }
-void CBlender_Compile::r_dx11Texture(LPCSTR ResourceName, LPCSTR texture)
+void CBlender_Compile::r_Texture(LPCSTR ResourceName, LPCSTR texture)
 {
     VERIFY(ResourceName);
     if (!texture)
@@ -50,7 +50,7 @@ void CBlender_Compile::r_dx11Texture(LPCSTR ResourceName, LPCSTR texture)
     if (!C)
         return;
 
-    R_ASSERT(C->type == RC_dx11texture);
+    R_ASSERT(C->type == RC_texture);
     if (!states_light() && 0 == xr_strcmp(TexName, r2_RT_SSR))
     {
         xr_strcpy(TexName, r2_RT_SSR_display);
@@ -71,7 +71,7 @@ void CBlender_Compile::r_dx11Texture(LPCSTR ResourceName, LPCSTR texture)
             return;
         const R_constant_table& table = stage->constants;
         const ref_constant S = table.get(ResourceName);
-        if (S && S->type == RC_dx11texture)
+        if (S && S->type == RC_texture)
         {
             passTextures.emplace_back(S->samp.index, tex);
             ++bound;
@@ -87,13 +87,13 @@ void CBlender_Compile::r_dx11Texture(LPCSTR ResourceName, LPCSTR texture)
         passTextures.emplace_back(C->samp.index, tex);
 }
 
-void CBlender_Compile::i_dx11FilterAnizo(u32 s, BOOL value)
+void CBlender_Compile::i_FilterAnizo(u32 s, BOOL value)
 {
     VERIFY(s != u32(-1));
-    RS.SetSAMP(s, XRDX11SAMP_ANISOTROPICFILTER, value);
+    RS.SetSAMP(s, XRSAMP_ANISOTROPICFILTER, value);
 }
 
-u32 CBlender_Compile::r_dx11Sampler(LPCSTR ResourceName)
+u32 CBlender_Compile::r_SamplerState(LPCSTR ResourceName)
 {
     u32 stage = i_Sampler(ResourceName);
 
@@ -127,7 +127,7 @@ u32 CBlender_Compile::r_dx11Sampler(LPCSTR ResourceName)
     else if (0 == xr_strcmp(ResourceName, "smp_base"))
     {
         i_Address(stage, gvk::TADDRESS_WRAP);
-        i_dx11FilterAnizo(stage, TRUE);
+        i_FilterAnizo(stage, TRUE);
     }
 
     //	Use gvk::TADDRESS_CLAMP,	gvk::TEXF_LINEAR,			gvk::TEXF_NONE,	gvk::TEXF_LINEAR
@@ -142,8 +142,8 @@ u32 CBlender_Compile::r_dx11Sampler(LPCSTR ResourceName)
     {
         i_Address(stage, gvk::TADDRESS_CLAMP);
         i_Filter(stage, gvk::TEXF_LINEAR, gvk::TEXF_NONE, gvk::TEXF_LINEAR);
-        RS.SetSAMP(stage, XRDX11SAMP_COMPARISONFILTER, TRUE);
-        RS.SetSAMP(stage, XRDX11SAMP_COMPARISONFUNC, (u32)gvk::COMPARISON_LESS_EQUAL);
+        RS.SetSAMP(stage, XRSAMP_COMPARISONFILTER, TRUE);
+        RS.SetSAMP(stage, XRSAMP_COMPARISONFUNC, (u32)gvk::COMPARISON_LESS_EQUAL);
     }
 
     else if (0 == xr_strcmp(ResourceName, "smp_jitter"))

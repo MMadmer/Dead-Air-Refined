@@ -9,10 +9,10 @@
 
 namespace xray::render
 {
-class FHierrarhyVisual : public dxRender_Visual
+class FHierrarhyVisual : public CRenderVisual
 {
 public:
-    xr_vector<dxRender_Visual*> children;
+    xr_vector<CRenderVisual*> children;
     BOOL bDontDelete;
 
 public:
@@ -20,7 +20,7 @@ public:
     ~FHierrarhyVisual() override;
 
     void Load(const char* N, IReader* data, u32 dwFlags) override;
-    void Copy(dxRender_Visual* pFrom) override;
+    void Copy(CRenderVisual* pFrom) override;
     void Release() override;
     IRenderVisual* getSubModel(u8 idx) override //--#SM+#--
     {

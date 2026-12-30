@@ -133,7 +133,7 @@ SDeclaration* CResourceManager::_CreateDecl(const gvk::VertexElement* dcl)
     SDeclaration* D = v_declarations.emplace_back(xr_new<SDeclaration>());
     u32 dcl_size = GetDeclLength(dcl) + 1;
     D->dcl_code.assign(dcl, dcl + dcl_size);
-    ConvertVertexDeclaration(D->dcl_code, D->dx11_dcl_code);
+    ConvertVertexDeclaration(D->dcl_code, D->input_elements);
     D->dwFlags |= xr_resource_flagged::RF_REGISTERED;
 
     return D;

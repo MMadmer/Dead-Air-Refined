@@ -220,7 +220,6 @@ ORDER = list(TB.ORDER)
 def botany(sid):
     """The species' arch (tree_leaf_botany.py) with its compound or palmate layout (COMPOUND, PALMATE)."""
     a = dict(TB.TREES[sid]['arch'])
-    a['draw'] = dict(TB.TREES[sid].get('draw', {}))
     if sid in TB.PALMATE:
         a['palmate'] = dict(TB.PALMATE[sid])
     elif sid in TB.COMPOUND:

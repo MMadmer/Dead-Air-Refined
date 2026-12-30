@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Grizzly
 # Released under the MIT licence, see License.txt
-"""Tileable bark texture sets of the procedural shrubs (docs/dead-air/SHRUBS.md, tools/shrubs/make_shrubs.py).
+"""Tileable bark texture sets of the shrubs (docs/dead-air/SHRUBS.md, tools/shrubs/make_shrubs.py).
 
 One tile is 6 x 6 cm of bark: image x = u, round the stem; image y = v, along it (row 0 at the lower end). The
 engine wraps a whole number of tiles round each stem (r3/da_shrub_wood_vs.h), so every feature keeps its real size.

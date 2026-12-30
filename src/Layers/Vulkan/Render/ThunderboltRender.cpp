@@ -1,9 +1,9 @@
 #include "stdafx.h"
-#include "dxThunderboltRender.h"
+#include "ThunderboltRender.h"
 
 #include "xrEngine/env/EnvironmentFrame.h"
 #include "xrEngine/thunderbolt.h"
-#include "dxLensFlareRender.h"
+#include "LensFlareRender.h"
 
 namespace xray::render
 {
@@ -49,15 +49,15 @@ FVF::LIT* draw_line(FVF::LIT* pv, const env::Discharge::Vertex* line, const Fvec
 }
 } // namespace
 
-dxThunderboltRender::dxThunderboltRender()
+CThunderboltRender::CThunderboltRender()
 {
     geom.create(FVF::F_LIT, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
     channel.create("da_lightning");
 }
 
-void dxThunderboltRender::Copy(IThunderboltRender& _in) { *this = *(dxThunderboltRender*)&_in; }
+void CThunderboltRender::Copy(IThunderboltRender& _in) { *this = *(CThunderboltRender*)&_in; }
 
-void dxThunderboltRender::Render(CEffect_Thunderbolt& owner)
+void CThunderboltRender::Render(CEffect_Thunderbolt& owner)
 {
     const SThunderboltDesc& bolt = *owner.Bolt();
     const env::Discharge& now = owner.Discharge();
@@ -123,7 +123,7 @@ void dxThunderboltRender::Render(CEffect_Thunderbolt& owner)
         (quad++)->set(Fvector().sub(pos, x).sub(y), c, 1.f, 0.f);
         (quad++)->set(Fvector().sub(pos, x).add(y), c, 1.f, 1.f);
         RImplementation.Vertex.Unlock(4, geom->vb_stride);
-        RCache.set_Shader(static_cast<const dxFlareRender&>(*flare.m_pFlare).hShader._get());
+        RCache.set_Shader(static_cast<const CFlareRender&>(*flare.m_pFlare).hShader._get());
         // (The sun's shader is theirs, which asks no depth.)
         RCache.set_Z(TRUE);
         RCache.set_ZFunc(gvk::CMP_LESSEQUAL);

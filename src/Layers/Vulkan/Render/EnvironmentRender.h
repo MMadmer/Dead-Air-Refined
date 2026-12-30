@@ -4,11 +4,11 @@
 
 namespace xray::render
 {
-class dxEnvironmentRender : public IEnvironmentRender
+class CEnvironmentRender : public IEnvironmentRender
 {
 public:
-    dxEnvironmentRender();
-    ~dxEnvironmentRender() override;
+    CEnvironmentRender();
+    ~CEnvironmentRender() override;
 
     bool Show(const env::SkyPictures& first, const env::SkyPictures& second, const env::SkyPictures* next) override;
     void Clear() override;

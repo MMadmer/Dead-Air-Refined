@@ -5,9 +5,9 @@
 
 namespace xray::render
 {
-class dxUIShader;
+class CUIShader;
 
-class dxUIRender : public IUIRender
+class CUIRender : public IUIRender
 {
 public:
     void CreateUIGeom() override;
@@ -113,11 +113,11 @@ private:
     };
 
     UIStream& Stream() { return m_open ? m_surfaces[m_open - 1]->drawn : m_loose; }
-    UICommand Command(const dxUIShader& shader, UIDrawList::Kind kind);
+    UICommand Command(const CUIShader& shader, UIDrawList::Kind kind);
     // False when the scissor leaves nothing of it.
     bool Cut(UICommand& command, const UIDrawList::Bounds& bounds) const;
     void DrawVertices(
-        const dxUIShader& shader, std::span<const UIVertex> vertices, UIDrawList::Kind kind, ePointType type, u32 picture = 0);
+        const CUIShader& shader, std::span<const UIVertex> vertices, UIDrawList::Kind kind, ePointType type, u32 picture = 0);
     void Empty(Surface& surface);
     void EndLoose();
     void Join(Surface& surface);
@@ -151,5 +151,5 @@ private:
     UIDrawStats m_stats;
 };
 
-extern dxUIRender UIRenderImpl;
+extern CUIRender UIRenderImpl;
 } // namespace xray::render

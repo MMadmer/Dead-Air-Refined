@@ -103,7 +103,7 @@ public:
     void i_Filter_Min(u32 s, u32 f);
     void i_Filter_Mip(u32 s, u32 f);
     void i_Filter_Mag(u32 s, u32 f);
-    void i_dx11FilterAnizo(u32 s, BOOL value);
+    void i_FilterAnizo(u32 s, BOOL value);
     void i_Filter(u32 s, u32 _min, u32 _mip, u32 _mag);
     void i_BorderColor(u32 s, u32 color);
 
@@ -124,12 +124,12 @@ public:
     void r_StencilRef(u32 Ref);
     void r_CullMode(gvk::LegacyCull Mode);
 
-    void r_dx11Texture(LPCSTR ResourceName, LPCSTR texture);
-    void r_dx11Texture(LPCSTR ResourceName, shared_str texture)
+    void r_Texture(LPCSTR ResourceName, LPCSTR texture);
+    void r_Texture(LPCSTR ResourceName, shared_str texture)
     {
-        return r_dx11Texture(ResourceName, texture.c_str());
+        return r_Texture(ResourceName, texture.c_str());
     };
-    u32 r_dx11Sampler(LPCSTR ResourceName);
+    u32 r_SamplerState(LPCSTR ResourceName);
 
     u32 r_Sampler(LPCSTR name, LPCSTR texture, u32 address = gvk::TADDRESS_WRAP,
         u32 fmin = gvk::TEXF_LINEAR, u32 fmip = gvk::TEXF_LINEAR, u32 fmag = gvk::TEXF_LINEAR);

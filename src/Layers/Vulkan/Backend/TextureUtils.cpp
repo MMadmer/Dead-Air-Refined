@@ -7,8 +7,8 @@ namespace TextureUtils
 {
 struct TextureFormatPairs
 {
-    gvk::LegacyFormat m_dx9FMT;
-    gvk::Format m_dx11FMT;
+    gvk::LegacyFormat m_legacy;
+    gvk::Format m_format;
 };
 
 TextureFormatPairs TextureFormatList[] = {
@@ -117,29 +117,29 @@ TextureFormatPairs TextureFormatList[] = {
     // gvk::DECLTYPE_FLOAT16_4 gvk::FORMAT_R16G16B16A16_FLOAT
 };
 
-gvk::Format ConvertTextureFormat(gvk::LegacyFormat dx9FMT)
+gvk::Format ConvertTextureFormat(gvk::LegacyFormat legacy_fmt)
 {
     int arrayLength = sizeof(TextureFormatList) / sizeof(TextureFormatList[0]);
     for (int i = 0; i < arrayLength; ++i)
     {
-        if (TextureFormatList[i].m_dx9FMT == dx9FMT)
-            return TextureFormatList[i].m_dx11FMT;
+        if (TextureFormatList[i].m_legacy == legacy_fmt)
+            return TextureFormatList[i].m_format;
     }
 
     VERIFY(!"ConvertTextureFormat didn't find appropriate texture format!");
     return gvk::FORMAT_UNKNOWN;
 }
 
-gvk::LegacyFormat ConvertTextureFormat(gvk::Format dx11FMT)
+gvk::LegacyFormat ConvertTextureFormat(gvk::Format vk_fmt)
 {
     int arrayLength = sizeof(TextureFormatList) / sizeof(TextureFormatList[0]);
     for (int i = 0; i < arrayLength; ++i)
     {
-        if (TextureFormatList[i].m_dx11FMT == dx11FMT)
-            return TextureFormatList[i].m_dx9FMT;
+        if (TextureFormatList[i].m_format == vk_fmt)
+            return TextureFormatList[i].m_legacy;
     }
 
-    VERIFY(!"ConvertTextureFormat didn't find appropriate dx9 texture format!");
+    VERIFY(!"ConvertTextureFormat didn't find appropriate legacy texture format!");
     return gvk::FMT_UNKNOWN;
 }
 } // namespace TextureUtils

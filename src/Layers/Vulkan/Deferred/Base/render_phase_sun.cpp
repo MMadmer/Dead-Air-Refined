@@ -549,19 +549,19 @@ void render_sun::accumulate_cascade(u32 cascade_ind)
     target->rt_smap_depth->set_slice_read(cascade_ind);
     if (cascade_ind == 0)
     {
-        PIX_EVENT_CTX(dsgraph.cmd_list, SE_SUN_NEAR);
+        GPU_MARK_CTX(dsgraph.cmd_list, SE_SUN_NEAR);
         target->accum_direct_cascade(dsgraph.cmd_list, SE_SUN_NEAR, m_sun_cascades[cascade_ind].xform,
                                                      m_sun_cascades[cascade_ind].xform, m_sun_cascades[cascade_ind].bias);
     }
     else if (cascade_ind < R__NUM_SUN_CASCADES - 1)
     {
-        PIX_EVENT_CTX(dsgraph.cmd_list, SE_SUN_MIDDLE);
+        GPU_MARK_CTX(dsgraph.cmd_list, SE_SUN_MIDDLE);
         target->accum_direct_cascade(dsgraph.cmd_list, SE_SUN_MIDDLE, m_sun_cascades[cascade_ind].xform,
                                                      m_sun_cascades[cascade_ind - 1].xform, m_sun_cascades[cascade_ind].bias);
     }
     else
     {
-        PIX_EVENT_CTX(dsgraph.cmd_list, SE_SUN_FAR);
+        GPU_MARK_CTX(dsgraph.cmd_list, SE_SUN_FAR);
         target->accum_direct_cascade(dsgraph.cmd_list, SE_SUN_FAR, m_sun_cascades[cascade_ind].xform,
                                                      m_sun_cascades[cascade_ind - 1].xform, m_sun_cascades[cascade_ind].bias);
     }

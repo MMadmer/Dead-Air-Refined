@@ -127,11 +127,11 @@
   </Type>
 
   <Type Name="SDeclaration">
-    <DisplayString>Elements: {dx11_dcl_code}, Dcl: {dcl_code}</DisplayString>
+    <DisplayString>Elements: {input_elements}, Dcl: {dcl_code}</DisplayString>
   </Type>
   <Type Name="resptr_base&lt;SDeclaration&gt;">
     <DisplayString Condition="p_ == 0">nullptr</DisplayString>
-    <DisplayString>Elements: {p_->dx11_dcl_code}, Dcl: {p_->dcl_code}</DisplayString>
+    <DisplayString>Elements: {p_->input_elements}, Dcl: {p_->dcl_code}</DisplayString>
   </Type>
   
   <Type Name="SGeometry">
@@ -166,10 +166,10 @@
     <DisplayString>Table: {p_->table}, CBTable: {p_->m_CBTable}</DisplayString>
   </Type>
 
-  <Type Name="dx11ConstantBuffer">
+  <Type Name="CConstantBuffer">
     <DisplayString>{cName}, {m_strBufferName}</DisplayString>
   </Type>
-  <Type Name="resptr_base&lt;dx11ConstantBuffer&gt;">
+  <Type Name="resptr_base&lt;CConstantBuffer&gt;">
     <DisplayString Condition="p_ == 0">nullptr</DisplayString>
     <DisplayString>{p_->cName}, {p_->m_strBufferName}</DisplayString>
   </Type>
@@ -184,7 +184,7 @@
   <Type Name="FactoryPtr&lt;*&gt;">
     <DisplayString>{m_pObject}</DisplayString>
   </Type>
-  <Type Name="dxUIShader">
+  <Type Name="CUIShader">
     <DisplayString>{hShader}</DisplayString>
   </Type>
   <!-- /xrRender -->

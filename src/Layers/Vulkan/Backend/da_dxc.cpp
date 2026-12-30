@@ -25,9 +25,10 @@ namespace
 {
 namespace gs = gvk::shader;
 
-// Under shaders_cache_grizzly; the folders of the earlier containers and keys are removed at start.
+// Under shaders_cache_grizzly; the folders of the earlier containers and keys, and those of the removed DirectX
+// renderers (r4, r5, r5_dxil), are removed at start.
 constexpr char k_cache_root[] = "r6_v3";
-constexpr pcstr k_old_cache_roots[] = {"r6_spirv", "r6_v2"};
+constexpr pcstr k_old_cache_roots[] = {"r6_spirv", "r6_v2", "r4", "r5", "r5_dxil"};
 // Under gamedata: the release's compiled shaders (GrizzlyShaders).
 constexpr char k_pack_root[] = "shaders_cache_pack" DELIMITER "r6" DELIMITER;
 // Engine shaders never target more: 6.7+ brings nothing they use.

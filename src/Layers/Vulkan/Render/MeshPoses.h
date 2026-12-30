@@ -26,8 +26,8 @@ class MeshPoses : private Noncopyable
         bool ends;        // it stays as it ends, and does not begin again
     };
 
-    dxRender_Visual* m_whole;
-    std::vector<dxRender_Visual*> m_parts;
+    CRenderVisual* m_whole;
+    std::vector<CRenderVisual*> m_parts;
     CKinematics* m_skeleton = nullptr;
     CKinematicsAnimated* m_animated = nullptr;
     std::vector<Motion> m_motions;
@@ -38,11 +38,11 @@ class MeshPoses : private Noncopyable
 
 public:
     // The model is this one's from now on. `motions` are the names of its motions with commas between them.
-    MeshPoses(dxRender_Visual* whole, std::string_view name, std::string_view motions);
+    MeshPoses(CRenderVisual* whole, std::string_view name, std::string_view motions);
     ~MeshPoses();
 
-    dxRender_Visual* whole() const { return m_whole; }
-    std::span<dxRender_Visual* const> parts() const { return m_parts; }
+    CRenderVisual* whole() const { return m_whole; }
+    std::span<CRenderVisual* const> parts() const { return m_parts; }
     float reach() const { return m_whole->vis.sphere.P.magnitude() + m_whole->vis.sphere.R; }
     // How many poses there are, 1 for a model that does not move.
     u32 count() const { return std::max(u32(m_poses.size()), 1u); }

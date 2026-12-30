@@ -70,10 +70,10 @@ public:
         C.r_CullMode(inside ? gvk::LEGACY_CULL_CW : gvk::LEGACY_CULL_CCW);
         if (albedo)
             C.r_ColorWriteEnable(true, true, true, false);
-        C.r_dx11Texture("s_base", C.L_textures[0]);
-        const u32 sampler = C.r_dx11Sampler("smp_da_decal");
+        C.r_Texture("s_base", C.L_textures[0]);
+        const u32 sampler = C.r_SamplerState("smp_da_decal");
         C.i_Address(sampler, gvk::TADDRESS_CLAMP);
-        C.i_dx11FilterAnizo(sampler, TRUE);
+        C.i_FilterAnizo(sampler, TRUE);
         C.r_End();
     }
 };
@@ -213,19 +213,19 @@ DecalLook make_look(const ref_shader& mark)
 }
 
 // Drawn in the forward pass, over the lit scene.
-bool drawn_forward(const dxRender_Visual& visual)
+bool drawn_forward(const CRenderVisual& visual)
 {
     const ShaderElement* element = visual.shader ? visual.shader->E[SE_R2_NORMAL_HQ]._get() : nullptr;
     return element && element->flags.iPriority / 2 != 0 && !element->flags.bWmark;
 }
 
 // Whether a surface of the forward pass may hold the point: by the bounds of its visual, no geometry of the level is kept.
-bool pane_at(const dxRender_Visual& visual, const Fvector& point)
+bool pane_at(const CRenderVisual& visual, const Fvector& point)
 {
     if (visual.Type == MT_HIERRARHY)
     {
         const auto& children = static_cast<const FHierrarhyVisual&>(visual).children;
-        return std::any_of(children.begin(), children.end(), [&](const dxRender_Visual* child) {
+        return std::any_of(children.begin(), children.end(), [&](const CRenderVisual* child) {
             Fbox box = child->vis.box;
             return box.grow(.02f).contains(point) && pane_at(*child, point);
         });
@@ -239,7 +239,7 @@ DecalPane pane_of(const DecalBox& box)
 {
     const auto& sectors = RImplementation.get_imm_context().Sectors;
     const bool near_one = std::any_of(sectors.begin(), sectors.end(), [&](CSector* sector) {
-        const dxRender_Visual* root = sector->root();
+        const CRenderVisual* root = sector->root();
         return root && pane_at(*root, box.c);
     });
     const bool rests = near_one && decal_rests(box, [](const Fvector& from, const Fvector& direction, float range) {

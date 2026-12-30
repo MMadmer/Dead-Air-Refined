@@ -48,11 +48,11 @@ public:
             C.r_Pass("da_retro_sheet_model", "da_retro_sheet", FALSE, TRUE, FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
         C.PassSET_ZB(TRUE, FALSE);
         C.r_CullMode(gvk::LEGACY_CULL_CCW);
-        C.r_dx11Texture("s_position", r2_RT_P);
-        C.r_dx11Texture("s_smap", r2_RT_smap_depth);
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_dx11Sampler("smp_rtlinear");
-        C.r_dx11Sampler("smp_smap");
+        C.r_Texture("s_position", r2_RT_P);
+        C.r_Texture("s_smap", r2_RT_smap_depth);
+        C.r_SamplerState("smp_nofilter");
+        C.r_SamplerState("smp_rtlinear");
+        C.r_SamplerState("smp_smap");
         C.r_End();
     }
 };
@@ -73,8 +73,8 @@ public:
         C.r_CullMode(gvk::LEGACY_CULL_NONE);
         // The alpha of the scene is the share of the sky.
         C.r_ColorWriteEnable(true, true, true, false);
-        C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
-        C.r_dx11Texture("s_da_lights", "$user$da_lights");
+        C.r_Texture("s_tonemap", r2_RT_luminance_cur);
+        C.r_Texture("s_da_lights", "$user$da_lights");
         C.r_End();
     }
 };

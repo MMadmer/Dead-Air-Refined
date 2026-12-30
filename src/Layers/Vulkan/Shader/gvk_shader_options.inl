@@ -90,10 +90,10 @@ GVK_SWITCH(ForcedGloss, "", "FORCE_GLOSS=0.500000")
 
 GVK_PASS(Skinning, "", "SKIN_NONE=1", "SKIN_0=1")
 // uber_deffer.cpp: every stage of a pass is compiled with what the pass adds, its shadow's dumb.ps with it.
-GVK_PASS(Tessellation, "deffer_ dx11/tess", "", "TESS_PN=1", "TESS_HM=1", "TESS_PN=1 TESS_HM=1")
-GVK_PASS(TessellatedLightMap, "deffer_ dx11/tess dumb", "", "USE_LM_HEMI=1")
-GVK_PASS(TessellatedDetail, "deffer_ dx11/tess dumb", "", "USE_TDETAIL=1", "USE_TDETAIL_BUMP=1", "USE_TDETAIL=1 USE_TDETAIL_BUMP=1")
-GVK_PASS(WetModel, "deffer_ dx11/tess", "", "DA_MODEL_WET=1")
+GVK_PASS(Tessellation, "deffer_ tess", "", "TESS_PN=1", "TESS_HM=1", "TESS_PN=1 TESS_HM=1")
+GVK_PASS(TessellatedLightMap, "deffer_ tess dumb", "", "USE_LM_HEMI=1")
+GVK_PASS(TessellatedDetail, "deffer_ tess dumb", "", "USE_TDETAIL=1", "USE_TDETAIL_BUMP=1", "USE_TDETAIL=1 USE_TDETAIL_BUMP=1")
+GVK_PASS(WetModel, "deffer_ tess", "", "DA_MODEL_WET=1")
 GVK_PASS(StockDetail, "deffer_", "", "DA_STOCK_DETAIL=1")
 
 GVK_NATIVE(SkinnedVertex, "", "SKIN_QUANTISED=1")

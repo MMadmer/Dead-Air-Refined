@@ -89,7 +89,7 @@ void CRenderTarget::phase_visor_drops()
     if (!s_visor_drops)
         return;
 
-    PIX_EVENT(DA_phase_visor_drops);
+    GPU_MARK(DA_phase_visor_drops);
 
     // A fresh target holds whatever the allocator left in it, and this one is fed back into
     // itself every step.

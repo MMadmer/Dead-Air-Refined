@@ -69,9 +69,9 @@ void CBlender_deffer_flat::Compile(CBlender_Compile& C)
     case SE_R2_SHADOW: // smap-direct
         uber_shadow(C, "base");
         // C.r_Sampler		("s_base",C.L_textures[0]);
-        C.r_dx11Texture("s_base", C.L_textures[0]);
-        C.r_dx11Sampler("smp_base");
-        C.r_dx11Sampler("smp_linear");
+        C.r_Texture("s_base", C.L_textures[0]);
+        C.r_SamplerState("smp_base");
+        C.r_SamplerState("smp_linear");
         C.r_ColorWriteEnable(false, false, false, false);
         C.r_End();
         break;

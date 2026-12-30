@@ -11,7 +11,7 @@
 #include "da_streamline.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Render/da_menu_frame.h"
-#include "Layers/Vulkan/Render/dxUIRender.h"
+#include "Layers/Vulkan/Render/UIRender.h"
 
 namespace xray::render
 {

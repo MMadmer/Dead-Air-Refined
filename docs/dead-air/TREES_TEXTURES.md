@@ -1,7 +1,7 @@
 # Tree textures (1.7.0)
 
-The trees wear photographed leaves, needles and barks in the procedural shrubs' texture arrays: their layers follow
-the shrubs' in `textures/da/shrub_leaf_d|n` and `shrub_bark_d|n` (the shrubs' keep their indices), in the shrubs'
+The trees wear photographed leaves, needles and barks in the shrubs' texture arrays: their layers follow the
+shrubs' in `textures/da/shrub_leaf_d|n` and `shrub_bark_d|n`, in the shrubs'
 channels (`SHRUBS.md`, *Textures*): a leaf layer carries luminance, veins, light through, relief, gloss and the
 underside, a bark layer its albedo, cavity, relief, gloss and where lichen may settle. The colours of the leaves come
 from the season tables as for the shrubs; the photographs give the shapes, the venation, the relief and the variation
@@ -11,7 +11,7 @@ Tools (`tools/trees/textures`; the sources, layers, master sets and review sheet
 folder, `work/trees/textures/leaf` and `.../bark`): `leaf_species.py` (where each species' leaves come from),
 `leaf_fetch.py` (Wikimedia Commons scans), `leaf_twig_dump.py` (The Grove's twig leaves), `leaf_layers.py` (the
 layers, the master sets, `layers.json`, `sources.json`), `leaf_review.py` (the review sheets); the barks' tools under
-*Bark*; `tools/shrubs/textures/build_arrays.py` (the arrays, the hulls, `texture_stats.json`, `out/leaf_layers.json`
+*Bark*; `tools/shrubs/textures/build_arrays.py` (the arrays, `texture_stats.json`, `out/leaf_layers.json`
 and `out/tree_layers.json`).
 
     python -I tools/trees/textures/leaf_layers.py <work>/textures/leaf [--only a,b] [--force]
@@ -20,7 +20,7 @@ and `out/tree_layers.json`).
                                                               unchanged is kept: <work>/textures/leaf/cache)
     python -I tools/trees/textures/leaf_review.py <work>/textures/leaf [--only a,b]   the review sheets (Blender)
     python tools/shrubs/textures/build_arrays.py --bark       the bark arrays and means alone, the leaves untouched
-    python tools/shrubs/textures/build_arrays.py              the arrays, hulls, stats, the bindings (a layer's BC7
+    python tools/shrubs/textures/build_arrays.py              the arrays, stats, the bindings (a layer's BC7
                                                               slice is cached under its PNG's hash: only changed
                                                               layers are encoded, on every core)
 
@@ -28,20 +28,12 @@ and `out/tree_layers.json`).
 
 Every element is one object of a photograph - a leaf, a leaflet, a needle or a needle pair - cut from its ground,
 turned along its midrib and stretched over the square: the petiole's end at v 0.016, the tip at 0.984, the breadth
-over u 0.03..0.97 (every layer's square is the leaf it is drawn on: `leaf_fit` 1/0.968, 1/0.94, 0.016/0.968 for
-every species). A species has two to four leaves of
-its own, drawn one by each leaf's hash among its layers a..b (`shrub_leaf_layer`): a compound or palmate species'
-leaflets one by one, or its whole leaves. The far
-crown's clumps draw the branch card (`branch_card`, `compose_branch`): the species' branchlet, as long as
-`tree_leaf_botany.py` says, its leaves - whole ones of a compound species - on the shoots of its layout
-(`spray_layout`, a conifer's `whorled_layout` or `frond_layout`), a broadleaf's picked by `mosaic`, a conifer's needles
-as dense as the wanted cover of the card needs.
-`build_arrays.py` evens the layers to what draws them (`build/arrays/even`): a species' leaves to one element, their
-mean length over width, and a card to the far clumps' box (0.76 by 0.72, `da_shrub_mass.h`), each at its own
-proportions - a narrower one centred across the square, a broader one shortened toward the petiole, its relief steeper
-by as much as it is squeezed; a leaf that is also the card gets a slice of its own (`<name>_box`). The card's own
-coverage goes to the data as `card_cover` (the far mass's leaf area per clump). A leaf's colour is the species' July colour
-(`tree_photo_colours.json`) under the season tables.
+over u 0.03..0.97 (every layer's square is the leaf it is drawn on). A species has two to four leaves of its own,
+drawn one by each leaf's hash among its layers a..b (`shrub_leaf_layer`): a compound or palmate species' leaflets one
+by one, or its whole leaves. `build_arrays.py` evens the layers to what draws them (`build/arrays/even`): a species'
+leaves to one element, their mean length over width, each at its own proportions - a narrower one centred across the
+square, a broader one shortened toward the petiole, its relief steeper by as much as it is squeezed. A leaf's colour
+is the species' July colour (`tree_photo_colours.json`) under the season tables.
 
 | species | source | leaves |
 | --- | --- | --- |
@@ -58,7 +50,7 @@ coverage goes to the data as `card_cover` (the far mass's leaf area per clump). 
 | hornbeam, black poplar, apple, pear | herbarium scans (Wikimedia Commons; dried: luminance and relief) | 4, 4, 4, 3 |
 | white and crack willow, hybrid poplar | photographs and scans (Wikimedia Commons) | 3, 2, 2 |
 | rowan, black locust, box elder, horse chestnut | scans (Wikimedia Commons) | 2 + 4, 2 + 3, 2 + 3, 2 + 2 leaflets |
-| sour cherry (tree) | the shrub *Prunus cerasus*' own layers | a, b, card (shared) |
+| sour cherry (tree) | the shrub *Prunus cerasus*' own layers | a, b (shared) |
 
 `sources.json` in the work folder names every source with its url, licence and author (`ASSET_CREDITS.md`). Each species has a master set (`pbr/<sid>/<sid>_leaf.png`, `_leaf_n`, `_leaf_rma`, `_leaf_t`: base
 colour and coverage, normal, roughness / metal / AO / height, transmission; PNG and KTX2, `TEXTURE_MAPS.md`).
@@ -126,7 +118,9 @@ luminance octave by octave, each the taller the wider it is (`RELIEF_RISE`; at t
 was steeper than its ridges and the bark lit up as sandpaper), to the species' depth (`relief_mm`); the photograph's light taken out (the directional shading the normals explain, the occlusion the relief
 explains, the gradients and blotches over a fifth of the tile); the tile made seamless by minimum-error cuts through an
 overlap on both axes, which follow the fissures and plate edges; then the maps from the periodic tile (the relief
-integrated again, the occlusion by horizons, the roughness, the lichen mask) and the albedo graded toward the
+integrated again; the normals the scan's, less the slopes of the relief wider than its plates and less their mean, so
+that a tile's normals average to flat and the normals and the relief stay one surface; the occlusion by horizons, the
+roughness, the lichen mask) and the albedo graded toward the
 species' photographed bark (`tools/trees/data/tree_photo_colours.json`). Out of it, into the asset source's
 `work/trees/textures/bark` (outside the repository):
 
@@ -143,14 +137,11 @@ it; the shrubs' 512 px layers are resampled to it (Lanczos, wrapping).
 ## The binding (`out/tree_layers.json`)
 
 Written by `build_arrays.py` for `tools/trees/make_trees.py`, per tree species (ids of `tree_colours.json`, the sour
-cherry `t_pru_cer`): `leaf_a`, `leaf_b` (the species' leaves are the layers a..b), `card`, `leaflet`, `needles` (-1
-none), `bark`, `bark_upper` and their tiles' scales (`bark_scale`, `bark_upper_scale`), `leaf_hull` (the near leaf's
-hull over the layers a..b), `leaf_fit` (the leaf square's length and width over the element's, its start behind the
-element's base, the layers' mean coverage) and `card_fit` exactly as `make_shrubs.py` writes them, `card_cover` (a
-photographed species' card's coverage of its square), `photo` (a photographed species: its squares are its leaves,
-whatever their size), the size of layer a and of the card
-(`element`, `card_element`), `leaf_kind`; and the trees' layers' `leaf_cover` and `bark_mean` (the formats of
-`texture_stats.json`), `bark_types` (index, scale, wearers), `leaf_layer_info` (index, kind, box, hull).
+cherry `t_pru_cer`): `leaf_a`, `leaf_b` (the species' leaves are the layers a..b), `bark`, `bark_upper` and their
+tiles' scales (`bark_scale`, `bark_upper_scale`), `leaf_cover` (the layers' mean coverage of their squares), `photo`
+(a photographed species: its squares are its leaves, whatever their size), the size of layer a (`element`),
+`leaf_kind`; and the trees' layers' `leaf_cover` and `bark_mean` (the formats of `texture_stats.json`), `bark_types`
+(index, scale, wearers), `leaf_layer_info` (index, kind, box).
 `out/leaf_layers.json` is the leaf arrays' layer list as built (each layer's name, species, kind, box), which
 `make_trees.py` resolves the layers' names by.
 

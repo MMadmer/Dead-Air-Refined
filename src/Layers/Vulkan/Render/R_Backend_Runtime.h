@@ -3,7 +3,7 @@
 #include "SH_Texture.h"
 #include "SH_RT.h"
 
-#include "Layers/Vulkan/Render/Debug/dxPixEventWrapper.h"
+#include "Layers/Vulkan/Render/Debug/GpuMarkScope.h"
 
 #include "R_Backend_Runtime_device.h"
 

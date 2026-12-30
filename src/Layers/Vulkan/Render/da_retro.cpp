@@ -14,7 +14,7 @@ namespace xray::render
 {
 namespace
 {
-RetroMesh mesh_of(dxRender_Visual& visual)
+RetroMesh mesh_of(CRenderVisual& visual)
 {
     if (skeleton_part(&visual))
         return RetroMesh::skin;
@@ -68,7 +68,7 @@ xr_vector<retro::Eye> da_retro_eyes_of(pcstr name, CKinematics& model)
     return out;
 }
 
-void da_retro_add_sheet(RetroView& view, dxRender_Visual& visual, const Fmatrix& xform, float ssa)
+void da_retro_add_sheet(RetroView& view, CRenderVisual& visual, const Fmatrix& xform, float ssa)
 {
     const RetroMesh mesh = mesh_of(visual);
     if (mesh == RetroMesh::none)

@@ -18,7 +18,7 @@
 
 namespace xray::render
 {
-class dxRender_Visual;
+class CRenderVisual;
 struct Impostor;
 
 struct ModelBase
@@ -26,7 +26,7 @@ struct ModelBase
     ModelBase();
     ~ModelBase();
 
-    dxRender_Visual* visual{}; // none when it has no file
+    CRenderVisual* visual{}; // none when it has no file
     ModelRest rest;
     // The instances in the game, and whoever keeps the model besides them.
     std::atomic<u32> users{};
@@ -38,7 +38,7 @@ struct ModelBase
     size_t system{}, video{};
     std::unique_ptr<Impostor> impostor; // of one that may have a card far away (da_impostors.h)
     // The game thread's: instances nobody has now.
-    xr_vector<dxRender_Visual*> idle;
+    xr_vector<CRenderVisual*> idle;
 };
 
 struct ModelTraits
@@ -57,19 +57,19 @@ public:
     CModelPool& operator=(const CModelPool&) = delete;
 
     // From any thread: visuals nobody else knows of.
-    static dxRender_Visual* Instance_Create(u32 type);
-    static dxRender_Visual* Instance_Duplicate(dxRender_Visual* V);
+    static CRenderVisual* Instance_Create(u32 type);
+    static CRenderVisual* Instance_Duplicate(CRenderVisual* V);
     // A child inside a model that is being read, and the model of another file it draws far away; null without that file.
-    static dxRender_Visual* LoadPart(pcstr name, IReader* data);
-    static dxRender_Visual* LoadLod(pcstr name);
+    static CRenderVisual* LoadPart(pcstr name, IReader* data);
+    static CRenderVisual* LoadLod(pcstr name);
 
     // The game thread's. A model nobody announced is read here and now.
-    dxRender_Visual* Create(pcstr name, std::span<const shared_str> motions = {});
+    CRenderVisual* Create(pcstr name, std::span<const shared_str> motions = {});
     // From any thread (IRender::model_Announce).
     Assets::Ticket Announce(pcstr name, const Assets::Order& order, std::span<const shared_str> motions = {});
 
-    void Delete(dxRender_Visual*& V, bool discard = false);
-    void DeleteLater(dxRender_Visual*& V); // from any thread: goes with the next DeleteQueue
+    void Delete(CRenderVisual*& V, bool discard = false);
+    void DeleteLater(CRenderVisual*& V); // from any thread: goes with the next DeleteQueue
     void DeleteQueue();
 
     // The models the game's settings name stay for as long as its type does.
@@ -107,7 +107,7 @@ private:
     ModelBase* take(const Named& model);
     void drop_idle();
     void make_room(u32 keep_ms);
-    void let_go(dxRender_Visual* V, bool discard);
+    void let_go(CRenderVisual* V, bool discard);
 
     using Names = xr_unordered_map<xr_string, std::shared_ptr<const Named>, xr_string_hash, std::equal_to<>>;
     std::mutex m_names_lock;
@@ -121,7 +121,7 @@ private:
     u32 m_room_made_ms{};
     u64 m_shaders_made_for{}; // CRender::shader_settings() of when the models' were
 
-    xr_vector<dxRender_Visual*> ModelsToDelete;
+    xr_vector<CRenderVisual*> ModelsToDelete;
     // Deferred deletes may come from any thread.
     Lock ModelsToDeleteLock;
 };

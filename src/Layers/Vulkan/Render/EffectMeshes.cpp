@@ -36,7 +36,7 @@ constexpr u32 poses_a_frame = 16; // to work out
 class EffectMeshes::Body final : public RenderableBase
 {
 public:
-    explicit Body(dxRender_Visual* const model) { renderable.visual = model; }
+    explicit Body(CRenderVisual* const model) { renderable.visual = model; }
     ~Body() override { renderable.visual = nullptr; }
     void renderable_Parts(SceneParts&) override {}
 
@@ -99,7 +99,7 @@ const EffectMeshes::Models& EffectMeshes::models_of(const effects::Drawn& drawn)
             name.remove_suffix(1);
         if (name.empty())
             continue;
-        dxRender_Visual* const whole = static_cast<dxRender_Visual*>(RImplementation.model_Create(std::string(name).c_str()));
+        CRenderVisual* const whole = static_cast<CRenderVisual*>(RImplementation.model_Create(std::string(name).c_str()));
         if (!whole)
             continue;
         it.reach = std::max(it.reach, it.all.emplace_back(std::make_unique<MeshPoses>(whole, name, drawn.renderer->settings.text("motions")))->reach());
@@ -123,7 +123,7 @@ Fmatrix EffectMeshes::place_of(const effects::Record& record, const float fade)
     return place;
 }
 
-MeshCloud* EffectMeshes::next(dxRender_Visual& part, const float detail, const xr_vector<Fmatrix>* const bones, const u32 pose,
+MeshCloud* EffectMeshes::next(CRenderVisual& part, const float detail, const xr_vector<Fmatrix>* const bones, const u32 pose,
     const effects::Drawn& of, const Fbox& box, Body* const body)
 {
     if (m_shown == m_clouds.size())
@@ -198,7 +198,7 @@ void EffectMeshes::take(const effects::Drawn& of, const Models& models, u32& may
             around.grow(models.reach * group.largest);
             const xr_vector<Fmatrix>* const bones = poses.bones(i / most_details, may);
             const u32 pose = bones ? skinning_pose(*bones) : 0;
-            for (dxRender_Visual* const part : poses.parts())
+            for (CRenderVisual* const part : poses.parts())
             {
                 MeshCloud* const cloud = next(*part, details[i % most_details].share, bones, pose, of, around, body);
                 if (!cloud)
@@ -260,7 +260,7 @@ void EffectMeshes::Take(const effects::Show& show, EffectCard* const card, const
         {
             const xr_vector<Fmatrix>* const bones = models.all[model]->bones(0, may);
             const u32 pose = bones ? skinning_pose(*bones) : 0;
-            for (dxRender_Visual* const part : models.all[model]->parts())
+            for (CRenderVisual* const part : models.all[model]->parts())
             {
                 MeshCloud* const cloud = next(*part, 1, bones, pose, of, box, lit.body.get());
                 if (!cloud)

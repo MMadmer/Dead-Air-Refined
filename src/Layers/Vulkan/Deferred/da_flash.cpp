@@ -99,7 +99,7 @@ void render_flash::render()
     auto& dsgraph = RImplementation.get_context(context_id);
     auto& cmd = dsgraph.cmd_list;
     CRenderTarget& T = *frame_target();
-    PIX_EVENT_CTX(cmd, FLASH);
+    GPU_MARK_CTX(cmd, FLASH);
     da_clusters_cull(dsgraph, da_clusters_shadow_view(Fidentity, combine, float(T.rt_smap_flash->dwWidth), 2));
     T.phase_smap_ortho(cmd, T.rt_smap_flash, combine);
     cmd.ClearZB(T.rt_smap_flash, 1.0f);
@@ -145,7 +145,7 @@ void CRenderTarget::phase_flash(CBackend& cmd_list)
     const env::LightningFrame& flash = env::frame().lightning;
     if (!flash.active || !sky_lights_the_world())
         return;
-    PIX_EVENT_CTX(cmd_list, phase_flash);
+    GPU_MARK_CTX(cmd_list, phase_flash);
 
     Fvector dir, color;
     Device.mView.transform_dir(dir, Fvector().invert(flash.direction));

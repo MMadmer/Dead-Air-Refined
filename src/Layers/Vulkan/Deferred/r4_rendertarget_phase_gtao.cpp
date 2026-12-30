@@ -45,7 +45,7 @@ void CRenderTarget::ao_create()
 // the ambient term is assembled - the donor runs it at the same spot.
 void CRenderTarget::phase_gtao(CBackend& cmd_list)
 {
-    PIX_EVENT_CTX(cmd_list, phase_gtao);
+    GPU_MARK_CTX(cmd_list, phase_gtao);
 
     const float p_scale = gtao_screen_scale();
 
@@ -61,7 +61,7 @@ void CRenderTarget::phase_gtao(CBackend& cmd_list)
     RImplementation.Vertex.Unlock(4, g_combine->vb_stride);
 
     {
-        PIX_EVENT_CTX(cmd_list, gtao_render);
+        GPU_MARK_CTX(cmd_list, gtao_render);
         // No clear: the pass writes every pixel, sky included (the shader parks sky at
         // "far away, unoccluded" so the filter can reject it by depth).
         u_setrt(cmd_list, rt_gtao, nullptr, nullptr, static_cast<gvk::DepthStencilView*>(nullptr));
@@ -75,7 +75,7 @@ void CRenderTarget::phase_gtao(CBackend& cmd_list)
     }
 
     {
-        PIX_EVENT_CTX(cmd_list, gtao_filter);
+        GPU_MARK_CTX(cmd_list, gtao_filter);
         u_setrt(cmd_list, rt_gtao_cur, nullptr, nullptr, static_cast<gvk::DepthStencilView*>(nullptr));
         cmd_list.set_CullMode(CULL_NONE);
         cmd_list.set_Stencil(FALSE);
@@ -93,7 +93,7 @@ void CRenderTarget::phase_gtao_temporal(CBackend& cmd_list)
 {
     if (!rt_gtao_cur || !rt_gtao_hist[0] || !rt_gtao_hist[1])
         return;
-    PIX_EVENT_CTX(cmd_list, gtao_temporal);
+    GPU_MARK_CTX(cmd_list, gtao_temporal);
     const bool history = ps_r__gtao_temporal && m_gtao_frame + 1 == Device.dwFrame && !da_history_reset();
     const u32 read = m_gtao_hist;
     const u32 write = read ^ 1u;

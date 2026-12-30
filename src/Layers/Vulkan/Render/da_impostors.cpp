@@ -137,7 +137,7 @@ Impostor::State impostor_weigh(const CKinematics& model, Impostor& of)
 {
     u32 triangles = 0;
     bool settled = true;
-    for (const dxRender_Visual* child : model.children)
+    for (const CRenderVisual* child : model.children)
     {
         if (!impostor_shows(child->shader))
             return Impostor::Refused;
@@ -151,7 +151,7 @@ Impostor::State impostor_weigh(const CKinematics& model, Impostor& of)
         return Impostor::Unknown;
 
     xr_vector<ImpostorHull> hulls;
-    for (const dxRender_Visual* child : model.children)
+    for (const CRenderVisual* child : model.children)
         hulls.push_back(static_cast<const CSkeletonX_ST*>(child)->hull());
     of.shape = impostor_shape(impostor_join(hulls));
     of.parts = u32(model.children.size());
@@ -170,7 +170,7 @@ float impostor_size(const ImpostorShape& shape, const Fmatrix& place, const Fvec
 bool impostor_textures_there(const CKinematics& model, const Fvector& centre)
 {
     const float distance_sq = Device.vCameraPosition.distance_to_sqr(centre);
-    return std::all_of(model.children.begin(), model.children.end(), [&](const dxRender_Visual* part) {
+    return std::all_of(model.children.begin(), model.children.end(), [&](const CRenderVisual* part) {
         return da_texture_stream_there(*part->shader, part->vis.sphere.R, centre, distance_sq, true) &&
             !da_texture_stream_comes(*part->shader);
     });
@@ -254,7 +254,7 @@ void impostor_draw_sheet(CBackend& cmd, const CKinematics& model, const Impostor
     const int pictures = shape.shell ? DA_IMPOSTOR_WALLS : DA_IMPOSTOR_GRID * DA_IMPOSTOR_GRID;
     for (int picture_no = 0; picture_no < pictures; ++picture_no)
         poses.push_back(impostor_pose(shape, sheet, picture_no));
-    for (dxRender_Visual* child : model.children)
+    for (CRenderVisual* child : model.children)
     {
         VisualDraw draw;
         static_cast<const CSkeletonX_ST*>(child)->coarsest(draw);
@@ -313,7 +313,7 @@ int impostor_find_place(bool shell)
 
 void impostor_take_pictures(CBackend& cmd, const CKinematics& model, Impostor& of)
 {
-    PIX_EVENT(da_impostor);
+    GPU_MARK(da_impostor);
     const ImpostorShape& shape = of.shape;
     const ImpostorSheet sheet = impostor_sheet(shape.shell);
     {
@@ -333,7 +333,7 @@ void impostor_take_pictures(CBackend& cmd, const CKinematics& model, Impostor& o
 }
 } // namespace
 
-std::unique_ptr<Impostor> da_impostor_begin(dxRender_Visual* visual)
+std::unique_ptr<Impostor> da_impostor_begin(CRenderVisual* visual)
 {
     CKinematics* const model = PCKinematics(visual);
     if (!model || model->m_lod || model->children.empty())
@@ -342,7 +342,7 @@ std::unique_ptr<Impostor> da_impostor_begin(dxRender_Visual* visual)
         told && told->line_exist("lod", "impostor") && !told->r_bool("lod", "impostor"))
         return nullptr;
     const CSkeletonX* first = nullptr;
-    for (dxRender_Visual* child : model->children)
+    for (CRenderVisual* child : model->children)
     {
         const CSkeletonX* const part = child->Type == MT_SKELETON_GEOMDEF_ST ? skeleton_part(child) : nullptr;
         if (!part || !part->rigid() || (first && first->rigid_bone() != part->rigid_bone()))
@@ -352,7 +352,7 @@ std::unique_ptr<Impostor> da_impostor_begin(dxRender_Visual* visual)
     return std::make_unique<Impostor>();
 }
 
-ImpostorCard::ImpostorCard(const dxRender_Visual& model, CSkeletonX& part, const Impostor& of) : m_part(part), m_of(of)
+ImpostorCard::ImpostorCard(const CRenderVisual& model, CSkeletonX& part, const Impostor& of) : m_part(part), m_of(of)
 {
     Type = MT_NORMAL;
     vis.box = model.vis.box;

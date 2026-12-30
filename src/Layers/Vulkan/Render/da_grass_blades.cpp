@@ -724,14 +724,14 @@ public:
         C.r_ComputePass(m_cs);
         if (m_snow)
         {
-            C.r_dx11Texture("s_da_snow_fine", "$user$da_snow_fine");
-            C.r_dx11Texture("s_da_snow_level", "$user$da_snow_level");
+            C.r_Texture("s_da_snow_fine", "$user$da_snow_fine");
+            C.r_Texture("s_da_snow_level", "$user$da_snow_level");
             // (The generation: the water over a lane's root, r3\da_water_field.h.)
-            C.r_dx11Texture("s_water_field", r2_RT_water_field);
+            C.r_Texture("s_water_field", r2_RT_water_field);
         }
-        C.r_dx11Sampler("smp_linear");
-        C.r_dx11Sampler("smp_rtlinear");
-        C.r_dx11Sampler("smp_nofilter");
+        C.r_SamplerState("smp_linear");
+        C.r_SamplerState("smp_rtlinear");
+        C.r_SamplerState("smp_nofilter");
         C.r_End();
     }
 };

@@ -387,7 +387,7 @@ void prepare(CBackend& cmd)
     }
     if (!g.on)
         return;
-    PIX_EVENT_CTX(cmd, DA_prints_prepare);
+    GPU_MARK_CTX(cmd, DA_prints_prepare);
     g.tiles.clear();
     g.changed.clear();
     move_windows(cmd);

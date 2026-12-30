@@ -358,11 +358,11 @@ struct RtLeaf
 RtLeaf rt_leaf_day( RtInstance inst, RtView v, float4 K0, float a, float b )
 {
 	RtLeaf l;
-	const float early = float( int( inst.flags << 8 ) >> 24 ) * ( 1.0f / ( 127.0f * 120.0f ) ) * rt_veg_prof( inst, v, 7u ).x;
+	const float early = float( int( inst.flags << 8 ) >> 24 ) * ( 1.0f / ( 127.0f * 120.0f ) ) * rt_veg_prof( inst, v, 3u ).y;
 	l.rank = clamp( a - early, 0.025f, 0.975f );
 	l.fall = clamp( b - early * 0.5f, 0.025f, 0.975f );
 	const float stay = saturate( ( l.fall - K0.w ) * 40.0f );
-	const float marcescent = rt_veg_prof( inst, v, 18u ).x * lerp( 0.08f, 1.0f, float( inst.flags >> 28 ) * ( 1.0f / 15.0f ) );
+	const float marcescent = rt_veg_prof( inst, v, 6u ).x * lerp( 0.08f, 1.0f, float( inst.flags >> 28 ) * ( 1.0f / 15.0f ) );
 	l.withered = ( inst.flags & RT_INST_RED ) != 0u || ( b > 1.0f - marcescent && ( stay < 1.0f || K0.x < 0.02f ) );
 	const float expand = smoothstep( 0.0f, 0.25f, K0.x - l.rank + 0.25f * saturate( ( K0.x - 0.75f ) * 4.0f ) );
 	l.grown = l.withered ? 1.0f : K0.y * lerp( 0.35f, 1.0f, expand ) * saturate( ( K0.x - l.rank ) * 40.0f ) * stay;
@@ -378,21 +378,21 @@ float3 rt_veg_green( float3 c )
 // The season's colour of a leaf (shrub_leaf_colour_k), its hash h of its orders.
 float3 rt_leaf_colour( RtInstance inst, RtView v, float4 K0, RtLeaf l, float lit )
 {
-	const float4 P2 = rt_veg_prof( inst, v, 2u ), P6 = rt_veg_prof( inst, v, 6u );
+	const float4 P1 = rt_veg_prof( inst, v, 1u ), P4 = rt_veg_prof( inst, v, 4u );
 	const float h = frac( l.rank * 91.7f + l.fall * 37.3f );
 	const float3 dead = rt_veg_seas( inst, v, 7u ).rgb;
-	const float value = 1.0f + P2.z * ( frac( h * 13.7f ) * 2.0f - 1.0f );
+	const float value = 1.0f + P1.z * ( frac( h * 13.7f ) * 2.0f - 1.0f );
 	[branch] if ( l.withered )
 		return dead * value;
 	const float age = saturate( ( K0.x - l.rank ) * 4.0f );
 	float3 c = lerp( rt_veg_seas( inst, v, 3u ).rgb, rt_veg_green( rt_veg_seas( inst, v, 4u ).rgb ), age );
 	const float spread = max( rt_veg_seas( inst, v, 2u ).z, 0.02f );
 	const float a = saturate( ( K0.z - l.fall * ( 1.0f - spread ) ) / spread );
-	const float b_share = saturate( P6.x + P6.y * ( lit - 0.5f ) + ( frac( h * 7.31f ) - 0.5f ) * 0.6f );
+	const float b_share = saturate( P4.x + P4.y * ( lit - 0.5f ) + ( frac( h * 7.31f ) - 0.5f ) * 0.6f );
 	const float3 autumn = frac( h * 3.17f ) <= b_share ? rt_veg_seas( inst, v, 6u ).rgb : rt_veg_seas( inst, v, 5u ).rgb;
 	c = lerp( c, autumn, smoothstep( 0.0f, 0.6f, a ) );
-	c = lerp( c, dead, smoothstep( 1.0f - 0.4f * P6.w, 1.0f, a ) * P6.w ) * value;
-	return max( lerp( c, c.gbr * float3( 1.0f, 1.0f, 0.9f ), P2.w * frac( h * 29.3f ) * 0.5f ), 0.0f );
+	c = lerp( c, dead, smoothstep( 1.0f - 0.4f * P4.w, 1.0f, a ) * P4.w ) * value;
+	return max( lerp( c, c.gbr * float3( 1.0f, 1.0f, 0.9f ), P1.w * frac( h * 29.3f ) * 0.5f ), 0.0f );
 }
 
 // The light inside a crown (shrub_crown_light): x what the hemisphere's light keeps there, yzw the factor of the albedo.
@@ -502,7 +502,7 @@ float rt_canopy( uint instance_index, float through, RtView v )
 	[branch] if ( v.veg.x == 0xFFFFFFFFu || !( inst.flags & RT_INST_PLANT ) || ( inst.flags & RT_INST_RED ) )
 		return through;
 	const float4 K0 = rt_veg_season( inst, v );
-	const float marcescent = rt_veg_prof( inst, v, 18u ).x * lerp( 0.08f, 1.0f, float( inst.flags >> 28 ) * ( 1.0f / 15.0f ) );
+	const float marcescent = rt_veg_prof( inst, v, 6u ).x * lerp( 0.08f, 1.0f, float( inst.flags >> 28 ) * ( 1.0f / 15.0f ) );
 	return lerp( 1.0f, through, saturate( max( K0.x * ( 1.0f - K0.w ), marcescent ) ) );
 }
 

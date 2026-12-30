@@ -85,7 +85,7 @@ always read (`SPS::states_light` says whether a shader states light, `StatesLigh
   `$user$upscaled_display`, a copy made for it.
 - The copy of the scene that the water and the puddles read (`$user$ssr`) and the traced reflections (`$user$rt_refl`): a
   shader of the kind has `$user$ssr_display` and `$user$rt_refl_display` bound in their place
-  (`CBlender_Compile::r_dx11Texture`), which `pass_grab` and `pass_reflections` make while such a shader is loaded.
+  (`CBlender_Compile::r_Texture`), which `pass_grab` and `pass_reflections` make while such a shader is loaded.
 - The headers of the game follow (`DA_SCENE_DISPLAYED`, defined in the text `TakeIntoScene` makes): `da_scene_shown` and
   `da_display_toned` leave the picture as it is, `da_scene_fold` does not fold it, the visor's drops take the curve the
   shader names in `DA_VISOR_TONE`, and `da_uw_medium` has its form for a picture. A last pass made from the one of 1.6.8 or

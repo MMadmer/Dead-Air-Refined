@@ -30,11 +30,11 @@ namespace xray::render
 {
 IC void jitter(CBlender_Compile& C)
 {
-    C.r_dx11Texture("jitter0", JITTER(0));
-    C.r_dx11Texture("jitter1", JITTER(1));
-    C.r_dx11Texture("jitter2", JITTER(2));
-    C.r_dx11Texture("jitter3", JITTER(3));
-    C.r_dx11Texture("jitterMipped", r2_jitter_mipped);
-    C.r_dx11Sampler("smp_jitter");
+    C.r_Texture("jitter0", JITTER(0));
+    C.r_Texture("jitter1", JITTER(1));
+    C.r_Texture("jitter2", JITTER(2));
+    C.r_Texture("jitter3", JITTER(3));
+    C.r_Texture("jitterMipped", r2_jitter_mipped);
+    C.r_SamplerState("smp_jitter");
 }
 } // namespace xray::render

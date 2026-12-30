@@ -4,7 +4,7 @@
 // What a layer of the interface drew, kept until it changes (docs/dead-air/INTERFACE.md). A stream is the commands in the
 // order they were given with the corners and shapes they draw; a part of it is copied into the next stream as it is, for
 // nothing in it points outside. An order is the stream joined into calls. Neither knows the device: a shader is a pointer
-// its owner keeps alive (dxUIRender).
+// its owner keeps alive (CUIRender).
 #pragma once
 
 #include "Include/xrRender/UIRender.h"

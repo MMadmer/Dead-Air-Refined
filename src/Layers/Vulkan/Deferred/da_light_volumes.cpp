@@ -71,14 +71,14 @@ public:
         C.r_CullMode(inside ? gvk::LEGACY_CULL_CW : gvk::LEGACY_CULL_CCW);
         C.r_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, 0x00, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_KEEP);
         C.r_StencilRef(0x01);
-        C.r_dx11Texture("s_position", r2_RT_P);
-        C.r_dx11Texture("s_diffuse", r2_RT_albedo);
-        C.r_dx11Texture("s_material", r2_material);
-        C.r_dx11Texture("s_smap", r2_RT_smap_depth);
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_dx11Sampler("smp_material");
-        C.r_dx11Sampler("smp_rtlinear");
-        C.r_dx11Sampler("smp_smap");
+        C.r_Texture("s_position", r2_RT_P);
+        C.r_Texture("s_diffuse", r2_RT_albedo);
+        C.r_Texture("s_material", r2_material);
+        C.r_Texture("s_smap", r2_RT_smap_depth);
+        C.r_SamplerState("smp_nofilter");
+        C.r_SamplerState("smp_material");
+        C.r_SamplerState("smp_rtlinear");
+        C.r_SamplerState("smp_smap");
         C.r_End();
     }
 };
