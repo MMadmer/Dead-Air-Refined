@@ -439,6 +439,13 @@ CWound* CActorCondition::ConditionHit(SHit* pHDS)
     const vitals::Pending before = m_body.pending;
     CWound* wound = inherited::ConditionHit(pHDS);
 
+    // A blow the outfit has stopped is felt as well when it would have hurt without one.
+    constexpr float felt = 0.02f;
+    const combat::Load bare{pHDS->damage(), pHDS->armor_piercing, pHDS->hit_type, pHDS->boneID};
+    const bool of_the_body = combat::hit_kind(pHDS->hit_type).harm == combat::HitKind::Health;
+    if (m_body.pending.health < before.health || (of_the_body && HarmOf(bare).health > felt))
+        ++m_hurts;
+
     // What the surroundings are doing to the actor: a field keeps doing it for as long as he stays,
     // and lying down there for the night is what the sleep forecast has to answer for. Radiation and
     // psy are fields whoever deals them; anything else only when an anomaly deals it.

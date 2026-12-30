@@ -60,6 +60,7 @@ private:
     // The effect of a troubled mind that this level has.
     shared_str m_psy_effect;
     bool m_has_death_effect{};
+    u32 m_hurts{};
 
 public:
     CActorCondition(CActor* object);
@@ -69,6 +70,8 @@ public:
     void reinit() override;
 
     CWound* ConditionHit(SHit* pHDS) override;
+    // The hits so far that took any health, however little, or were blows that the outfit stopped.
+    u32 Hurts() const { return m_hurts; }
     // The health a hit of this power would take, through the outfit and the immunities, without
     // dealing it. The landing roll asks before it commits: a roll into a lethal drop is no roll.
     float PredictHealthLoss(float hit_power, ALife::EHitType hit_type, s16 element, float worn_share);

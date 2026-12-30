@@ -2,7 +2,7 @@
 -- fit, nodes off the screen, controls over one another.
 --
 --   tools\qa\stand\Invoke-Stand.ps1 -Name interface -Scenario interface -Save <any> -WindowShots -Seconds 240
---       -Globals 'qa_part = "items"'         (hud, effects, items, talk, workshop, pda, services, menu, options, monkey; several by a space;
+--       -Globals 'qa_part = "items"'         (hud, scratch, effects, items, talk, workshop, pda, services, menu, options, monkey; several by a space;
 --       all without it but menu and monkey)
 --
 -- qa_pad = "xbox" plays the same with a gamepad in the hands: the frame of the choice, the hints of its buttons.
@@ -112,6 +112,42 @@ if part("hud") then
 	step(0, function() cmd("g_god on") end)
 	step(1500, function() cmd("dar_ui_stats") end)
 	step(5000, function() printf("[qa] a still HUD, five seconds:") cmd("dar_ui_stats") end)
+end
+
+-- An anomaly the outfit stops, and one it all but stops: the bar of health shows itself however little was taken, and for a blow
+-- that took nothing as well. The blows grow until one gets through.
+if part("scratch") then
+	local was, taken
+	local function shock(power)
+		was = db.actor.health
+		local h = hit()
+		h.power, h.impulse, h.type, h.draftsman = power, 0, hit.shock, db.actor
+		h.direction = vector():set(1, 0, 0)
+		h:bone("bip01_spine")
+		db.actor:hit(h)
+	end
+	step(0, function() cmd("g_god off") end)
+	shot("scratch_before", 6000)
+	step(0, function() shock(0.2) end)
+	shot("scratch_stopped", 700)
+	step(0, function() printf("[qa] a blow of 0.2 took " .. string.format("%.6f", was - db.actor.health)) end)
+	step(9000, function() end)
+	for i = 0, 60 do
+		local power = 0.2 * 1.05 ^ i
+		step(0, function()
+			if not taken then shock(power) end
+		end)
+		step(60, function()
+			if not taken and db.actor.health < was then
+				taken = true
+				printf("[qa] a blow of " .. power .. " took " .. string.format("%.6f", was - db.actor.health))
+				printf("[qa] SHOT 03_scratch_taken")
+				cmd("flush")
+			end
+		end)
+	end
+	step(1300, function() end)
+	step(0, function() cmd("g_god on") end)
 end
 
 -- Medicines that work: their signs on the HUD in the rings of their time, and the list beside the inventory.

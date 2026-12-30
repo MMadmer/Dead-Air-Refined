@@ -59,6 +59,7 @@ struct SHudSeen
     u32 inventory{}; // the revision of the bag
     u32 texts{};
     float health{-1.f};
+    u32 hurts{};
     u32 sector{u32(-1)};
     string32 quick[4]{};
     std::optional<ItemBrief> brief;
@@ -164,7 +165,8 @@ void fill_hud_body(const CActor& actor, const CActorCondition& conditions)
     ui::Hud& hud = ui::hud();
     constexpr float loss = 0.0005f; // what wears him down frame by frame is less
     const float health = actor.GetfHealth(), was = std::exchange(s_hud_seen.health, health);
-    if (was - health > loss)
+    const u32 hurts = conditions.Hurts(), known = std::exchange(s_hud_seen.hurts, hurts);
+    if (hurts > known || was - health > loss)
         hud.hurts = hud.hurts + 1;
     // One who is hurt is never told to be whole.
     hud.health = health < 1.f - loss ? std::min(hud_hundredth(health), 0.99f) : hud_hundredth(health);
