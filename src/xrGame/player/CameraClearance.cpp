@@ -295,12 +295,18 @@ void CameraClearance::gather(const Fbox& region, const IGameObject* owner, bool 
     add_things();
 }
 
-void CameraClearance::gather_for_body(const Fbox& region, const IGameObject* owner)
+void CameraClearance::gather_for_body(const Fbox& region, const IGameObject* owner, const IGameObject* partner)
 {
     clear();
     m_for_body = true;
     add_level(region);
     find_things(region, owner);
+    // The dead lie under his feet.
+    std::erase_if(m_found, [&](ISpatial* spatial) {
+        IGameObject* const object = spatial->dcast_GameObject();
+        const CEntityAlive* const creature = object->cast_entity_alive();
+        return object == partner || (creature && !creature->g_Alive());
+    });
     add_things();
 }
 

@@ -94,6 +94,7 @@ void CHUDManager::Tell_Scene(bool actor_shadow)
         return;
 
     CActor* A = smart_cast<CActor*>(viewer);
+    m_hands_among_things = A && A->HandsHoldOn();
     if (A)
     {
         // The legs mesh stays off while a script owns the camera (the ledge climb): the camera leaves

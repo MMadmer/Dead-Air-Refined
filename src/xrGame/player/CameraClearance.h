@@ -23,8 +23,8 @@ class CameraClearance
 public:
     // `owner`, the player and what they carry are no obstacle. With `people` the camera is told to keep off them as well.
     void gather(const Fbox& region, const IGameObject* owner, bool people);
-    // For the body itself: what stops the player alone counts too.
-    void gather_for_body(const Fbox& region, const IGameObject* owner);
+    // For the body itself: what stops the player alone counts too. `partner`, whom he takes hold of, is no obstacle either.
+    void gather_for_body(const Fbox& region, const IGameObject* owner, const IGameObject* partner = nullptr);
 
     // The box goes by `way` and slides along what it meets.
     void go(BoxSweep::Box& box, const Fvector& way) const;

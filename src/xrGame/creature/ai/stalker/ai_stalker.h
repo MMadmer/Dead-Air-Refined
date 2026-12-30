@@ -46,6 +46,7 @@ class CScriptGameObject;
 class CSound_UserDataVisitor;
 class Seat;
 struct GameEvent;
+struct KnifeKill;
 struct SHit;
 namespace MonsterSpace { struct SBoneRotation; }
 namespace Perception { struct Belief; }
@@ -680,6 +681,38 @@ private:
     MotionID m_seat_pose;
 
     MotionID seat_motion(bool& moves_body);
+
+public:
+    // How he is held by who kills him with a knife.
+    struct Grip
+    {
+        const KnifeKill* kill{};
+        u16 by{};
+        u32 began{}; // of the clock of the game
+        Fmatrix place{Fidentity}; // his pose is told from it
+        bool mirrored{};
+        bool low{}; // he sits or squats
+        bool cries{}; // as the blade goes in: he was ready for a fight and saw who comes
+        bool doomed{};
+        bool dies{}; // of the blow that is dealt to him now
+    };
+    [[nodiscard]] bool held() const override;
+    [[nodiscard]] bool can_be_held() const;
+    [[nodiscard]] bool doomed() const; // the blade is in him
+    [[nodiscard]] float weight_of_hold() const; // against his own motions
+    void hold(const Grip& grip);
+    void doom();
+    // The blow he dies of. Nobody is told of the blade before it: neither the scripts nor the brain nor his squad.
+    void finish(SHit& blow);
+    void let_go();
+
+private:
+    struct HeldBody;
+    std::unique_ptr<HeldBody> m_held;
+
+    bool is_blade_in_him(const SHit& hit) const;
+    void pose_held();
+    void lose_hold();
 
 public:
     void wounded(bool value);

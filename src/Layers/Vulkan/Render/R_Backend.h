@@ -248,6 +248,7 @@ public:
             gvk::COLORWRITEENABLE_ALPHA);
     IC void set_ColorWriteEnable(u32 _rt, u32 _mask);
     IC void set_CullMode(u32 _mode);
+    IC void set_DepthClip(bool on);
     // The other winding faces front from here on, every pass's own cull mode kept: a world matrix with a negative
     // determinant turns its triangles over.
     IC void set_WindingFlip(bool flip);

@@ -58,6 +58,7 @@ struct SHudSeen
     u32 slow{};      // the frame of what does not have to be asked every one
     u32 inventory{}; // the revision of the bag
     u32 texts{};
+    float health{-1.f};
     u32 sector{u32(-1)};
     string32 quick[4]{};
     std::optional<ItemBrief> brief;
@@ -161,7 +162,12 @@ int seconds_left(const SBooster& booster) { return std::max(iCeil(booster.fBoost
 void fill_hud_body(const CActor& actor, const CActorCondition& conditions)
 {
     ui::Hud& hud = ui::hud();
-    hud.health = hud_hundredth(actor.GetfHealth());
+    constexpr float loss = 0.0005f; // what wears him down frame by frame is less
+    const float health = actor.GetfHealth(), was = std::exchange(s_hud_seen.health, health);
+    if (was - health > loss)
+        hud.hurts = hud.hurts + 1;
+    // One who is hurt is never told to be whole.
+    hud.health = health < 1.f - loss ? std::min(hud_hundredth(health), 0.99f) : hud_hundredth(health);
     hud.stamina = hud_hundredth(conditions.GetPower());
     hud.winded = conditions.IsCantSprint();
     hud.radiation = hud_hundredth(conditions.GetRadiation());
@@ -323,7 +329,8 @@ void fill_hud_tip(CActor& actor)
     ui::Hud& hud = ui::hud();
     const InteractionFocus& focus = actor.focus();
     CGameObject* const object = focus.Object();
-    const shared_str said = eyes_on_window() ? shared_str() : focus.Tip();
+    // The key of use waits until his hands are free.
+    const shared_str said = eyes_on_window() || actor.HandsBusy() ? shared_str() : focus.Tip();
     const u16 id = object ? object->ID() : ui::ItemView::NoObject;
     if (s_hud_seen.tip_object != id || s_hud_seen.tip != said || s_hud_seen.texts != CStringTable::Revision())
     {
@@ -347,6 +354,7 @@ void fill_hud_tip(CActor& actor)
         }
         hud.tip = tip;
     }
+    hud.kills = !eyes_on_window() && actor.MayKillByKnife();
 
     const CInventoryItem* const item = focus.Item();
     const u16 pointed = item ? item->object().ID() : ui::ItemView::NoObject;

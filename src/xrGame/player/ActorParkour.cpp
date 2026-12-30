@@ -203,6 +203,8 @@ bool CActor::BeginParkour(const Parkour::Choice& choice, const MoveSense& sense)
     m_act.room = Position();
     m_act.looks_in = looks_at_way_every;
     m_act.move = choice.move;
+    m_act.kill = nullptr;
+    m_act.comes_in = ParkourAct::begins_in;
     m_act.place = choice.place;
     m_act.seconds = choice.seconds;
     m_act.ends = choice.ends;
@@ -259,10 +261,10 @@ void CActor::HearAct()
     }
 }
 
-bool CActor::HasRoomFor(Stance stance, const Fvector& feet, const Fmatrix& frame)
+bool CActor::HasRoomFor(Stance stance, const Fvector& feet, const Fmatrix& frame, const IGameObject* partner)
 {
     const BodyFrame there{.position = feet, .up = frame.j, .forward = frame.k};
-    m_around_body->gather_for_body(before(there, 0.3f, 0.f, 2.f, 0.4f), this);
+    m_around_body->gather_for_body(before(there, 0.3f, 0.f, 2.f, 0.4f), this, partner);
     return ObstacleSearch::HasRoom(there, stance, RoomOfBody(*m_around_body));
 }
 
@@ -318,6 +320,7 @@ void CActor::LeaveAct()
 {
     if (!m_act.GoesOn())
         return;
+    LetPreyGo();
     if (const std::optional<ActPose> act = PoseOfAct())
     {
         // Told from his feet it goes along with him while it fades.
@@ -389,6 +392,8 @@ bool CActor::BeginSlide(u32 wish, const MoveSense& sense)
     m_act.kind = ParkourAct::Kind::Slide;
     m_act.time = 0.f;
     m_act.move = nullptr;
+    m_act.kill = nullptr;
+    m_act.comes_in = ParkourAct::begins_in;
     m_act.off = {};
     m_act.speed = speed * slide.push;
     BodyFrame from = WalkFrame();
@@ -437,6 +442,11 @@ void CActor::GoOnSliding(u32 wish, const MoveSense& sense, float dt)
 
 u32 CActor::PlanParkour(u32 wish, const MoveSense& sense, float dt)
 {
+    if (m_act.kind == ParkourAct::Kind::Kill)
+    {
+        GoOnKilling(wish);
+        return wish & ~mcJump;
+    }
     if (!m_parkour || !sense.alive)
         return wish;
     m_parkour_key &= (wish & mcJump) != 0;
@@ -539,6 +549,15 @@ std::optional<CActor::ActPose> CActor::PoseOfAct() const
             act.pose.Mirror();
         break;
     }
+    case ParkourAct::Kind::Kill:
+        act.pose = m_act.kill->motion.Pose(m_act.kill->motion.At(m_act.Share()));
+        act.pose.wrists_follow = true;
+        for (Fvector* const place : {&act.pose.eye.place, &act.pose.hands[BodyPose::Left], &act.pose.hands[BodyPose::Right]})
+            place->y += m_act.higher;
+        act.pose.Move(m_act.off * m_act.Late());
+        if (g_hud_mirror < 0.f)
+            act.pose.Mirror();
+        break;
     case ParkourAct::Kind::None:
         if (m_act.left <= 0.f)
             return {};
@@ -556,6 +575,7 @@ const LookLimit* CActor::LookNow() const
     {
     case ParkourAct::Kind::Obstacle: return &m_act.move->look;
     case ParkourAct::Kind::Slide: return &m_parkour.Sliding().look;
+    case ParkourAct::Kind::Kill: return &m_act.kill->look;
     default: return nullptr;
     }
 }
@@ -567,7 +587,9 @@ void CActor::HoldLook(const LookLimit& limit, float dt)
     constexpr float half_life = 0.1f;
     CCameraBase& eye = *cam_FirstEye();
     const float left = Damp::left(half_life, dt), off = OffTheWay(eye.yaw);
-    eye.yaw += LookLimit::Back(off, limit.aside, left) - off;
+    // Who strikes has his eyes on the man at first.
+    const float aside = m_act.kind == ParkourAct::Kind::Kill ? limit.aside * motion::rises(m_act.time, 0.3f, 0.9f) : limit.aside;
+    eye.yaw += LookLimit::Back(off, aside, left) - off;
     eye.pitch = LookLimit::Back(eye.pitch, limit.up_and_down, left);
 }
 
@@ -580,8 +602,8 @@ void CActor::ShowAct(const ActPose& act, const Fvector& seen_from)
         BodyPose shown = act.pose;
         // The body he sees of himself ends at the neck. A back that is bent by what he holds would bring it before his eye:
         // it goes behind him, as on a walk. In a slide he lies back, and his chest is in view as it should be.
-        const bool slid = !m_act.move;
-        if (HUDview() && !slid && !shown.hands_are_free)
+        const bool slid = !m_act.move && !m_act.kill;
+        if (HUDview() && !slid && (m_act.kill || !shown.hands_are_free))
         {
             constexpr float behind = 0.28f, aside = 0.12f; // metres
             Fvector hips;
@@ -612,7 +634,8 @@ void CActor::ShowAct(const ActPose& act, const Fvector& seen_from)
         place._14_ = -place._14_;
     }
 
-    const BodyPose written = m_act.move->motion.Written(m_act.Share());
+    const BodyPose written = m_act.kill ? m_act.kill->motion.Pose(m_act.kill->motion.At(m_act.Share())) :
+                                          m_act.move->motion.Written(m_act.Share());
     CameraPose frame;
     turn_view(frame, pose.eye.turn, pose.eye.bank);
     const auto way_of = [&](BodyPose::Side side) {
@@ -649,6 +672,8 @@ void CActor::LookByAct(const ActPose& act, float fov, float dt)
     m_around_eye->get_out(box);
     eye.pose.position.add(box.centre - wanted.centre);
 }
+
+void CActor::BeginEyeOfAct() { m_act.eye_left = eye_settles_in; }
 
 // So much of the view is not where it is to be yet.
 Fvector CActor::EyeLate(float dt)

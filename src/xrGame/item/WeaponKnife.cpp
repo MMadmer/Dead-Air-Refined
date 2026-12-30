@@ -20,6 +20,7 @@
 #include "object/item_brief.h"
 #include "base/section_defs.h"
 #include "object/ShootingObject.h"
+#include "player/Actor.h"
 #include "xrCDB/xr_area.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/IGame_Persistent.h"
@@ -42,6 +43,7 @@ void CWeaponKnife::Load(LPCSTR section)
     m_sounds.LoadSound(section, "snd_draw", "sndShow", true, HudSoundUse(SOUND_TYPE_WEAPON_RECHARGING, "draw"));
     m_sounds.LoadSound(section, "snd_holster", "sndHide", true, HudSoundUse(SOUND_TYPE_WEAPON_RECHARGING, "holster"));
     m_sounds.LoadSound(section, "snd_shoot", "sndShot", false, HudSoundUse(SOUND_TYPE_WEAPON_SHOOTING, "blade"));
+    m_sounds.LoadSound(section, "snd_shoot", "sndStab", false, HudSoundUse(SOUND_TYPE_NO_SOUND, "blade"));
 
     m_knife = &def_of<KnifeDef>(section);
     m_blow = &m_knife->light;
@@ -104,13 +106,14 @@ void CWeaponKnife::KnifeStrike(const Fvector& pos, const Fvector& dir)
     MakeShot(pos, dir);
 }
 
-void CWeaponKnife::MakeShot(Fvector const& pos, Fvector const& dir, float const k_hit)
+// To the bullets a blade is a bullet that goes no farther than the arm.
+CCartridge CWeaponKnife::Blade(float hit) const
 {
     CCartridge cartridge;
     cartridge.param_s.buckShot = 1;
     cartridge.param_s.impair = 1.0f;
     cartridge.param_s.kDisp = 1.0f;
-    cartridge.param_s.kHit = k_hit;
+    cartridge.param_s.kHit = hit;
     cartridge.param_s.kImpulse = 1.0f;
     cartridge.param_s.kPierce = 1.0f;
     cartridge.param_s.kAP = EPS_L;
@@ -118,6 +121,12 @@ void CWeaponKnife::MakeShot(Fvector const& pos, Fvector const& dir, float const 
     cartridge.m_flags.set(CCartridge::cfRicochet, FALSE);
     cartridge.param_s.fWallmarkSize = m_knife->mark_size;
     cartridge.bullet_material_idx = knife_material_idx;
+    return cartridge;
+}
+
+void CWeaponKnife::MakeShot(Fvector const& pos, Fvector const& dir, float const k_hit)
+{
+    const CCartridge cartridge = Blade(k_hit);
 
     while (m_magazine.size() < 2)
         m_magazine.push_back(cartridge);
@@ -138,6 +147,27 @@ void CWeaponKnife::MakeShot(Fvector const& pos, Fvector const& dir, float const 
         .parent_id = H_Parent()->ID(),
         .weapon_id = ID(),
         .hit_type = m_blow->type,
+    };
+    Level().BulletManager().AddBullets(volley, 1, [&](u32) { return dir; });
+}
+
+void CWeaponKnife::StickInto(const Fvector& pos, const Fvector& dir, bool first)
+{
+    constexpr float scratch = 0.01f, reach = 0.7f;
+    const CCartridge cartridge = Blade(1.f);
+    PlaySound(first ? "sndShot" : "sndStab", pos);
+    if (ParentIsActor())
+        GamepadFeel::KnifeBlow(1.f);
+    const SVolley volley{
+        .position = pos,
+        .cartridge = cartridge,
+        .speed = m_stats.bullet_speed,
+        .power = scratch,
+        .impulse = scratch,
+        .max_dist = reach,
+        .parent_id = H_Parent()->ID(),
+        .weapon_id = ID(),
+        .hit_type = m_knife->light.type,
     };
     Level().BulletManager().AddBullets(volley, 1, [&](u32) { return dir; });
 }
@@ -253,10 +283,8 @@ bool CWeaponKnife::Action(u16 cmd, u32 flags)
     switch (cmd)
     {
     case kWPN_ZOOM:
-        if (flags & CMD_START && !IsPending())
-        {
+        if (flags & CMD_START && !IsPending() && !(ParentIsActor() && Actor()->KillByKnife(this)))
             Fire2Start();
-        }
         return true;
     }
     return false;

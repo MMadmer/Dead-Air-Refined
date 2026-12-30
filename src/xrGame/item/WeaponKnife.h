@@ -58,6 +58,9 @@ public:
     bool HudMeetsObstacles() const override { return false; }
     void Fire2Start();
     void FireStart() override;
+    // The blade goes into a body in a motion of the whole body, which deals the blow itself: here is what is seen and heard.
+    // Of several blows the ears of the others are told of the first one, as of a single stab.
+    void StickInto(const Fvector& pos, const Fvector& dir, bool first);
 
     bool Action(u16 cmd, u32 flags) override;
 
@@ -65,6 +68,7 @@ public:
 
 private:
     using shot_targets_t = ScratchVector<Fvector>;
+    CCartridge Blade(float hit) const;
     void MakeShot(Fvector const& pos, Fvector const& dir, float const k_hit = 1.0f);
     u32 SelectHitsToShot(shot_targets_t& dst_dirs, Fvector const& f_pos);
     bool SelectBestHitVictim(

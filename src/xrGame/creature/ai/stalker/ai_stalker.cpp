@@ -35,6 +35,7 @@
 #include "object/EntityCondition.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "creature/ai/stalker/ai_stalker_impl.h"
+#include "creature/ai/stalker/stalker_held_body.h"
 #include "creature/sound_player.h"
 #include "creature/stalker_sound_data.h"
 #include "creature/stalker_sound_data_visitor.h"
@@ -463,7 +464,8 @@ void CAI_Stalker::Die(IGameObject* who)
 
     SelectAnimation(XFORM().k, movement().detail().direction(), movement().speed());
 
-    if (m_death_sound_enabled)
+    // Who has the blade in him cried out as it went in, if he could.
+    if (m_death_sound_enabled && !doomed())
     {
         if (is_special_killer(who))
             sound().play(eStalkerSoundDieInAnomaly);
@@ -614,6 +616,7 @@ bool CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 void CAI_Stalker::net_Destroy()
 {
     da_ai_destroy(*this);
+    lose_hold();
     inherited::net_Destroy();
     CInventoryOwner::net_Destroy();
     m_pPhysics_support->in_NetDestroy();
@@ -710,7 +713,11 @@ void CAI_Stalker::UpdateCL()
     if (g_Alive())
     {
         da_ai_update_cl(*this);
-        if (g_mt_config.test(mtObjectHandler) && CObjectHandler::planner().initialized())
+        if (held())
+        {
+            // What he has in his hands stays there.
+        }
+        else if (g_mt_config.test(mtObjectHandler) && CObjectHandler::planner().initialized())
         {
             VERIFY(!GameFrame::creatures.holds<&CAI_Stalker::update_object_handler>(this));
             GameFrame::creatures.add<&CAI_Stalker::update_object_handler>(this, this);
@@ -720,7 +727,7 @@ void CAI_Stalker::UpdateCL()
             update_object_handler();
         }
 
-        if ((movement().speed(character_physics_support()->movement()) > EPS_L) &&
+        if (!held() && (movement().speed(character_physics_support()->movement()) > EPS_L) &&
             (eMovementTypeStand != movement().movement_type()) && (eMentalStateDanger == movement().mental_state()))
         {
             if ((eBodyStateStand == movement().body_state()) && (eMovementTypeRun == movement().movement_type()))
@@ -735,9 +742,12 @@ void CAI_Stalker::UpdateCL()
 
     inherited::UpdateCL();
 
+    pose_held();
     m_pPhysics_support->in_UpdateCL();
 
-    if (g_Alive())
+    if (held())
+        animation().renew_bone_turns();
+    else if (g_Alive())
     {
         VERIFY(!m_pPhysicsShell);
         if (const float turned = drive().turned(client_update_fdelta()); !fis_zero(turned))
@@ -795,16 +805,19 @@ void CAI_Stalker::shedule_Update(u32 DT)
 
         agent_manager().update();
 
-//		bool			check = !!memory().enemy().selected();
-        ask_sight();
+        // Who is held sees nobody but who holds him, and tells nobody.
+        if (!held())
+        {
+            ask_sight();
 
-        process_enemies();
+            process_enemies();
 
-        da_ai_pre_memory(*this, dt);
+            da_ai_pre_memory(*this, dt);
 
-        memory().update(dt);
+            memory().update(dt);
 
-        da_ai_post_memory(*this, dt);
+            da_ai_post_memory(*this, dt);
+        }
     }
 
     CEntityAlive::shedule_Update(DT);
@@ -816,6 +829,10 @@ void CAI_Stalker::shedule_Update(u32 DT)
         Level().AIStats.Think.Begin();
         if (sitting())
             think_in_seat();
+        else if (held())
+        {
+            // He has no time for it.
+        }
         else if (GetScriptControl())
             ProcessScripts();
         else
@@ -882,6 +899,7 @@ void CAI_Stalker::OnChangeVisual()
 {
     if (animation().has_model())
     {
+        lose_hold();
         animation().leave_model();
         CStepManager::on_animation_start(MotionID(), {});
         if (Visual())

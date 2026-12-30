@@ -617,6 +617,15 @@ void CIKLimbsController::hold_limbs(IKinematics& K, const Fmatrix& to_model)
             const Fvector there = goal.c;
             goal = K.LL_GetTransform(limb.bones[part_foot]);
             goal.c = there;
+            if (m_holds.led & bit)
+            {
+                const Fmatrix& calf = K.LL_GetTransform(limb.bones[part_calf]);
+                const Fmatrix on = Fmatrix().mul_43(Fmatrix().invert(calf), K.LL_GetTransform(limb.bones[part_foot]));
+                limbs::Joints joints{K.LL_GetTransform(limb.bones[part_thigh]), calf, K.LL_GetTransform(limb.bones[part_foot])};
+                limbs::reach(joints, limb.shape, goal);
+                goal.mul_43(joints.knee, on);
+                goal.c = there;
+            }
         }
         if (m_holds.weight < 1.f)
         {

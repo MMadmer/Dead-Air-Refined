@@ -268,7 +268,8 @@ public:
     bool scene_hold(u32 id);
     // A cycle of both hands that goes with the whole body - the landing roll - over all the hands do otherwise, until it is
     // stopped. It takes that many seconds; whoever plays it has asked for the hands before (item/HandsHold.h).
-    void body_play(pcstr section, pcstr anim, float seconds, float passed = 0.f);
+    // `item` is the hud section of what the right hand holds in it, or nothing.
+    void body_play(pcstr section, pcstr anim, float seconds, float passed = 0.f, const shared_str& item = {});
     // The eye the cycle is told from stands there in this frame; each hand goes so far from where the cycle has it, in the
     // frame of that eye.
     void body_place(const Fmatrix& place, const Fvector& right_way, const Fvector& left_way);
@@ -334,6 +335,15 @@ private:
         explicit operator bool() const { return !!section; }
     };
     body_cycle m_body_cycle;
+    struct body_item
+    {
+        IRenderVisual* visual{};
+        u16 anchor{};
+        Fmatrix seat{Fidentity}, place{Fidentity};
+    };
+    body_item m_body_item;
+    void take_body_item(const shared_str& sect);
+    void drop_body_item();
 
     // Scene state. Motion sets are cached per section: loading walks the config and looks each
     // cycle up in the hands model, and a section is played on every climb or bite.

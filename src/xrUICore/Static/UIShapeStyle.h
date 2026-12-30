@@ -100,6 +100,7 @@ struct SUIShapeStyle
         Plus,
         HealedDrop,
         DoseOut,
+        Kill, // a knife through a skull
         // paints of the colour picker: the hue round a disc and the saturation out from its centre at the value
         // `fraction`; fill blending into line (from the left, or from the top when `fraction` is 1 or 3; blended
         // as light adds up, in linear space, when it is 2 or 3); every hue along the box (down it when `fraction`

@@ -271,6 +271,7 @@ struct Hud final : Model
 
     // From 0 to 1, by the hundredth.
     Field<float> health{*this, 1.f}, stamina{*this, 1.f}, radiation{*this}, needle{*this};
+    Field<u32> hurts{*this};      // rises with every loss of health at once, however small
     Field<bool> winded{*this};    // he cannot sprint
     Field<bool> bleeds{*this};
     Field<float> armor{*this, -1.f}; // less than 0: he wears none
@@ -289,6 +290,7 @@ struct Hud final : Model
     Field<HudTip> tip{*this};
     Field<std::optional<ItemView>> pointed{*this}; // what the key of use would take
     Field<float> holding{*this};                   // of the time the key has to be held
+    Field<bool> kills{*this};                      // the quick strike of the knife would kill the man before him
     Field<HudAim> aim{*this};
     Field<HudCrosshair> crosshair{*this};
 

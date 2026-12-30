@@ -267,6 +267,11 @@ void CLevel::IR_OnKeyboardPress(int key)
             return;
     }
 
+    // Before a man within reach the quick strike is a kill of its own, and the scripts have no strike to make.
+    if (_curr == kWPN_4 && !g_bDisableAllInput && !actionDisabled && g_actor && !of_window && !Device.Paused() &&
+        b_ui_exist && !CurrentGameUI()->TopInputReceiver() && !open_wheel() && g_actor->Heeds(kWPN_4) && g_actor->KillByKnife())
+        return;
+
     /* avo: script callback */
     if (!g_bDisableAllInput && !actionDisabled && g_actor && told_key && !of_window)
     {

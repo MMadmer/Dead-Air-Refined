@@ -253,6 +253,8 @@ void update(CAI_Stalker& npc, float dt);
 void squad_update(SquadState& squad);
 void on_hit(CAI_Stalker& npc, const SHit& hit);
 void on_death(CAI_Stalker& npc, IGameObject* who);
+// What he was about to say stays unsaid.
+void hush(CAI_Stalker& npc);
 void on_reload(CAI_Stalker& npc, pcstr section);
 void level_unload();
 // Once per frame on the main thread, outside every NPC's update: the script notifications (on_ai_report) of the

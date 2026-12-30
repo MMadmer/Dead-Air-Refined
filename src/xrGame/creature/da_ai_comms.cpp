@@ -1459,6 +1459,9 @@ void on_hit(CAI_Stalker& npc, const SHit& hit)
         return;
 
     ScopedTimer timer(Stat::p_comms_us, DaAi::npc(npc)->community);
+    // Who is held by the man with the knife has neither a voice nor a free hand.
+    if (npc.held())
+        return;
     if (!npc.wounded())
         cry(npc, *state, StalkerSpace::eStalkerSoundInjuring);
     request(npc, Kind::taking_fire, attacker->ID());
@@ -1483,8 +1486,14 @@ void on_death(CAI_Stalker& npc, IGameObject* who)
             stat_add(Stat::c_net_lost, 1.f, self->community);
     }
 
-    if (feature(Feature::comms) && config().available && npc.death_sound_enabled())
+    if (feature(Feature::comms) && config().available && npc.death_sound_enabled() && !npc.doomed())
         cry(npc, *state, StalkerSpace::eStalkerSoundDie);
+}
+
+void hush(CAI_Stalker& npc)
+{
+    if (CommsState* const state = state_of(npc))
+        state->outgoing.clear();
 }
 
 void level_unload()

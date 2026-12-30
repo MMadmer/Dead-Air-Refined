@@ -4597,6 +4597,56 @@ like any other. The console command `parkour_dbg 1` writes at every press of the
 motion was taken. The game saved in the middle of a motion begins where the motion began. A script asks
 `db.actor:is_climbing()`; `set_actor_position` ends the motion.
 
+## Knife kills
+
+The quick strike, whatever is in the hands, and the strong strike of a knife that is in them kill a man who stands within
+reach: the player takes hold of him and both go through one motion. Creatures are struck as before, and so is a man no motion
+fits. The knife is what lies in the slot of the knife and is of the class of knives; axes, hammers and machetes take no part.
+The sections lie in `items\items\items_anm_knife_kills.ltx`.
+
+**Whom.** Any living man, but for the wounded and those in a vehicle, who stands, sits or squats no farther than `reach` and no more than `aside` off the look, with nothing
+between the two, on ground no more than `steps` higher or lower, where the player has room to stand before him. While there is such
+a man, the HUD shows the key of the quick strike beside the pictogram `kill`, as it shows the key of a talk.
+
+**Which motion** (`player/KnifeKills`). `[knife_kills]` lists the motions in `kills`. One of those that fit is taken by chance,
+and the last one played only when no other fits. A motion fits by `side`, where the player is to the man (`behind`, `front`,
+`left`, `right`), and by `man`, how that one stands: `calm`, `alert` (in danger or with an enemy) or `low` (his neck is lower than
+`low_neck`). For the left-handed the motions are turned over.
+
+| Key of a motion | Meaning |
+|---|---|
+| `distance` | between the two, metres; `comes_in` of `[knife_kills]` is the time until both stand so |
+| `enters` | the moments the blade goes in, one or several; `wound` is the bone each time |
+| `lets_go` | the moment the man dies and is let go of. From then on a key of the movement ends the motion |
+| `look` | how far the player may turn his view, degrees: to each side, and up and down |
+
+**The rows** are those of the parkour. The section with `_man` at the end of its name is the man's, by the same clock: his `*_way`
+goes where he looks, and `head_nod`, `head_tilt` and `head_shake` turn his head. What the section does not say his own motions do.
+
+**The death.** At the first of `enters` the man is done for: he does not get away even if the player is killed or the motion is broken off
+after it. At `lets_go` he takes one blow of `power` lives by the ordinary way of a hit, so the callbacks of scripts, the
+relations, the statistics and the immunities work as for any other blow, and who is proof against it is let go of alive. Nothing protects the player
+meanwhile, and who is killed before the blade has gone in lets the man go.
+
+**The noise.** A man taken from behind, or one who suspects nothing, makes no sound. One who stands ready to fight cries out unless he is taken
+from behind. Others learn of the kill as of any death by a knife: by seeing it.
+
+**The hands.** The clips (`meshes\anomaly_weapons\hud_hands_animation\knife_kills.omf`) and the sections are written by
+`tools/animation/knife_kills.py` from `knife_kills_moves.py`, where a motion is a list of what holds what: a hand the mouth, the
+blade the neck. It says where an arm or a leg is too short, where the eye is inside the man and where the knife is not held by its
+handle; `--only <name> --sheet <folder>` draws one motion. The knife that is drawn is the one that lies in the slot.
+
+`enabled = false` in `[knife_kills]` turns the kills off and leaves the ordinary strikes. `parkour_dbg 1` writes which motion was taken, or why
+none was. The game saved in the middle of a motion begins where the motion began.
+
+## Hands among the things
+
+The hands and what they hold are drawn before everything, so that a barrel does not go into a wall. While both hands are on
+something of the world - in a landing roll, in a motion of the parkour that has `hands`, in a knife kill - they are drawn in the
+perspective of the world and hidden by what stands before them: a fist behind a neck is behind it. They may sink about a
+twenty-fifth of the distance into what they lie on, so fingers on an edge are not cut. What of them is transparent or glows is
+drawn over everything as always.
+
 ## A sleep that would kill
 
 The night passes in one jump of game time (`change_game_time` in the sleep dialog's
@@ -5229,7 +5279,7 @@ taller, from the first; a negative `every` makes the last of each group the tall
 `runner`, `weight`, `clock`, `wrench`, `crosshair`, `hand`, `gauge`, `shield`, `cartridge`, `moon`,
 `upgrade`, `pin`, `keyboard`, `scales`, `gasmask`, `globe`, `again`, `warning`, `bin`, `stand`, `crouch`, `paw`, `exit`,
 `stash`, `swords`, `grenade`, `lamp`, `goggles`, `pack`, `sound`, `radio`, `rifle`, `knife`, `binocular`, `lock`, `door`, `steer`, `bed`, `talk`,
-`drag`, `disk`, `flask`, `void`, the signs of medicines `head`, `arm`, `plus`, `healed_drop`, `dose_out`, the parts of a gamepad's signs `dpad`, `pad_circle`, `pad_square`, `pad_triangle`, `pad_cross`,
+`drag`, `disk`, `flask`, `void`, the signs of medicines `head`, `arm`, `plus`, `healed_drop`, `dose_out`, a kill `kill`, the parts of a gamepad's signs `dpad`, `pad_circle`, `pad_square`, `pad_triangle`, `pad_cross`,
 `pad_stick`, `pad_menu`, `pad_view`, `pad_touch`, and the stroke glyphs `search`, `check`, `cross`, `chevron`, `star`.
 They are solid shapes in the fill colour, square on screen whatever the node's aspect; a `line` with a
 `border` gives them a glow.
@@ -5357,7 +5407,7 @@ place for is simply not there. What is new is asked for by attributes and by nod
 | `static_wpn_icon` | `cell`: how large a cell of the picture is; `gap`: to what stands beside it. The right edge stays, what stands beside moves |
 | `static_fire_mode` | `signs="1"`: cartridges in place of a number |
 | `artefact_panel` | `by_option="1"`: shown by the option `hud_belt` |
-| `quick_action` | The key and the pictogram of what the key of use does; `key`, `gap`, `apart`: sizes. A layout without it shows the words of `quick_info` for everything |
+| `quick_action` | The key and the pictogram of what the key of use does, and of a knife kill beside the key of the quick strike; `key`, `gap`, `apart`: sizes. A layout without it shows the words of `quick_info` for everything |
 | `tasks_main`, `tasks_side` | The tasks while their key is held. Children `sign`, `about` (the words of a task without steps) and `step` with a `sign` of its own: a row is as high as `step`. Without them `main_task` and `secondary_task` of `ui_custom_msgs.xml` are used |
 
 `maingame_pda_msg.xml`: `one_line="1"` of `msg_static` makes a piece of news one line: a picture, the words, `sign_static` for

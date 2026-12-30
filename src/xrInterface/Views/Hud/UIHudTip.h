@@ -10,7 +10,7 @@ class CUIXml;
 
 // What the key of use would do with the thing before the player: the key and the sign of the act, where the interface has
 // a place for it (the node "quick_action"), else the words of the tip ("quick_info"); over them the thing that can be taken
-// ("pick_up_item").
+// ("pick_up_item"). Beside the act is the key of the quick strike, while it would kill the man before the player.
 class CUIHudTip final : public CUIWindow
 {
 public:
@@ -23,7 +23,7 @@ public:
 private:
     class Action;
 
-    void ShowTip(const ui::HudTip& tip);
+    void ShowTip();
     void PlaceWords();
     void ShowThing();
 

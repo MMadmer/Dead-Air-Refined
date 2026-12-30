@@ -271,7 +271,7 @@ constexpr SLessonFact lesson_facts[] = {
     {"rolling", [](CActor& actor) { return ui::LessonFact{actor.IsFallRolling()}; }},
     {"climbing", [](CActor& actor) { return ui::LessonFact{actor.IsClimbing()}; }},
     {"obstacle", [](CActor& actor) { return ui::LessonFact{actor.HasObstacleAhead()}; }},
-    {"vaulting", [](CActor& actor) { return ui::LessonFact{actor.IsVaulting()}; }},
+    {"vaulting", [](CActor& actor) { return ui::LessonFact{actor.IsVaulting() && !actor.IsKilling()}; }},
     {"may_slide", [](CActor& actor) { return ui::LessonFact{actor.MaySlide()}; }},
     {"sliding", [](CActor& actor) { return ui::LessonFact{actor.IsSliding()}; }},
     {"two_weapons", [](CActor& actor)

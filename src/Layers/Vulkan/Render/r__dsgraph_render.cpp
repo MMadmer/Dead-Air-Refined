@@ -13,6 +13,7 @@
 #include "xrCore/Memory/Scratch.h"
 #include "xrCore/Threading/ParallelFor.hpp"
 #include "da_temporal.h"
+#include "blenders/uber_deffer.h"
 #include "da_clusters.h"
 #include "LightTrack.h"
 #include "FSkinned.h"
@@ -939,7 +940,37 @@ public:
     }
 };
 
-template<class T>
+// The hands among the things of the world are drawn where they are seen (R_dsgraph_structure::render_hud).
+enum class HandsPass
+{
+    None,
+    Find, // marks the pixels no thing of the world hides them in
+    Draw,
+    Forget, // takes the marks away
+};
+
+template <HandsPass pass>
+void set_hands_pass(CBackend& cmd_list)
+{
+    constexpr u32 keep = gvk::LEGACY_STENCILOP_KEEP, replace = gvk::LEGACY_STENCILOP_REPLACE, zero = gvk::LEGACY_STENCILOP_ZERO;
+    if constexpr (pass == HandsPass::Draw)
+    {
+        // The mark stays: the parts of the hands lie over each other. Those of what lies behind them go.
+        constexpr u32 all_but_the_mark = 0x7f & ~k_stencil_hand;
+        cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, k_stencil_model | k_stencil_hand, k_stencil_hand, all_but_the_mark,
+            keep, replace, keep);
+    }
+    else if constexpr (pass != HandsPass::None)
+    {
+        constexpr bool find = pass == HandsPass::Find;
+        cmd_list.set_ColorWriteEnable(0);
+        cmd_list.set_DepthClip(false);
+        cmd_list.set_Z(find);
+        cmd_list.set_Stencil(TRUE, gvk::CMP_ALWAYS, k_stencil_hand, 0xff, k_stencil_hand, keep, find ? replace : zero, keep);
+    }
+}
+
+template <HandsPass pass = HandsPass::None, class T>
 void render_item(u32 context_id, const T& item)
 {
     auto& dsgraph = RImplementation.get_context(context_id);
@@ -953,6 +984,7 @@ void render_item(u32 context_id, const T& item)
     // Each material keeps its own cull mode; a mirrored matrix only swaps which winding faces front.
     if (dsgraph.o.mirror_winding)
         dsgraph.cmd_list.set_WindingFlip(draws_mirrored(V, item.second.Matrix));
+    set_hands_pass<pass>(dsgraph.cmd_list);
     //--#SM+#-- Обновляем шейдерные данные модели [update shader values for this model]
     V->Render(dsgraph.cmd_list, calcLOD(item.first), dsgraph.o.phase == CRender::PHASE_SMAP);
 }
@@ -983,16 +1015,42 @@ ICF void sort_back_to_front_render_and_clean(u32 context_id, T& vec)
 
 //////////////////////////////////////////////////////////////////////////
 // HUD render
-void R_dsgraph_structure::render_hud()
+void R_dsgraph_structure::render_hud(bool among_things)
 {
     GPU_MARK_CTX(cmd_list, dsgraph_render_hud);
 
-    if (!mapHUD.empty())
+    if (mapHUD.empty())
+        return;
+    if (!among_things)
     {
         hud_transform_helper helper{ *this };
         sort_front_to_back_render_and_clean(context_id, mapHUD);
+        return;
     }
 
+    // The slice of depth the hands lie in is before everything, and it is what the lights know them by. Hands that hold
+    // on to the world are hidden by what stands before them all the same: the first pass marks where they are seen, by
+    // their depth in the world. They may lie a little deeper than a surface they rest on: a share of the distance.
+    constexpr float sinks = 1.04f;
+    const auto by_depth_of_world = [this](auto pass)
+    {
+        hud_transform_helper helper{ *this };
+        Fmatrix project;
+        project.build_projection(
+            deg2rad(psHUD_FOV * Device.fFOV), Device.fASPECT, VIEWPORT_NEAR * sinks, env::frame().weather.far_plane);
+        cmd_list.set_xform_project(da_jitter_project(project));
+        RImplementation.rmNormal(cmd_list);
+        mapHUD.traverse_left_right(context_id, render_item<decltype(pass)::value>);
+        restore_winding(context_id);
+    };
+    by_depth_of_world(std::integral_constant<HandsPass, HandsPass::Find>{});
+    {
+        hud_transform_helper helper{ *this };
+        mapHUD.traverse_left_right(context_id, render_item<HandsPass::Draw>);
+        restore_winding(context_id);
+    }
+    by_depth_of_world(std::integral_constant<HandsPass, HandsPass::Forget>{});
+    mapHUD.clear();
 }
 
 void R_dsgraph_structure::render_hud_ui()

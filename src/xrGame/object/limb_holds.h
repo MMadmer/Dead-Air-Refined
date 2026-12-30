@@ -20,5 +20,6 @@ struct LimbHolds
     Fmatrix places[Limbs]; // of the bone of the hand or of the foot
     u8 held{}; // a bit for each limb that has a place
     u8 turned{}; // and for each whose place says how it is turned; another one is turned as the motion has it
+    u8 led{}; // and for each that goes on from the forearm, or from the shin, as the motion has the two
     float weight{1.f}; // how much of the way from where the motion has it
 };

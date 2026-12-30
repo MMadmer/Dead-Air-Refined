@@ -6,12 +6,16 @@
 --                hold    a jump with the key held until taken  slide       a sprint and a crouch
 --                step    walks on without the key              climb, off  up stairs or a ladder from the spot; off: the
 --                                                                          key once he is a metre up
---                drop, roll  falls qa_pk_lift metres; with the key held in a roll. Mind qa_pk_god = 0
+--                drop, roll  falls qa_pk_lift metres, or as many as stand after the way; with the key held in a roll. Mind qa_pk_god = 0
+--                "name,here,heading,way" is where the save has him
+--   qa_pk_hurt = 1        what a fall took is not given back
 --   qa_pk_near = 1.6      metres before the obstacle the key is pressed at on the way, measured from qa_pk_run of way
 --   qa_pk_run = 4         metres he starts before the place
---   qa_pk_shots = 5       pictures of a motion
+--   qa_pk_shots = 5       pictures of a motion; of a fall only when it is given
+--   qa_pk_rest = 4000     milliseconds before the first of them and between two falls
+--   qa_pk_fall = 2600     milliseconds a fall is watched for
 --   qa_pk_every = 220     milliseconds between them
---   qa_pk_slow = 0.12     the time runs so slowly while they are taken
+--   qa_pk_slow = 0.12     the time runs so slowly while they are taken; of a roll only when it is given
 --   qa_pk_view = 1|2      1: his own eyes, 2: from behind (the body and the shadow)
 --   qa_pk_slot = 0        what he has in his hands
 --   qa_pk_pitch = 60      degrees he looks down by
@@ -42,7 +46,7 @@ local function place()
 	local back = from_the_spot[s.way] and 0 or (qa_pk_run or 4)
 	local x, z = s.x - math.sin(h) * back, s.z - math.cos(h) * back
 	local falls = s.way == "drop" or s.way == "roll"
-	db.actor:set_actor_position(vector():set(x, ground(x, s.y, z) + (falls and qa_pk_lift or 0.05), z))
+	db.actor:set_actor_position(vector():set(x, ground(x, s.y, z) + (falls and (s.lift or qa_pk_lift) or 0.05), z))
 	db.actor:set_actor_direction(h, qa_pk_pitch and math.rad(qa_pk_pitch) or 0)
 end
 local function gone(p)
@@ -74,16 +78,18 @@ local function on_update()
 		cmd(qa_pk_god == 0 and "g_god off" or "g_god on")
 		cmd("ui_lessons 0")
 		cmd("parkour_dbg 1")
+		db.actor.health = 1
 		if (qa_pk_view or 1) == 2 then cmd("cam_2") level.press_action(key_bindings.kCAM_2) end
 		db.actor:activate_slot(qa_pk_slot or 0)
 		say(string.format("[qa] level %s, jump_speed %.2f, carries %.1f kg", level.name(), db.actor:get_actor_jump_speed(), db.actor:get_total_weight()))
 		for s in string.gmatch(qa_pk_at, "[^;]+") do
 			local f = {}
 			for x in string.gmatch(s, "[^,]+") do f[#f + 1] = x:match("^%s*(.-)%s*$") end
-			spots[#spots + 1] = { name = f[1], x = tonumber(f[2]), y = tonumber(f[3]), z = tonumber(f[4]), heading = tonumber(f[5]), way = f[6] }
+			if f[2] == "here" then f = { f[1], p.x, p.y, p.z, f[3], f[4], f[5] } end
+			spots[#spots + 1] = { name = f[1], x = tonumber(f[2]), y = tonumber(f[3]), z = tonumber(f[4]), heading = tonumber(f[5]), way = f[6], lift = tonumber(f[7]) }
 		end
 		go("settle")
-	elseif stage == "settle" and now - t0 > 4000 then
+	elseif stage == "settle" and now - t0 > (qa_pk_rest or 4000) then
 		go("next")
 	elseif stage == "next" then
 		spot = spot + 1
@@ -97,21 +103,29 @@ local function on_update()
 		db.actor.power = 1
 		local falls = spots[spot].way == "drop" or spots[spot].way == "roll"
 		if falls then
-			db.actor.health = 1
+			if not qa_pk_hurt then db.actor.health = 1 end
 			if spots[spot].way == "roll" then press(key_bindings.kJUMP) end
+			shots = 0
 		end
 		go(falls and "fall" or "stand")
-	elseif stage == "fall" and now - t0 <= 2600 then
+	elseif stage == "fall" and now - t0 <= (qa_pk_fall or 2600) then
+		if qa_pk_slow and spots[spot].way == "roll" then cmd("time_factor " .. (p.y - spots[spot].y < 0.3 and qa_pk_slow or 1)) end
+		if qa_pk_shots and shots < qa_pk_shots and now - t0 > (shots + 1) * (qa_pk_every or 220) then
+			shots = shots + 1
+			say(string.format("[qa] %d ms, health %.4f", now - t0, db.actor.health))
+			say(string.format("[qa] SHOT %02d_%s_%s_%d", spot, spots[spot].name, spots[spot].way, shots))
+		end
 		if qa_pk_pace and now - (told or 0) > 150 then
 			told = now
 			say(string.format("[qa] falls %d ms %.2f up, health %.3f, state %d", now - t0, p.y - spots[spot].y, db.actor.health, db.actor:get_actor_movement_state()))
 		end
 	elseif stage == "fall" then
+		cmd("time_factor 1")
 		local s = spots[spot]
 		say(string.format("[qa] %s %s ends, health %.3f, carries %.1f kg of %.1f", s.name, s.way, db.actor.health, db.actor:get_total_weight(),
 			db.actor:get_actor_max_weight()))
-		db.actor.health = 1
-		go("next")
+		if not qa_pk_hurt then db.actor.health = 1 end
+		go("settle")
 	elseif stage == "stand" and now - t0 > 800 then
 		local s = spots[spot]
 		from, top, begun, shots, pressed = vector():set(p), p.y, false, 0, false

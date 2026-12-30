@@ -22,6 +22,7 @@ class CHUDManager final : public CCustomHUD
 
     bool b_online{};
     SceneParts m_body_parts, m_hands_parts; // of this frame
+    bool m_hands_among_things{};
 
 public:
     CHUDManager();
@@ -31,6 +32,7 @@ public:
     void Tell_Scene(bool actor_shadow) override;
     std::span<const ScenePart> Body_Parts() const override { return m_body_parts.all(); }
     std::span<const ScenePart> Hands_Parts() const override { return m_hands_parts.all(); }
+    bool Hands_Among_Things() const override { return m_hands_among_things; }
     std::span<const ScenePart> Actor_Shadow_Parts() const override;
     std::span<const ScenePart> Actor_Shadow_Parts(const Fvector& source, bool carried_light) const override;
     void OnFrame() override;

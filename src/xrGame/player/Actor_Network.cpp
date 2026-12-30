@@ -233,6 +233,8 @@ void CActor::net_Destroy()
     drop_shadow_caster();
     if (m_movement.Rolls())
         EndFallRoll();
+    // The level goes with him: nobody is let go of any more.
+    m_act.prey = u16(-1);
     DropAct();
 
     m_lessons.reset();

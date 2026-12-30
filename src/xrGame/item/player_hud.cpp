@@ -625,6 +625,7 @@ u32 attachable_hud_item::anim_play(
 player_hud::~player_hud()
 {
     scene_item_release();
+    drop_body_item();
     release_hands();
 
     for (auto& [name, item] : m_pool)
@@ -783,7 +784,11 @@ void player_hud::scene_parts(IRenderable& owner, SceneParts& hands) const
     if (m_hands)
         hands.add(owner, m_hands.model()->dcast_RenderVisual(), m_hands.place(hud_hands::right), ScenePart::Hands);
     if (m_body_cycle)
+    {
+        if (m_body_item.visual)
+            hands.add(owner, m_body_item.visual, m_body_item.place, ScenePart::Hands);
         return;
+    }
 
     // A two-hand scene owns the hands whole: the weapon is put away logically but its hud item
     // stays attached, and drawing it would put the knife over the scene. A one-hand scene keeps
@@ -944,6 +949,15 @@ void player_hud::pose()
     }
 
     // What hangs on the hands comes after them.
+    if (m_body_item.visual)
+    {
+        const bool anchored = m_body_item.anchor < m_ancors.size();
+        m_body_item.place.mul(
+            anchored ? m_hands.bone_place(hud_hands::right, m_ancors[m_body_item.anchor]) : m_hands.place(hud_hands::right),
+            m_body_item.seat);
+        if (IKinematics* const bones = m_body_item.visual->dcast_PKinematics())
+            bones->CalculateBones(TRUE);
+    }
     if (m_scene_item_visual)
     {
         scene_item_calc_transform();
@@ -1127,10 +1141,41 @@ void player_hud::read_body_seat()
     m_body_cycle.rot = read_by_shape_or_zero(m_body_cycle.section, "hands_orientation", is_16x9);
 }
 
-void player_hud::body_play(pcstr section, pcstr anim, float seconds, float passed)
+void player_hud::take_body_item(const shared_str& sect)
+{
+    drop_body_item();
+    if (!sect || !hud_visual_on_disk(sect))
+        return;
+    const u16 anchor = pSettings->read_if_exists<u16>(sect, "attach_place_idx", 0);
+    if (anchor >= m_ancors.size())
+        return;
+    m_body_item.anchor = anchor;
+    m_body_item.visual = GEnv.Render->model_Create(hud_visual(sect));
+    Fvector turn = pSettings->read_if_exists<Fvector>(sect, "item_orientation", Fvector{0.f, 0.f, 0.f});
+    turn.mul(PI / 180.f);
+    m_body_item.seat.setHPB(turn.x, turn.y, turn.z);
+    m_body_item.seat.translate_over(pSettings->read_if_exists<Fvector>(sect, "item_position", Fvector{0.f, 0.f, 0.f}));
+    IKinematicsAnimated* const model = m_body_item.visual->dcast_PKinematicsAnimated();
+    if (!model)
+        return;
+    // It is held still, whatever its own motions do to its root.
+    if (const MotionID idle = model->ID_Cycle_Safe("idle"); idle.valid())
+        model->PlayCycle(idle, FALSE);
+    IKinematics* const bones = model->dcast_PKinematics();
+    bones->AddLayer({.bone = bones->LL_GetBoneRoot(), .kind = poses::LayerKind::ModelPlace});
+}
+
+void player_hud::drop_body_item()
+{
+    if (IRenderVisual* visual = std::exchange(m_body_item.visual, nullptr))
+        GEnv.Render->model_Delete(visual);
+}
+
+void player_hud::body_play(pcstr section, pcstr anim, float seconds, float passed, const shared_str& item)
 {
     if (!m_hands || !pSettings->section_exist(section))
         return;
+    take_body_item(item);
     m_body_cycle = {.section = section, .anim = anim, .seconds = seconds,
         .started = Device.dwTimeGlobal - u32(passed * 1000.f)};
     read_body_seat();
@@ -1145,7 +1190,7 @@ void player_hud::lay_body_cycle()
     {
         Msg("! [hud] the hands [%s] have no cycle [%s] of [%s]", m_sect_name.c_str(), m_body_cycle.anim.c_str(),
             m_body_cycle.section.c_str());
-        m_body_cycle = {};
+        body_stop();
         return;
     }
     const MotionID& cycle = motion->m_animations.front().mid;
@@ -1172,6 +1217,7 @@ void player_hud::body_stop()
     if (!m_body_cycle)
         return;
     m_body_cycle = {};
+    drop_body_item();
     m_hands.reach_no_more();
     rest_items();
     m_pose_due = true;

@@ -350,7 +350,7 @@ void CCharacterPhysicsSupport::KillHit(SHit& H)
     MotionID m = m_death_anims.motion(m_EntityAlife, H, hit_angle);
 
     CAI_Stalker* const holder = m_EntityAlife.cast_stalker();
-    if ((holder && (holder->wounded() || holder->movement().current_params().cover())) || off_ground())
+    if ((holder && (holder->wounded() || holder->held() || holder->movement().current_params().cover())) || off_ground())
         m = MotionID();
 
     if (m.valid()) //&& cmp( prev_pose, mXFORM )
@@ -893,7 +893,9 @@ void CCharacterPhysicsSupport::EndActivateFreeShell(
     VERIFY(m_pPhysicsShell);
     VERIFY(m_eState == esDead);
 
-    if (!off_ground())
+    // Who is held dies where he is held: there was room for him, and who holds him stands within his box.
+    const CAI_Stalker* const man = m_EntityAlife.cast_stalker();
+    if (!off_ground() && !(man && man->held()))
         CollisionCorrectObjPos(dp);
     m_pPhysicsShell->SetGlTransformDynamic(mXFORM);
 

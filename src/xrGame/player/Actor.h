@@ -62,6 +62,8 @@ struct InfoDefinition;
 struct GAME_NEWS_DATA;
 class CActorCondition;
 class CCustomOutfit;
+class CAI_Stalker;
+class CWeaponKnife;
 class CEncyclopediaRegistryWrapper;
 class CGameTaskRegistryWrapper;
 class CGameNewsRegistryWrapper;
@@ -559,7 +561,7 @@ protected:
     bool BeginParkour(const Parkour::Choice& choice, const MoveSense& sense);
     // Something has come to where he goes: he goes no farther.
     bool IsActBarred(float dt);
-    bool HasRoomFor(Stance stance, const Fvector& feet, const Fmatrix& frame);
+    bool HasRoomFor(Stance stance, const Fvector& feet, const Fmatrix& frame, const IGameObject* partner = nullptr);
     void SetDown(const Fvector& feet, Stance stance);
     void EndParkour(u32 wish);
     bool BeginSlide(u32 wish, const MoveSense& sense);
@@ -575,6 +577,37 @@ protected:
     void HoldLook(const LookLimit& limit, float dt);
     void LookByAct(const ActPose& act, float fov, float dt);
     Fvector EyeLate(float dt);
+    void BeginEyeOfAct();
+
+    // The kills with a knife (MODDING.md, "Knife kills").
+    struct Prey
+    {
+        CAI_Stalker* man;
+        KnifeKill::Side side;
+        KnifeKill::Man how;
+        bool ready; // for a fight, and does not have his back to the player
+        Fvector way; // flat, from the player to him
+    };
+    struct KillPlan
+    {
+        Prey prey;
+        const KnifeKill* kill;
+        Fmatrix his, own; // where the two stand
+        bool mirrored;
+    };
+    KnifeKills m_knife_kills;
+    u32 m_kill_looked{};
+    bool m_kill_waits{};
+    std::optional<Prey> LookForPrey();
+    // Or else says why there is none.
+    std::optional<KillPlan> PlanKill(float chance, pcstr& why);
+    CAI_Stalker* HeldPrey() const;
+    void GoOnKilling(u32 wish);
+    void StickKnife(CAI_Stalker& man);
+    void FinishPrey(CAI_Stalker& man);
+    // Whoever has the blade in him already dies, another one is free.
+    void LetPreyGo();
+
     // The share of a written cost he can afford is that of his strength by what his outfit makes of it.
     float StaminaToSpend() const;
     float CostOfOutfit();
@@ -582,7 +615,16 @@ protected:
 public:
     // Over an obstacle with his hands on it, and down in a slide.
     bool IsVaulting() const { return m_act.HasHands(); }
+    // His hands rest on the ground, on an edge or on a man: his eyes see them where these are.
+    bool HandsBusy() const { return m_movement.Rolls() || IsVaulting(); }
+    bool HandsHoldOn() const { return HandsBusy() && cam_active == eacFirstEye; }
     bool IsSliding() const { return m_act.kind == ParkourAct::Kind::Slide; }
+    bool IsKilling() const { return m_act.kind == ParkourAct::Kind::Kill; }
+    // Takes the man before him by the knife; false: there is none, or no room, or no knife. A blow of the knife in his hands
+    // says which one it is.
+    bool KillByKnife(const CWeaponKnife* struck_with = nullptr);
+    // Whether the quick strike would take somebody; looked for ten times a second.
+    bool MayKillByKnife();
     // He stands or runs before something the jump key would take him over or onto.
     bool HasObstacleAhead();
     bool MaySlide();
@@ -635,9 +677,10 @@ public:
     // Nothing else can be taken into them.
     [[nodiscard]] bool AreHandsBusy() const override;
 
-private:
     // Whether the body takes the player's word for it now.
     bool Heeds(EGameActions action);
+
+private:
     void PressAction(EGameActions action, float depth);
     void HoldAction(EGameActions action, float depth);
     // A stick of the gamepad; false for any other action.

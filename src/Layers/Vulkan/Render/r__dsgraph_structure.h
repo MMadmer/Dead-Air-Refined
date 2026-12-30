@@ -311,7 +311,8 @@ struct R_dsgraph_structure
     static constexpr u32 MATRIX_CHUNKS = 3;
     gvk::CommandList* matrix_lists[MATRIX_CHUNKS]{};
     u32 matrix_lists_n{};
-    void render_hud();
+    // among_things: what stands before the hands hides them (CCustomHUD::Hands_Among_Things).
+    void render_hud(bool among_things);
     void render_hud_ui();
     void render_lods(bool _setup_zb, bool _clear);
     void render_sorted();

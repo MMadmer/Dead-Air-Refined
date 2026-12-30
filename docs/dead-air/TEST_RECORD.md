@@ -357,6 +357,7 @@ cannot point a shipped build at an arbitrary server.
 | A stalker does not walk to a fire that will not light | QA rig, rain forced with the guard script installed | Pass. `dead_air_x64_campfire_guard` loads, `can_turn_on()` reads true dry and false under rain with open sky, the fire goes out at five seconds and stays out for the full thirty, and the wrapped scheme picker runs for that whole time with stalkers in the smart and no Lua error |
 | Fluid campfire survives a level change | QA rig, marsh save then the fire save in ONE process, five seconds on each | Pass. Before the fix the second load had no flame at all - not the volume, not the marched flame, an empty pit - while the effect played, the volume was created and the log printed the voxelised cell counts. The fluid subsystem holds device resources grabbed at create() and a level change detaches them. After the fix the campfire burns on the second load, `r__fire_fluid` off and on both behave, and a barrel blast fired on that second load expands and dissipates normally. Note for future probes: this needs TWO loads in one process - every single-load probe passed throughout |
 | Harvest particles | `particles_object` of every name `animations_settings.ltx` may carry | Pass for `hit_fx\hit_flesh_01`, `hit_fx\hit_flesh_02a`, `hit_fx\hit_knife_flesh_00`, `hit_fx\hit_flesh_headshot`, `damage_fx\smoke`; FDDA's `damage_fx\mod_cig_smoke` is fatal (absent from Dead Air) and is not referenced |
+| Knife kills | Native tests (`knife_kills.*`) and the QA rig: what is said there | See "The knife kills (1.7.0)" |
 | Parkour | Native tests (`parkour.*`, `player.*`) and the QA rig: what is said there | See "The parkour (1.7.0)" |
 | Weapon faults from new | Rig, the foliage save's AK-74 (`condition_shot_dec` 0.0004, `condition_coeff` 3, interval 300), 520 rounds at 100 % with `wpn_fault_dbg 1`, ammo topped up by the probe | Pass, no fault before the drawn threshold, the first dirty fault exactly at it (344 rounds at a target of 343.4; 330/329.7 and 326/325.3 on other runs), the second 157 rounds later (128..173 expected), only dirty ids set, wear progress 0 while the condition is above 0.75, the fouling ratio 0.75 at three quarters of the interval, cleaning through `set_weapon_condition_type` resets the fouling to 0 |
 | Weapon breakage after a deformation | Same AK at 0.4 with a deformed hammer (id 9) forced through Lua, fired until a break, reloading on every jam | Pass, the break is the broken hammer (id 10) after 758 rounds (stock expectation 605..692 with the jitter, band 478..830), stress advanced one per shot per breakable part, the toolkit path (deformed bit cleared) zeroes stress and wear, the mechanic path (mask 0) zeroes every accumulator |
@@ -718,6 +719,28 @@ of the Cordon, scenario `parkour` (`tools/qa/water/parkour.lua`), 1440p, Extreme
 | The jump | `player.a_jump_gets_half_way_up_a_fence_and_less_with_a_load` | Pass: 1.0 m from a stand and 1.1 m on the run with `jump_speed = 6.85`, a quarter less with every 40 kg; on the rig 1.11 m from a stand with 24.5 kg and the `jump_speed = 8` of an installed mod, where the formula gives 1.14. The run was not measured at these heights |
 | The fall with a load and the roll | `player.a_landing_roll_costs_less_the_more_the_faster`, `combat_damage.a_suit_softens_a_fall_by_a_share_of_what_it_takes_from_a_strike`; on the rig a drop of known height, stiff and with a roll | Pass: eight metres with 24.5 kg in a suit of an installed mod take 16 % of the health stiff and 9.5 % with a roll; nothing before `fall_worn_share` |
 | Not tried in the game | A door, a creature or a car that comes into the way during a motion; the left-handed view | Read and built, seen by nobody |
+
+## The knife kills (1.7.0)
+
+Native: `GrizzlyTests knife_kills`. On the QA rig: a save in the village of the Cordon, scenario `knife_kills`
+(`tools/qa/water/knife_kills.lua`), 1440p, Extreme; the men are made on the spot. `tools/animation/knife_kills.py` measures every
+motion: the reach of all arms and legs, the eye against the body of the man, the grip on the handle.
+
+| Check | How | Result |
+|---|---|---|
+| A motion for every man | `knife_kills.table_has_a_choice_for_every_man` | Pass: 40 motions; from each of the four sides at least one for a calm, an alert and a low man |
+| The reach | The generator, all 40 motions, both people | Six places are 1 to 5 cm out of the reach of an arm or a leg, none is seen in the frames |
+| Dies where he is held | The heights of the neck, the hips and a knee every 50 ms, from behind and from the side | Failed before: the body was lifted by 25 to 35 cm as the man died, out of the box of the player. Pass: it goes down without a step |
+| Falls | Frames of the death of every motion the runs have met | Failed before: a man went on standing for a frame of his stock death. Pass |
+| By the key, a rifle in the hands | T pressed in the window, behind and before a man | Pass: the rifle goes, the knife is there, the man dies, the rifle is back |
+| Unseen from behind | A man who looks on from 5 m, before and after the change | A plain stab in the head before the change alarmed him (danger of a death); with the kills he noticed nothing of one in the two runs in which the place itself was quiet |
+| Crouched | The key of the crouch held | Pass: the eye is 1.38 m high before and after |
+| Who sits on the ground | Two men sitting, necks 0.81 and 0.91 m high, from before and from the left | Pass: `knife_low_front_heart`, `knife_low_left_nape`; the player stands afterwards |
+| Who is proof against death | Two men made invulnerable, struck from behind and from the right | Pass: both live and are on their feet again after the kill |
+| Seen from outside | The second camera, from behind and from the right | Failed before: the man was looked for along the resting first-person camera, and the strike from the side found nobody. Pass |
+| The hands among the things | The kills; a vault, a climb and a pull-up over a fence, a landing roll | Pass: a fist behind a neck or a pale is hidden, fingers on an edge and palms on the ground are whole |
+| The health after a fall | Drops of 5.75, 5.83 m and a roll out of 6.4 m, mortal | Failed before for losses under a step of the bar. Pass: the bar is shown at losses of 0.3 % and 0.7 % |
+| Not tried in the game | The left-handed view; a man taken while a script moves him; who is killed himself in the middle | Read and built, seen by nobody |
 
 ## The life of the world (1.7.0)
 

@@ -272,6 +272,8 @@ void CAI_Stalker::g_WeaponBones(int& L, int& R1, int& R2)
 
 void CAI_Stalker::Hit(SHit* pHDS)
 {
+    if (is_blade_in_him(*pHDS))
+        return;
     SHit HDS = *pHDS;
 
     combat::Load load{HDS.damage(), HDS.armor_piercing, HDS.hit_type, HDS.boneID};
@@ -312,7 +314,7 @@ void CAI_Stalker::Hit(SHit* pHDS)
         // [ai:morale] end hit
 
         const CEntityAlive* entity_alive = smart_cast<const CEntityAlive*>(HDS.initiator());
-        if (entity_alive && !wounded())
+        if (entity_alive && !wounded() && !held())
         {
             if (is_relation_enemy(entity_alive))
                 sound().play(eStalkerSoundInjuring);

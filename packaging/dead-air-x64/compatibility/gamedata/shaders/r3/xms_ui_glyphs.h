@@ -776,6 +776,20 @@ float g_dose_out(float2 q)
 	return min(d, g_tri(q, float2(-0.42, -0.5), float2(0.42, -0.5), float2(0.0, -0.98)));
 }
 
+// What is struck dies at once: a knife through a skull, from above.
+float g_kill(float2 q)
+{
+	float2 p = float2(abs(q.x), q.y);
+	// along the knife, from its tip to the handle, and across it
+	float2 s = float2(q.x + q.y, q.y - q.x) * 0.70710678;
+	float skull = min(g_circle(q, float2(0.0, 0.14), 0.56), g_box(q, float2(0.0, -0.42), float2(0.33, 0.24), 0.09));
+	float knife = min(g_box(s, float2(1.0, 0.0), float2(0.3, 0.105), 0.06), g_box(s, float2(0.72, 0.0), float2(0.045, 0.2), 0.03));
+	knife = min(knife, g_quad(s, float2(0.72, 0.11), float2(-0.9, 0.11), float2(-1.22, -0.11), float2(0.72, -0.11)));
+	knife = max(knife, 0.1 - skull);
+	skull = max(skull, -min(g_circle(p, float2(0.24, 0.06), 0.165), g_box(p, float2(0.11, -0.6), float2(0.035, 0.11), 0.0)));
+	return min(knife, max(skull, -g_tri(q, float2(-0.1, -0.3), float2(0.0, -0.1), float2(0.1, -0.3))));
+}
+
 // kind: SUIShapeStyle::Kind, Trefoil (7) and after; part: what a kind of several signs shows
 float sd_glyph(float kind, float2 q, float part)
 {
@@ -858,6 +872,7 @@ float sd_glyph(float kind, float2 q, float part)
 	case 81: return g_plus(q, 0.8, 0.29);
 	case 82: return g_healed_drop(q * 0.7) / 0.7;
 	case 83: return g_dose_out(q);
+	case 84: return g_kill(q);
 	default: return g_void(q);
 	}
 }

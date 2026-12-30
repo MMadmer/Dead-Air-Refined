@@ -36,6 +36,9 @@ public:
     // The body under his own eyes, and the hands with what they hold.
     virtual std::span<const ScenePart> Body_Parts() const = 0;
     virtual std::span<const ScenePart> Hands_Parts() const = 0;
+    // The hands hold on to something of the world, and are seen as it is: what stands before them hides them. They lie
+    // over everything otherwise, so that a long barrel does not go into a wall.
+    virtual bool Hands_Among_Things() const = 0;
     // The casters of his shadow in the world: the model first, then what it carries.
     virtual std::span<const ScenePart> Actor_Shadow_Parts() const = 0;
     // Those that cast in the light standing at `source`. carried_light: the lamp is one he carries (torch, glowstick,

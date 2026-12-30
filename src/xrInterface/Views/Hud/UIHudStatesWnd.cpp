@@ -22,6 +22,7 @@ namespace
 constexpr float vital_fades = 0.5f;  // seconds
 constexpr float vital_half = 0.5f;   // with less of it left it stays
 constexpr float vital_low = 0.25f;   // of the health: it is red
+constexpr float vital_spent = 0.95f; // what is not whole lacks a mark of the scale at least
 
 struct SRoundCount
 {
@@ -120,6 +121,12 @@ void CUIHudStatesWnd::InitFromXml(CUIXml& xml, pcstr path)
 
     ui::Hud& hud = ui::hud();
     m_binder.Bind(hud.told, this, &CUIHudStatesWnd::ShowTold);
+    m_binder.Bind(hud.hurts, [this](u32)
+    {
+        // not of a view that has shown nothing yet
+        if (m_health.value >= 0.f)
+            m_health.changed = Device.fTimeGlobal;
+    });
     m_binder.Bind(hud.health, this, &CUIHudStatesWnd::ShowHealth);
     m_binder.Bind(hud.stamina, [this](float stamina) { ShowVital(m_stamina, stamina, false); });
     m_binder.Bind(hud.armor, this, &CUIHudStatesWnd::ShowArmor);
@@ -233,7 +240,7 @@ void CUIHudStatesWnd::ShowVital(SVital& vital, float value, bool warns)
     vital.value = value;
     if (!vital.bar)
         return;
-    vital.bar->SetProgressPos(iCeil(value * 100.f * 35.f) / 35.f);
+    vital.bar->SetProgressPos(iCeil((value < 1.f ? std::min(value, vital_spent) : value) * 100.f * 35.f) / 35.f);
     if (vital.hold <= 0.f)
         return;
     const u32 bad = ui::hud_look::Color("damage");

@@ -194,7 +194,7 @@ void CActor::SettleMovement(u32 wish, float dt)
 void CActor::AnswerMovement(u32 news)
 {
     // Something stronger than the parkour has taken him.
-    if ((m_act.kind == ParkourAct::Kind::Obstacle && !m_movement.Climbs()) || (IsSliding() && !m_movement.Slides()))
+    if ((m_act.IsCarried() && !m_movement.Climbs()) || (IsSliding() && !m_movement.Slides()))
     {
         if (g_Alive() && !sitting())
             LeaveAct();

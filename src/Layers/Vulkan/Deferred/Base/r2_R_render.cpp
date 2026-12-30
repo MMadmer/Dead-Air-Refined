@@ -361,6 +361,11 @@ void CRender::Render()
     // cards, then the blades, then the near snow grid over both (contract order, before
     // phase_scene_end).
     parallel_details details_job;
+    const auto render_hands = [&](bool among_things) {
+        CGpuTimerScope gpu_hud(CGpuTimers::SceneHud);
+        dsgraph.render_hud(among_things);
+    };
+    const bool hands_among_things = g_pWorld->pHUD && g_pWorld->pHUD->Hands_Among_Things();
     const auto render_details = [&] {
         // The voxel terrain: after the buildings that hide it, before all that stands on it.
         da_voxel_render_gbuffer(dsgraph.cmd_list);
@@ -368,6 +373,9 @@ void CRender::Render()
         // them: their trunks and crowns hide the grass behind them from its pixel shaders, as the stock trees drawn with
         // the level did (drawn after the grass, the plants cost it a millisecond).
         da_veg_render_gbuffer(dsgraph.cmd_list);
+        // After all that may hide them.
+        if (hands_among_things)
+            render_hands(true);
         // The blades grow against the depth all of it left: what a wall, a fence or a barrel hides grows no blade.
         {
             CGpuTimerScope gpu_grass_gen(CGpuTimers::GrassGen);
@@ -399,10 +407,8 @@ void CRender::Render()
         }
         details_job.start();
         dsgraph.render_graph(0);
-        {
-            CGpuTimerScope gpu_hud(CGpuTimers::SceneHud);
-            dsgraph.render_hud();
-        }
+        if (!hands_among_things)
+            render_hands(false);
         {
             CGpuTimerScope gpu_lods(CGpuTimers::SceneLods);
             dsgraph.render_lods(true, true);

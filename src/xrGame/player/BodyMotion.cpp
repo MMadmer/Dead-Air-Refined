@@ -18,7 +18,9 @@ struct RowInfo
 constexpr RowInfo rows[]{{"travel", 0.f, true}, {"rise", 0.f, false}, {"stage", 0.f, false}, {"eye_turn", 0.f, false},
     {"eye_height", 0.f, true}, {"eye_way", 0.f, true}, {"eye_aside", 0.f, false}, {"eye_bank", 0.f, false},
     {"hips_turn", 0.f, false}, {"hips_height", 0.f, true}, {"hips_way", 0.f, true}, {"hips_aside", 0.f, false},
-    {"hips_bank", 0.f, false}, {"curl", 0.f, false}, {"left_foot_height", 0.f, true}, {"left_foot_way", 0.f, true},
+    {"hips_bank", 0.f, false}, {"hips_yaw", 0.f, false}, {"curl", 0.f, false}, {"back_lean", 0.f, false},
+    {"back_twist", 0.f, false}, {"head_nod", 0.f, false}, {"head_tilt", 0.f, false}, {"head_shake", 0.f, false},
+    {"left_foot_height", 0.f, true}, {"left_foot_way", 0.f, true},
     {"left_foot_aside", -0.11f, false}, {"left_foot_turn", 0.f, false}, {"right_foot_height", 0.f, true},
     {"right_foot_way", 0.f, true}, {"right_foot_aside", 0.11f, false}, {"right_foot_turn", 0.f, false},
     {"left_hand_aside", 0.f, false}, {"left_hand_height", 0.f, false}, {"left_hand_way", 0.f, false},
@@ -59,7 +61,10 @@ void BodyPose::Mirror()
     {
         part->place.x = -part->place.x;
         part->bank = -part->bank;
+        part->yaw = -part->yaw;
     }
+    for (float* const turn : {&lean, &twist, &tilt, &shake})
+        *turn = -*turn;
     for (Fvector& hand : hands)
         hand.x = -hand.x;
 }
@@ -149,8 +154,13 @@ BodyPose BodyMotion::Pose(const Span& at) const
 
     BodyPose pose;
     pose.eye = {place(EyeAside, EyeHeight, EyeWay), turn(EyeTurn), turn(EyeBank)};
-    pose.hips = {place(HipsAside, HipsHeight, HipsWay), turn(HipsTurn), turn(HipsBank)};
+    pose.hips = {place(HipsAside, HipsHeight, HipsWay), turn(HipsTurn), turn(HipsBank), turn(HipsYaw)};
     pose.curl = turn(Curl);
+    pose.lean = turn(BackLean);
+    pose.twist = turn(BackTwist);
+    pose.nod = turn(HeadNod);
+    pose.tilt = turn(HeadTilt);
+    pose.shake = turn(HeadShake);
     pose.feet[BodyPose::Left] = {place(LeftFootAside, LeftFootHeight, LeftFootWay), turn(LeftFootTurn)};
     pose.feet[BodyPose::Right] = {place(RightFootAside, RightFootHeight, RightFootWay), turn(RightFootTurn)};
     pose.hands_are_free = Has(LeftHandHeight) && Has(RightHandHeight);

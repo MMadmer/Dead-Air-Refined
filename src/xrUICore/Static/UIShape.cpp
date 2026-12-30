@@ -39,7 +39,7 @@ constexpr std::pair<pcstr, Kind> kinds[] = {{"box", Kind::Box}, {"star", Kind::S
     {"lock", Kind::Lock}, {"door", Kind::Door}, {"steer", Kind::Steer}, {"bed", Kind::Bed}, {"talk", Kind::Talk}, {"drag", Kind::Drag},
     {"disk", Kind::Disk}, {"flask", Kind::Flask}, {"void", Kind::Void},
     {"head", Kind::Head}, {"arm", Kind::Arm}, {"plus", Kind::Plus}, {"healed_drop", Kind::HealedDrop},
-    {"dose_out", Kind::DoseOut},
+    {"dose_out", Kind::DoseOut}, {"kill", Kind::Kill},
     {"hue_wheel", Kind::HueWheel}, {"gradient", Kind::Gradient}, {"hue_bar", Kind::HueBar}, {"hit_arc", Kind::HitArc}, {"sector", Kind::Sector},
     {"glass", Kind::Glass}, {"well", Kind::Well}, {"plate", Kind::Plate}, {"slab", Kind::Slab}, {"pressed", Kind::Pressed},
     {"rail", Kind::Rail}, {"net", Kind::Net}, {"raster", Kind::Raster}, {"scan", Kind::Scan}, {"stencil", Kind::Stencil},

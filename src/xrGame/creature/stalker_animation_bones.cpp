@@ -84,6 +84,12 @@ void CStalkerAnimationManager::renew_bone_turns()
             sight.add_glance(turns);
     }
 
+    if (const float hold = object().weight_of_hold(); hold > 0.f)
+    {
+        for (Fmatrix& turn : turns)
+            poses::blend(turn, Fidentity, hold);
+    }
+
     for (size_t i = 0; i < std::size(turns); ++i)
     {
         kinematics->SetLayer(m_bone_turns[i], turns[i]);

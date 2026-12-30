@@ -55,32 +55,28 @@ public:
         Show(false);
     }
 
-    void Tell(const ui::HudTip& tip, float words)
+    void Tell(const ui::HudTip& tip, float words, bool kills)
     {
         Change(m_tip, tip);
         Change(m_words, words);
+        Change(m_kills, kills);
     }
     void Hold(float share) { Change(m_held, share); }
-    // What the key takes of the row it makes with the words beside it.
-    float KeyRoom() const
-    {
-        const int key = Key();
-        return key ? UIPadGlyph::Width(key, m_key) + m_gap : 0.f;
-    }
+    // How much more of the row it makes with the words stands before them than after them.
+    float KeyRoom() const { return Wide(Key()) - KillRoom(); }
 
     void Draw() override
     {
         const float kx = UICore::get_current_kx();
         const float sign = GetHeight();
-        const bool words = m_tip.act == ui::HudAct::None;
+        const bool any = m_tip.text.size() != 0, words = any && m_tip.act == ui::HudAct::None;
         // What is carried away needs the other key as well, or the same one held on a gamepad.
         const bool pad = UIPadGlyph::InUse();
         const int use = Key(), with = m_tip.drag && !pad ? tip_carry_key : 0;
-        const auto wide = [&](int key) { return key ? UIPadGlyph::Width(key, m_key) + m_gap : 0.f; };
 
-        float width = wide(use) + (words ? m_words : sign * kx);
+        float width = Wide(use) + (words ? m_words : any ? sign * kx : 0.f) + KillRoom();
         if (m_tip.drag)
-            width += m_apart + wide(with) + wide(use) + sign * kx;
+            width += m_apart + Wide(with) + Wide(use) + sign * kx;
 
         Fvector2 at = GetAbsoluteCenterPos();
         at.x -= width * 0.5f;
@@ -102,17 +98,17 @@ public:
         };
 
         draw_key(use, false);
-        if (words)
-            return;
         const SActSign& act = act_signs[size_t(m_tip.act)];
         const u32 plain = ui::hud_look::Color("text"), bad = ui::hud_look::Color("bad");
-        if (act.crossed)
+        if (words)
+            at.x += m_words;
+        else if (any && act.crossed)
         {
             draw_sign(act.kind, plain);
             at.x -= sign * kx;
             draw_sign(Kind::Cross, bad);
         }
-        else
+        else if (any)
             draw_sign(act.kind, m_tip.refused ? bad : plain);
 
         if (m_tip.drag)
@@ -122,13 +118,36 @@ public:
             draw_key(use, pad);
             draw_sign(Kind::Drag, plain);
         }
+
+        if (const int strike = KillKey())
+        {
+            if (any)
+                at.x += m_apart;
+            draw_key(strike, false);
+            draw_sign(Kind::Kill, plain);
+        }
     }
 
     pcstr GetDebugType() override { return "CUIHudTip::Action"; }
 
 private:
+    float Wide(int key) const { return key ? UIPadGlyph::Width(key, m_key) + m_gap : 0.f; }
+
+    int KillKey() const
+    {
+        const int key = m_kills ? GetActionDik(kWPN_4, UIPadGlyph::InUse() ? 2 : 0) : 0;
+        return key == SDL_SCANCODE_UNKNOWN ? 0 : key;
+    }
+    float KillRoom() const
+    {
+        const int key = KillKey();
+        return !key ? 0.f : (m_tip.text.size() ? m_apart : 0.f) + Wide(key) + GetHeight() * UICore::get_current_kx();
+    }
+
     int Key() const
     {
+        if (!m_tip.text.size())
+            return 0;
         // Words with the sign of a key in them need no key beside them.
         if (m_tip.refused || (m_tip.act == ui::HudAct::None && strchr(m_tip.text.c_str(), GAME_ACTION_MARK)))
             return 0;
@@ -160,6 +179,7 @@ private:
 
     ui::HudTip m_tip;
     float m_words{}, m_held{};
+    bool m_kills{};
     float m_key{}, m_gap{}, m_apart{};
 };
 
@@ -189,7 +209,8 @@ CUIHudTip::CUIHudTip(CUIXml& xml) : CUIWindow("CUIHudTip")
         m_words = UIHelper::CreateStatic(xml, "quick_info", this);
 
     ui::Hud& hud = ui::hud();
-    m_binder.Bind(hud.tip, this, &CUIHudTip::ShowTip);
+    m_binder.Bind(hud.tip, [this](const ui::HudTip&) { ShowTip(); });
+    m_binder.Bind(hud.kills, [this](bool) { ShowTip(); });
     m_binder.Bind(hud.pointed, [this](const std::optional<ui::ItemView>&) { ShowThing(); });
     m_binder.Bind(hud.told, [this](bool) { ShowThing(); });
     m_binder.Bind(hud.holding, [this](float share)
@@ -199,8 +220,10 @@ CUIHudTip::CUIHudTip(CUIXml& xml) : CUIWindow("CUIHudTip")
     });
 }
 
-void CUIHudTip::ShowTip(const ui::HudTip& tip)
+void CUIHudTip::ShowTip()
 {
+    const ui::HudTip& tip = ui::hud().tip;
+    const bool kills = ui::hud().kills;
     const bool any = tip.text.size() != 0;
     const bool words = any && (!m_action || tip.act == ui::HudAct::None);
     m_words->Show(words);
@@ -209,8 +232,8 @@ void CUIHudTip::ShowTip(const ui::HudTip& tip)
         m_words->ResetColorAnimation();
     if (!m_action)
         return;
-    m_action->Show(any);
-    m_action->Tell(tip, words ? ui::hud_look::WidthOf(*m_words) : 0.f);
+    m_action->Show(any || kills);
+    m_action->Tell(tip, words ? ui::hud_look::WidthOf(*m_words) : 0.f, kills);
     PlaceWords();
 }
 

@@ -150,6 +150,11 @@ void CStateManager::SetCullMode(u32 Mode)
     m_raster.put(m_raster.desc().CullMode, StateUtils::ConvertCullMode((gvk::LegacyCull)Mode));
 }
 
+void CStateManager::SetDepthClip(bool on)
+{
+    m_raster.put(m_raster.desc().DepthClipEnable, on ? TRUE : FALSE);
+}
+
 void CStateManager::EnableScissoring(BOOL bEnable)
 {
     m_raster.put(m_raster.desc().ScissorEnable, bEnable);

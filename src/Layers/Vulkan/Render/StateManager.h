@@ -38,6 +38,8 @@ public:
     // One target's mask (the decals' G-buffer pass writes the gloss of one and the normal of another).
     void SetColorWriteEnable(u32 RenderTarget, u32 WriteMask);
     void SetCullMode(u32 Mode);
+    // Off: what is out of the range of depth is drawn at its ends.
+    void SetDepthClip(bool on);
     void EnableScissoring(BOOL bEnable = TRUE);
 
     // What holds over every pass until it is taken back; then the state is the pass's own again.

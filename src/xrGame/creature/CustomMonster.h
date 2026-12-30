@@ -223,7 +223,9 @@ public:
     // Moves the creature for the frame: where it stands after it is given back. Chooses its animation.
     virtual void UpdatePositionAnimation(Fvector& position);
     // Something else moves and turns the body: an animation, or the object it sits on.
-    [[nodiscard]] bool body_carried() const { return animation_movement_controlled() || sitting(); }
+    [[nodiscard]] bool body_carried() const { return animation_movement_controlled() || sitting() || held(); }
+    // Somebody has him in his hands, and nothing of his own moves him.
+    [[nodiscard]] virtual bool held() const { return false; }
 
     [[nodiscard]] bool can_sit() const override;
     void sat_down(Seat& seat) override;

@@ -870,6 +870,8 @@ xray_game_module(xrGameCreature
     ai/stalker/ai_stalker_events.cpp
     ai/stalker/ai_stalker_feel.cpp
     ai/stalker/ai_stalker_fire.cpp
+    ai/stalker/ai_stalker_held.cpp
+    ai/stalker/stalker_held_body.h
     ai/stalker/ai_stalker_impl.h
     ai/stalker/ai_stalker_inline.h
     ai/stalker/ai_stalker_misc.cpp

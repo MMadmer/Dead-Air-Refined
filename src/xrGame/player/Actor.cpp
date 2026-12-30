@@ -306,6 +306,7 @@ void CActor::Load(LPCSTR section)
     m_landing_roll.Load(section);
     m_roll_motion.Load(*pSettings, "landing_roll");
     m_parkour.Load(*pSettings);
+    m_knife_kills.Load(*pSettings);
     // The tumble of the body and the gear, 2D like the heavy breath. Created on first use, see StartFallRoll.
     m_fall_roll_snd_name = READ_IF_EXISTS(pSettings, r_string, section, "fall_roll_snd", "actor\\fall_roll");
     m_fBreath = READ_IF_EXISTS(pSettings, r_float, section, "breath_koef", 0.2f);

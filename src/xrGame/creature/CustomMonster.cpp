@@ -336,7 +336,7 @@ void CCustomMonster::UpdateCL()
 
     if (sitting())
         ride();
-    else if (g_Alive())
+    else if (g_Alive() && !held())
     {
         Fvector position = Position();
         UpdatePositionAnimation(position);

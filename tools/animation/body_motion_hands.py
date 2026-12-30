@@ -209,8 +209,14 @@ class Arms:
                 "upper_frame": frame(upper, lower), "lower_frame": frame(lower, -upper),
                 "hand_frame": frame(fingers, palm), "fingers": fingers_of}
 
+    def turn_of(self, side, fingers, palm):
+        """The turn of the hand whose fingers and whose palm look so."""
+        m = self.sides[side]
+        return self.bind[f"{m['prefix']}_hand"][0] @ m["hand_frame"].T @ frame(fingers, palm)
+
     def pose(self, targets):
-        """targets: {side: (wrist, fingers, palm, bend)} before the eye -> {bone: (local R, local T)}, left short by."""
+        """targets: {side: (wrist, turn, fingers)} before the eye -> {bone: (local R, local T)}, left short by. The fingers
+        are how far they are bent against the rig's own pose, or the turn of each joint."""
         world, local, short = {}, {}, 0.0
         for b in self.rig:
             local[b["name"]] = (b["bind_R"], b["bind_T"])
@@ -226,7 +232,7 @@ class Arms:
             world[name] = (R, T @ Rp + Pp)
             local[name] = (R @ Rp.T, T)
 
-        for side, (wrist, fingers, palm, bend) in targets.items():
+        for side, (wrist, turn, bend) in targets.items():
             m = self.sides[side]
             s, a, b = m["prefix"], m["upper"], m["lower"]
             out = 1.0 if side == "right" else -1.0
@@ -255,7 +261,7 @@ class Arms:
             hand = shoulder + along * reach
             put(f"{s}_upperarm", self.bind[f"{s}_upperarm"][0] @ m["upper_frame"].T @ frame(elbow - shoulder, hand - elbow))
             put(f"{s}_forearm", self.bind[f"{s}_forearm"][0] @ m["lower_frame"].T @ frame(hand - elbow, shoulder - elbow))
-            put(f"{s}_hand", self.bind[f"{s}_hand"][0] @ m["hand_frame"].T @ frame(fingers, palm))
+            put(f"{s}_hand", turn)
             # Half of what the wrist is turned about the forearm by lies in the skin of the forearm.
             axis = np.array([1.0, 0.0, 0.0])
             turned = wrap(twist(local[f"{s}_hand"][0], axis) - twist(self.by_name[f"{s}_hand"]["bind_R"], axis))
@@ -263,6 +269,9 @@ class Arms:
             local[f"{s}_forearm_twist"] = (R @ rot_axis(axis, turned * 0.5), T)
             for name in m["fingers"]:
                 R, T = self.by_name[name]["bind_R"], self.by_name[name]["bind_T"]
+                if isinstance(bend, dict):
+                    local[name] = (bend[name], T)
+                    continue
                 # The turn of a joint is the shortest one that takes the bone above on to this one, and a twist.
                 swing = np.cross((1.0, 0.0, 0.0), R[0])
                 size = np.linalg.norm(swing)
@@ -282,8 +291,10 @@ def make(rig, motion, faults):
     for f in range(frames):
         t = f / FPS
         eye, R = eye_at(motion, t)
-        targets = {side: (R @ (motion.part(f"{side}_hand", t) - eye), *turn_of_hand(side, motion, t))
-                   for side in ("left", "right")}
+        targets = {}
+        for side in ("left", "right"):
+            fingers, palm, bend = turn_of_hand(side, motion, t)
+            targets[side] = (R @ (motion.part(f"{side}_hand", t) - eye), arms.turn_of(side, fingers, palm), bend)
         local, short = arms.pose(targets)
         if short > 0.05:
             faults.add(t, "an arm is short", short)

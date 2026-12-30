@@ -289,10 +289,7 @@ void CActor::cam_Update(float dt, float fFOV)
         const float hud_fov = cam_active != eacFirstEye ? psHUD_FOV_def : weapon ? weapon->GetHudFov() :
             m_pda.IsShown() ? m_pda.HudFov() : psHUD_FOV_def;
         const float healthFactor = 0.7f + 0.3f * clampr(conditions().GetHealth(), 0.0f, 1.0f);
-        // Hands that rest on the ground or on an edge are seen as these are.
-        psHUD_FOV = (m_movement.Rolls() || IsVaulting()) && cam_active == eacFirstEye ?
-            1.f :
-            hud_fov * 100.0f / (Device.fFOV * healthFactor);
+        psHUD_FOV = HandsHoldOn() ? 1.f : hud_fov * 100.0f / (Device.fFOV * healthFactor);
     }
 
     if (Seat* const seat = sitting().seat())

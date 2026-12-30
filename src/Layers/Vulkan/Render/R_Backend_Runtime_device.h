@@ -467,6 +467,12 @@ ICF void CBackend::set_CullMode(u32 _mode)
     StateManager.SetCullMode(_mode);
 }
 
+IC void CBackend::set_DepthClip(bool on)
+{
+    draws.flush();
+    StateManager.SetDepthClip(on);
+}
+
 IC void CBackend::set_StencilMark(u8 mark)
 {
     draws.flush();

@@ -24,6 +24,7 @@ xray_game_module(xrGamePlayer
     ActorEffector.cpp
     ActorHelmet.cpp
     ActorInput.cpp
+    ActorKnifeKill.cpp
     ActorParkour.cpp
     ActorSeat.cpp
     Adrenaline.cpp
@@ -72,6 +73,8 @@ xray_game_module(xrGamePlayer
     ObstacleMotion.h
     ObstacleSearch.cpp
     ObstacleSearch.h
+    KnifeKills.cpp
+    KnifeKills.h
     Parkour.cpp
     Parkour.h
     ParkourAct.h
