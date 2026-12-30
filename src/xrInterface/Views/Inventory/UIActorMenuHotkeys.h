@@ -119,6 +119,7 @@ public:
     // the lines of one window (SInventoryHotkey::Window)
     void Fill(u8 window);
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
+    bool ScrollAt(const Fvector2& at, float by) override;
     CUI3tButton* CloseButton() const { return m_close; }
     bool IsUnderCursor() const;
 

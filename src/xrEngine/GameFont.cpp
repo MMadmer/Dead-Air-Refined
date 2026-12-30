@@ -74,9 +74,7 @@ void CGameFont::Initialize(pcstr cShader, pcstr cTextureName, float em)
     m_atlas = {};
     m_face = {};
     m_unicode = false;
-    m_page = _lang && !xr_strcmp(_lang, "_west") ? CodePage::Western :
-        _lang && !xr_strcmp(_lang, "_cent")      ? CodePage::CentralEuropean :
-                                                   CodePage::Cyrillic;
+    m_page = StringTable().GetCodePage();
     Restamp();
 
     eCurrentAlignment = alLeft;

@@ -60,6 +60,9 @@ public:
     void InitScrollView(); // need parent to be initialized
     void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr) override;
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
+    bool ScrollAt(const Fvector2& at, float by) override;
+    // How far it is scrolled, with the part of a unit that the bar does not keep.
+    [[nodiscard]] float Scrolled() const { return -m_pad->GetWndPos().y; }
     void Draw() override;
     void Update() override;
     // The bar follows a window that gives the view another height while it is open.

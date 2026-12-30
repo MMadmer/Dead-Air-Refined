@@ -43,6 +43,7 @@ public:
 
     void SendMessage(CUIWindow* window, s16 message, void* data) override;
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
+    bool ScrollAt(const Fvector2& at, float by) override;
     pcstr GetDebugType() override { return "CUIModsPage"; }
 
 private:

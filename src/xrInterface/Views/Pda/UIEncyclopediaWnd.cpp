@@ -181,12 +181,8 @@ void CUIEncyclopediaWnd::Update()
     inherited::Update();
 }
 
-bool CUIEncyclopediaWnd::OnMouseAction(const float x, const float y, const EUIMessages mouse_action)
+// The article is read wherever the focus is.
+bool CUIEncyclopediaWnd::ScrollAt(const Fvector2& at, const float by)
 {
-    // The right stick reads the article, wherever the focus is.
-    const bool wheel = mouse_action == WINDOW_MOUSE_WHEEL_UP || mouse_action == WINDOW_MOUSE_WHEEL_DOWN;
-    if (!wheel || !m_words || !UIPadGlyph::InUse())
-        return inherited::OnMouseAction(x, y, mouse_action);
-    m_words->ScrollBy(mouse_action == WINDOW_MOUSE_WHEEL_UP ? -m_words->Step() : m_words->Step());
-    return true;
+    return (m_words && m_words->ScrollAt({}, by)) || inherited::ScrollAt(at, by);
 }

@@ -18,6 +18,8 @@
 #include "xrUICore/Windows/UIFrameLineWnd.h"
 #include "xrUICore/ui_focus.h"
 
+#include <ranges>
+
 // dar_dialog_position: the window at the screen's left edge (0), where its layout puts it (1) or at the right edge (2).
 int g_dar_dialog_position = 1;
 
@@ -89,12 +91,9 @@ void CUITalkPerson::Init(CUIXml& talk, const pcstr path, CUIXml& card, CUIWindow
     m_place->AttachChild(&m_card);
     m_card.InitCharacterInfo({0.f, 0.f}, m_place->GetWndSize(), &card);
     m_attitude = UIHelper::CreateStatic(card, "attitude_sign", m_place, false);
-    m_faction = UIHelper::CreateStatic(card, "faction_name", m_place, false);
     if (m_attitude)
         m_attitude_gap = m_attitude->GetWndPos().x;
-    if (const CUIStatic* const name = m_card.GetIcon(CUICharacterInfo::eName))
-        m_name_top = name->GetWndPos().y;
-    m_name_rise = card.ReadAttribFlt("faction_name", 0, "name_rise", 0.f);
+    m_stacked = card.ReadAttribInt("name_static", 0, "stacked", 0) != 0;
 }
 
 void CUITalkPerson::Show(const bool shown)
@@ -113,14 +112,14 @@ void CUITalkPerson::Set(const u16 id)
     if (m_figure)
         m_figure->SetVisible(person.portrait.empty());
     CUIStatic* const name = m_card.GetIcon(CUICharacterInfo::eName);
-    const bool worded = m_faction && person.faction_sign.empty() && !person.faction_words.empty();
-    if (m_faction)
-    {
-        m_faction->SetVisible(worded);
-        m_faction->SetText(person.faction_words.c_str());
-    }
     if (name)
-        name->SetWndPos({name->GetWndPos().x, m_name_top - (worded ? m_name_rise : 0.f)});
+    {
+        CUILines& words = *name->TextItemControl();
+        words.m_wndSize = name->GetWndSize();
+        words.ParseText(true);
+        if (m_stacked)
+            Stack(*name);
+    }
 
     if (!m_attitude)
         return;
@@ -131,11 +130,28 @@ void CUITalkPerson::Set(const u16 id)
         return;
     m_attitude->SetShapeSkin(std::make_unique<SUIShapeSkin>(*skin));
     CUILines& words = *name->TextItemControl();
-    words.m_wndSize = name->GetWndSize();
-    words.ParseText(true);
     const Fvector2 at = name->GetWndPos();
     m_attitude->SetWndPos({at.x + words.GetTextOffset().x + words.GetVisibleWidth() + m_attitude_gap,
         at.y + (name->GetHeight() - m_attitude->GetHeight()) * 0.5f});
+}
+
+// The lines that say something go one under another, and all of them stay in the middle of the card.
+void CUITalkPerson::Stack(CUIStatic& name)
+{
+    name.SetHeight(name.TextItemControl()->GetVisibleHeight());
+    name.TextItemControl()->m_wndSize.y = name.GetHeight();
+    CUIStatic* const lines[] = {&name, m_card.GetIcon(CUICharacterInfo::eRole), m_card.GetIcon(CUICharacterInfo::eCommunity),
+        m_card.GetIcon(CUICharacterInfo::eRank)};
+    const auto said = [](CUIStatic* const line) { return line && xr_strlen(line->GetText()); };
+    float height = 0.f;
+    for (const CUIStatic* const line : lines | std::views::filter(said))
+        height += line->GetHeight();
+    float top = (m_place->GetHeight() - height) * 0.5f;
+    for (CUIStatic* const line : lines | std::views::filter(said))
+    {
+        line->SetWndPos({line->GetWndPos().x, top});
+        top += line->GetHeight();
+    }
 }
 
 CUITalkDialogWnd::CUITalkDialogWnd(ui::Talk& talk) : CUIWindow("CUITalkDialogWnd"), m_talk(talk)
@@ -408,6 +424,8 @@ bool CUITalkDialogWnd::SayFocused()
     m_talk.say(item->Id());
     return true;
 }
+
+bool CUITalkDialogWnd::ReadHistory(const float by) { return m_history->IsShown() && m_history->ScrollAt({}, by); }
 
 bool CUITalkDialogWnd::ScrollHistory(const int by)
 {

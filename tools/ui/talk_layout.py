@@ -15,7 +15,7 @@ FACE = 333           # his portrait
 PATCH, PATCH_RIGHT = 132, 39
 NAME_X = 380
 SIDE = 40            # of the history, from the pane's edge
-MINE = 132           # the player's own words stand in from the partner's
+THING = 132          # what is said of a thing, behind its picture
 NAME = 32            # the line of who speaks, over his words
 HISTORY = POST + CARD + POST + 16  # its top
 REPLY = 54           # a reply of one line
@@ -79,20 +79,20 @@ def items(p):
 
     line = WIDTH - 68 - 28
     p.comment('who says it, and his words under it')
-    for node, left, color, name in (('other_answer_item', 0, 'text', 'accent'), ('actor_answer_item', MINE, 'text_dim', 'text_muted')):
+    for node, color, name in (('other_answer_item', 'text', 'accent'), ('actor_answer_item', 'text_dim', 'text_muted')):
         with p.node(node, 0, 0, line, NAME + 30, min_height=num((NAME + 30) * U)):
-            with p.node('name_caption', left, 0, line - left, 26):
+            with p.node('name_caption', 0, 0, line, 26):
                 p.words('', 22, name, stencil=True)
-            with p.node('content_text', left, NAME, line - left, 30):
+            with p.node('content_text', 0, NAME, line, 30):
                 p.words('', 24, color, valign='t', line=34, complex_mode=1)
     # A thing says by its picture whether it was given or received.
     for node in ('iconed_answer_item', 'iconed_trade_info'):
         with p.node(node, 0, 0, line, 72, min_height=num(72 * U), only_text=1):
             p.leaf('msg_icon', 0, 4, 112, 64, stretch=1)
-            with p.node('content_text', MINE, 0, line - MINE, 72):
+            with p.node('content_text', THING, 0, line - THING, 72):
                 p.words('', 26, 'text', stencil=True, complex_mode=1)
     with p.node('simple_answer_item', 0, 0, line, 30, min_height=num(30 * U)):
-        with p.node('content_text', MINE, 0, line - MINE, 30):
+        with p.node('content_text', 0, 0, line, 30):
             p.words('', 24, 'text', valign='t', line=34, complex_mode=1)
 
 
@@ -105,13 +105,15 @@ def character(p):
 
     patch = WIDTH - 2 * POST - PATCH_RIGHT - PATCH
     p.leaf('commumity_icon', patch, (CARD - PATCH) / 2, PATCH, PATCH, stretch=1)
-    with p.node('name_static', NAME_X, 0, patch - NAME_X - 50, CARD):
+    p.comment('stacked: the name takes its own height, the lines that say something go under it, all in the middle of the card')
+    with p.node('name_static', NAME_X, CARD / 2 - 82, patch - NAME_X - 50, 60, stacked=1):
         p.words('', 40, 'text', stencil=True, complex_mode=1)
+    for node, top, color in (('role_static', -54, 'text_dim'), ('community_static', -14, 'text_dim'),
+                             ('rank_static', 26, 'text_muted')):
+        with p.node(node, NAME_X, CARD / 2 + top, patch - NAME_X - 20, 40):
+            p.words('', 28, color, stencil=True)
     p.comment('x: how far behind the name; which look it has is said by the attitude')
     p.leaf('attitude_sign', 24, 0, 16, 16, shape='attitude_neutral')
-    p.comment('the faction in words when it has no patch; name_rise: how far the name goes up for them')
-    with p.node('faction_name', NAME_X, CARD / 2 + 10, WIDTH - 2 * POST - NAME_X - 20, 36, name_rise=num(22 * U)):
-        p.words('', 28, 'text_dim', stencil=True)
 
 
 # ---- the sleep
@@ -202,7 +204,7 @@ if __name__ == '__main__':
         'iconed_answer_item:msg_icon', 'iconed_trade_info:content_text', 'iconed_trade_info:msg_icon',
         'simple_answer_item:content_text'])
     layout.write('talk_character.xml', character, keeps=[
-        'icon', 'icon_over', 'icon_none', 'commumity_icon', 'name_static', 'attitude_sign', 'faction_name'])
+        'icon', 'icon_over', 'icon_none', 'commumity_icon', 'name_static', 'community_static', 'rank_static', 'attitude_sign'])
     layout.write('ui_sleep_dialog.xml', sleep, script='ui_sleep_dialog', keeps=[
         'background:hint_strip', 'sleep_static', 'static_cover:night_static', 'st_marker', 'sleep_hour',
         'sleep_minutes', 'time_track:options_item', 'hours_static', 'btn_sleep', 'btn_cancel',

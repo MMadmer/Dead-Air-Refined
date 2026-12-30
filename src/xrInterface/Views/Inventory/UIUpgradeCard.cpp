@@ -120,6 +120,8 @@ void CUIUpgradeCard::AddEffect(const ui::EffectView& effect)
     m_rows->AddWindow(row, true);
 }
 
+bool CUIUpgradeCard::Read(const float by) { return m_rows && IsShown() && m_rows->ScrollAt({}, by); }
+
 bool CUIUpgradeCard::Turn(int way)
 {
     if (!m_rows || !IsShown() || m_rows->GetMaxScrollPos() <= m_rows->GetMinScrollPos())

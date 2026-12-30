@@ -280,13 +280,13 @@ void CUIItemInfo::Ask()
         Hide();
 }
 
-bool CUIItemInfo::Scroll(const int way)
+bool CUIItemInfo::Scroll(const float by)
 {
     if (!m_list || !IsShown())
         return false;
-    const int was = m_list->GetCurrentScrollPos();
-    m_list->SetScrollPos(was + way * std::max(1, iFloor(m_list->GetHeight() / 10.f)));
-    return m_list->GetCurrentScrollPos() != was;
+    const float was = m_list->Scrolled();
+    m_list->ScrollAt({}, by);
+    return m_list->Scrolled() != was;
 }
 
 float CUIItemInfo::ShowHead(const ui::ItemCard& card, const float wider)

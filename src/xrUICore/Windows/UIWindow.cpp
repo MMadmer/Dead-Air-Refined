@@ -427,6 +427,30 @@ bool CUIWindow::OnMouseAction(float x, float y, EUIMessages mouse_action)
     return false;
 }
 
+bool CUIWindow::ScrollAt(const Fvector2& at, const float by)
+{
+    Fvector2 inside = at;
+    if (!GetParent())
+    {
+        if (!GetWndRect().in(at))
+            return false;
+        inside.sub(GetWndRect().lt);
+    }
+    const auto within = [&inside](const CUIWindow& window) { return Fvector2(inside).sub(window.GetWndRect().lt); };
+    if (m_pMouseCapturer)
+        return m_pMouseCapturer->ScrollAt(within(*m_pMouseCapturer), by);
+    for (auto it = m_ChildWndList.rbegin(); it != m_ChildWndList.rend(); ++it)
+    {
+        CUIWindow& window = **it;
+        if (window.IsEnabled() && (window.GetWndRect().in(inside) || window.CursorOverWindow()) &&
+            window.ScrollAt(within(window), by))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 void CUIWindow::OnMouseMove() {}
 void CUIWindow::OnMouseScroll(float iDirection) {}
 bool CUIWindow::OnDbClick()

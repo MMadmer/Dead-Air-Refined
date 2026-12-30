@@ -248,15 +248,8 @@ bool CUIActorMenu::OnMouseAction(float x, float y, EUIMessages mouse_action)
         return true;
     }
 
-    // The right stick of the gamepad turns a long card of a thing before the grid under it.
     const bool wheel = mouse_action == WINDOW_MOUSE_WHEEL_UP || mouse_action == WINDOW_MOUSE_WHEEL_DOWN;
     const bool stick = wheel && UIPadGlyph::InUse();
-    if (stick && m_ItemInfo && m_ItemInfo->shown() != ui::ItemView::NoObject &&
-        m_ItemInfo->Scroll(mouse_action == WINDOW_MOUSE_WHEEL_UP ? -1 : 1))
-    {
-        return true;
-    }
-
     // A click or a turn of the wheel with the modifiers of a hotkey is the hotkey's; the stick only scrolls. A wheel has no
     // release to swallow.
     constexpr std::tuple<EUIMessages, EHotkeyTrigger, EUIMessages, bool> triggers[] = {
@@ -277,6 +270,19 @@ bool CUIActorMenu::OnMouseAction(float x, float y, EUIMessages mouse_action)
 
     inherited::OnMouseAction(x, y, mouse_action);
     return true; // no click`s
+}
+
+// A long card of a thing goes before the grid under it, and a push that began in the card ends there.
+bool CUIActorMenu::ScrollAt(const Fvector2& at, const float by)
+{
+    constexpr u32 same_push = 200;
+    const bool card = m_ItemInfo && m_ItemInfo->shown() != ui::ItemView::NoObject;
+    if (card && (m_ItemInfo->Scroll(by) || Device.dwTimeContinual - m_card_read_at < same_push))
+    {
+        m_card_read_at = Device.dwTimeContinual;
+        return true;
+    }
+    return inherited::ScrollAt(at, by);
 }
 
 bool CUIActorMenu::OnKeyboardAction(int dik, EUIMessages keyboard_action)

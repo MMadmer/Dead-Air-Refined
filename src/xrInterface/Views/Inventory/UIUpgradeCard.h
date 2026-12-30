@@ -24,8 +24,9 @@ public:
     void Show(const ui::UpgradeView* upgrade);
     using inherited::Show;
 
-    // Turns the text; false when all of it is in sight.
+    // The wheel and the stick turn the text; false when all of it is in sight.
     bool Turn(int way);
+    bool Read(float by);
     pcstr GetDebugType() override { return "CUIUpgradeCard"; }
 
 private:

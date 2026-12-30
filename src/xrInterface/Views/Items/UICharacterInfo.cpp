@@ -42,6 +42,7 @@ void CUICharacterInfo::InitCharacterInfo(Fvector2 pos, Fvector2 size, CUIXml* xm
         {"commumity_big_icon_over", eCommunityBigIconOver},
         {"name_caption", eNameCaption},
         {"name_static", eName},
+        {"role_static", eRole},
         {"rank_caption", eRankCaption},
         {"rank_static", eRank},
         {"community_caption", eCommunityCaption},
@@ -109,6 +110,7 @@ void CUICharacterInfo::ShowPerson(const ui::PersonView& person, bool anew)
                 part->Show(true);
 
     Write(eName, person.name);
+    Write(eRole, person.role);
     Write(eRank, person.rank_words);
     Write(eCommunity, person.faction_words);
     Write(eReputation, person.reputation_words);

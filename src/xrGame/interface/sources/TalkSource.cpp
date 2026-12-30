@@ -26,6 +26,9 @@
 #include <cstring>
 #include <memory>
 
+// dar_talk_player_name: whether the player's words go under the name of his character.
+int g_dar_talk_player_name = 1;
+
 namespace
 {
 // The player's talk with his partner, from the opening of its window to its closing.
@@ -206,7 +209,8 @@ void Conversation::Say(const shared_str& reply)
 
 void Conversation::SayPhrase(shared_str phrase)
 {
-    Add(m_dialog->GetPhraseText(phrase), m_actor->Name(), true);
+    const shared_str nameless = StringTable().translate("st_actor_generic_name");
+    Add(m_dialog->GetPhraseText(phrase), g_dar_talk_player_name ? m_actor->Name() : nameless.c_str(), true);
     m_actor->SayPhrase(m_dialog, phrase);
     if (m_dialog && m_dialog->IsFinished())
         m_dialog = nullptr;

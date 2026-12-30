@@ -110,8 +110,10 @@ void CUIProgressBar::Update()
             m_MaxPos += EPS; // hack ^(
         float _diff = m_ProgressPos.y - m_ProgressPos.x;
 
+        // The original game moved its bars twice a frame, and the layouts give the inertia for that pace.
+        constexpr float pace = 2.f;
         float _length = (m_MaxPos - m_MinPos);
-        float _val = _length * (1.0f - m_inertion) * Device.fTimeDelta / Device.time_factor();
+        float _val = _length * (1.0f - m_inertion) * pace * Device.fTimeDelta / Device.time_factor();
 
         _val = _min(_abs(_val), _abs(_diff));
         _val *= _sign(_diff);

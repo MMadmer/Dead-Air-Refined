@@ -299,8 +299,8 @@ void CUIMapWnd::FlyTo(const Fvector2& centre, const float zoom)
 
 void CUIMapWnd::Take(const Flight::Leg leg)
 {
-    constexpr float speed = 350.f; // units a second
-    constexpr float zoom_time = 0.5f, least_time = 0.25f;
+    constexpr float speed = 700.f; // units a second
+    constexpr float zoom_time = 0.25f, least_time = 0.125f;
 
     const float zoom = leg == Flight::Leg::Away ? m_zone->GetMinZoom() : m_zoom;
     const float way = m_zone->CalcOpenRect(m_target, zoom, m_flight.rect);
@@ -594,6 +594,18 @@ bool CUIMapWnd::OnControllerAction(const int axis, const ControllerAxisState& st
     if (controller_action != WINDOW_KEY_HOLD)
         return inherited::OnControllerAction(axis, state, controller_action);
     MoveMap(Fvector2{-state.x, -state.y}.mul(m_move_step * map_steps()));
+    return true;
+}
+
+// The map comes nearer and goes away.
+bool CUIMapWnd::ScrollAt(const Fvector2& at, const float by)
+{
+    constexpr float four_times = 500.f;
+    if (inherited::ScrollAt(at, by))
+        return true;
+    if (!ActiveMapRect().in(GetUICursor().GetCursorPosition()))
+        return false;
+    UpdateZoom(by > 0.f, powf(4.f, _abs(by) / four_times));
     return true;
 }
 

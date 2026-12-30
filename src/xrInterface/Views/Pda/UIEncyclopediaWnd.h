@@ -37,7 +37,7 @@ public:
     bool Init();
     void Opened() override;
     void Update() override;
-    bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
+    bool ScrollAt(const Fvector2& at, float by) override;
     pcstr GetDebugType() override { return "CUIEncyclopediaWnd"; }
 
 private:

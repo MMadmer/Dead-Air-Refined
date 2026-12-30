@@ -241,10 +241,11 @@ void CUIFocusSystem::Update(const CUIWindow* root)
         return;
     if (Stepping())
     {
-        // A row scrolled away gives the focus to the one that came in its place; anything else that moved keeps it.
+        // A row scrolled away gives the focus to the one that came in its place; anything else that moved keeps it. The list
+        // stays as it was scrolled.
         const CUIWindow* const list = cut_by(*m_current_focused);
-        const CUIWindow* const next = list ? Nearest(UI().GetUICursor().GetCursorPosition(), list) : nullptr;
-        SetFocused(next ? next : m_current_focused);
+        if (const CUIWindow* const to = list ? Nearest(UI().GetUICursor().GetCursorPosition(), list) : m_current_focused)
+            Stand(to);
     }
     else
         Focus(nullptr);
@@ -270,6 +271,11 @@ void CUIFocusSystem::SetFocused(const CUIWindow* window)
         if (over->Scrolls())
             over->Reveal(*window);
     }
+    Stand(window);
+}
+
+void CUIFocusSystem::Stand(const CUIWindow* window)
+{
     Focus(window);
     UI().GetUICursor().WarpToWindow(window);
     m_stepped = UI().GetUICursor().GetCursorPosition();

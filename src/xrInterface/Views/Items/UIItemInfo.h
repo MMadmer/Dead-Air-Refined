@@ -46,8 +46,8 @@ public:
     void SetPristine(bool pristine);
     // How high the card may be at the most; by default the whole screen but its margins.
     void LimitHeight(float most) { m_height_most = most; }
-    // By a step of the right stick or the wheel. False: there is nowhere to go.
-    bool Scroll(int way);
+    // False: there is nowhere to go.
+    bool Scroll(float by);
 
     void Update() override;
 

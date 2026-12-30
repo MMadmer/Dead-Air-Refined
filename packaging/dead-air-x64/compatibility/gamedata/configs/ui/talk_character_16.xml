@@ -8,13 +8,19 @@
     </icon>
     <icon_over x="0" y="0" width="177.6" height="167.82" shape="portrait_frame"/>
     <commumity_icon x="352.53" y="36.98" width="70.4" height="93.87" stretch="1"/>
-    <name_static x="202.67" y="0" width="123.2" height="167.82">
+    <!-- stacked: the name takes its own height, the lines that say something go under it, all in the middle of the card -->
+    <name_static x="202.67" y="25.6" width="123.2" height="42.67" stacked="1">
         <text font="graffiti32" font_size="28.44" align="l" vert_align="c" color="$text" complex_mode="1" line_height="36.27"></text>
     </name_static>
+    <role_static x="202.67" y="45.51" width="139.2" height="28.44">
+        <text font="graffiti22" font_size="19.91" align="l" vert_align="c" color="$text_dim"></text>
+    </role_static>
+    <community_static x="202.67" y="73.96" width="139.2" height="28.44">
+        <text font="graffiti22" font_size="19.91" align="l" vert_align="c" color="$text_dim"></text>
+    </community_static>
+    <rank_static x="202.67" y="102.4" width="139.2" height="28.44">
+        <text font="graffiti22" font_size="19.91" align="l" vert_align="c" color="$text_muted"></text>
+    </rank_static>
     <!-- x: how far behind the name; which look it has is said by the attitude -->
     <attitude_sign x="12.8" y="0" width="8.53" height="11.38" shape="attitude_neutral"/>
-    <!-- the faction in words when it has no patch; name_rise: how far the name goes up for them -->
-    <faction_name x="202.67" y="91.02" width="230.4" height="25.6" name_rise="15.64">
-        <text font="graffiti22" font_size="19.91" align="l" vert_align="c" color="$text_dim"></text>
-    </faction_name>
 </w>

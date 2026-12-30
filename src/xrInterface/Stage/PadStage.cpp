@@ -270,11 +270,6 @@ bool CPadStage::AxisPress(CUIDialogWnd& window, int axis, const ControllerAxisSt
 bool CPadStage::AxisRelease(CUIDialogWnd& window, int axis, const ControllerAxisState& state)
 {
     const EGameActions action = GetBindedAction(axis, EKeyContext::UI);
-    if (action == kUI_MOVE)
-    {
-        m_scroll = {};
-        m_scroll_push = {};
-    }
     if (action == kUI_MOVE_SECONDARY)
     {
         m_stick = {};
@@ -307,7 +302,7 @@ bool CPadStage::AxisHold(CUIDialogWnd& window, int axis, const ControllerAxisSta
 
     switch (action)
     {
-    case kUI_MOVE: Scroll(window, axis, state); return true;
+    case kUI_MOVE: Scroll(state); return true;
     case kUI_CLICK_1:
     case kUI_CLICK_2: return true;
 
@@ -372,23 +367,38 @@ void CPadStage::Step(CUIDialogWnd& window, const Fvector2& way)
     }
 }
 
-void CPadStage::Scroll(CUIDialogWnd& window, int axis, const ControllerAxisState& state)
+// How far it is pushed is how fast it goes. It scrolls and changes no value: that is the directional pad's.
+void CPadStage::Scroll(const ControllerAxisState& state)
 {
-    // It scrolls and changes no value: that is the directional pad's.
-    const Fvector2 way = m_scroll_push.Read(state);
-    if (fis_zero(way.y))
+    constexpr float idle = 0.06f, fastest = 950.f, across = 2.f;
+    const float push = (_min(_abs(state.y), 1.f) - idle) / (1.f - idle);
+    if (push > 0.f && _abs(state.x) < _abs(state.y) * across)
+        m_scroll_wish = std::copysign(powf(push, 1.8f) * fastest, state.y);
+}
+
+// Once a frame: it gathers speed and comes to rest softly, by whole pixels, so that the words do not tremble.
+void CPadStage::Flow(CUIDialogWnd& window)
+{
+    constexpr float inertia = 0.06f, still = 6.f, turn_of_wheel = 64.f;
+    const float time = _min(Device.fTimeDeltaUnscaled, 0.05f);
+    const float wish = std::exchange(m_scroll_wish, 0.f);
+    m_scroll_speed += (wish - m_scroll_speed) * (1.f - expf(-time / inertia));
+    if (fis_zero(wish) && _abs(m_scroll_speed) < still)
     {
-        m_scroll = {};
+        m_scroll_speed = m_scroll_rest = m_wheel = 0.f;
         return;
     }
-    if (m_scroll.Step(way))
-        m_scroll_taken = window.OnControllerAction(axis, { way, 1.f }, WINDOW_KEY_PRESSED);
-    if (m_scroll_taken)
-        return;
 
-    m_wheel += state.y * Device.fTimeDeltaUnscaled * 14.f;
+    float pixel = 1.f;
+    UI().ClientToScreenScaledHeight(pixel);
+    pixel /= UI().Space().scale;
+    m_scroll_rest += m_scroll_speed * time;
+    const float by = std::trunc(m_scroll_rest / pixel) * pixel;
+    m_scroll_rest -= by;
     const Fvector2 at = GetUICursor().GetCursorPosition();
-    for (; _abs(m_wheel) >= 1.f; m_wheel -= m_wheel > 0.f ? 1.f : -1.f)
+    if (fis_zero(by) || window.ScrollAt(at, by))
+        return;
+    for (m_wheel += by; _abs(m_wheel) >= turn_of_wheel; m_wheel -= std::copysign(turn_of_wheel, m_wheel))
         window.OnMouseAction(at.x, at.y, m_wheel > 0.f ? WINDOW_MOUSE_WHEEL_DOWN : WINDOW_MOUSE_WHEEL_UP);
 }
 
@@ -405,9 +415,13 @@ void CPadStage::MoveCursor(CUIDialogWnd& window, const Fvector2& move)
 void CPadStage::Frame(CUIDialogWnd* top)
 {
     auto& focus = UI().Focus();
+    const bool pad = UIPadGlyph::InUse();
+    if (pad && top && top == m_top && GetUICursor().IsVisible())
+        Flow(*top);
+    else
+        m_scroll_wish = m_scroll_speed = m_scroll_rest = m_wheel = 0.f;
     focus.Update(top);
 
-    const bool pad = UIPadGlyph::InUse();
     // The keys step until a mouse is moved.
     const bool keys = !pad && focus.Parked() && (m_was_stepping || focus.Stepping());
     const bool entered = std::exchange(m_top, top) != top;

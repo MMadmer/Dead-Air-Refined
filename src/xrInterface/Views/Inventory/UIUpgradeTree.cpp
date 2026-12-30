@@ -408,6 +408,14 @@ bool CUIUpgradeTree::OnMouseAction(float x, float y, EUIMessages mouse_action)
     return true;
 }
 
+bool CUIUpgradeTree::ScrollAt(const Fvector2& /*at*/, const float by)
+{
+    if (!Scrolls())
+        return false;
+    ScrollTo(m_scroll + by);
+    return true;
+}
+
 void CUIUpgradeTree::Draw()
 {
     const Frect& at = AbsoluteRect();

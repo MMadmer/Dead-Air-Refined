@@ -211,6 +211,12 @@
 	<string id="ui_mm_dialog_position_hint">
 		<text>Where the conversation window stands.</text>
 	</string>
+	<string id="ui_mm_talk_player_name">
+		<text>Character's name in dialogs</text>
+	</string>
+	<string id="ui_mm_talk_player_name_hint">
+		<text>The name of your character stands over their lines. When off, it says Player.</text>
+	</string>
 	<string id="ui_mm_dialog_position_left">
 		<text>Left</text>
 	</string>

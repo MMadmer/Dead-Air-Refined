@@ -965,18 +965,18 @@ void CUIDragDropListEx::KeepScroll()
 void CUIDragDropListEx::ScrollTo(int pos)
 {
     m_vScrollBar->SetScrollPos(pos);
-    MoveContents();
+    MoveContents(float(ScrollPos()));
 }
 
-void CUIDragDropListEx::MoveContents()
+void CUIDragDropListEx::MoveContents(const float to)
 {
-    const Fvector2 at{m_container->GetWndPos().x, float(-ScrollPos())};
+    const Fvector2 at{m_container->GetWndPos().x, -to};
     m_container->SetWndPos(at);
     if (m_places)
         m_places->SetWndPos(at);
 }
 
-void CUIDragDropListEx::OnScrollV(CUIWindow* /*w*/, void* /*pData*/) { MoveContents(); }
+void CUIDragDropListEx::OnScrollV(CUIWindow* /*w*/, void* /*pData*/) { MoveContents(float(ScrollPos())); }
 int CUIDragDropListEx::ScrollPos() { return m_vScrollBar->GetScrollPos(); }
 bool CUIDragDropListEx::Scrolls() const { return m_vScrollBar->IsShown(); }
 
@@ -1006,6 +1006,16 @@ bool CUIDragDropListEx::OnMouseAction(float x, float y, EUIMessages mouse_action
         else
             m_vScrollBar->TryScrollDec();
     }
+    return true;
+}
+
+bool CUIDragDropListEx::ScrollAt(const Fvector2& /*at*/, const float by)
+{
+    if (!Scrolls())
+        return false;
+    const float to = clampr(by - m_container->GetWndPos().y, 0.f, float(m_vScrollBar->GetMaxRange()));
+    m_vScrollBar->SetScrollPos(iFloor(to));
+    MoveContents(to);
     return true;
 }
 

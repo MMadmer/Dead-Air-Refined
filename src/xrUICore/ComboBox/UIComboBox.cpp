@@ -366,6 +366,7 @@ void CUIComboBox::Open()
     LayoutList();
     // the choice in sight, in the middle when it can
     m_firstRow = 0;
+    m_past = 0.f;
     ScrollTo(current - m_visibleRows / 2);
 
     // everything the mouse and the keys do goes here while the list is open
@@ -432,17 +433,44 @@ void CUIComboBox::LayoutList()
     const float x = std::clamp(field.lt.x, screen.lt.x + ScreenMargin, screen.rb.x - ScreenMargin - width);
     const float y = upwards ? field.lt.y - ListGap - height : field.rb.y + ListGap;
     m_listRect.set(x, y, x + width, y + height);
-    m_firstRow = std::clamp(m_firstRow, 0, std::max(count - m_visibleRows, 0));
+    if (m_firstRow >= std::max(count - m_visibleRows, 0))
+        ScrollTo(count);
 }
 
-void CUIComboBox::ScrollTo(int row) { m_firstRow = std::clamp(row, 0, std::max(int(GetSize()) - m_visibleRows, 0)); }
+void CUIComboBox::ScrollTo(int row)
+{
+    m_firstRow = std::clamp(row, 0, std::max(int(GetSize()) - m_visibleRows, 0));
+    m_past = 0.f;
+}
+
+void CUIComboBox::StepTo(int row)
+{
+    m_hoverRow = std::clamp(row, 0, int(GetSize()) - 1);
+    if (m_hoverRow < m_firstRow + (m_past > 0.f ? 1 : 0))
+        ScrollTo(m_hoverRow);
+    else if (m_hoverRow >= m_firstRow + m_visibleRows)
+        ScrollTo(m_hoverRow - m_visibleRows + 1);
+}
+
+bool CUIComboBox::ScrollAt(const Fvector2& /*at*/, const float by)
+{
+    if (!IsOpen())
+        return false;
+    const float most = float(std::max(int(GetSize()) - m_visibleRows, 0));
+    const float to = std::clamp(m_firstRow + m_past + by / m_rowHeight, 0.f, most);
+    m_firstRow = int(to);
+    m_past = to - m_firstRow;
+    if (m_hoverRow >= 0)
+        m_hoverRow = std::max(std::min(m_hoverRow, m_firstRow + m_visibleRows - 1), m_firstRow + (m_past > 0.f ? 1 : 0));
+    return true;
+}
 
 int CUIComboBox::RowAt(const Fvector2& cursor) const
 {
     if (!m_listRect.in(cursor.x, cursor.y) || OnScrollBar(cursor))
         return -1;
-    const int row = m_firstRow + int(std::floor((cursor.y - m_listRect.lt.y - ListPad) / m_rowHeight));
-    return row >= m_firstRow && row < std::min(m_firstRow + m_visibleRows, int(GetSize())) ? row : -1;
+    const int row = m_firstRow + int(std::floor((cursor.y - m_listRect.lt.y - ListPad) / m_rowHeight + m_past));
+    return row >= m_firstRow && row < std::min(m_firstRow + m_visibleRows + (m_past > 0.f ? 1 : 0), int(GetSize())) ? row : -1;
 }
 
 bool CUIComboBox::OnScrollBar(const Fvector2& cursor) const
@@ -474,9 +502,10 @@ void CUIComboBox::List::Follow()
 {
     const Ivector4 rows{m_box.m_firstRow, m_box.m_visibleRows, m_box.m_hoverRow, m_box.GetSelectedIDX()};
     const Frect& rect = m_box.m_listRect;
-    if (!memcmp(&rows, &m_rows, sizeof(rows)) && !memcmp(&rect, &m_rect, sizeof(rect)))
+    if (!memcmp(&rows, &m_rows, sizeof(rows)) && !memcmp(&rect, &m_rect, sizeof(rect)) && m_past == m_box.m_past)
         return;
     m_rows = rows;
+    m_past = m_box.m_past;
     m_rect = rect;
     SetWndRect(rect);
     Stale();
@@ -490,12 +519,13 @@ void CUIComboBox::DrawList()
     const int current = GetSelectedIDX();
     const bool scrolls = count > m_visibleRows;
     const float rowRight = m_listRect.rb.x - ListPad - (scrolls ? ScrollWidth + 3.f : 0.f);
-    for (int i = 0; i < m_visibleRows && m_firstRow + i < count; ++i)
+    const float top = m_listRect.lt.y + ListPad - m_past * m_rowHeight;
+    UI().PushScissor(Frect().set(m_listRect.lt.x, m_listRect.lt.y + ListPad, m_listRect.rb.x, m_listRect.rb.y - ListPad));
+    for (int i = 0; i < m_visibleRows + (m_past > 0.f ? 1 : 0) && m_firstRow + i < count; ++i)
     {
         const int row = m_firstRow + i;
         Frect r;
-        r.set(m_listRect.lt.x + ListPad, m_listRect.lt.y + ListPad + i * m_rowHeight, rowRight,
-            m_listRect.lt.y + ListPad + (i + 1) * m_rowHeight);
+        r.set(m_listRect.lt.x + ListPad, top + i * m_rowHeight, rowRight, top + (i + 1) * m_rowHeight);
         const SUIShapeSkin::Look look =
             row == m_hoverRow ? SUIShapeSkin::Highlight : (row == current ? SUIShapeSkin::Checked : SUIShapeSkin::Normal);
         UIShape::Draw(r, m_rowLook.looks[look]);
@@ -506,18 +536,19 @@ void CUIComboBox::DrawList()
         m_rowText.SetTextColor(text_of(m_rowLook, look, m_textColor[0]));
         m_rowText.Draw();
     }
+    UI().PopScissor();
 
     if (scrolls)
     {
         // a thin bar: the track, and the thumb over the part shown
         const float x1 = m_listRect.rb.x - ListPad - ScrollWidth;
-        const float top = m_listRect.lt.y + ListPad, bottom = m_listRect.rb.y - ListPad;
-        const float span = bottom - top;
+        const float from = m_listRect.lt.y + ListPad, to = m_listRect.rb.y - ListPad;
+        const float span = to - from;
         const float thumb = std::max(span * m_visibleRows / count, 8.f);
-        const float at = top + (span - thumb) * m_firstRow / float(std::max(count - m_visibleRows, 1));
+        const float at = from + (span - thumb) * (m_firstRow + m_past) / float(std::max(count - m_visibleRows, 1));
         SUIShapeStyle track = style_or("combo_scroll_track", box(color_rgba(232, 230, 224, 20), 0, 0.f, 1.f));
         SUIShapeStyle bar = style_or("combo_scroll_thumb", box(color_rgba(232, 230, 224, 128), 0, 0.f, 1.f));
-        UIShape::Draw(Frect().set(x1, top, x1 + ScrollWidth, bottom), track);
+        UIShape::Draw(Frect().set(x1, from, x1 + ScrollWidth, to), track);
         UIShape::Draw(Frect().set(x1, at, x1 + ScrollWidth, at + thumb), bar);
     }
 }
@@ -618,7 +649,7 @@ bool CUIComboBox::OnMouseAction(float x, float y, EUIMessages mouse_action)
             const int count = int(GetSize());
             const float span = m_listRect.height() - 2.f * ListPad;
             const float thumb = std::max(span * m_visibleRows / count, 8.f);
-            const float at = m_listRect.lt.y + ListPad + (span - thumb) * m_firstRow / float(std::max(count - m_visibleRows, 1));
+            const float at = m_listRect.lt.y + ListPad + (span - thumb) * (m_firstRow + m_past) / float(std::max(count - m_visibleRows, 1));
             if (cursor.y >= at && cursor.y <= at + thumb)
             {
                 m_draggingThumb = true;
@@ -670,14 +701,7 @@ bool CUIComboBox::OnKeyboardAction(int dik, EUIMessages keyboard_action)
     if (keyboard_action != WINDOW_KEY_PRESSED)
         return true;
     const int count = int(GetSize());
-    const auto move = [&](int row)
-    {
-        m_hoverRow = std::clamp(row, 0, count - 1);
-        if (m_hoverRow < m_firstRow)
-            ScrollTo(m_hoverRow);
-        else if (m_hoverRow >= m_firstRow + m_visibleRows)
-            ScrollTo(m_hoverRow - m_visibleRows + 1);
-    };
+    const auto move = [&](int row) { StepTo(row); };
     const int from = m_hoverRow >= 0 ? m_hoverRow : GetSelectedIDX();
     switch (dik)
     {
@@ -719,13 +743,7 @@ bool CUIComboBox::OnControllerAction(int axis, const ControllerAxisState& state,
     {
         if (std::abs(state.y) > 0.5f && std::abs(state.x) < 0.2f)
         {
-            const int count = int(GetSize());
-            const int from = m_hoverRow >= 0 ? m_hoverRow : GetSelectedIDX();
-            m_hoverRow = std::clamp(from + (state.y > 0 ? 1 : -1), 0, count - 1);
-            if (m_hoverRow < m_firstRow)
-                ScrollTo(m_hoverRow);
-            else if (m_hoverRow >= m_firstRow + m_visibleRows)
-                ScrollTo(m_hoverRow - m_visibleRows + 1);
+            StepTo((m_hoverRow >= 0 ? m_hoverRow : GetSelectedIDX()) + (state.y > 0 ? 1 : -1));
         }
         return true;
     }

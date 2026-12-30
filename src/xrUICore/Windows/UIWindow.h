@@ -209,6 +209,9 @@ public:
     virtual bool OnTextInput(pcstr text);
 
     virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action);
+    // The scrolling stick moves what lies at the point, counted as in OnMouseAction, by so much of the layout, down when it is
+    // above nought. False: nothing there scrolls, and the stick turns the wheel instead.
+    virtual bool ScrollAt(const Fvector2& at, float by);
     virtual void OnMouseMove();
     virtual void OnMouseScroll(float iDirection);
     virtual bool OnDbClick();

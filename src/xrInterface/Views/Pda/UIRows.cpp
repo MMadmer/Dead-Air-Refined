@@ -287,6 +287,14 @@ bool CUIRows::OnMouseAction(const float x, const float y, const EUIMessages mous
     return inherited::OnMouseAction(x, y, mouse_action);
 }
 
+bool CUIRows::ScrollAt(const Fvector2& /*at*/, const float by)
+{
+    if (Fits())
+        return false;
+    ScrollBy(by);
+    return true;
+}
+
 void CUIRows::Draw()
 {
     Frect rect;

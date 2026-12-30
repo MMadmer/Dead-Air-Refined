@@ -177,6 +177,7 @@ protected:
     // the release of a press a hotkey took goes nowhere
     EUIMessages m_swallow_up{};
     bool m_swallow_armed{};
+    u32 m_card_read_at{}; // when the stick was last over the card of a thing
     // A hover hotkey acts after the update: the cell it moves is one the grid is walking through.
     struct SPendingHover
     {
@@ -402,6 +403,7 @@ public:
 
     bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
+    bool ScrollAt(const Fvector2& at, float by) override;
 
     void CallMessageBoxOK(pcstr text);
 

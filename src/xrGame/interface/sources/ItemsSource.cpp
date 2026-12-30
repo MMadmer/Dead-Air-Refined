@@ -5,11 +5,13 @@
 #include "interface/sources/ItemsSource.h"
 #include "interface/sources/InventoryToolsSource.h"
 #include "interface/sources/Sources.h"
+#include "interface/sources/Words.h"
 
 #include "Include/xrRender/Kinematics.h"
 #include "alife/alife_object_registry.h"
 #include "alife/alife_simulator.h"
 #include "alife/alife_simulator_base.h"
+#include "alife/map_location.h"
 #include "alife/xrServer.h"
 #include "alife/xrServer_Objects_ALife_Monsters.h"
 #include "base/ai_space.h"
@@ -23,6 +25,7 @@
 #include "item/WeaponKnife.h"
 #include "item/eatable_item.h"
 #include "item/inventory_item.h"
+#include "level/map_manager.h"
 #include "object/GameObject.h"
 #include "object/Level.h"
 #include "object/character_info.h"
@@ -215,6 +218,18 @@ ui::Attitude attitude_of(ALife::ERelationType relation)
 
 shared_str words(pcstr id) { return StringTable().translate(id); }
 
+// The scripts mark on the map whoever serves the player; the words of the mark are the scripts' too.
+shared_str role_of(const u16 id)
+{
+    static constexpr pcstr marks[] = {"ui_pda2_trader_location", "ui_pda2_mechanic_location", "ui_pda2_medic_location",
+        "ui_pda2_scout_location", "ui_pda2_quest_npc_location"};
+    for (const pcstr mark : marks)
+        if (const CMapLocation* const location = Level().MapManager().GetMapLocation(mark, id))
+            if (const pcstr hint = location->GetHint())
+                return ui::from_capital(hint);
+    return {};
+}
+
 std::optional<ui::PersonView> make_person(u16 id)
 {
     CSE_ALifeTraderAbstract* const who = find_person(id);
@@ -228,11 +243,12 @@ std::optional<ui::PersonView> make_person(u16 id)
     view.player = g_actor && g_actor->ID() == id;
     view.name = words(who->m_character_name.c_str());
     view.bio = info.Bio();
+    view.role = role_of(id);
     view.portrait = info.IconName();
 
     view.rank = info.Rank().id();
     view.rank_points = info.Rank().value();
-    view.rank_words = words(InventoryUtilities::GetRankAsText(view.rank_points));
+    view.rank_words = ui::from_capital(words(InventoryUtilities::GetRankAsText(view.rank_points)));
     view.rank_sign = texture_if_any(view.rank.c_str());
     view.reputation_points = info.Reputation().value();
     view.reputation_words = words(InventoryUtilities::GetReputationAsText(view.reputation_points));

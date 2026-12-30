@@ -66,17 +66,19 @@ private:
     static bool KeysStep(const CUIDialogWnd& window);
     static void Enter(CUIDialogWnd& window);
     void Step(CUIDialogWnd& window, const Fvector2& way);
-    void Scroll(CUIDialogWnd& window, int axis, const ControllerAxisState& state);
+    void Scroll(const ControllerAxisState& state);
+    void Flow(CUIDialogWnd& window);
     void MoveCursor(CUIDialogWnd& window, const Fvector2& move);
     void Glide(CUIDialogWnd& window, const Fvector2& way, float push);
 
     CUIPadKeyboard m_keyboard;
-    SRepeat m_step, m_stick, m_scroll;
-    SPush m_stick_push, m_scroll_push;
-    float m_wheel{};
+    SRepeat m_step, m_stick;
+    SPush m_stick_push;
+    float m_scroll_wish{}, m_scroll_speed{}; // units of the layout a second: what the stick asks for and what it goes at
+    float m_scroll_rest{}; // less than a pixel, for the frames to come
+    float m_wheel{}; // the same for what knows the wheel alone
     float m_cursor_time{};
     int m_click{}, m_click_right{};
-    bool m_scroll_taken{};
     const CUIDialogWnd* m_top{}; // compared, never used
     bool m_was_stepping{}, m_was_free{};
     bool m_goes_in{}; // something was chosen in the chooser of a window of two parts

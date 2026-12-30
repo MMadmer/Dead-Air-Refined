@@ -319,6 +319,23 @@ bool CUIScrollView::OnMouseAction(float x, float y, EUIMessages mouse_action)
     return res;
 }
 
+bool CUIScrollView::ScrollAt(const Fvector2& at, const float by)
+{
+    if (inherited::ScrollAt(at, by))
+        return true;
+    if (m_flags.test(eNeedRecalc))
+        RecalcSize();
+
+    const int most = m_VScrollBar->GetMaxRange() - m_VScrollBar->GetPageSize() + 1;
+    if (most <= m_VScrollBar->GetMinRange() + 1)
+        return false;
+    const float to = clampr(Scrolled() + by, 0.f, float(most));
+    m_pad->SetWndPos({m_pad->GetWndPos().x, -to});
+    m_VScrollBar->SetScrollPos(iFloor(to));
+    m_visible_rgn.set(-1, -1);
+    return true;
+}
+
 int CUIScrollView::GetMinScrollPos() const { return m_VScrollBar->GetMinRange(); }
 int CUIScrollView::GetMaxScrollPos() const { return m_VScrollBar->GetMaxRange(); }
 int CUIScrollView::GetCurrentScrollPos() const { return m_VScrollBar->GetScrollPos(); }

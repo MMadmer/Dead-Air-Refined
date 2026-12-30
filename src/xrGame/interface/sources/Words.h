@@ -5,6 +5,7 @@
 #pragma once
 
 #include "xrEngine/StringTable/StringTable.h"
+#include "xrEngine/TextSigns.h"
 
 namespace ui
 {
@@ -33,4 +34,14 @@ namespace ui
     return plain.c_str();
 }
 [[nodiscard]] inline shared_str plain_words(const shared_str& id) { return plain_words(id.c_str()); }
+
+// For words that stand on a line of their own.
+[[nodiscard]] inline shared_str from_capital(const shared_str& words)
+{
+    if (!words.size() || (u8(*words.c_str()) >= 0x80 && TextSigns(words.c_str(), true).Utf8()))
+        return words;
+    xr_string raised = words.c_str();
+    raised.front() = UpperOf(raised.front(), StringTable().GetCodePage());
+    return raised.c_str();
+}
 } // namespace ui

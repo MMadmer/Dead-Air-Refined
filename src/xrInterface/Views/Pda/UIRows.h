@@ -74,6 +74,7 @@ public:
     [[nodiscard]] int Hovered() const;
 
     void ScrollBy(float by) { ScrollTo(m_place + by); }
+    bool ScrollAt(const Fvector2& at, float by) override;
     void ScrollTo(float place);
     void ScrollToBegin() { ScrollTo(0.f); }
     void ScrollToEnd() { ScrollTo(Whole()); }

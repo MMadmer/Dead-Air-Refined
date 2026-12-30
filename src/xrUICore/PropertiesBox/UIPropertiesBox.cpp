@@ -171,6 +171,13 @@ bool CUIPropertiesBox::OnMouseAction(float x, float y, EUIMessages mouse_action)
     return inherited::OnMouseAction(x, y, mouse_action);
 }
 
+// Nothing under the menu scrolls while it is open.
+bool CUIPropertiesBox::ScrollAt(const Fvector2& at, const float by)
+{
+    inherited::ScrollAt(at, by);
+    return true;
+}
+
 void CUIPropertiesBox::AutoUpdateSize()
 {
     Fvector2 sz = GetWndSize();

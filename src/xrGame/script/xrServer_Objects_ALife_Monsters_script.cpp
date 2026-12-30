@@ -15,6 +15,8 @@
 #include "alife/xrServer_Objects.h"
 #include "alife/xrServer_Objects_ALife.h"
 #include "alife/xrServer_Objects_ALife_Items.h"
+#include "item/InventoryOwner.h"
+#include "object/Level.h"
 
 void CSE_ALifeTraderAbstract::script_register(lua_State* luaState)
 {
@@ -28,7 +30,14 @@ void CSE_ALifeTraderAbstract::script_register(lua_State* luaState)
             .def("profile_name", +[](CSE_ALifeTraderAbstract* ta) { return ta->character_profile().c_str(); })
             .def("set_profile_name", +[](CSE_ALifeTraderAbstract* ta, const pcstr str) { ta->set_character_profile(str); })
             .def("character_name", +[](CSE_ALifeTraderAbstract* ta) { return ta->m_character_name.c_str(); })
-            .def("set_character_name", +[](CSE_ALifeTraderAbstract* ta, const pcstr str) { ta->m_character_name = str; })
+            .def("set_character_name", +[](CSE_ALifeTraderAbstract* ta, const pcstr str)
+            {
+                ta->m_character_name = str;
+                // He may walk the level already, named as he was when he came into it.
+                IGameObject* const there = g_pGameLevel ? Level().Objects.net_Find(ta->base()->ID) : nullptr;
+                if (auto* const owner = smart_cast<CInventoryOwner*>(there))
+                    owner->SetName(str);
+            })
             .def("rank", &CSE_ALifeTraderAbstract::Rank)
             .def("set_rank", &CSE_ALifeTraderAbstract::SetRank)
             .def("reputation", &CSE_ALifeTraderAbstract::Reputation)

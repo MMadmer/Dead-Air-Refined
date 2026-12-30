@@ -62,6 +62,7 @@ public:
     void OpenMenu(const CMapSpot& spot);
 
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
+    bool ScrollAt(const Fvector2& at, float by) override;
     bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
     bool OnControllerAction(int axis, const ControllerAxisState& state, EUIMessages controller_action) override;
     void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr) override;

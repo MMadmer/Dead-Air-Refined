@@ -89,7 +89,8 @@ void CUIMotionIcon::Update()
     const float left = ui::hud().Seen() - m_seen_now;
     if (!m_seen || left == 0.f)
         return;
-    // A ring comes nearer the slower the less is left, a bar runs its whole length in a second.
-    m_seen_now += m_seen.shape ? left * std::min(Device.fTimeDelta, 1.f) : clampr(left, -Device.fTimeDelta, Device.fTimeDelta);
+    // A ring comes nearer the slower the less is left, a bar runs its whole length in half a second.
+    const float step = std::min(Device.fTimeDelta * 2.f, 1.f);
+    m_seen_now += m_seen.shape ? left * step : clampr(left, -step, step);
     m_seen.Set(m_seen_now);
 }

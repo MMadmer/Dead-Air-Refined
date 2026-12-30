@@ -178,6 +178,12 @@
 	<string id="ui_mm_dialog_position_hint">
 		<text>Где стоит окно разговора.</text>
 	</string>
+	<string id="ui_mm_talk_player_name">
+		<text>Имя персонажа в диалогах</text>
+	</string>
+	<string id="ui_mm_talk_player_name_hint">
+		<text>Над репликами вашего персонажа стоит его имя. Если выключить, там будет надпись «Игрок».</text>
+	</string>
 	<string id="ui_mm_dialog_position_left">
 		<text>Слева</text>
 	</string>

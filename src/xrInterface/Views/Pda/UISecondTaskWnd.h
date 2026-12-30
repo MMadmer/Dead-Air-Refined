@@ -81,6 +81,7 @@ public:
     void TakeKeys(bool take);
     void Update() override;
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
+    bool ScrollAt(const Fvector2& at, float by) override;
     void SendMessage(CUIWindow* pWnd, s16 msg, void* pData) override;
     pcstr GetDebugType() override { return "UITaskListWnd"; }
 

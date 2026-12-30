@@ -26,6 +26,7 @@ struct PersonView
 
     u16 id{Nobody};
     shared_str name, bio;
+    shared_str role; // what he is to the player, as the map says it: a trader, a technician... None of most.
     shared_str portrait; // a texture of the descriptions
     // The words and the signs' textures. No sign: the faction hides it.
     shared_str faction, faction_words, faction_sign, faction_sign_wide;

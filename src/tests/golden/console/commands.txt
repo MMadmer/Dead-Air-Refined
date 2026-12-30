@@ -93,6 +93,7 @@ dar_rain_douses_fires	1	integer value in range [0,1]
 dar_save_indicator_demo		(no arguments)
 dar_scheduler		(no arguments)
 dar_story_state		writes to the log what the simulation remembers, its size in a save and how often the tasks are asked
+dar_talk_player_name	1	integer value in range [0,1]
 dar_trace		frames, 1 to 120
 dar_ui_audit		(no arguments)
 dar_ui_click		(no arguments)

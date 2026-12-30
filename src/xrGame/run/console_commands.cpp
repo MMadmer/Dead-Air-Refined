@@ -119,6 +119,7 @@ extern int g_dar_instant_inventory;
 extern int g_dar_rain_douses_fires;
 // ui/UITalkDialogWnd.cpp - where the dialog window stands.
 extern int g_dar_dialog_position;
+extern int g_dar_talk_player_name;
 
 
 extern u64 g_qwStartGameTime;
@@ -3337,6 +3338,8 @@ void CCC_RegisterCommands()
     // the dialog window at the screen's left edge (0), where its layout puts it (1, the middle) or at the right
     // edge (2)
     CMD4(CCC_Integer, "dar_dialog_position", &g_dar_dialog_position, 0, 2);
+    // over the player's words in a talk: the name of his character (1) or the word for any player (0)
+    CMD4(CCC_Integer, "dar_talk_player_name", &g_dar_talk_player_name, 0, 1);
 
     // alife
 

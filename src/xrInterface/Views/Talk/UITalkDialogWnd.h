@@ -44,13 +44,14 @@ public:
     void Show(bool shown);
 
 private:
+    void Stack(CUIStatic& name);
+
     CUIStatic* m_place{};
     CUICharacterInfo m_card;
     CUIStatic* m_attitude{};
-    CUIStatic* m_faction{};
     CUIStatic* m_figure{};
     float m_attitude_gap{};
-    float m_name_top{}, m_name_rise{}; // how much higher the name stands over the words of the faction
+    bool m_stacked{}; // the name, the faction and the rank stand one under another
 };
 
 class CUITalkDialogWnd final : public CUIWindow, public CUIWndCallback
@@ -80,6 +81,7 @@ public:
     bool SayFocused();
     // By so many units; false when no history is shown.
     bool ScrollHistory(int by);
+    bool ReadHistory(float by);
 
     void SendMessage(CUIWindow* window, s16 msg, void* data = nullptr) override;
 

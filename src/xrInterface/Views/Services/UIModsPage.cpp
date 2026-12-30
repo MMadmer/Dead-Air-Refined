@@ -163,6 +163,11 @@ bool CUIModsPage::OnMouseAction(float x, float y, EUIMessages mouse_action)
     return m_body->OnMouseAction(x - m_body->GetWndPos().x, y - m_body->GetWndPos().y, mouse_action);
 }
 
+bool CUIModsPage::ScrollAt(const Fvector2& at, const float by)
+{
+    return inherited::ScrollAt(at, by) || (m_body && m_body->ScrollAt({}, by));
+}
+
 void CUIModsPage::ShowPage(const ui::ModPage& page)
 {
     Show(!page.id.empty());

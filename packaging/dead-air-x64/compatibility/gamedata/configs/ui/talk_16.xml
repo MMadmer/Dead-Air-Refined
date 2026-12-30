@@ -39,10 +39,10 @@
         </content_text>
     </other_answer_item>
     <actor_answer_item x="0" y="0" width="407.47" height="44.09" min_height="44.09">
-        <name_caption x="70.4" y="0" width="337.07" height="18.49">
+        <name_caption x="0" y="0" width="407.47" height="18.49">
             <text font="graffiti19" font_size="15.64" align="l" vert_align="c" color="$text_muted"></text>
         </name_caption>
-        <content_text x="70.4" y="22.76" width="337.07" height="21.33">
+        <content_text x="0" y="22.76" width="407.47" height="21.33">
             <text font="letterica18" font_size="17.07" align="l" vert_align="t" color="$text_dim" complex_mode="1" line_height="24.18"></text>
         </content_text>
     </actor_answer_item>
@@ -59,7 +59,7 @@
         </content_text>
     </iconed_trade_info>
     <simple_answer_item x="0" y="0" width="407.47" height="21.33" min_height="21.33">
-        <content_text x="70.4" y="0" width="337.07" height="21.33">
+        <content_text x="0" y="0" width="407.47" height="21.33">
             <text font="letterica18" font_size="17.07" align="l" vert_align="t" color="$text" complex_mode="1" line_height="24.18"></text>
         </content_text>
     </simple_answer_item>

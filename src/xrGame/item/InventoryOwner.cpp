@@ -155,7 +155,9 @@ void CInventoryOwner::load(IReader& input_packet)
     m_tmp_active_slot_num = active_slot;
 
     CharacterInfo().load(input_packet);
-    load_data(m_game_name, input_packet);
+    // The name is the server's, it was taken in net_Spawn: a script may have given him another there.
+    xr_string name_then;
+    load_data(name_then, input_packet);
     load_data(m_money, input_packet);
 }
 

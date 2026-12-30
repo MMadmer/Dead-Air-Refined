@@ -460,6 +460,12 @@ bool CUIInventoryHotkeysPanel::OnMouseAction(float x, float y, EUIMessages mouse
     return true;
 }
 
+bool CUIInventoryHotkeysPanel::ScrollAt(const Fvector2& at, const float by)
+{
+    inherited::ScrollAt(at, by);
+    return true;
+}
+
 void CUIInventoryHotkeysPanel::Place(u8 window)
 {
     Frect place = m_place;

@@ -47,6 +47,7 @@ public:
 
     void Draw() override;
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
+    bool ScrollAt(const Fvector2& at, float by) override;
     bool Scrolls() const override { return m_content > GetHeight() + .5f; }
     void Reveal(const CUIWindow& inner) override;
     pcstr GetDebugType() override { return "CUIUpgradeTree"; }

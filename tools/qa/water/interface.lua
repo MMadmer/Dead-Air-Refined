@@ -435,7 +435,9 @@ if part("options") then
 end
 
 -- The directional pad goes down every page of the options, or qa_page alone: each step leads lower, to the last row. Then the
--- right stick scrolls the page back.
+-- right stick scrolls the page back, and down again pushed a third, two thirds and to its edge: the farther, the faster, never
+-- back and without a jump.
+local gauge -- called every frame
 if qa_part and part("walk") then
 	local function press(button)
 		step(60, function() cmd("dar_pad " .. button .. " 1") end)
@@ -479,6 +481,25 @@ if qa_part and part("walk") then
 						printf(string.format("[qa] walk %s: %d rows, %d steps down, %d up, ends on %s, scrolled back to %d%s", name, #page.rows,
 							walked, back, before, page.list:GetCurrentScrollPos(), dlg.pages:changed() and ", ! a value changed" or ""))
 					end }
+					for _, push in ipairs({ 0.35, 0.65, 1 }) do
+						local was, jump, back_by, frames_seen
+						rows[#rows + 1] = { 300, function()
+							page.list:SetScrollPos(0)
+							was, jump, back_by, frames_seen = 0, 0, 0, 0
+							gauge = function()
+								local at = page.list:GetCurrentScrollPos()
+								jump, back_by, frames_seen = math.max(jump, at - was), math.max(back_by, was - at), frames_seen + 1
+								was = at
+							end
+							cmd("dar_pad righty " .. push)
+						end }
+						rows[#rows + 1] = { 500, function() cmd("dar_pad righty 0") end }
+						rows[#rows + 1] = { 400, function()
+							gauge = nil
+							printf(string.format("[qa] scroll %s pushed %.2f: %d units in half a second, %d frames, at most %d a frame, back by %d, on %s",
+								name, push, was, frames_seen, jump, back_by, on()))
+						end }
+					end
 					insert(rows)
 				end
 			end)
@@ -492,6 +513,7 @@ local function on_update()
 	if not db.actor and qa_part ~= "menu" then return end
 	frames = frames + 1
 	if frames < 90 then return end
+	if gauge then gauge() end
 	local now = time_global_async() -- goes on in the pause
 	if steps[current] then
 		if current > 1 and now - last < steps[current][1] then return end
@@ -499,6 +521,7 @@ local function on_update()
 		steps[current - 1][2]()
 	elseif not over then
 		over = true
+		printf(string.format("[qa] the player is %s", db.actor:character_name()))
 		printf(string.format("[qa] interface DONE, %d shot(s)", shots))
 		printf("DA_WATER_PROBE_DONE")
 		cmd("flush")

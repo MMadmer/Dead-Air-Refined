@@ -26,6 +26,7 @@ public:
 
         eName,
         eNameCaption,
+        eRole,
         eRank,
         eRankCaption,
         eCommunity,

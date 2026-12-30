@@ -52,6 +52,8 @@ class CUIFocusSystem : public CUIDebuggable
     Fvector2 m_stepped{ -1.f, -1.f };
 
     void Focus(const CUIWindow* window);
+    // Focuses it and puts the cursor on it, whatever of it is in sight.
+    void Stand(const CUIWindow* window);
     void Sort(const CUIWindow* root);
 
 public:

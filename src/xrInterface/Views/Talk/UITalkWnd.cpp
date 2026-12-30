@@ -145,16 +145,22 @@ bool CUITalkWnd::OnKeyboardAction(const int dik, const EUIMessages keyboard_acti
     return inherited::OnKeyboardAction(dik, keyboard_action);
 }
 
+// Under a voice alone there is no history, and the replies are all that scrolls.
+bool CUITalkWnd::ScrollAt(const Fvector2& at, const float by)
+{
+    return m_talk.voice ? inherited::ScrollAt(at, by) : m_pane->ReadHistory(by);
+}
+
 bool CUITalkWnd::OnControllerAction(
     const int axis, const ControllerAxisState& state, const EUIMessages controller_action)
 {
     if (inherited::OnControllerAction(axis, state, controller_action))
         return true;
 
-    // What is read is moved by the scrolling stick, as in every window; the other one steps through the replies.
+    // The scrolling stick comes to ScrollAt, the other one steps through the replies.
     const bool scrolls = IsBinded(kUI_MOVE, axis, EKeyContext::UI);
-    const bool of_history = scrolls || (IsBinded(kTALK_LOG_SCROLL, axis, EKeyContext::Talk) &&
-        !IsBinded(kUI_MOVE_SECONDARY, axis, EKeyContext::UI));
+    const bool of_history = !scrolls && IsBinded(kTALK_LOG_SCROLL, axis, EKeyContext::Talk) &&
+        !IsBinded(kUI_MOVE_SECONDARY, axis, EKeyContext::UI);
     if (controller_action == WINDOW_KEY_HOLD && !m_talk.voice && of_history)
     {
         ScrollHistory(state.y * talk_stick_speed * Device.fTimeDeltaUnscaled);

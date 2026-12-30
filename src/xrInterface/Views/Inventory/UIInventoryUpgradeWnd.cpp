@@ -461,14 +461,18 @@ void CUIInventoryUpgradeWnd::Draw()
 
 bool CUIInventoryUpgradeWnd::OnMouseAction(float x, float y, EUIMessages mouse_action)
 {
-    const bool wheel = mouse_action == WINDOW_MOUSE_WHEEL_UP || mouse_action == WINDOW_MOUSE_WHEEL_DOWN;
-    // The stick turns the words of the card wherever the focus is: a high tree goes after the focus by itself.
-    const int way = mouse_action == WINDOW_MOUSE_WHEEL_UP ? -1 : 1;
-    if (wheel && UI().Focus().Stepping() && m_card && m_card->Turn(way))
-        return true;
     if (inherited::OnMouseAction(x, y, mouse_action))
         return true;
-    return wheel && m_card && m_card->Turn(way);
+    const bool wheel = mouse_action == WINDOW_MOUSE_WHEEL_UP || mouse_action == WINDOW_MOUSE_WHEEL_DOWN;
+    return wheel && m_card && m_card->Turn(mouse_action == WINDOW_MOUSE_WHEEL_UP ? -1 : 1);
+}
+
+// The words of the card go first, wherever the focus is: a high tree goes after the focus by itself.
+bool CUIInventoryUpgradeWnd::ScrollAt(const Fvector2& at, const float by)
+{
+    if (UI().Focus().Stepping() && m_card && m_card->Read(by))
+        return true;
+    return inherited::ScrollAt(at, by) || (m_card && m_card->Read(by));
 }
 
 void CUIInventoryUpgradeWnd::SendMessage(CUIWindow* window, s16 msg, void* data)

@@ -668,6 +668,12 @@ bool CUIPdaWnd::OnMouseAction(const float x, const float y, const EUIMessages mo
     return true; // the player goes on walking and looks at the PDA alone: StopAnyMove
 }
 
+bool CUIPdaWnd::ScrollAt(const Fvector2& at, const float by)
+{
+    const UINarrowCanvas canvas(m_narrow);
+    return ui::pda().dark || inherited::ScrollAt(at, by);
+}
+
 // Words are being written in it: every key is a letter of theirs or their own.
 bool CUIPdaWnd::IsTyping() const
 {

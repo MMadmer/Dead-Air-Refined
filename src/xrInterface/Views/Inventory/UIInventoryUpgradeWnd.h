@@ -34,6 +34,7 @@ public:
     void Update() override;
     void Draw() override;
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
+    bool ScrollAt(const Fvector2& at, float by) override;
     void SendMessage(CUIWindow* window, s16 msg, void* data) override;
 
     // What is under the focus, as the button does.

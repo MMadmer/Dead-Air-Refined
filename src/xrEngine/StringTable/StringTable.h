@@ -6,6 +6,7 @@
 
 #include "xrCommon/xr_hash_map.h"
 #include "xrCommon/xr_string.h"
+#include "xrCore/Text/CodePage.h"
 #include "xrCore/xrstring.h"
 #include "xrCore/xr_token.h"
 
@@ -72,6 +73,7 @@ public:
     shared_str GetCurrentLanguage() const;
     bool IsRussian() const;
     shared_str GetCurrentFontPrefix() const;
+    CodePage GetCodePage() const; // of the texts of the language in use
     shared_str GetCurrency() const;
     xr_token* GetLanguagesToken() const;
 

@@ -60,14 +60,9 @@ void CHUDManager::OnFrame()
     if (!b_online)
         return;
 
-    const Prof::Zone zone("windows");
     da_pda3d::update();
     if (CUIPdaWnd* pda = pUIGame ? pUIGame->GetPdaMenuPtr() : nullptr)
         pda->SetOnDevice(da_pda3d::want_rt());
-
-    if (pUIGame)
-        pUIGame->OnFrame();
-
 }
 //--------------------------------------------------------------------
 
@@ -282,10 +277,13 @@ void CHUDManager::OnConnected()
     b_online = true;
 }
 
+// The only frame of the game's windows: the level may stand still under the main menu, they do not.
 void CHUDManager::UpdateGameUI()
 {
-    if (b_online && pUIGame)
-        pUIGame->OnFrame();
+    if (!b_online || !pUIGame)
+        return;
+    const Prof::Zone zone("windows");
+    pUIGame->OnFrame();
 }
 
 CDialogHolder* CurrentDialogHolder()

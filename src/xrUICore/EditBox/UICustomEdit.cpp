@@ -156,6 +156,15 @@ bool CUICustomEdit::OnMouseAction(float x, float y, EUIMessages mouse_action)
     return false;
 }
 
+bool CUICustomEdit::ScrollAt(const Fvector2& /*at*/, const float by)
+{
+    if (!m_multiline)
+        return false;
+    m_scroll += by;
+    Stale();
+    return true;
+}
+
 bool CUICustomEdit::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 {
     if (!m_bInputFocus)

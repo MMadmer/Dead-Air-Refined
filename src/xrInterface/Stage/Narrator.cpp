@@ -108,12 +108,6 @@ pcstr letters_of(const shared_str& language)
     const auto* const it = std::ranges::find_if(known, [&](const auto& pair) { return language == pair.first; });
     return it != std::end(known) ? it->second : "en";
 }
-
-CodePage page_of_texts()
-{
-    const shared_str prefix = StringTable().GetCurrentFontPrefix();
-    return prefix == "_west" ? CodePage::Western : prefix == "_cent" ? CodePage::CentralEuropean : CodePage::Cyrillic;
-}
 } // namespace
 
 namespace ui
@@ -152,7 +146,7 @@ void Narrator::Say(const xr_string& text, const bool at_once)
     }
     m_speech->speed(g_accessibility.narrator_speed);
     m_speech->volume(g_accessibility.narrator_volume);
-    m_speech->say(PageToUtf8(text, page_of_texts()).c_str(), at_once);
+    m_speech->say(PageToUtf8(text, StringTable().GetCodePage()).c_str(), at_once);
 }
 
 void Narrator::Follow(const CUIDialogWnd* top)

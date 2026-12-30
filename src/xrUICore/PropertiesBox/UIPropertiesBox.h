@@ -16,6 +16,7 @@ public:
 
     void SendMessage(CUIWindow* pWnd, s16 msg, void* pData) override;
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
+    bool ScrollAt(const Fvector2& at, float by) override;
     bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
 
     bool AddItem(LPCSTR str, void* pData = nullptr, u32 tag_value = 0);

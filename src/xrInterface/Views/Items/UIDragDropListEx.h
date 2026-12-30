@@ -320,7 +320,7 @@ private:
 
     void KeepScroll();
     void ScrollTo(int pos);
-    void MoveContents();
+    void MoveContents(float to);
     // A window of the layout that has no parent yet, told where it is on the screen (`convert`) or here.
     void TakeOver(CUIWindow& given, bool convert);
     void ReplaceStatic(CUIStatic*& mine, CUIStatic* given, bool convert);
@@ -336,6 +336,7 @@ public:
     // UIWindow overriding
     void Update() override;
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
+    bool ScrollAt(const Fvector2& at, float by) override;
     void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr) override;
     [[nodiscard]] bool Scrolls() const override;
     [[nodiscard]] bool HasRows() const override { return true; }

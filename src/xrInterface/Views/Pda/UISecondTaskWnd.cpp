@@ -304,6 +304,12 @@ bool UITaskListWnd::OnMouseAction(const float x, const float y, const EUIMessage
     return true;
 }
 
+bool UITaskListWnd::ScrollAt(const Fvector2& at, const float by)
+{
+    inherited::ScrollAt(at, by);
+    return true;
+}
+
 void UITaskListWnd::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
 {
     CUIWndCallback::OnEvent(pWnd, msg, pData);

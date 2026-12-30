@@ -41,8 +41,10 @@ The look is new, the places are not. A player of the original finds every part w
   same ring and how strong it is, in the numbers of the card of the thing. The pane is as wide as the longest of them
   and grows upwards, away from the card of a thing. A round sign of the old HUD that a script shows joins the row on the
   HUD and is drawn as the rest of it.
-- **Words are told with who says them.** In a talk every line stands under the name of the one who says it, his own set in from
-  the partner's; a message on the screen stands under the time it came and the name of its writer.
+- **Words are told with who says them.** In a talk every line stands at the left edge under the name of the one who says it;
+  the player's are told by their colour and by the name of his character, or by the word for any player when
+  `dar_talk_player_name` is 0. The card of the partner names his faction and his rank under his name. A message on the
+  screen stands under the time it came and the name of its writer.
 - **A task shows its steps** (`SGameTaskObjective`) wherever the task itself is listed: done, failed, going on, ahead,
   and whether the step has a place on the map. A hidden step and a step without a title are not shown.
 
@@ -94,6 +96,7 @@ the scripts know are bound in `src/xrGame/script/ui`.
 
 - **A model is asked, it does not tell.** A source runs at most once a frame, and only while a view that is shown looks at the
   model. A hidden window costs nothing and shows on opening what changed since.
+- **A window is updated once a frame**: those of the game by the system `game interface`, those of the menu by `main menu`.
 - **A source rounds to what is seen.** Health of 71.3 and 71.4 per cent is one bar; the source writes the step of the bar.
 - **Every change has a number.** A view whose model did not change compares two numbers and is done.
 - There are no subscriptions, so nothing calls a window that is gone.
@@ -189,7 +192,7 @@ The windows are made for it as much as for the mouse.
 |---|---|
 | directional pad | steps to the nearest thing that can be chosen; held, it repeats and goes faster |
 | left stick | the player's legs in a window he may walk with (the bag, the PDA), the same steps in any other |
-| right stick | scrolls what lies under the focus, changes no value; in a talk it moves what has been said. The wheel of a mouse leaves the sliders of a list alone too |
+| right stick | scrolls what lies under the focus, changes no value; in a talk it moves what has been said. How far it is pushed is how fast it goes, smoothly: a window that scrolls takes it in `CUIWindow::ScrollAt`, one that knows the wheel alone gets turns of the wheel. The focus goes with the rows and never moves the list back. The wheel of a mouse leaves the sliders of a list alone too |
 | A, B | choose, back |
 | LT in the bag, a search, a trade and at the bench | the other side of the window, and back to the place left there |
 | the right stick pressed in the bag, a search and a trade | sorts the side it is on (T on the keyboard) |

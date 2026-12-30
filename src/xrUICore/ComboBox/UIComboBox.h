@@ -90,6 +90,7 @@ public:
 
 protected:
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
+    bool ScrollAt(const Fvector2& at, float by) override;
     bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
     bool OnControllerAction(int axis, const ControllerAxisState& state, EUIMessages controller_action) override;
     void Update() override;
@@ -102,6 +103,8 @@ private:
     void LayoutList();
     int RowAt(const Fvector2& cursor) const;
     void ScrollTo(int row);
+    // The step of a key or of the gamepad: the row is chosen and brought into sight.
+    void StepTo(int row);
     void Choose(int row);
     bool OnScrollBar(const Fvector2& cursor) const;
     void DrawList();
@@ -122,6 +125,7 @@ private:
         CUIComboBox& m_box;
         Frect m_rect{};
         Ivector4 m_rows{};
+        float m_past{};
     };
 
     static CUIComboBox* s_open;
@@ -151,6 +155,7 @@ private:
     float m_rowHeight{};
     int m_visibleRows{};
     int m_firstRow{};
+    float m_past{}; // the part of the first row that is scrolled away
     int m_hoverRow{ -1 };
     bool m_draggingThumb{};
     float m_dragOffset{};

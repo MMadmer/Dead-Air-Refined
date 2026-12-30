@@ -389,6 +389,12 @@ shared_str CStringTable::GetCurrentFontPrefix() const
     return pData ? pData->m_fontPrefix : nullptr;
 }
 
+CodePage CStringTable::GetCodePage() const
+{
+    const shared_str prefix = GetCurrentFontPrefix();
+    return prefix == "_west" ? CodePage::Western : prefix == "_cent" ? CodePage::CentralEuropean : CodePage::Cyrillic;
+}
+
 shared_str CStringTable::GetCurrency() const
 {
     return pData ? pData->m_sCurrency : "RU";
