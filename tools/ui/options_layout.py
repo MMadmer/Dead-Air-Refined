@@ -285,6 +285,8 @@ def templates(p, s):
     p.raw('<templ_header width="%s" height="%s"/>' % (num(s.row * U * p.kx), num(TITLE * U)))
     p.head('cap_header', TEXT, 12, 420, 34, '', 24)
     p.leaf('rule_header', 0, 30, s.row, 1.5, shape='rule')
+    p.raw('<templ_more width="%s" height="%s"/>' % (num(s.row * U * p.kx), num((ROW + 32) * U)))
+    press(p, 'more', TEXT, 16, s.row - 2 * TEXT)
     p.raw('<templ_item width="%s" height="%s" shape="option_row"/>' % (num(s.row * U * p.kx), num(ROW * U)))
     p.raw('<templ_item_many width="%s" height="%s" shape="option_row_many"/>' % (num(s.row * U * p.kx), num(ROW * U)))
     p.text('cap_item', TEXT, 0, s.at - TEXT - 14, ROW, '', 21, complex_mode=1)
@@ -479,7 +481,7 @@ if __name__ == '__main__':
         'tab_controls:key_binding:list:item_text', 'tab_controls:key_binding:scroll_view:item_key', 'tab_controls:key_binding:frame', 'tab_controls:key_binding:header_3',
         'tab_controls:btn_default', 'tab_controls:cap_keyboardsetup', 'video_adv:scroll_v', 'video_adv:templ_item', 'video_adv:btn_to_simply', 'tab_video:btn_advanced',
         'download_static', 'download_text', 'progress_download', 'btn_cancel_download'] + own +
-        ['option_list:' + tag for tag in 'scroll_v templ_header cap_header rule_header templ_item templ_item_many cap_item readout list check track button list_first '
+        ['option_list:' + tag for tag in 'scroll_v templ_header cap_header rule_header templ_more more templ_item templ_item_many cap_item readout list check track button list_first '
                                         'list_second cap_first cap_second list_event check_event cap_event'.split()] +
         names('tab_video', STOCK_VIDEO, *VALUES) + names('video_adv', STOCK_ADVANCED) + names('tab_sound', STOCK_SOUND) + names('tab_controls', STOCK_CONTROLS))
     layout.write('ui_mm_atmosfear_options.xml', atmosfear, keeps=[

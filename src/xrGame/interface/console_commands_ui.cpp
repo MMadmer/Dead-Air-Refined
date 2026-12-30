@@ -225,15 +225,26 @@ public:
     }
 };
 // dar_ui_cursor <x> <y>: the cursor to a point of the 1024 x 768 layout space, as if the mouse had
-// moved there; what lies under it shows its hint.
+// moved there; what lies under it shows its hint. Without a point: where it is and what holds the focus.
 class CCC_DarUiCursor final : public IConsole_Command
 {
 public:
-    CCC_DarUiCursor(pcstr name) : IConsole_Command(name) {}
+    CCC_DarUiCursor(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
 
     void Execute(pcstr args) override
     {
         Fvector2 at{};
+        if (!args || !*args)
+        {
+            const auto& focus = UI().Focus();
+            const CUIWindow* const on = focus.GetFocused();
+            const Frect rect = on ? on->AbsoluteRect() : Frect{};
+            at = GetUICursor().GetCursorPosition();
+            Msg("* cursor %.1f %.1f, %s, on %s [%s] %.1f %.1f %.1f %.1f", at.x, at.y, focus.Stepping() ? "steps" : "free",
+                on ? const_cast<CUIWindow*>(on)->GetDebugType() : "nothing", on && on->WindowName().size() ? on->WindowName().c_str() : "", rect.lt.x, rect.lt.y,
+                rect.rb.x, rect.rb.y);
+            return;
+        }
         if (scan(args, at.x, at.y) != 2)
         {
             Msg("! dar_ui_cursor <x> <y>, in the 1024 x 768 layout space");

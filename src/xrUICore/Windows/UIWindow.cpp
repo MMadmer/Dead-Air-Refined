@@ -547,6 +547,16 @@ bool CUIWindow::OnControllerAction(int axis, const ControllerAxisState& state, E
     return false;
 }
 
+bool CUIWindow::TakesWheel() const
+{
+    if (pInput && pInput->IsCurrentInputTypeController())
+        return false;
+    const CUIWindow* over = GetParent();
+    while (over && !over->Scrolls())
+        over = over->GetParent();
+    return !over;
+}
+
 bool CUIWindow::OnTextInput(pcstr text)
 {
     bool result;

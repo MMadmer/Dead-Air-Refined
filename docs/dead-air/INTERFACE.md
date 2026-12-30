@@ -162,7 +162,8 @@ shapes. A layout names it by `shape="..."`, a colour by `$name`. The attributes 
 the focus stands round it.
 
 **A theme** is two seeds, and every colour that follows one turns with it. `ui_themes.xml` has four, "Ash" the first; the
-player chooses one in the options (`ui_theme <name>`) or sets the two colours himself (`ui_color_main`, `ui_color_accent`).
+player chooses one in the options (`ui_theme <name>`) or sets the two colours himself (`ui_color_main`, `ui_color_accent`):
+on the wheel of hues, by the scales and numbers beside it or by a hex.
 A module adds one by a patch of the file or by its own `ui_themes_<name>.xml`:
 
 ```xml
@@ -188,7 +189,7 @@ The windows are made for it as much as for the mouse.
 |---|---|
 | directional pad | steps to the nearest thing that can be chosen; held, it repeats and goes faster |
 | left stick | the player's legs in a window he may walk with (the bag, the PDA), the same steps in any other |
-| right stick | scrolls what lies under the focus, changes no value; in a talk it moves what has been said |
+| right stick | scrolls what lies under the focus, changes no value; in a talk it moves what has been said. The wheel of a mouse leaves the sliders of a list alone too |
 | A, B | choose, back |
 | LT in the bag, a search, a trade and at the bench | the other side of the window, and back to the place left there |
 | the right stick pressed in the bag, a search and a trade | sorts the side it is on (T on the keyboard) |

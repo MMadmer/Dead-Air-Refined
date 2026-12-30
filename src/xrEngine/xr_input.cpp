@@ -234,7 +234,6 @@ void CInput::Process(const std::span<const SDL_Event> taken)
     // Let go and pressed again between two frames is held on; what was pressed since the last frame is not held yet.
     const auto mouseBefore = mouseState;
     const auto controllerBefore = controllerState;
-    mouseTravel = {};
     mouseAxisState[2] = 0;
     mouseAxisState[3] = 0;
 
@@ -360,10 +359,12 @@ void CInput::MouseEvent(const SDL_Event& event)
     case SDL_EVENT_MOUSE_MOTION:
     {
         // The mouse takes over from a gamepad when it is moved, not when the desk shakes or the game warps the pointer.
-        constexpr float Shake = 3.f;
-        constexpr u32 WarpEcho = 100;
+        constexpr float Shake = 6.f;
+        constexpr u32 WarpEcho = 100, Still = 250;
         const Fvector2 step{ event.motion.xrel, event.motion.yrel };
         mouseMove.add(step);
+        if (Device.dwTimeContinual > std::exchange(mouseMoved, Device.dwTimeContinual) + Still)
+            mouseTravel = {};
         mouseTravel.add(step);
         mouseAxisState[0] = static_cast<int>(event.motion.x);
         mouseAxisState[1] = static_cast<int>(event.motion.y);

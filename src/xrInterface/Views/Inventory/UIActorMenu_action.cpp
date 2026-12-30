@@ -250,13 +250,15 @@ bool CUIActorMenu::OnMouseAction(float x, float y, EUIMessages mouse_action)
 
     // The right stick of the gamepad turns a long card of a thing before the grid under it.
     const bool wheel = mouse_action == WINDOW_MOUSE_WHEEL_UP || mouse_action == WINDOW_MOUSE_WHEEL_DOWN;
-    if (wheel && UIPadGlyph::InUse() && m_ItemInfo && m_ItemInfo->shown() != ui::ItemView::NoObject &&
+    const bool stick = wheel && UIPadGlyph::InUse();
+    if (stick && m_ItemInfo && m_ItemInfo->shown() != ui::ItemView::NoObject &&
         m_ItemInfo->Scroll(mouse_action == WINDOW_MOUSE_WHEEL_UP ? -1 : 1))
     {
         return true;
     }
 
-    // A click or a turn of the wheel with the modifiers of a hotkey is the hotkey's. A wheel has no release to swallow.
+    // A click or a turn of the wheel with the modifiers of a hotkey is the hotkey's; the stick only scrolls. A wheel has no
+    // release to swallow.
     constexpr std::tuple<EUIMessages, EHotkeyTrigger, EUIMessages, bool> triggers[] = {
         {WINDOW_LBUTTON_DOWN, EHotkeyTrigger::LeftClick, WINDOW_LBUTTON_UP, true},
         {WINDOW_RBUTTON_DOWN, EHotkeyTrigger::RightClick, WINDOW_RBUTTON_UP, true},
@@ -265,7 +267,7 @@ bool CUIActorMenu::OnMouseAction(float x, float y, EUIMessages mouse_action)
         {WINDOW_MOUSE_WHEEL_DOWN, EHotkeyTrigger::WheelDown, WINDOW_MOUSE_WHEEL_DOWN, false}};
     for (const auto& [message, trigger, release, swallow] : triggers)
     {
-        if (mouse_action == message && TryHotkey(trigger))
+        if (mouse_action == message && !stick && TryHotkey(trigger))
         {
             m_swallow_up = release;
             m_swallow_armed = swallow;

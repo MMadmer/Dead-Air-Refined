@@ -2,8 +2,8 @@
 -- fit, nodes off the screen, controls over one another.
 --
 --   tools\qa\stand\Invoke-Stand.ps1 -Name interface -Scenario interface -Save <any> -WindowShots -Seconds 240
---       -Globals 'qa_part = "items"'         (hud, scratch, effects, items, talk, workshop, pda, services, menu, options, monkey; several by a space;
---       all without it but menu and monkey)
+--       -Globals 'qa_part = "items"'         (hud, scratch, effects, items, talk, workshop, pda, services, menu, options, colors, walk, monkey;
+--       several by a space; all without it but menu, walk and monkey)
 --
 -- qa_pad = "xbox" plays the same with a gamepad in the hands: the frame of the choice, the hints of its buttons.
 -- qa_theme = "rust" takes another palette.
@@ -15,6 +15,11 @@ local function cmd(s) get_console():execute(s) end
 
 local steps = {}
 local function step(wait, fn) steps[#steps + 1] = { wait, fn } end
+-- From a step: what goes right after it.
+local current = 1
+local function insert(more)
+	for i, one in ipairs(more) do table.insert(steps, current + i - 1, one) end
+end
 local function part(name) return not qa_part or (" " .. qa_part .. " "):find(" " .. name .. " ", 1, true) end
 
 -- The window is grabbed a moment after the line: nothing changes until it is surely taken.
@@ -350,8 +355,26 @@ if part("services") then
 		step(0, function() cmd("dar_ui_key kESCAPE") end)
 		step(500, function() end)
 	end
+end
+
+if part("services") or part("colors") then
 	step(0, function() cmd("dar_ui_colors") end)
 	shot("colors")
+	-- The gamepad goes down to the wheel, takes its mark and leads it to the side and up.
+	if qa_pad then
+		for _, button in ipairs({ "dpdown", "dpdown", "dpdown", "dpdown", "dpdown", "a", "dpright", "dpright", "dpright", "dpright",
+			"dpright", "dpright", "dpup", "dpup", "dpup", "dpup" }) do
+			step(60, function() cmd("dar_pad " .. button .. " 1") end)
+			step(40, function() cmd("dar_pad " .. button .. " 0") end)
+		end
+		step(60, function() cmd("dar_ui_cursor") end)
+		shot("colors_wheel")
+		step(60, function() cmd("dar_pad a 1") end)
+		step(40, function() cmd("dar_pad a 0") end)
+		step(60, function() cmd("dar_pad dpdown 1") end)
+		step(40, function() cmd("dar_pad dpdown 0") end)
+		step(60, function() cmd("dar_ui_cursor") end)
+	end
 	step(0, function() cmd("dar_ui_key kESCAPE") end)
 end
 
@@ -399,11 +422,72 @@ if part("options") then
 				dlg:OnTabChange()
 			end)
 			shot("options_" .. page)
+			-- The end of a page with the button, then the rows under it.
+			local folded = dlg.pages.pages[page]
+			if folded.more then
+				step(0, function() folded.list:ScrollToEnd() end)
+				shot("options_" .. page .. "_end")
+				step(0, function() dlg.pages:show_rest(folded, true) end)
+				shot("options_" .. page .. "_more")
+			end
 		end
 	end)
 end
 
-local current, last, over = 1, 0, false
+-- The directional pad goes down every page of the options, or qa_page alone: each step leads lower, to the last row. Then the
+-- right stick scrolls the page back.
+if qa_part and part("walk") then
+	local function press(button)
+		step(60, function() cmd("dar_pad " .. button .. " 1") end)
+		step(40, function() cmd("dar_pad " .. button .. " 0") end)
+	end
+	step(0, function()
+		dlg = ui_mm_opt_main.options_dialog()
+		dlg:SetCurrentValues()
+		dlg.owner = { ShowDialog = function() end, Show = function() end }
+		dlg:ShowDialog(true)
+		local function on() return dlg.pages.hot and dlg.pages.hot.id or "nothing" end
+		local count = 0
+		for _ in pairs(dlg.pages.pages) do count = count + 1 end
+		step(500, function() end)
+		press("a")
+		for _ = 1, count do
+			step(300, function()
+				local name = dlg.pages.shown
+				local page = dlg.pages.pages[name]
+				if not page.whole and (not qa_page or qa_page == name) then
+					local rows, deep, walked, back, before = {}, -1, 0, 0
+					if page.more then dlg.pages:show_rest(page, true) end
+					for _ = 1, #page.rows + 4 do
+						rows[#rows + 1] = { 60, function()
+							local at = GetCursorPosition().y + page.list:GetCurrentScrollPos()
+							if qa_page then cmd("dar_ui_cursor") end
+							if at < deep - 1 then
+								back = back + 1
+								printf(string.format("[qa] ! %s: from %s at %.0f up to %s at %.0f", name, before, deep, on(), at))
+							end
+							if at > deep + 1 then walked = walked + 1 end
+							deep, before = at, on()
+						end }
+						rows[#rows + 1] = { 0, function() cmd("dar_pad dpdown 1") end }
+						rows[#rows + 1] = { 40, function() cmd("dar_pad dpdown 0") end }
+					end
+					-- The right stick takes the list to its top and changes nothing it meets.
+					rows[#rows + 1] = { 0, function() cmd("dar_pad righty -1") end }
+					rows[#rows + 1] = { 1200, function() cmd("dar_pad righty 0") end }
+					rows[#rows + 1] = { 60, function()
+						printf(string.format("[qa] walk %s: %d rows, %d steps down, %d up, ends on %s, scrolled back to %d%s", name, #page.rows,
+							walked, back, before, page.list:GetCurrentScrollPos(), dlg.pages:changed() and ", ! a value changed" or ""))
+					end }
+					insert(rows)
+				end
+			end)
+			press("rightshoulder")
+		end
+	end)
+end
+
+local last, over = 0, false
 local function on_update()
 	if not db.actor and qa_part ~= "menu" then return end
 	frames = frames + 1

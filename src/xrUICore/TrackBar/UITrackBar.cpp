@@ -78,13 +78,11 @@ bool CUITrackBar::OnMouseAction(float x, float y, EUIMessages mouse_action)
         return true;
     }
     case WINDOW_MOUSE_WHEEL_UP:
-    {
-        StepLeft();
-        return true;
-    }
     case WINDOW_MOUSE_WHEEL_DOWN:
     {
-        StepRight();
+        if (!TakesWheel())
+            break;
+        mouse_action == WINDOW_MOUSE_WHEEL_UP ? StepLeft() : StepRight();
         return true;
     }
     default: break;

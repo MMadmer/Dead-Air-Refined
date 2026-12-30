@@ -655,6 +655,10 @@ bool CDialogHolder::IR_UIOnMouseMove(float dx, float dy)
 
     UpdateCursorVisibility();
 
+    // A shake of the desk is not a hand on the mouse: who steps with a gamepad keeps his place.
+    if (UIPadGlyph::InUse() && UI().Focus().Stepping())
+        return true;
+
     if (GetUICursor().IsVisible())
     {
         GetUICursor().UpdateCursorPosition({ dx, dy });

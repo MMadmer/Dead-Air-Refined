@@ -374,9 +374,7 @@ void CPadStage::Step(CUIDialogWnd& window, const Fvector2& way)
 
 void CPadStage::Scroll(CUIDialogWnd& window, int axis, const ControllerAxisState& state)
 {
-    // It scrolls and changes no value: that is the directional pad's. A picture of the stick has it whole.
-    if (window.WatchesSticks())
-        return;
+    // It scrolls and changes no value: that is the directional pad's.
     const Fvector2 way = m_scroll_push.Read(state);
     if (fis_zero(way.y))
     {

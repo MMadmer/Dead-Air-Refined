@@ -538,7 +538,7 @@ void CUIListWnd::Update()
             if (prevPos != m_iFirstShownIndex)
             {
                 SendMessage(listItem, BUTTON_CLICKED, nullptr);
-                UI().GetUICursor().WarpToWindow(focused);
+                UI().Focus().SetFocused(focused);
             }
         }
     }

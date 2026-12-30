@@ -39,9 +39,39 @@ private:
     bool m_held{};
 };
 
-// A colour set by its hue, saturation and value, by its red, green and blue, or by the words of a designer: the hex of sRGB
-// and of the linear colour. Beside them the colour it was and the one it is. The colour is opaque. The places come from the
-// layout: <old>, <new>, <row_h> .. <row_b> with <caption>, <track> and <field>, <hex_srgb> and <hex_linear> with <caption>
+// The hues round a disc, the saturation out from its middle, bright for a dark colour too. The mouse drags the mark. A press
+// of the gamepad takes it: the left stick and the directional pad lead the mark until the next press.
+class CUIColorWheel final : public CUIWindow
+{
+public:
+    CUIColorWheel();
+    ~CUIColorWheel() override;
+
+    std::function<void(float hue, float saturation)> moved;
+
+    void Put(float hue, float saturation);
+    // The mouse or the gamepad lets go of the mark.
+    void Release();
+
+    void Draw() override;
+    void Update() override;
+    bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
+    bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
+    bool OnControllerAction(int axis, const ControllerAxisState& state, EUIMessages controller_action) override;
+    pcstr GetDebugType() override { return "CUIColorWheel"; }
+
+private:
+    void Point(Fvector2 at);
+    void Take(bool taken);
+
+    Fvector2 m_mark{}; // from the middle, in radii
+    bool m_held{};
+    bool m_taken{};
+};
+
+// A colour set on the wheel, by its hue, saturation and value, by its red, green and blue, or by the words of a designer: the
+// hex of sRGB and of the linear colour. Beside them the colour it was and the one it is. The colour is opaque. The places come
+// from the layout: <wheel>, <old>, <new>, <row_h> .. <row_b> with <caption>, <track> and <field>, <hex_srgb> and <hex_linear> with <caption>
 // and <field>.
 class CUIColorPicker final : public CUIWindow
 {
@@ -91,6 +121,7 @@ private:
 
     CUIShape* m_old{};
     CUIShape* m_new{};
+    CUIColorWheel* m_wheel{};
     CUIColorScale* m_scales[RowCount]{};
     CUIEditBox* m_fields[RowCount]{};
     CUIEditBox* m_hexLinear{};

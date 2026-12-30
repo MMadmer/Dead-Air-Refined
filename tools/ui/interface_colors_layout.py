@@ -198,7 +198,8 @@ class Sample:
 
 
 SAMPLES = (('inventory', Sample.inventory), ('trade', Sample.trade), ('dialog', Sample.dialog))
-ROWS = (('h', 518), ('s', 570), ('v', 622), ('r', 690), ('g', 742), ('b', 794))
+WHEEL = 196           # the disc of the hues; beside it the colour and its two hexes
+ROWS = (('h', 646), ('s', 690), ('v', 734), ('r', 790), ('g', 834), ('b', 878))
 
 
 def field(p, x, y, w, h):
@@ -238,22 +239,23 @@ def whole(p):
             p.leaf('text', text='st_da_colors_' + name, x_=num(16 * U * p.kx), **p.font(24, True), align='c', vert_align='c')
         p.leaf('target_%s_swatch' % name, x + 12, 363, 20, 20, line='$panel_edge', border=.7)
 
-    p.comment('The scales, the numbers and the two hexes set the same colour; the left half of the plate is the colour it was.')
+    p.comment('The wheel, the scales, the numbers and the two hexes set the same colour; the left half of the plate is the colour it was.')
     with p.node('picker', 0, 0, 14 + left, foot):
-        half = (edge - 42) / 2
-        p.leaf('old', 42, 414, half, 60, line='$panel_edge', border=.7)
-        p.leaf('new', 42 + half, 414, half, 60, line='$panel_edge', border=.7)
+        p.leaf('wheel', 42, 414, WHEEL, WHEEL)
+        beside = 42 + WHEEL + (28 if p.wide else 20)
+        half = (edge - beside) / 2
+        p.leaf('old', beside, 418, half, 76, line='$panel_edge', border=.7)
+        p.leaf('new', beside + half, 418, half, 76, line='$panel_edge', border=.7)
         for name, middle in ROWS:
             with p.node('row_' + name):
                 p.text('caption', 42, middle - 17, 146, 34, 'st_da_colors_' + name, 21)
                 p.leaf('track', 190, middle - 14, edge - 84 - 16 - 190, 28)
                 field(p, edge - 84, middle - 17, 84, 34)
         wide = 142 if p.wide else 106
-        second = edge - wide
-        for name, x, at in (('hex_srgb', 42, 42 + (94 if p.wide else 88)), ('hex_linear', second - (100 if p.wide else 96), second)):
+        for name, y in (('hex_srgb', 518), ('hex_linear', 566)):
             with p.node(name):
-                p.text('caption', x, 844, at - x - 6, 36, 'st_da_colors_' + name, 18, 'text_muted')
-                field(p, at, 844, wide, 36)
+                p.text('caption', beside, y, edge - wide - beside - 6, 36, 'st_da_colors_' + name, 18, 'text_muted')
+                field(p, edge - wide, y, wide, 36)
 
     x = POST + left + POST + (43 if p.wide else 22)
     w = p.W - x - (60 if p.wide else 36)
@@ -269,6 +271,6 @@ def whole(p):
 
 if __name__ == '__main__':
     layout.write('ui_interface_colors.xml', window, keeps=['main', 'hint_strip', 'preview', 'template', 'templates:template', 'palettes', 'palette:main',
-        'palette:accent', 'target_main', 'target_main_swatch', 'target_accent', 'target_accent_swatch', 'picker:old', 'picker:new',
+        'palette:accent', 'target_main', 'target_main_swatch', 'target_accent', 'target_accent_swatch', 'picker:wheel', 'picker:old', 'picker:new',
         'picker:hex_srgb:caption', 'picker:hex_srgb:field', 'picker:hex_linear:caption', 'picker:hex_linear:field'] +
         ['picker:row_%s:%s' % (name, part) for name, _ in ROWS for part in ('caption', 'track', 'field')])

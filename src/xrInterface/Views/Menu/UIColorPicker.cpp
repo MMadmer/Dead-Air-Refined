@@ -109,8 +109,12 @@ bool CUIColorScale::OnMouseAction(float x, float y, EUIMessages mouse_action)
             break;
         Release();
         return true;
-    case WINDOW_MOUSE_WHEEL_UP: Move(m_at - step); return true;
-    case WINDOW_MOUSE_WHEEL_DOWN: Move(m_at + step); return true;
+    case WINDOW_MOUSE_WHEEL_UP:
+    case WINDOW_MOUSE_WHEEL_DOWN:
+        if (!TakesWheel())
+            break;
+        Move(m_at + (mouse_action == WINDOW_MOUSE_WHEEL_UP ? -step : step));
+        return true;
     default: break;
     }
     return CUIWindow::OnMouseAction(x, y, mouse_action);
@@ -167,6 +171,145 @@ void CUIColorScale::Draw()
     CUIWindow::Draw();
 }
 
+CUIColorWheel::CUIColorWheel() : CUIWindow("CUIColorWheel") { UI().Focus().RegisterFocusable(this); }
+CUIColorWheel::~CUIColorWheel() { UI().Focus().UnregisterFocusable(this); }
+
+void CUIColorWheel::Put(float hue, float saturation)
+{
+    m_mark = { std::cos(hue * PI_MUL_2) * saturation, -std::sin(hue * PI_MUL_2) * saturation };
+    Stale();
+}
+
+void CUIColorWheel::Point(Fvector2 at)
+{
+    if (const float away = at.magnitude(); away > 1.f)
+        at.div(away);
+    if (at.similar(m_mark, EPS))
+        return;
+    m_mark = at;
+    Stale();
+    const float hue = std::atan2(-at.y, at.x) / PI_MUL_2;
+    if (moved)
+        moved(hue - std::floor(hue), at.magnitude());
+}
+
+void CUIColorWheel::Take(bool taken)
+{
+    if (m_taken == taken)
+        return;
+    m_taken = taken;
+    StayAwake(taken);
+    if (GetParent())
+        GetParent()->SetKeyboardCapture(this, taken);
+    Stale();
+}
+
+void CUIColorWheel::Release()
+{
+    Take(false);
+    if (std::exchange(m_held, false) && GetParent())
+        GetParent()->SetCapture(this, false);
+}
+
+void CUIColorWheel::Update()
+{
+    CUIWindow::Update();
+    if ((m_held && !pInput->iGetAsyncKeyState(MOUSE_1)) || (m_taken && !UI().Focus().Stepping()))
+        Release();
+}
+
+bool CUIColorWheel::OnMouseAction(float x, float y, EUIMessages mouse_action)
+{
+    const Fvector2 at{ x / GetWidth() * 2.f - 1.f, y / GetHeight() * 2.f - 1.f };
+    switch (mouse_action)
+    {
+    case WINDOW_LBUTTON_DOWN:
+    case WINDOW_LBUTTON_DB_CLICK:
+        if (UI().Focus().Stepping())
+        {
+            Take(true);
+            return true;
+        }
+        if (at.magnitude() > 1.f)
+            break;
+        m_held = true;
+        if (GetParent())
+            GetParent()->SetCapture(this, true);
+        Point(at);
+        return true;
+    case WINDOW_MOUSE_MOVE:
+        if (!m_held)
+            break;
+        Point(at);
+        return true;
+    case WINDOW_LBUTTON_UP:
+        if (!m_held)
+            break;
+        Release();
+        return true;
+    default: break;
+    }
+    return CUIWindow::OnMouseAction(x, y, mouse_action);
+}
+
+bool CUIColorWheel::OnKeyboardAction(int dik, EUIMessages keyboard_action)
+{
+    if (!m_taken || keyboard_action != WINDOW_KEY_PRESSED)
+        return false;
+    switch (GetBindedAction(dik, EKeyContext::UI))
+    {
+    case kUI_MOVE_LEFT:
+    case kUI_MOVE_RIGHT:
+    case kUI_MOVE_UP:
+    case kUI_MOVE_DOWN: return false; // they come back as steps
+    case kUI_ACCEPT:
+    case kUI_BACK: Take(false); return true;
+    default: Take(false); return dik == SDL_SCANCODE_ESCAPE || dik == SDL_SCANCODE_KP_ENTER;
+    }
+}
+
+bool CUIColorWheel::OnControllerAction(int axis, const ControllerAxisState& state, EUIMessages controller_action)
+{
+    if (!m_taken)
+        return false;
+    if (controller_action == WINDOW_KEY_PRESSED && IsBinded(kUI_MOVE, axis, EKeyContext::UI))
+        Point({ m_mark.x + state.x * 0.04f, m_mark.y + state.y * 0.04f });
+    else if (controller_action == WINDOW_KEY_HOLD && IsBinded(kUI_MOVE_SECONDARY, axis, EKeyContext::UI))
+        Point({ m_mark.x + state.x * Device.fTimeDeltaUnscaled, m_mark.y + state.y * Device.fTimeDeltaUnscaled });
+    return true;
+}
+
+void CUIColorWheel::Draw()
+{
+    Frect rect;
+    GetAbsoluteRect(rect);
+    SUIShapeStyle disc;
+    disc.kind = SUIShapeStyle::Kind::HueWheel;
+    disc.fill = 0xFFFFFFFF;
+    disc.fraction = 1.f;
+    UIShape::Draw(rect, disc);
+
+    SUIShapeStyle rim;
+    rim.radius = rect.height() * 0.5f;
+    rim.border = m_taken || m_bCursorOverWindow ? 1.6f : 0.8f;
+    UITheme::Color(m_taken ? "accent" : m_bCursorOverWindow ? "text" : "panel_edge", rim.line);
+    UIShape::Draw(rect, rim);
+
+    // A light ring in a dark one is seen on any colour.
+    const float half = m_taken ? 6.f : 4.5f, kx = UI().get_current_kx();
+    const Fvector2 at{ (rect.lt.x + rect.rb.x + m_mark.x * rect.width()) * 0.5f, (rect.lt.y + rect.rb.y + m_mark.y * rect.height()) * 0.5f };
+    const Frect ring = Frect().set(at.x - half * kx, at.y - half, at.x + half * kx, at.y + half);
+    for (const auto& [line, border] : { std::pair{ color_rgba(0, 0, 0, 200), 2.4f }, std::pair{ color_rgba(255, 255, 255, 255), 1.2f } })
+    {
+        SUIShapeStyle mark;
+        mark.radius = half;
+        mark.line = line;
+        mark.border = border;
+        UIShape::Draw(ring, mark);
+    }
+    CUIWindow::Draw();
+}
+
 CUIColorPicker::CUIColorPicker() : CUIWindow("CUIColorPicker") {}
 
 void CUIColorPicker::InitPicker(CUIXml& xml, pcstr path)
@@ -176,6 +319,18 @@ void CUIColorPicker::InitPicker(CUIXml& xml, pcstr path)
     const auto at = [&](pcstr part) { return strconcat(node, path, ":", part); };
     m_old = UIHelper::CreateShape(xml, at("old"), this);
     m_new = UIHelper::CreateShape(xml, at("new"), this);
+    m_wheel = xr_new<CUIColorWheel>();
+    m_wheel->SetAutoDelete(true);
+    AttachChild(m_wheel);
+    CUIXmlInit::InitWindow(xml, at("wheel"), 0, m_wheel);
+    m_wheel->moved = [this](float hue, float saturation)
+    {
+        // in the very middle there is no hue: the last one stays
+        if (saturation > 0.f)
+            m_h = _min(hue, 0.9999f);
+        m_s = saturation;
+        Changed();
+    };
     for (u8 i = 0; i < RowCount; ++i)
     {
         string256 row;
@@ -297,6 +452,8 @@ void CUIColorPicker::Refresh()
         xr_sprintf(text, "%d", iFloor(at * color_rows[i].most + 0.5f));
         show(m_fields[i]);
     }
+    if (m_wheel)
+        m_wheel->Put(m_h, m_s);
     const auto hex = [&](u32 color) { xr_sprintf(text, "%02X%02X%02X", color_get_R(color), color_get_G(color), color_get_B(color)); };
     hex(Color());
     show(m_hexSrgb);
@@ -344,6 +501,8 @@ void CUIColorPicker::FinishInput(bool keep)
         if (scale)
             scale->Release();
     }
+    if (m_wheel)
+        m_wheel->Release();
     const auto finish = [&](CUIEditBox* field) {
         if (!field || !field->IsInputFocused())
             return;

@@ -27,30 +27,8 @@ void CUIScrollView::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
 {
     CUIWndCallback::OnEvent(pWnd, msg, pData);
 
-    switch (msg)
-    {
-    case CHILD_CHANGED_SIZE:
-    {
-        if (m_pad->IsChild(pWnd))
-            Recalc();
-        break;
-    }
-    case WINDOW_FOCUS_RECEIVED:
-    {
-        if (UI().Focus().GetFocused() != pWnd)
-            break;
-
-        if (const auto& item = pWnd->GetWindowBeforeParent(m_pad);
-            item && item != GetSelected())
-        {
-            const auto prevPos = GetCurrentScrollPos();
-            ScrollToWindow(item);
-            if (prevPos != GetCurrentScrollPos())
-                UI().GetUICursor().WarpToWindow(item);
-        }
-        break;
-    }
-    } // switch (msg)
+    if (msg == CHILD_CHANGED_SIZE && m_pad->IsChild(pWnd))
+        Recalc();
 }
 
 void CUIScrollView::ForceUpdate() { Recalc(); }

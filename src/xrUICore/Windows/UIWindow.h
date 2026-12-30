@@ -269,6 +269,9 @@ public:
     // Its things stand in rows: a step up or down goes to the nearest row of it before it leaves.
     [[nodiscard]]
     virtual bool HasRows() const { return Scrolls(); }
+    // Whether the wheel may change the value of a control here: in a list, and from the stick of a gamepad, it only scrolls.
+    [[nodiscard]]
+    bool TakesWheel() const;
 
     [[nodiscard]]
     bool IsFocusValuable(const CUIWindow* top_parent, const CUIWindow* locker) const

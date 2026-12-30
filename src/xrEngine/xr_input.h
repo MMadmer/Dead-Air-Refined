@@ -181,7 +181,8 @@ private:
     Fvector2 gyroTurn{}; // radians, right and down
     Fvector2 touchMove{};
 
-    Fvector2 mouseTravel{}; // of this frame
+    Fvector2 mouseTravel{}; // since it last lay still
+    u32 mouseMoved{};
 
     xr_vector<IInputReceiver*> cbStack;
 

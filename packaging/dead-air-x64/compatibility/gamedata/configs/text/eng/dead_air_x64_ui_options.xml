@@ -3,6 +3,12 @@
     <string id="ui_mm_page_video">
         <text>Graphics</text>
     </string>
+    <string id="ui_mm_options_more">
+        <text>More</text>
+    </string>
+    <string id="ui_mm_options_less">
+        <text>Less</text>
+    </string>
     <string id="ui_mm_page_weather">
         <text>Weather</text>
     </string>

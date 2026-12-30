@@ -3,6 +3,12 @@
     <string id="ui_mm_page_video">
         <text>Графика</text>
     </string>
+    <string id="ui_mm_options_more">
+        <text>Дополнительно</text>
+    </string>
+    <string id="ui_mm_options_less">
+        <text>Свернуть</text>
+    </string>
     <string id="ui_mm_page_weather">
         <text>Погода</text>
     </string>

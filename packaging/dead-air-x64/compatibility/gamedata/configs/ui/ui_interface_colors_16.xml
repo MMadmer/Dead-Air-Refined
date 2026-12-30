@@ -26,84 +26,85 @@
         <text x="8.53" font="graffiti19" font_size="17.07" align="c" vert_align="c">st_da_colors_accent</text>
     </target_accent>
     <target_accent_swatch x="185.07" y="286.58" width="10.67" height="14.22" line="$panel_edge" border="0.7"/>
-    <!-- The scales, the numbers and the two hexes set the same colour; the left half of the plate is the colour it was. -->
+    <!-- The wheel, the scales, the numbers and the two hexes set the same colour; the left half of the plate is the colour it was. -->
     <picker x="21.33" y="28.44" width="307.2" height="667.02">
-        <old x="22.4" y="294.4" width="134.4" height="42.67" line="$panel_edge" border="0.7"/>
-        <new x="156.8" y="294.4" width="134.4" height="42.67" line="$panel_edge" border="0.7"/>
+        <wheel x="22.4" y="294.4" width="104.53" height="139.38"/>
+        <old x="141.87" y="297.24" width="74.67" height="54.04" line="$panel_edge" border="0.7"/>
+        <new x="216.53" y="297.24" width="74.67" height="54.04" line="$panel_edge" border="0.7"/>
         <row_h>
-            <caption x="22.4" y="356.27" width="77.87" height="24.18">
+            <caption x="22.4" y="447.29" width="77.87" height="24.18">
                 <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">st_da_colors_h</text>
             </caption>
-            <track x="101.33" y="358.4" width="136.53" height="19.91"/>
-            <field x="246.4" y="356.27" width="44.8" height="24.18" max_symb_count="10">
+            <track x="101.33" y="449.42" width="136.53" height="19.91"/>
+            <field x="246.4" y="447.29" width="44.8" height="24.18" max_symb_count="10">
                 <shape style="field"/>
                 <text font="letterica18" font_size="14.22" align="c" vert_align="c" color="$text"/>
             </field>
         </row_h>
         <row_s>
-            <caption x="22.4" y="393.24" width="77.87" height="24.18">
-                <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">st_da_colors_s</text>
-            </caption>
-            <track x="101.33" y="395.38" width="136.53" height="19.91"/>
-            <field x="246.4" y="393.24" width="44.8" height="24.18" max_symb_count="10">
-                <shape style="field"/>
-                <text font="letterica18" font_size="14.22" align="c" vert_align="c" color="$text"/>
-            </field>
-        </row_s>
-        <row_v>
-            <caption x="22.4" y="430.22" width="77.87" height="24.18">
-                <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">st_da_colors_v</text>
-            </caption>
-            <track x="101.33" y="432.36" width="136.53" height="19.91"/>
-            <field x="246.4" y="430.22" width="44.8" height="24.18" max_symb_count="10">
-                <shape style="field"/>
-                <text font="letterica18" font_size="14.22" align="c" vert_align="c" color="$text"/>
-            </field>
-        </row_v>
-        <row_r>
             <caption x="22.4" y="478.58" width="77.87" height="24.18">
-                <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">st_da_colors_r</text>
+                <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">st_da_colors_s</text>
             </caption>
             <track x="101.33" y="480.71" width="136.53" height="19.91"/>
             <field x="246.4" y="478.58" width="44.8" height="24.18" max_symb_count="10">
                 <shape style="field"/>
                 <text font="letterica18" font_size="14.22" align="c" vert_align="c" color="$text"/>
             </field>
+        </row_s>
+        <row_v>
+            <caption x="22.4" y="509.87" width="77.87" height="24.18">
+                <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">st_da_colors_v</text>
+            </caption>
+            <track x="101.33" y="512" width="136.53" height="19.91"/>
+            <field x="246.4" y="509.87" width="44.8" height="24.18" max_symb_count="10">
+                <shape style="field"/>
+                <text font="letterica18" font_size="14.22" align="c" vert_align="c" color="$text"/>
+            </field>
+        </row_v>
+        <row_r>
+            <caption x="22.4" y="549.69" width="77.87" height="24.18">
+                <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">st_da_colors_r</text>
+            </caption>
+            <track x="101.33" y="551.82" width="136.53" height="19.91"/>
+            <field x="246.4" y="549.69" width="44.8" height="24.18" max_symb_count="10">
+                <shape style="field"/>
+                <text font="letterica18" font_size="14.22" align="c" vert_align="c" color="$text"/>
+            </field>
         </row_r>
         <row_g>
-            <caption x="22.4" y="515.56" width="77.87" height="24.18">
+            <caption x="22.4" y="580.98" width="77.87" height="24.18">
                 <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">st_da_colors_g</text>
             </caption>
-            <track x="101.33" y="517.69" width="136.53" height="19.91"/>
-            <field x="246.4" y="515.56" width="44.8" height="24.18" max_symb_count="10">
+            <track x="101.33" y="583.11" width="136.53" height="19.91"/>
+            <field x="246.4" y="580.98" width="44.8" height="24.18" max_symb_count="10">
                 <shape style="field"/>
                 <text font="letterica18" font_size="14.22" align="c" vert_align="c" color="$text"/>
             </field>
         </row_g>
         <row_b>
-            <caption x="22.4" y="552.53" width="77.87" height="24.18">
+            <caption x="22.4" y="612.27" width="77.87" height="24.18">
                 <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">st_da_colors_b</text>
             </caption>
-            <track x="101.33" y="554.67" width="136.53" height="19.91"/>
-            <field x="246.4" y="552.53" width="44.8" height="24.18" max_symb_count="10">
+            <track x="101.33" y="614.4" width="136.53" height="19.91"/>
+            <field x="246.4" y="612.27" width="44.8" height="24.18" max_symb_count="10">
                 <shape style="field"/>
                 <text font="letterica18" font_size="14.22" align="c" vert_align="c" color="$text"/>
             </field>
         </row_b>
         <hex_srgb>
-            <caption x="22.4" y="600.18" width="46.93" height="25.6">
+            <caption x="141.87" y="368.36" width="70.4" height="25.6">
                 <text font="letterica18" font_size="12.8" align="l" vert_align="c" color="$text_muted">st_da_colors_hex_srgb</text>
             </caption>
-            <field x="72.53" y="600.18" width="75.73" height="25.6" max_symb_count="10">
+            <field x="215.47" y="368.36" width="75.73" height="25.6" max_symb_count="10">
                 <shape style="field"/>
                 <text font="letterica18" font_size="14.22" align="c" vert_align="c" color="$text"/>
             </field>
         </hex_srgb>
         <hex_linear>
-            <caption x="162.13" y="600.18" width="50.13" height="25.6">
+            <caption x="141.87" y="402.49" width="70.4" height="25.6">
                 <text font="letterica18" font_size="12.8" align="l" vert_align="c" color="$text_muted">st_da_colors_hex_linear</text>
             </caption>
-            <field x="215.47" y="600.18" width="75.73" height="25.6" max_symb_count="10">
+            <field x="215.47" y="402.49" width="75.73" height="25.6" max_symb_count="10">
                 <shape style="field"/>
                 <text font="letterica18" font_size="14.22" align="c" vert_align="c" color="$text"/>
             </field>

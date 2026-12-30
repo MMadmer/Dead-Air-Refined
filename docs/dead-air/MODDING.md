@@ -4970,11 +4970,15 @@ value is written when the player has changed it.
 
 **A page shows every row it has**, under the headers of its sections; nothing waits behind a button.
 
+**What is seldom needed waits under "More"** at the end of its page: the rows of `[advanced] rows` and whole sections of
+`[advanced] groups`, to which a module adds its own. A page of no more than eighteen rows, or with no more than five such
+rows, shows them among the others and has no button. "Defaults", "Apply" and the search for a change count them all the same.
+
 **No option is known to the code by name.** Three kinds of files say everything:
 
 | File | What it says |
 | --- | --- |
-| `configs\dead_air_x64_option_pages.ltx` | the pages, the sections of each, the rows of each section, what is drawn beside a row |
+| `configs\dead_air_x64_option_pages.ltx` | the pages, the sections of each, the rows of each section, what stands under "More", what is drawn beside a row |
 | `configs\dead_air_x64_video_options.ltx`, `..._sound_options.ltx`, `..._controls_options.ltx` | rows that change a console command, and rows of the engine's own |
 | `configs\dead_air_x64_gameplay_options.ltx` | what is hidden and renamed of the rows that scripts put into `gameplay_options` |
 
