@@ -668,7 +668,8 @@ void CActor::LookByAct(const ActPose& act, float fov, float dt)
     Fbox region;
     region.set(wanted.centre, wanted.centre);
     region.grow(wanted.half.magnitude() + 0.25f);
-    m_around_eye->gather(region, this, false);
+    // The man in his hands is nearer to the eye than a wall may be, and what he does must not move the view.
+    m_around_eye->gather(region, this, false, m_act.kill ? Level().Objects.net_Find(m_act.prey) : nullptr);
     m_around_eye->get_out(box);
     eye.pose.position.add(box.centre - wanted.centre);
 }

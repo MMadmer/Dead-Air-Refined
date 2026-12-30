@@ -68,10 +68,11 @@ Stab Stabs::jet_of(const Stab& stab, const Fmatrix& place, const Fvector& pull) 
     return jet;
 }
 
-// The clothes round the wound, and lower and lower under it.
-void Stabs::soak(const Fmatrix& place, const float size) const
+// The clothes round the wound, and `lower` under it. Beside a wound of the neck his head may hang over: it is looked for from
+// no farther than the clothes are thick, and from farther where the chest comes forward.
+void Stabs::soak(const Fmatrix& place, const float size, const float lower) const
 {
-    constexpr float away = 0.25f;
+    const float away = 0.08f + lower * 0.5f;
     CEntityAlive::StainWithBlood(m_body, Fvector(place.k).invert(), Fvector(place.c).mad(place.k, away), size);
 }
 
@@ -127,9 +128,10 @@ void Stabs::update()
             open.soaks_at = now + ::Random.randF(0.16f, 0.30f);
             const float share = float(++open.soaked) / float(most);
             Fmatrix lower = *place;
-            lower.c.y -= 0.34f * share * open.stab.flow;
+            const float down = 0.34f * share * open.stab.flow;
+            lower.c.y -= down;
             lower.c.mad(aside_of(place->k), 0.03f);
-            soak(lower, (0.10f - 0.04f * share) * _sqrt(open.stab.flow));
+            soak(lower, (0.10f - 0.04f * share) * _sqrt(open.stab.flow), down);
         }
         const CPhysicsShell* const shell = m_body.PPhysicsShell();
         constexpr float at_rest = 0.4f, settles = 1.2f;

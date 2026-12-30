@@ -188,7 +188,10 @@ local function on_update()
 			shots = shots + 1
 			if shots == (qa_kk_shots or 6) then last = now end
 			local eye, neck = device().cam_pos, man:bone_position("bip01_neck")
-			say(string.format("[qa] %d ms, his neck %.2f from the eye, alive %s", now - t0, eye:distance_to(neck), tostring(man:alive())))
+			local d, hips = device().cam_dir, man:bone_position("bip01_pelvis")
+			local function told_of(what, at) return string.format("%s %.3f %.3f %.3f", what, at.x - spot.x, at.y - spot.y, at.z - spot.z) end
+			say(string.format("[qa] %d ms, his neck %.2f from the eye, alive %s; %s, %s, %s, look %.3f %.3f %.3f", now - t0, eye:distance_to(neck),
+				tostring(man:alive()), told_of("eye", eye), told_of("neck", neck), told_of("hips", hips), d.x, d.y, d.z))
 			if qa_kk_says then cmd(qa_kk_says) end
 			say(string.format("[qa] SHOT %02d_%s_%d", way, ways[way], shots))
 		end

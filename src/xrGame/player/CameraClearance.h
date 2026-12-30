@@ -21,9 +21,10 @@ BoxSweep::Box eye_box(const CameraPose& eye);
 class CameraClearance
 {
 public:
-    // `owner`, the player and what they carry are no obstacle. With `people` the camera is told to keep off them as well.
-    void gather(const Fbox& region, const IGameObject* owner, bool people);
-    // For the body itself: what stops the player alone counts too. `partner`, whom he takes hold of, is no obstacle either.
+    // `owner`, the player and what they carry are no obstacle, nor is `partner`, whom the player takes hold of. With `people`
+    // the camera is told to keep off them as well.
+    void gather(const Fbox& region, const IGameObject* owner, bool people, const IGameObject* partner = nullptr);
+    // For the body itself: what stops the player alone counts too.
     void gather_for_body(const Fbox& region, const IGameObject* owner, const IGameObject* partner = nullptr);
 
     // The box goes by `way` and slides along what it meets.
@@ -95,7 +96,7 @@ private:
     // What of the level is in the region, which becomes the one that is gathered.
     void add_level(const Fbox& region);
     // The things in the region that are obstacles come into the list of the found ones.
-    void find_things(const Fbox& region, const IGameObject* owner);
+    void find_things(const Fbox& region, const IGameObject* owner, const IGameObject* partner = nullptr);
     void add_things();
 
     Fbox m_region;

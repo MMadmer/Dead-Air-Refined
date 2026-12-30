@@ -77,6 +77,8 @@ class Model:
         self.places, self.normals = np.concatenate(places), np.concatenate(normals)
         self.links, self.share = np.concatenate(bones), np.concatenate(share)
         self.triangles, self.part = np.concatenate(faces), np.array(self.part)
+        a, b, c = (self.places[self.triangles[:, i]] for i in range(3))
+        self.winding = np.sign((np.cross(b - a, c - a) * self.normals[self.triangles[:, 0]]).sum())
 
     def skin(self, world):
         """world: {bone: (R, P)}; a bone that is not there goes with the one it hangs on."""
@@ -165,6 +167,9 @@ def rasterize(points, faces, colours, light, focus, near, picture, depth):
                             picture[y, x, k] = min(colours[f, k] * shade, 255)
 
 
+INSIDE = (255.0, 0.0, 0.0)
+
+
 class Picture:
     def __init__(self, wide, high, eye, look, fov=62.0, ground=(74, 78, 74), sky=(150, 158, 166), scale=1):
         """`look` is the turn of the eye: rows right, up, ahead. `fov` is that of the height, degrees."""
@@ -184,8 +189,12 @@ class Picture:
         self.pixels[falls] = (np.asarray(ground) * (0.9 + 0.2 * checks[..., None]))[falls]
         self.light = np.array([0.35, 0.75, -0.55]) / np.linalg.norm([0.35, 0.75, -0.55])
 
-    def draw(self, places, triangles, colour):
+    def draw(self, places, triangles, colour, winding=0):
+        """With `winding`, that of the mesh, what is seen from its inside is red: the game does not draw it, and there is a hole."""
         colours = np.broadcast_to(np.asarray(colour, float), (len(triangles), 3)).copy()
+        if winding:
+            a, b, c = (places[triangles[:, i]] for i in range(3))
+            colours[(np.cross(b - a, c - a) * (self.eye - a)).sum(1) * winding < 0] = INSIDE
         rasterize((places - self.eye) @ self.look.T, triangles, colours, self.light, self.focus, 0.02, self.pixels, self.depth)
 
     def image(self):

@@ -49,7 +49,7 @@ private:
     // Of a wound in the world; none when the bone is gone.
     std::optional<Fmatrix> place_of(const Stab& stab) const;
     Stab jet_of(const Stab& stab, const Fmatrix& place, const Fvector& pull) const;
-    void soak(const Fmatrix& place, float size) const;
+    void soak(const Fmatrix& place, float size, float lower = 0.f) const;
 
     CPhysicsShellHolder& m_body;
     xr_vector<Open> m_open;

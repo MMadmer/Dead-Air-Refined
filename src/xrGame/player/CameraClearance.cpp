@@ -247,14 +247,14 @@ void CameraClearance::add_level(const Fbox& region)
     }
 }
 
-void CameraClearance::find_things(const Fbox& region, const IGameObject* owner)
+void CameraClearance::find_things(const Fbox& region, const IGameObject* owner, const IGameObject* partner)
 {
     const IGameObject* player = Level().CurrentEntity();
     const auto is_mine = [&](const IGameObject* object) { return object == owner || object == player; };
     // What lies about or flies is too small to look into and is no wall.
     const auto is_obstacle = [&](ISpatial* spatial) {
         IGameObject* object = spatial->dcast_GameObject();
-        return object && !object->getDestroy() && !is_mine(object) && !is_mine(object->H_Root()) &&
+        return object && object != partner && !object->getDestroy() && !is_mine(object) && !is_mine(object->H_Root()) &&
             !object->cast_inventory_item() && object->cast_physics_shell_holder();
     };
 
@@ -275,13 +275,13 @@ void CameraClearance::add_things()
     }
 }
 
-void CameraClearance::gather(const Fbox& region, const IGameObject* owner, bool people)
+void CameraClearance::gather(const Fbox& region, const IGameObject* owner, bool people, const IGameObject* partner)
 {
     clear();
     Fbox pushed = region;
     if (people)
         pushed.grow(person_push);
-    find_things(pushed, owner);
+    find_things(pushed, owner, partner);
     for (ISpatial* spatial : m_found)
     {
         IGameObject* object = spatial->dcast_GameObject();
@@ -300,12 +300,11 @@ void CameraClearance::gather_for_body(const Fbox& region, const IGameObject* own
     clear();
     m_for_body = true;
     add_level(region);
-    find_things(region, owner);
+    find_things(region, owner, partner);
     // The dead lie under his feet.
     std::erase_if(m_found, [&](ISpatial* spatial) {
-        IGameObject* const object = spatial->dcast_GameObject();
-        const CEntityAlive* const creature = object->cast_entity_alive();
-        return object == partner || (creature && !creature->g_Alive());
+        const CEntityAlive* const creature = spatial->dcast_GameObject()->cast_entity_alive();
+        return creature && !creature->g_Alive();
     });
     add_things();
 }

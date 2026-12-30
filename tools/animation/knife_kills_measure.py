@@ -12,7 +12,6 @@ hand goes over to our man by the places of his skin it is next to: where the pal
 place of the cheek here, however the two men differ. Away from him it keeps the way it goes.
 """
 import argparse
-import json
 import math
 import multiprocessing
 import os
@@ -39,6 +38,7 @@ LOOKS_DOWN = 15.0  # degrees, at one who sits
 FIST, BLADE = np.array([0.10, 0.0, 0.02]), unit(np.array([0.07, 0.98, 0.17]))  # of the reference's right hand: the handle and the way of the blade
 BY_SKIN, BY_ITSELF = 0.08, 0.30  # metres from the skin within which a hand belongs to it, and from which it does not
 TOUCHES = 0.045  # metres from the skin: the hand lies on it
+CALM = 3.0  # frames: what our man differs by comes and goes slowly, the measured motion itself is left as sharp as it is
 
 
 def pole_turn(a, b):
@@ -218,7 +218,7 @@ def measure(job):
         bones = np.array(skin_hands.main)
         palm = np.flatnonzero([n.startswith(f"bip01_{s}_") and ("finger" in n or "hand" in n) for n in bones])[::5]
         arm = np.flatnonzero([n.startswith(f"bip01_{s}_") and "fore" in n for n in bones])[::4]
-        sides[s] = {"palm": palm, "arm": arm, "wrist": [], "elbow": [], "shoulder": [], "turn": [], "fingers": [], "gap": []}
+        sides[s] = {"palm": palm, "arm": arm, "wrist": [], "elbow": [], "shoulder": [], "turn": [], "fingers": [], "gap": [], "hand_shift": [], "arm_shift": []}
     for f in range(last):
         theirs, here = skin.pose(man, f) * SCALE, model.skin(poses[f])
         tree, flesh = cKDTree(theirs), (skin_hands.pose(hands, f) @ look + eye) * SCALE
@@ -236,29 +236,29 @@ def measure(job):
             theirs_middle = place("hand") * 0.4 + np.mean([place(f"finger{i}") for i in "1234"], 0) * 0.6 if s == "l" else \
                 ((hands["bip01_r_hand"][1][f] + FIST @ hands["bip01_r_hand"][0][f]) @ look + eye) * SCALE
             shift, gap = carried(flesh[side["palm"]])
-            wrist = theirs_middle + shift - middle
-            elbow = place("forearm") + carried(flesh[side["arm"]])[0]
-            for name, value in (("wrist", wrist), ("elbow", elbow), ("shoulder", place("upperarm") + of_eye), ("turn", turn), ("fingers", fingers), ("gap", gap)):
+            for name, value in (("wrist", theirs_middle - middle), ("hand_shift", shift), ("elbow", place("forearm")), ("arm_shift", carried(flesh[side["arm"]])[0]),
+                                ("shoulder", place("upperarm") + of_eye), ("turn", turn), ("fingers", fingers), ("gap", gap)):
                 side[name].append(value)
 
     # ---- the channels
     out, moments, q = {}, np.arange(count) / RATE, measured.quats_of
     local = lambda bone: q(np.array([w[bone][0] @ w[ours.by_name[bone]["parent"]][0].T for w in poses]))
     limb = lambda places, turns, **how: measured.reduce(moments, places, turns, **how)
-    out["hips"] = limb({"pelvis": np.array([w["bip01_pelvis"][1] for w in poses])}, {"pelvis_turn": q(np.array([w["bip01_pelvis"][0] for w in poses]))}, near=0.004, bent=1.5, most=40)
-    out["back"] = limb({}, {b: local("bip01_" + b) for b in ("spine", "spine1", "spine2", "neck", "head")}, bent=1.5, most=40)
+    out["hips"] = limb({"pelvis": np.array([w["bip01_pelvis"][1] for w in poses])}, {"pelvis_turn": q(np.array([w["bip01_pelvis"][0] for w in poses]))}, near=0.002, bent=0.8, most=count)
+    out["back"] = limb({}, {b: local("bip01_" + b) for b in ("spine", "spine1", "spine2", "neck", "head")}, bent=0.8, most=count)
     for s in "lr":
         out[f"{s}_leg"] = limb({"ankle": np.array([w[f"bip01_{s}_foot"][1] for w in poses])},
                                {**{b: local(f"bip01_{s}_{b}") for b in ("thigh", "calf", "toe0")}, "foot": q(np.array([w[f"bip01_{s}_foot"][0] for w in poses]))},
-                               near=0.004, bent=2, most=40)
-        out[f"{s}_arm"] = limb({}, {b: local(f"bip01_{s}_{b}") for b in ("clavicle", "upperarm", "forearm", "hand")}, bent=2, most=45)
-        out[f"{s}_fingers"] = limb({}, {f"finger{n}{j}": local(f"bip01_{s}_finger{n}{j}") for n in "012" for j in ("", "1", "2")}, bent=6, most=14)
+                               near=0.002, bent=1, most=count)
+        out[f"{s}_arm"] = limb({}, {b: local(f"bip01_{s}_{b}") for b in ("clavicle", "upperarm", "forearm", "hand")}, bent=1, most=count)
+        out[f"{s}_fingers"] = limb({}, {f"finger{n}{j}": local(f"bip01_{s}_finger{n}{j}") for n in "012" for j in ("", "1", "2")}, bent=4, most=count)
     moments = np.arange(last) / RATE
     touches = {}
     for s, side in sides.items():
-        calm = lambda name: gaussian_filter1d(np.array(side[name]), 0.8, axis=0, mode="nearest")
-        out[f"own_{s}_hand"] = measured.reduce(moments, {n: calm(n) for n in ("wrist", "elbow", "shoulder")}, {"turn": q(np.array(side["turn"]))}, near=0.004, bent=2, most=45)
-        out[f"own_{s}_fingers"] = measured.reduce(moments, {}, {n: q(np.array([x[n] for x in side["fingers"]])) for n in side["fingers"][0]}, bent=6, most=14)
+        moved = lambda name, by: np.array(side[name]) + gaussian_filter1d(np.array(side[by]), CALM, axis=0, mode="nearest")
+        places = {"wrist": moved("wrist", "hand_shift"), "elbow": moved("elbow", "arm_shift"), "shoulder": np.array(side["shoulder"])}
+        out[f"own_{s}_hand"] = measured.reduce(moments, places, {"turn": q(np.array(side["turn"]))}, near=0.002, bent=1, most=last)
+        out[f"own_{s}_fingers"] = measured.reduce(moments, {}, {n: q(np.array([x[n] for x in side["fingers"]])) for n in side["fingers"][0]}, bent=3, most=last)
         lies = np.concatenate([[False], np.array(side["gap"]) < TOUCHES, [False]])
         edges = np.flatnonzero(np.diff(lies.astype(int)))
         touches[s] = [[round(float(a) / RATE, 2), round(float(b - 1) / RATE, 2)] for a, b in zip(edges[::2], edges[1::2]) if b - a > 2]
