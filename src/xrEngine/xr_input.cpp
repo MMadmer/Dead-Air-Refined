@@ -676,20 +676,34 @@ xr_string as_on_key(cpcstr name)
     Uint32 letter = SDL_StepUTF8(&rest, nullptr);
     if (*rest)
         return name;
-    if ((letter >= 0xE0 && letter <= 0xFE && letter != 0xF7) || (letter >= 0x430 && letter <= 0x44F))
+    if (letter >= 0xE0 && letter <= 0xFE && letter != 0xF7)
         letter -= 0x20;
-    else if (letter >= 0x450 && letter <= 0x45F)
-        letter -= 0x50;
     char raised[8]{};
     SDL_UCS4ToUTF8(letter, raised);
     return raised;
 }
 
+// Whether the letters of the layout in use are Latin ones.
+bool layout_is_latin()
+{
+    constexpr SDL_Keycode latin_end = 0x250;
+    for (int code = SDL_SCANCODE_A; code <= SDL_SCANCODE_Z; ++code)
+    {
+        if (SDL_GetKeyFromScancode(SDL_Scancode(code), SDL_KMOD_NONE, false) >= latin_end)
+            return false;
+    }
+    return true;
+}
+
+// The keys are named in Latin letters whatever is typed with them: under a Russian or a Greek layout by the English one,
+// under a French or a German layout by its own.
 bool KbdKeyToButtonName(const int dik, xr_string& result)
 {
     if (dik >= 0)
     {
-        cpcstr name = SDL_GetKeyName(SDL_GetKeyFromScancode(static_cast<SDL_Scancode>(dik), SDL_KMOD_NONE, false));
+        const auto code = SDL_Scancode(dik);
+        cpcstr name = layout_is_latin() ? SDL_GetKeyName(SDL_GetKeyFromScancode(code, SDL_KMOD_NONE, false)) :
+                                          SDL_GetScancodeName(code);
         if (name && name[0])
         {
             result = Utf8ToPage(as_on_key(name).c_str());
