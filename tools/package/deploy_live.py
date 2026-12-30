@@ -120,6 +120,11 @@ def main():
             if rel and rel not in current and os.path.isfile(dst):
                 os.remove(dst)
                 removed += 1
+                # A folder the removal leaves empty goes too, up to gamedata itself.
+                folder = os.path.dirname(dst)
+                while os.path.normcase(folder) != os.path.normcase(os.path.join(DST, 'gamedata')) and not os.listdir(folder):
+                    os.rmdir(folder)
+                    folder = os.path.dirname(folder)
     with open(manifest + '.part', 'w', encoding='utf-8') as out:
         out.write('\n'.join(sorted(deployed)) + '\n')
     os.replace(manifest + '.part', manifest)
