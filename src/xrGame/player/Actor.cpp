@@ -452,7 +452,7 @@ void CActor::Hit(SHit* pHDS)
     PadShake shake = shake_of(HDS.hit_type, HDS.damage(), HDS.phys_impulse(), std::max(sound_seconds, 0.2f));
     if (ALife::eHitTypeExplosion == HDS.hit_type)
         shake = m_blast_rumble.begin(shake, Device.fTimeGlobal);
-    if (!m_sndShockEffector)
+    if (!m_sndShockEffector && (HDS.hit_type != ALife::eHitTypeRadiation || carries_dosimeter(*this)))
         pInput->Feedback(CInput::FeedbackController, shake.heavy, shake.light, shake.seconds);
 
     // slow actor, only when he gets hit

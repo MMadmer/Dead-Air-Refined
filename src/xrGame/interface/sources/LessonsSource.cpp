@@ -22,6 +22,7 @@
 #include "object/frame_systems.h"
 #include "player/Actor.h"
 #include "player/ActorCondition.h"
+#include "player/hazard_sense.h"
 #include "xrCDB/ISpatial.h"
 #include "xrCDB/xr_area.h"
 #include "xrCDB/xr_collide_defs.h"
@@ -43,7 +44,6 @@ constexpr float quiet_after_fight = 20.f; // seconds
 constexpr float held_long = 0.4f;
 constexpr float over_the_edge = 1.2f; // metres
 constexpr float too_dark = 0.06f;
-constexpr pcstr dosimeter = "geiger";
 
 CActor* learner()
 {

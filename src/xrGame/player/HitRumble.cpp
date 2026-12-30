@@ -6,15 +6,17 @@
 
 PadShake shake_of(const ALife::EHitType type, const float damage, const float impulse, const float seconds)
 {
+    // A dose does not hurt: it is the ticking of the dosimeter in the hand.
+    if (type == ALife::eHitTypeRadiation)
+        return {.light = 0.08f, .seconds = 0.15f};
     PadShake shake{.seconds = seconds};
-    // The least of the hits - a dose, a breath of gas - are felt too.
+    // The least of the hits, such as a breath of gas, are felt too.
     shake.light = clampr(damage, 0.f, 1.f);
     shake.light *= shake.light < 0.01f ? 100.f : 10.f;
 
     switch (type)
     {
-    case ALife::eHitTypeShock:
-    case ALife::eHitTypeRadiation: return shake;
+    case ALife::eHitTypeShock: return shake;
     case ALife::eHitTypeBurn:
     case ALife::eHitTypeLightBurn:
     case ALife::eHitTypeChemicalBurn:

@@ -66,5 +66,9 @@ private:
     void FeelZones(CActor& actor, float seconds);
 };
 
+// The section of the dosimeter. Nobody feels a dose: without one nothing in the hands or on the screen tells of it.
+inline constexpr pcstr dosimeter = "geiger";
+bool carries_dosimeter(const CActor& actor);
+
 // The influence a hit is of, infl_max_count when it is of none.
 ALife::EInfluenceType influence_of(ALife::EHitType hit);

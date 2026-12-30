@@ -5,6 +5,7 @@
 #include "item/da_gamepad_feedback.h"
 #include "player/Actor.h"
 #include "player/ActorCondition.h"
+#include "player/hazard_sense.h"
 #include "item/Inventory.h"
 #include "item/WeaponMagazined.h"
 #include "item/WeaponKnife.h"
@@ -73,7 +74,7 @@ u32 StateLight(CActor& actor)
     u32 color = health > 0.5f ? Mix(hurt, RestingLight, (health - 0.5f) * 2.f) : Mix(dying, hurt, health * 2.f);
 
     const float radiation = clampr(condition.GetRadiation() * 2.f, 0.f, 1.f);
-    if (radiation > 0.05f)
+    if (radiation > 0.05f && carries_dosimeter(actor))
         color = Mix(color, color_rgba(70, 150, 10, 255), radiation * (0.5f + 0.3f * _sin(Device.fTimeGlobal * 3.f)));
     const float psy = clampr(1.f - condition.GetPsyHealth(), 0.f, 1.f);
     if (psy > 0.05f)

@@ -172,6 +172,8 @@ void HazardSense::FeelZones(CActor& actor, float seconds)
 
 void HazardSense::SwitchClicks(bool on) { m_clicks = on; }
 
+bool carries_dosimeter(const CActor& actor) { return actor.inventory().GetItemFromInventory(dosimeter); }
+
 void HazardSense::PutScriptsInCharge(bool on)
 {
     m_scripts_in_charge = on;

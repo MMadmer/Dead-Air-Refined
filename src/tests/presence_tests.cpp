@@ -91,9 +91,17 @@ TEST(rumble, the_hands_feel_what_the_released_game_gave_them)
     CHECK_NEAR(shake_of(ALife::eHitTypeStrike, 0.4f, 0.05f, 0.2f).heavy, 0.05f, 1e-6f);
     // Without a push the heavy motor goes with the light one, but for what does not strike.
     CHECK_NEAR(shake_of(ALife::eHitTypeStrike, 0.005f, 0.f, 0.2f).heavy, 0.5f, 1e-6f);
-    CHECK(shake_of(ALife::eHitTypeRadiation, 0.4f, 0.5f, 0.2f).heavy == 0.f);
     CHECK(shake_of(ALife::eHitTypeBurn, 0.005f, 0.5f, 0.2f).heavy == 0.f);
     CHECK_NEAR(shake_of(ALife::eHitTypeBurn, 0.05f, 0.5f, 0.2f).heavy, 0.1f, 1e-6f);
+}
+
+TEST(rumble, a_dose_is_a_faint_tick_however_strong)
+{
+    for (const float damage : {0.0005f, 0.02f, 1.f})
+    {
+        const PadShake dose = shake_of(ALife::eHitTypeRadiation, damage, 0.5f, 3.f);
+        CHECK(dose.heavy == 0.f && dose.light > 0.f && dose.light < 0.1f && dose.seconds < 0.2f);
+    }
 }
 
 TEST(rumble, a_blast_shakes_on_and_dies_away)
