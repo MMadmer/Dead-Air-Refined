@@ -10,9 +10,7 @@ namespace xray::render
 {
 void CRender::render_hud_shadow()
 {
-    if (!ps_r__hud_shadow)
-        return;
-    if (!Target || !frame_target()->hud_shadow_available())
+    if (!Target || !frame_target()->hold_smap_hud(ps_r__hud_shadow != 0))
         return;
     if (!g_pWorld || !g_pWorld->pHUD)
         return;
@@ -120,6 +118,18 @@ void CRender::render_hud_shadow()
     // Back to the accumulator the sun left bound, then modulate.
     frame_target()->phase_accumulator(RCache);
     frame_target()->phase_hud_shadow(RCache);
+}
+
+bool CRenderTarget::hold_smap_hud(bool wanted)
+{
+    if (!wanted)
+        rt_smap_hud.destroy();
+    else if (s_hud_shadow && !rt_smap_hud)
+    {
+        constexpr u32 side = 1024;
+        rt_smap_hud.create(r2_RT_smap_hud, side, side, RImplementation.o.smap_format);
+    }
+    return s_hud_shadow && rt_smap_hud;
 }
 
 void CRenderTarget::phase_smap_hud(CBackend& cmd_list)

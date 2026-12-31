@@ -199,14 +199,14 @@ fade into the billboard are its own on every level and in every pass). A leaf's 
 vertex each (the flags' 2), where the vertex shader makes it for that vertex alone.
 
 The log says per model `* [trees] st9 <name>: L levels (wood triangles / the leaves a tree wears where the level
-begins, their scale: ...), V vertices, N leaves of <length> m, B bones, K KB; read in r ms, its mesh built in b ms`
+begins, their scale: ...), V vertices, H of N leaves of <length> m, B bones, K KB; read in r ms, its mesh built in b ms`
 (`its mesh out of the store in s ms` when it was cooked before)
 and then the meshes' sum (`* [trees] st9: M meshes, ... KB of vertices, ... KB of leaf records, ... KB of indices`).
 
 ## Drawing
 
 **Levels.** A tree's level is chosen on the CPU every frame by its height on the render (render pixels at the render
-height, the upscaler's input; `mesh_level`): the finest from the preset's `kStPx` on (Minimum 950, Low 820, Default
+height, the upscaler's input; `mesh_level`): the finest from the preset's `kStPx` on (Minimum 1200, Low 900, Default
 700, High 600, Extreme 520, over `r__trees_lod_scale`), each next from `kStStep` (0.45) of the one before, the last on
 to the trees' far distance. Over the last quarter of a level's distances its wood morphs into the next level's (the
 Modeler's own smooth change of detail: the wood's vertices run to their next level's places, a branch's ring closes).
@@ -223,9 +223,11 @@ mean leaf is on the render and thins the tree's leaves by that length (`Mesh::le
   middles instead of popping; a leaf past them is no triangle, told before anything else of it is read.
 
 So at every distance a drawn leaf is a real leaf of the tree on its own place: no cards, no sprays, nothing hanging in
-the air. The preset's column `st_leaves` (Minimum 0.5, Low 0.6, Default 0.75, High 0.9, Extreme 1) is the share of the
-leaves a preset draws at most, each grown by its inverse square root; a change of the preset or of
-`r__trees_lod_scale` counts the levels' leaves again (`mesh_thinning`) and builds nothing.
+the air. The preset's column `st_leaves` (Minimum 0.4, Low 0.55, Default 0.7, High 0.85, Extreme 1) is the share of the
+leaves a preset draws at most, each grown by its inverse square root, and the only ones the card holds
+(`keep_leaves`: a mesh lists its leaves by their rank, so the share is its beginning). A change of the preset reads the
+models again and makes their buffers anew between two frames (`refit`); a change of `r__trees_lod_scale` counts the
+levels' leaves again (`mesh_thinning`) and builds nothing.
 
 **Parts.** A level is drawn in `kStParts` (4) parts by `z`; a part's index count is what its nearest tree wears, so the
 far trees of a level do not run the vertex shader for leaves they drop. A part whose nearest tree's leaf is under
@@ -287,7 +289,7 @@ map without them, and a tree's whole shadow came at once at some eighty metres.
 
 A plant's shadow in a sun cascade is a card where the cascade's texels cannot tell it from the mesh's
 (`da_trees.cpp`, "Shadows as cards"; `da_tree_stamps.h`, `da_tree_stamp.vs`, `da_tree_stamp.ps`). In practice that is
-the farthest cascade of the presets from Low up: the texel is 0.12 m on Default and 0.18 m on Extreme.
+the farthest cascade of the presets from Low up: the texel is 0.16 m on Default and 0.18 m on Extreme.
 
 *The picture.* A template has `DA_STAMP_VIEWS` (16) pictures, 22.5 degrees apart round its trunk, 64 by 128 texels
 each in one 16-bit depth atlas 2048 texels wide (two templates in 128 lines: 96 templates are 25 MB). A picture is
@@ -394,7 +396,7 @@ No billboard atlas ships: the engine draws every far picture of the vegetation i
 - **The stock path's `level_lods`**: a copy of the level's atlas whose vegetation cells are drawn again (below).
 
 **The distance.** `R`, where the billboards begin, is where a 20 m tree stands the preset's `bb_px` render pixels tall
-(Minimum 110, Low 100, Default 90, High 80, Extreme 72; over `r__trees_lod_scale`). Over its last 15 % (`kBand`) the
+(Minimum 130, Low 105, Default 90, High 80, Extreme 72; over `r__trees_lod_scale`). Over its last 15 % (`kBand`) the
 billboard's alpha rises while the mesh leaves: each leaf by its own hash against the tree's fade, shrinking into its
 anchor (its motion vector exact), the wood under the far bark's dither. Past `R` a tree is the two of its eight views
 nearest the camera's, blended as the stock billboards are, through its own transform - its heading, its size, its

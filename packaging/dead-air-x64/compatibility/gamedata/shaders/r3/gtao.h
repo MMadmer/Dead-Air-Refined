@@ -174,8 +174,8 @@ float gtao_compute(float3 view_position, float3 view_normal, float2 texcoord, fl
     return saturate(1.0 - occ_weight.x * 2.0);
 }
 
-// The render pass for one pixel: (view-z, raw occlusion) for rt_gtao (R16G16_FLOAT).
-float2 gtao_render_pixel(uint2 pix)
+// The render pass for one pixel, with its place in the noise: (view-z, raw occlusion) for rt_gtao (R16G16_FLOAT).
+float2 gtao_render_pixel(uint2 pix, uint2 noise)
 {
     const float2 tc0 = gtao_pixel_tc(pix);
     float4 P = s_position.SampleLevel(smp_nofilter, tc0, 0);
@@ -187,9 +187,8 @@ float2 gtao_render_pixel(uint2 pix)
     if (P.z < 0.01)
         return float2(10000.0, 1.0);
 
-    // Both channels of the blue-noise tile, tiled by pixel position (static
-    // slice, as the donor default)
-    float2 jitter = frac(s_blue_noise.Load(int3(pix % 128u, 0)).xy + gtao_parameters.zw);
+    // Both channels of the blue-noise tile (static slice, as the donor default)
+    float2 jitter = frac(s_blue_noise.Load(int3(noise % 128u, 0)).xy + gtao_parameters.zw);
 
     // Unpack the G-buffer
     float3 Point = gtao_view_pos(tc0, P.z);

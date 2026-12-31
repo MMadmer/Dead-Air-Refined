@@ -385,6 +385,9 @@ public:
     // r__trees: the stock models stand replaced (out of their hierarchies) or back (QA).
     virtual bool wanted() const = 0;
     virtual void set_detached(bool detach, bool announce) = 0;
+    // Whether what the card holds was made for another preset, and made anew for this one.
+    virtual bool outdated() const = 0;
+    virtual void refit() = 0;
     // The plants for the ray tracing scene (da_veg_rays).
     virtual void rays(DaVegRays& out) const = 0;
     // The preset's columns (0..4), from the next frame.

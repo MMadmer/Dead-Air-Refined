@@ -260,12 +260,13 @@ ROWS.preset = function(pages)
 		end,
 		default = function() return PRESETS[3] end,
 		words = function() return text_of("st_opt_own_many") end,
-		-- It brings its own distance of the grass, which the player may move after.
+		-- It brings its own distance of the grass and anti-aliasing, which the player may move after.
 		picked = function(value)
-			local grass = pages:row("grass_distance")
+			local grass, aa = pages:row("grass_distance"), pages:row("aa")
 			for i, preset in ipairs(PRESETS) do
-				if (grass and preset == value) then
-					grass.ctrl:SetCurrentID(i - 1)
+				if (preset == value) then
+					if (grass) then grass.ctrl:SetCurrentID(i - 1) end
+					if (aa) then aa.ctrl:SetCurrentID(ui_mm_opt_video.AA_OF_PRESET[i]) end
 				end
 			end
 		end,

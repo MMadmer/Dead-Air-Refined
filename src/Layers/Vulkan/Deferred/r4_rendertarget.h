@@ -335,7 +335,8 @@ public:
     void phase_hud_shadow(CBackend& cmd_list);
     // The light of a lightning discharge into the accumulator (da_flash.cpp).
     void phase_flash(CBackend& cmd_list);
-    bool hud_shadow_available() const { return !!s_hud_shadow && !!rt_smap_hud; }
+    // Makes the map while it is wanted and lets go of it otherwise. True: there is one to cast into.
+    bool hold_smap_hud(bool wanted);
     u32 hud_smap_size() const { return rt_smap_hud ? rt_smap_hud->dwWidth : 0; }
     void set_hud_shadow_params(const Fmatrix& xform, const Fvector4& decompress)
     {

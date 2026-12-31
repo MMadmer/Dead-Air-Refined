@@ -15,12 +15,58 @@
 // texcoords - the half-texel skew is invisible after the linear-model fit.
 //
 // Reads $user$gtao_0, writes the frame's AO into $user$gtao_cur (R16F), which gtao_temporal.ps
-// accumulates. Full resolution. The body is gtao_filter_pixel (gtao.h).
+// accumulates. Full resolution. The body is gtao_filter_pixel (gtao.h); of a raw target taken for every other
+// pixel (r__gtao_half) it is gtao_filter_half.
 
 #include "gtao.h"
+
+uniform float4 gtao_half; // x: pixels of the picture for one of the raw pass each way, yz: the raw pass's size
+
+// The same window and the same fit, 4x4 of the raw texels, for a pixel most of whose window's depths are not its own:
+// its depth comes from the G-buffer in the raw target's precision, and the fit stays within the window's values.
+float gtao_filter_half(uint2 pix)
+{
+    // The corner of raw texels at the pixel (a raw texel holds the pixel at twice its place).
+    const float2 corner = clamp(float2(pix / 2u) + 1.0, (2.0).xx, gtao_half.yz - 2.0) * pos_decompression_params2.zw;
+    const float4 depth_taps[4] =
+    {
+        t_gtao_packed.GatherRed(smp_nofilter, corner, int2(-1, -1)),
+        t_gtao_packed.GatherRed(smp_nofilter, corner, int2( 1, -1)),
+        t_gtao_packed.GatherRed(smp_nofilter, corner, int2(-1,  1)),
+        t_gtao_packed.GatherRed(smp_nofilter, corner, int2( 1,  1))
+    };
+    const float4 occ_taps[4] =
+    {
+        t_gtao_packed.GatherGreen(smp_nofilter, corner, int2(-1, -1)),
+        t_gtao_packed.GatherGreen(smp_nofilter, corner, int2( 1, -1)),
+        t_gtao_packed.GatherGreen(smp_nofilter, corner, int2(-1,  1)),
+        t_gtao_packed.GatherGreen(smp_nofilter, corner, int2( 1,  1))
+    };
+
+    float z = gtao_scene_z(gtao_pixel_tc(pix));
+    z = z < 0.01 ? 10000.0 : f16tof32(f32tof16(z));
+
+    // E[x], E[x^2], E[y], E[xy]: x the depth, y the occlusion.
+    float4 moments = (0.0).xxxx;
+    float4 low = (1.0).xxxx, high = (0.0).xxxx;
+    [unroll] for (int i = 0; i < 4; ++i)
+    {
+        const float4 x = depth_taps[i], y = occ_taps[i];
+        moments += float4(dot(x, (1.0).xxxx), dot(x, x), dot(y, (1.0).xxxx), dot(x, y));
+        low = min(low, y);
+        high = max(high, y);
+    }
+    moments *= 0.0625;
+    const float beta = (moments.w - moments.x * moments.z) / (moments.y - moments.x * moments.x + 1e-4);
+    const float2 least = min(low.xy, low.zw), most = max(high.xy, high.zw);
+    return clamp(beta * (z - moments.x) + moments.z, min(least.x, least.y), max(most.x, most.y));
+}
 
 // The full input signature stays: the pass links against da_fullscreen.vs.
 float main(float2 tc0 : TEXCOORD0, float4 hpos : SV_Position) : SV_Target
 {
-    return gtao_filter_pixel(uint2(hpos.xy));
+    const uint2 pix = uint2(hpos.xy);
+    [branch] if (gtao_half.x > 1.5)
+        return gtao_filter_half(pix);
+    return gtao_filter_pixel(pix);
 }

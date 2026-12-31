@@ -167,10 +167,8 @@ Result describe_ktx2(const void* data, size_t size, const DdsReadOptions& option
         return fail(Status::Truncated, "the file ends inside the level index");
 
     // The skip of the top mips, as the DDS reader does it.
-    uint32_t skip = options.skip_mips;
-    if (info.cube || (info.dimension == Dimension::Tex3D && !options.skip_volumes))
-        skip = 0;
-    skip = std::min(skip, levels - 1);
+    const bool whole = info.cube || (info.dimension == Dimension::Tex3D && !options.skip_volumes);
+    const uint32_t skip = whole ? 0 : skipped_mips(options, levels, std::max(info.width, info.height));
 
     out.info = info;
     out.in_place = true;

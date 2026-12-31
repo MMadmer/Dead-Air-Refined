@@ -56,6 +56,7 @@ extern u32 ps_r_optimize_static;
 extern int ps_r__light_shadow_budget;
 extern int ps_r__light_shadow_cache;
 extern int ps_r__gtao_slices;
+extern int ps_r__gtao_half;
 extern int ps_r__gtao_temporal;
 extern float ps_r__gtao_blend;
 extern float ps_r__light_falloff;

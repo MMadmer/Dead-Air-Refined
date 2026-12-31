@@ -29,8 +29,11 @@ bool EffectCard::Words::reserve(gvk::Context* const context, const u32 words, co
 {
     if (words <= capacity)
         return true;
+    // Under a megabyte by doubling, above it by a quarter, in whole megabytes.
+    constexpr u32 megabyte = (1u << 20) / u32(sizeof(u32));
     Words grown;
-    const u32 count = std::bit_ceil(std::max(words, 1024u));
+    const u32 count = words < megabyte ? std::bit_ceil(std::max(words, 1024u)) :
+        (words + words / 4 + megabyte - 1) / megabyte * megabyte;
     gvk::BufferDesc desc{};
     desc.ByteWidth = count * sizeof(u32);
     desc.Usage = gvk::USAGE_DEFAULT;

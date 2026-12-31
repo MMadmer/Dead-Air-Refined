@@ -1570,14 +1570,17 @@ void da_veg_level_load(xray::load::Graph& load)
 void da_veg_apply_switch()
 {
     Population& P = plants();
-    if (!P.loaded || P.detached == P.wanted())
+    const bool outdated = P.loaded && P.outdated();
+    if (!P.loaded || (P.detached == P.wanted() && !outdated))
         return;
-    // The ray tracing scene holds the hierarchies' trees: it lets go of them first and gathers them again after the
-    // stock models left (or rejoined) their parents.
+    // The ray tracing scene holds the hierarchies' trees and the plants' meshes: it lets go of them first and gathers
+    // them again after the stock models left (or rejoined) their parents and the meshes are the preset's.
     da_rt_level_unload();
+    if (outdated)
+        P.refit();
     P.set_detached(P.wanted(), true);
     da_rt_level_load();
-    da_history_request_reset("r__trees");
+    da_history_request_reset(outdated ? "the plants' preset" : "r__trees");
 }
 
 namespace

@@ -19,6 +19,9 @@ void fix_texture_name(pstr fn)
     }
 }
 
+// The larger side texture_lod leaves a texture: under it the world's surfaces lose what tells them apart.
+constexpr u32 kKeptSide = 512;
+
 int get_texture_load_lod(LPCSTR fn)
 {
     const int lod = psTextureLOD < 2 ? 0 : psTextureLOD < 4 ? 1 : 2;
@@ -391,6 +394,7 @@ static Platform::Bytes chain_bytes(Platform::Bytes file, u32 skipped, u32 top)
 {
     img::DdsReadOptions options;
     options.skip_mips = skipped;
+    options.kept_side = kKeptSide;
     img::DdsImage dds;
     if (!img::describe_texture(file.data(), file.size(), options, dds))
         return {};
@@ -430,6 +434,7 @@ static void describe_tail(const u8* data, size_t size, const img::DdsReadOptions
         return;
     img::DdsReadOptions kept = options;
     kept.skip_mips = mip;
+    kept.kept_side = 0;
     img::DdsImage tailImage;
     if (!img::describe_texture(data, size, kept, tailImage) || tailImage.first_mip != mip)
         return;
@@ -467,6 +472,7 @@ gvk::Resource* CRender::texture_load(LPCSTR fRName, u32& ret_msize, DaTextureTai
     const u8* const ddsData = static_cast<const u8*>(S->pointer());
     img::DdsReadOptions options;
     options.skip_mips = static_cast<u32>(std::max(img_loaded_lod, 0));
+    options.kept_side = kKeptSide;
     options.srgb_as_linear = true;
     img::DdsImage dds;
 
@@ -523,6 +529,7 @@ gvk::Resource* CRender::texture_load(LPCSTR fRName, u32& ret_msize, DaTextureTai
             if (const u32 mip = tail_mip(whole, tail->top))
             {
                 options.skip_mips = mip;
+                options.kept_side = 0;
                 tail->width = whole.kept_width;
                 tail->height = whole.kept_height;
                 tail->tail = true;

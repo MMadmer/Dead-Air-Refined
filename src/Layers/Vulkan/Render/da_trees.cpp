@@ -82,7 +82,7 @@ constexpr float kBushBb = 0.5f, kBushNear = 25.f, kBushGone = 5.f;
 constexpr float kBendPx = 60.f;
 // A SpeedTree model's levels of detail by the tree's height on the render (px): its finest from kStPx of the preset on,
 // each next one from kStStep of the one before; the last on to the trees' far distance. At most kStLevels a model.
-constexpr float kStPx[5] = {950.f, 820.f, 700.f, 600.f, 520.f};
+constexpr float kStPx[5] = {1200.f, 900.f, 700.f, 600.f, 520.f};
 constexpr float kStStep = 0.45f;
 constexpr u32 kStLevels = 8;
 // A SpeedTree model's foliage is the file's finest level on every level of its wood, thinned tree by tree by the size
@@ -399,14 +399,16 @@ void data_reload()
 
 // The columns of preset 0..4 (minimum..extreme): the billboard's height on the screen (render pixels: a tree of 20 m
 // becomes its billboard at that height - the atlas's cells are 128 px), the sun cascades, the share of a SpeedTree
-// model's leaves a level draws (`st_leaves`), each grown by its inverse square root: the foliage's area stays.
+// model's leaves that is drawn and held on the card (`st_leaves`), each leaf grown by its inverse square root: the
+// foliage's area stays.
 struct PresetColumns
 {
     float bb_px;
     u32 cascades;
     float st_leaves;
 };
-constexpr PresetColumns kPresets[5] = {{110.f, 2, 0.5f}, {100.f, 3, 0.6f}, {90.f, 3, 0.75f}, {80.f, 3, 0.9f}, {72.f, 3, 1.f}};
+constexpr PresetColumns kPresets[5] = {
+    {130.f, 2, 0.4f}, {105.f, 3, 0.55f}, {90.f, 3, 0.7f}, {80.f, 3, 0.85f}, {72.f, 3, 1.f}};
 // The billboard's reference tree (m).
 constexpr float kBbTreeHeight = 20.f;
 
@@ -759,10 +761,10 @@ public:
         u32 axis_first{}, axes[Template::kAxisLevels]{};
         u32 levels{};
         MeshLevel lv[kStLevels];
-        // The leaves: the first one's record, their count, the file's leaves' indices - their first, the count of the
-        // first k of them (leaf_n + 1 entries) - and the triangles' first (three a leaf), a leaf's mean length (model
-        // space).
-        u32 leaf0{}, leaf_n{}, quad_first{}, tri_first{};
+        // The leaves: the first one's record, their count, how many of them the card holds (keep_leaves), the file's
+        // leaves' indices - their first, the count of the first k of them (leaf_held + 1 entries) - and the triangles'
+        // first (three a leaf), a leaf's mean length (model space).
+        u32 leaf0{}, leaf_n{}, leaf_held{}, quad_first{}, tri_first{};
         xr_vector<u32> leaf_idx;
         float leaf_len{};
         // The inverse of a leaf card's mean area in its texture's square: the quads' (the file's leaves) and the
@@ -814,7 +816,7 @@ public:
                     // (The leaves worn whole and the shrinking ones past them, as the vertex shader counts them.)
                     const float u = thin_a * std::exp(thin_b * part_z(e, p));
                     const float worn = std::min(thin_n, thin_n * (1.f + kStThinEdge) / (u * u * (1.f + kStThinEdge / 3.f)));
-                    const u32 n = leaf_n ? std::clamp(u32(std::ceil(worn)), 1u, leaf_n) : 0u;
+                    const u32 n = leaf_held ? std::clamp(u32(std::ceil(worn)), 1u, leaf_held) : 0u;
                     const bool tri = px0 * std::exp(-z_range() * part_z(e, p)) < kStTriPx;
                     L.leaf_first[p] = tri ? tri_first : quad_first;
                     L.leaf_i[p] = leaf_idx.empty() ? 0u : tri ? n * 3 : leaf_idx[n];
@@ -909,6 +911,8 @@ public:
         }
     };
     xr_map<shared_str, StModel> st_models;
+    // The share of their leaves the meshes on the card were made with.
+    float held_leaves{};
     // What the meshes' thinning was made for (leaf_levels): the preset's share of the leaves and its finest level's
     // threshold.
     float mesh_thin[2]{};
@@ -1057,7 +1061,7 @@ public:
         {
             const MeshLevel &wood = M.lv[M.bb_level()], &leaves = M.lv[0];
             const float cover = std::clamp(g_data.species[M.species].leaf_cover * M.card_tri / kOval, 0.f, 1.f);
-            const u32 n = std::min(u32(std::ceil(float(M.leaf_n) * cover)), M.leaf_n);
+            const u32 n = std::min(u32(std::ceil(float(M.leaf_n) * cover)), M.leaf_held);
             out.models.push_back({{wood.vbase[0], wood.vcount[0], wood.ifirst, wood.icount},
                 {leaves.vbase[1], leaves.vcount[1], M.tri_first, n * 3}, M.leaf0});
         }
@@ -1109,22 +1113,34 @@ public:
             }
         }
     };
-    // What was not read yet of the species' models, side by side on the task pool.
+    // A model to read, for a species of every look it is worn in.
+    struct ModelFile
+    {
+        shared_str name;
+        StModel* model;
+        xr_vector<u32> species;
+    };
+    // Side by side on the task pool.
+    void read_files(const xr_vector<ModelFile>& files)
+    {
+        if (files.empty())
+            return;
+        const auto read = [this, &files](const TaskRange<size_t>& range) {
+            for (size_t i = range.begin(); i != range.end(); ++i)
+                read_model(files[i].name, files[i].species, *files[i].model);
+        };
+        xr_parallel_for("trees: models", TaskRange<size_t>(0, files.size(), 1), read);
+    }
+    // What was not read yet of the species' models.
     void read_models_of(const Wanted& wanted)
     {
-        struct File
-        {
-            shared_str name;
-            StModel* model;
-            xr_vector<u32> species; // one of every look
-        };
-        xr_vector<File> files;
+        xr_vector<ModelFile> files;
         for (u32 species = 0; species < kSpecies; ++species)
             if (wanted.species[species])
                 for (const shared_str& name : g_data.st_models[species])
                 {
                     StModel& e = st_models[name];
-                    const auto file = std::find_if(files.begin(), files.end(), [&e](const File& f) { return f.model == &e; });
+                    const auto file = std::ranges::find(files, &e, &ModelFile::model);
                     if (file == files.end())
                     {
                         // (One that was read already is read again for a look it has no mesh of.)
@@ -1135,12 +1151,7 @@ public:
                     else if (std::none_of(file->species.begin(), file->species.end(), [species](u32 s) { return same_look(s, species); }))
                         file->species.push_back(species);
                 }
-        if (files.empty())
-            return;
-        xr_parallel_for("trees: models", TaskRange<size_t>(0, files.size(), 1), [this, &files](const TaskRange<size_t>& range) {
-            for (size_t i = range.begin(); i != range.end(); ++i)
-                read_model(files[i].name, files[i].species, *files[i].model);
-        });
+        read_files(files);
     }
     // A model's piece of the store for a species' look: its measures, the mesh's numbers, the hull's three lists and the
     // mesh's streams.
@@ -1173,20 +1184,13 @@ public:
             take(*stream, part++);
         return true;
     }
-    // A mesh the store lacks is written beside the game, out of the memory it was given to the GPU from.
+    // A mesh the store lacks is written beside the game, whole, before the preset takes leaves of it.
     class Keeping final : public Assets::Work
     {
     public:
-        // `leaves_before`: of the meshes before it, which its foliage counts from the GPU's first one.
-        Keeping(const StModel& model, Packed& mesh, u32 leaves_before)
-            : m_measures(model), m_hull(model.hull), m_mesh(std::move(mesh)), m_leaves_before(leaves_before)
-        {
-            mesh.to_keep.reset();
-        }
+        Keeping(const StModel& model, Packed mesh) : m_measures(model), m_hull(model.hull), m_mesh(std::move(mesh)) {}
         void load() override
         {
-            for (size_t w = kLeafRecordWord; w < m_mesh.lverts.size(); w += kLeafVertexWords)
-                m_mesh.lverts[w] -= m_leaves_before;
             const PackedNumbers& numbers = m_mesh;
             xr_vector<Platform::Bytes> parts{Platform::bytes_of(&m_measures, sizeof(m_measures)),
                 Platform::bytes_of(&numbers, sizeof(numbers)), Platform::bytes_of(m_hull.rings), Platform::bytes_of(m_hull.chains),
@@ -1202,8 +1206,49 @@ public:
         StMeasures m_measures;
         Hull m_hull;
         Packed m_mesh;
-        u32 m_leaves_before;
     };
+    static void keep(const StModel& model, Packed& mesh)
+    {
+        if (!mesh.to_keep)
+            return;
+        Assets::lane().add(std::make_unique<Keeping>(model, mesh), {Assets::Priority::Derived});
+        mesh.to_keep.reset();
+    }
+    // Leaves a mesh the first `held` of its leaves, which by their rank are the ones a tree wears at a smaller share:
+    // their vertices, records and indices. The rest is never given to the card.
+    static void keep_leaves(Packed& p, u32 held)
+    {
+        if (held >= p.leaf_n)
+            return;
+        // The file's leaves' vertices of the first ones, then three a leaf of the triangles'.
+        const u32 quads = u32(p.lverts.size() / kLeafVertexWords) - p.leaf_n * 3;
+        u32 kept = 0;
+        for (u32 past = quads; kept < past;)
+        {
+            const u32 at = kept + (past - kept) / 2;
+            if (p.lverts[size_t(at) * kLeafVertexWords + kLeafRecordWord] < held)
+                kept = at + 1;
+            else
+                past = at;
+        }
+        const auto word = [](u32 vertex) { return ptrdiff_t(vertex) * kLeafVertexWords; };
+        p.lverts.erase(p.lverts.begin() + word(quads + held * 3), p.lverts.end());
+        p.lverts.erase(p.lverts.begin() + word(kept), p.lverts.begin() + word(quads));
+        p.leaves.resize(size_t(held) * 8);
+        p.leaf_idx.resize(size_t(held) + 1);
+        const auto triangles = p.indices.begin() + p.tri_first;
+        p.indices.erase(triangles + ptrdiff_t(held) * 3, p.indices.end());
+        p.indices.erase(p.indices.begin() + p.quad_first + p.leaf_idx[held], p.indices.begin() + p.tri_first);
+        p.tri_first = p.quad_first + p.leaf_idx[held];
+        for (size_t i = p.tri_first; i < p.indices.size(); ++i)
+            p.indices[i] -= quads - kept;
+        p.max_v = kept + held * 3;
+        for (u32 l = 0; l < p.levels; ++l)
+        {
+            p.lv[l].vcount[1] = kept + held * 3;
+            p.max_v = std::max(p.max_v, p.lv[l].vcount[0]);
+        }
+    }
     // Makes a model's mesh for each of the species: out of the store of cooked data, or from the model's file, one look at
     // a time in a thread - a model as the file has it is several times its meshes in memory.
     void read_model(const shared_str& name, std::span<const u32> species, StModel& e)
@@ -2293,9 +2338,12 @@ public:
     }
 
     // The meshes of the level's SpeedTree models (every template's mesh named in meshes) in one vertex, leaf and index
-    // buffer for them all, a mesh's memory given back as soon as it is on its way to the GPU.
+    // buffer for them all, with the preset's share of their leaves; a mesh's memory given back as soon as it is on its
+    // way to the GPU.
     bool build_meshes()
     {
+        const float share = kPresets[preset].st_leaves;
+        held_leaves = share;
         xr_vector<Packed*> packed(meshes.size());
         xr_vector<u32> blooms, axes;
         size_t verts = 0, lverts = 0, leaves = 0, indices = 0; // words
@@ -2306,6 +2354,8 @@ public:
             StModel& S = st_models.find(M.name)->second;
             packed[m] = S.as(M.species);
             Packed& p = *packed[m];
+            keep(S, p);
+            keep_leaves(p, u32(std::ceil(share * float(p.leaf_n))));
             const u32 v0 = u32(verts / 9), lv0 = u32(lverts / kLeafVertexWords), l0 = u32(leaves / 8), i0 = u32(indices);
             M.levels = p.levels;
             // (The leaves' records after the meshes before.)
@@ -2323,13 +2373,11 @@ public:
             axes.insert(axes.end(), p.axes.begin(), p.axes.end());
             M.leaf0 = l0;
             M.leaf_n = p.leaf_n;
+            M.leaf_held = u32(p.leaves.size() / 8);
             M.leaf_len = p.leaf_len;
             M.card_quad = p.card_quad;
             M.card_tri = p.card_tri;
-            if (p.to_keep)
-                M.leaf_idx = p.leaf_idx;
-            else
-                M.leaf_idx = std::move(p.leaf_idx);
+            M.leaf_idx = std::move(p.leaf_idx);
             M.quad_first = p.quad_first + i0;
             M.tri_first = p.tri_first + i0;
             const Species& A = g_data.species[M.species];
@@ -2342,7 +2390,7 @@ public:
             max_sites = std::max(max_sites, M.bloom_n + M.catkin_n);
             const StModel& D = S;
             M.height = D.height;
-            M.leaf_levels(kPresets[preset].st_leaves, kStPx[preset] / std::max(ps_r__trees_lod_scale, 0.05f));
+            M.leaf_levels(share, kStPx[preset] / std::max(ps_r__trees_lod_scale, 0.05f));
             M.crown = Fvector{0.5f * (D.lo.x + D.hi.x), D.crown_base + 0.5f * (D.hi.y - D.crown_base), 0.5f * (D.lo.z + D.hi.z)};
             M.bound_c = Fvector{0.5f * (D.lo.x + D.hi.x), 0.5f * (D.lo.y + D.hi.y), 0.5f * (D.lo.z + D.hi.z)};
             M.bound_r = 0.5f * Fvector{D.hi.x - D.lo.x, D.hi.y - D.lo.y, D.hi.z - D.lo.z}.magnitude();
@@ -2361,9 +2409,9 @@ public:
             else
                 xr_sprintf(made, "its mesh out of the store in %.1f ms", S.read_ms);
             Msg("* [trees] st9 %s: %u levels (wood triangles / the leaves a tree wears where the level begins, their scale: %s), "
-                "%u vertices, %u leaves of %.2f m, %u flower and %u catkin sites, %u bones, %u KB; %s",
-                M.name.c_str(), p.levels, per, u32(p.verts.size() / 9 + p.lverts.size() / kLeafVertexWords), p.leaf_n, M.leaf_len,
-                M.bloom_n, M.catkin_n, D.bones, bytes >> 10, made);
+                "%u vertices, %u of %u leaves of %.2f m, %u flower and %u catkin sites, %u bones, %u KB; %s",
+                M.name.c_str(), p.levels, per, u32(p.verts.size() / 9 + p.lverts.size() / kLeafVertexWords), M.leaf_held,
+                p.leaf_n, M.leaf_len, M.bloom_n, M.catkin_n, D.bones, bytes >> 10, made);
             verts += p.verts.size();
             lverts += p.lverts.size();
             leaves += p.leaves.size();
@@ -2375,8 +2423,7 @@ public:
             for (Packed& p : S.packed)
                 if (std::find(packed.begin(), packed.end(), &p) == packed.end())
                 {
-                    if (p.to_keep)
-                        Assets::lane().add(std::make_unique<Keeping>(S, p, 0), {Assets::Priority::Derived});
+                    keep(S, p);
                     xr_release(p.verts, p.lverts, p.leaves, p.indices);
                 }
         if (!verts || !indices)
@@ -2390,8 +2437,7 @@ public:
                 xr_vector<u32>& from = p->*part;
                 gvk::FillNewBuffer(b.buf, at, from.data(), from.size() * sizeof(u32));
                 at += from.size() * sizeof(u32);
-                if (!p->to_keep)
-                    xr_release(from);
+                xr_release(from);
             }
             return true;
         };
@@ -2416,9 +2462,6 @@ public:
         {
             Packed& p = *packed[m];
             index = std::copy(p.indices.begin(), p.indices.end(), index);
-            if (p.to_keep)
-                Assets::lane().add(std::make_unique<Keeping>(st_models.find(meshes[m].name)->second, p, meshes[m].leaf0),
-                    {Assets::Priority::Derived});
             xr_release(p.indices);
         }
         for (u32 site = 0; site < max_sites; ++site)
@@ -3139,6 +3182,53 @@ public:
         new (&g_data) Data();
     }
 
+    void release_meshes()
+    {
+        mesh_v_b.release();
+        mesh_lv_b.release();
+        mesh_leaf_b.release();
+        mesh_bloom_b.release();
+        axes_b.release();
+        mesh_geom.destroy();
+        // Called before the first build too: a buffer never made has no reference to give back.
+        if (mesh_vb.IsValid())
+            mesh_vb.Release();
+        if (mesh_ib.IsValid())
+            mesh_ib.Release();
+    }
+
+    // Another preset: the card holds another share of the leaves.
+    bool outdated() const override { return !meshes.empty() && held_leaves != kPresets[preset].st_leaves; }
+    void refit() override
+    {
+        xr_vector<ModelFile> files;
+        for (const Mesh& M : meshes)
+        {
+            StModel& model = st_models.find(M.name)->second;
+            const auto file = std::ranges::find(files, &model, &ModelFile::model);
+            if (file == files.end())
+                files.push_back({M.name, &model, {M.species}});
+            else
+                file->species.push_back(M.species);
+        }
+        for (const ModelFile& file : files)
+        {
+            file.model->packed.clear();
+            file.model->ok = false;
+        }
+        read_files(files);
+        held_leaves = kPresets[preset].st_leaves;
+        if (!std::all_of(files.begin(), files.end(), [](const ModelFile& file) { return file.model->ok; }))
+        {
+            Msg("! [trees] the models could not be read again: the leaves of the preset before stay");
+            return;
+        }
+        release_meshes();
+        if (!build_meshes())
+            Msg("! [trees] the meshes of the preset could not be made");
+        da_trees_bake_rebake();
+    }
+
     void release() override
     {
         set_detached(false, false);
@@ -3162,13 +3252,9 @@ public:
         lamp_hold = nullptr;
         bb_ready = false;
         bb_w = bb_h = bb_cell = 0;
-        mesh_v_b.release();
-        mesh_lv_b.release();
-        mesh_leaf_b.release();
-        mesh_bloom_b.release();
+        release_meshes();
         mesh_item_b.release();
         mesh_light_b.release();
-        axes_b.release();
         mesh_cut_table_b.release();
         for (u32 s = 0; s < kCutSlots; ++s)
         {
@@ -3187,12 +3273,6 @@ public:
         light_plans.clear();
         cut_rows.clear();
         cut_table.clear();
-        mesh_geom.destroy();
-        // Called before the first build too: a buffer never made has no reference to give back.
-        if (mesh_vb.IsValid())
-            mesh_vb.Release();
-        if (mesh_ib.IsValid())
-            mesh_ib.Release();
         s_mesh = MeshShaders{};
         st_models.clear();
         meshes.clear();

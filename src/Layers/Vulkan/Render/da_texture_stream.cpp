@@ -41,8 +41,9 @@ constexpr u32 kSwapFrames = 4;
 constexpr u32 kScanFrames = 60;
 // The holes in the streamed chains' blocks past which the emptiest block is emptied.
 constexpr u64 kEvacuateSlackMb = 48;
-// The texels a draw is given per pixel of its object's screen size: the room an atlas or a stretched mapping needs.
-constexpr float kTexelsPerPixel = 4.0f;
+// The texels a draw is given per pixel of its object's screen size, by the preset: the room an atlas or a stretched
+// mapping needs, the whole of it from Default on.
+constexpr float kTexelsPerPixel[5] = {2.f, 3.f, 4.f, 4.f, 4.f};
 
 enum class Ask : u8
 {
@@ -104,6 +105,7 @@ struct Stream
     u32 lastScan = 0;
     // A unit of an object's radius over its distance, in pixels of its diameter on the screen.
     float pxPerUnit = 0.f;
+    float texelsPerPixel = kTexelsPerPixel[4];
     // Where the camera will be when a level asked for now has come.
     CameraApproach approach{0.02f, 2.f, 0.1f};
     // The scan found the video memory short.
@@ -566,7 +568,7 @@ namespace
 // The level that gives an object its texels.
 u32 top_for(float radius, float dist_sq)
 {
-    const float px = da_screen_pixels(radius, dist_sq) * kTexelsPerPixel;
+    const float px = da_screen_pixels(radius, dist_sq) * g.texelsPerPixel;
     return px >= 65536.f ? 65536u : std::max(da_texture_tail_top, u32(1) << u32(std::ceil(std::log2(std::max(px, 1.f)))));
 }
 
@@ -578,6 +580,8 @@ float dist_sq_ahead(const Fvector& place, float dist_sq)
 } // namespace
 
 float da_screen_pixels(float radius, float dist_sq) { return radius * g.pxPerUnit / _sqrt(std::max(dist_sq, EPS_S)); }
+
+void da_texture_stream_apply_preset(u32 preset) { g.texelsPerPixel = kTexelsPerPixel[std::min(preset, 4u)]; }
 
 void da_texture_stream_want(const ShaderElement& sh, float radius, const Fvector& place, float dist_sq)
 {
@@ -627,7 +631,7 @@ void da_texture_stream_ask(CTexture* t, Assets::Priority priority)
     const u32 resident = std::max(t->m_residentTop.load(std::memory_order_relaxed), 1u);
     // Of what stands in for itself, the texels that are missing on the screen: what is large there and coarse comes first.
     const float need = priority == Assets::Priority::Missing ?
-        float(asked) / kTexelsPerPixel :
+        float(asked) / g.texelsPerPixel :
         float(std::bit_width(asked / resident)) * float(std::min(asked, 8192u));
     request(t, Ask::Level, 0, priority, need);
 }

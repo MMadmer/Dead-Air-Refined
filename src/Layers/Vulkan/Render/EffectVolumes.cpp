@@ -690,13 +690,15 @@ void EffectVolumes::draw(CBackend& cmd_list, const Volume& volume)
 {
     const u32 width = Device.dwRenderWidth, height = Device.dwRenderHeight;
     const Irect rect = volume.rect(cmd_list.xforms.m_vp, width, height);
-    if (!m_is_ready || rect.width() <= 0 || rect.height() <= 0 || !reserve_picture(width, height))
-        return;
-    CGpuTimerScope gpu(CGpuTimers::EffectVolumes);
     // As many rays as pixels while it is small in the picture, one for four when it is not.
     constexpr u32 small[]{0, 60'000, 150'000, 350'000};
     constexpr float strides[]{1.6f, 1.25f, 1.f, 0.8f};
     const u32 quality = u32(std::clamp(ps_effects_quality, 0, 3));
+    const u32 finest = small[quality] ? 1 : 2;
+    if (!m_is_ready || rect.width() <= 0 || rect.height() <= 0 ||
+        !reserve_picture((width + finest - 1) / finest, (height + finest - 1) / finest))
+        return;
+    CGpuTimerScope gpu(CGpuTimers::EffectVolumes);
     const u32 side = u32(rect.width() * rect.height()) <= small[quality] ? 1 : 2;
 
     const float frame = std::fmod(float(da_dither_frame()) * 0.61803399f, 1.f);

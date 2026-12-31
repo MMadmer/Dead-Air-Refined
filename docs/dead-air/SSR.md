@@ -81,5 +81,5 @@ without the reflections spends no memory.
 
 ## 5. Knobs
 
-`r__ssr`, set by the presets: 0 off (Minimum, Low), 1 Low (Default), 2 High (High, Extreme). Ray traced reflections
+`r__ssr`, set by the presets: 0 off (Minimum, Low, Default), 1 Low (High), 2 High (Extreme). Ray traced reflections
 take over while they run (`r__rt_reflections` with the Medium or High tier).

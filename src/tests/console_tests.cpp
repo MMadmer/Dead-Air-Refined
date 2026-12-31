@@ -13,9 +13,12 @@
 
 #include "console.h"
 
+#include <array>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <map>
+#include <sstream>
 
 namespace
 {
@@ -96,6 +99,40 @@ TEST(console, retired)
     CHECK(least == 51.f && most == 500.f);
     CHECK(status_after("r2_sun_far", "100") == "100.");
     CHECK(status_after("lua_gcstep", "0") == "100");
+}
+
+// The files of the quality presets name the same settings, each a command of the engine and none with one value in all five:
+// what the presets have alike is set before them (VULKAN_RENDERER.md, "Quality presets").
+TEST(console, presets)
+{
+    start_console();
+    std::array<std::map<std::string, std::string>, 5> presets;
+    static constexpr std::array names{"minimum", "low", "default", "high", "extreme"};
+    for (size_t i = 0; i < presets.size(); ++i)
+    {
+        std::ifstream file(GRIZZLY_TESTS_FOLDER "/../../packaging/dead-air-x64/compatibility/gamedata/configs/rspec_" +
+            std::string(names[i]) + ".ltx");
+        for (std::string line; std::getline(file, line);)
+        {
+            std::string setting, value;
+            if (std::istringstream(line) >> setting >> value)
+                CHECK(presets[i].emplace(setting, value).second, "%s twice in %s", setting.c_str(), names[i]);
+        }
+        CHECK(!presets[i].empty());
+        CHECK(presets[i].size() == presets[0].size(), "%s", names[i]);
+    }
+    for (const auto& [setting, value] : presets[0])
+    {
+        CHECK(Console->GetCommand(setting.c_str()) != nullptr, "%s", setting.c_str());
+        bool differs = false;
+        for (const auto& preset : presets)
+        {
+            const auto it = preset.find(setting);
+            CHECK(it != preset.end(), "%s", setting.c_str());
+            differs |= it != preset.end() && it->second != value;
+        }
+        CHECK(differs, "%s", setting.c_str());
+    }
 }
 
 TEST(console, actions)

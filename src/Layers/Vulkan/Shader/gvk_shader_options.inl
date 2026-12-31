@@ -82,7 +82,7 @@ GVK_SETTING(SunShafts, "", "SUN_SHAFTS_QUALITY=1", "SUN_SHAFTS_QUALITY=2", "SUN_
 GVK_SETTING(SunQuality, "", "SUN_QUALITY=1", "SUN_QUALITY=2", "SUN_QUALITY=3", "SUN_QUALITY=4")
 GVK_SETTING(SteepParallax, "", "ALLOW_STEEPPARALLAX=1")
 // The side of the shadow map a shader samples: the sun's, or the smaller one of the rain's cover (RainBlender.cpp).
-GVK_NUMBER(ShadowMap, SMAP_size, "2048", "1536", "1024", "512")
+GVK_NUMBER(ShadowMap, SMAP_size, "3072", "2048", "1536", "1024", "512")
 
 GVK_SWITCH(StaticSun, "", "USE_R2_STATIC_SUN=1")
 GVK_SWITCH(FilmGrain, "", "USE_FILMGRAIN=1")
@@ -103,10 +103,10 @@ GVK_NATIVE(AmbientOcclusion, "RT_AO_HALF=1", "RT_AO_INTERLEAVED=1")
 
 GVK_DEVICE(WaveLanes, GRIZZLY_WAVE_LANES, "", "8", "16", "32", "64")
 
-GVK_PRESET(Extreme, "SoftWater=1 SoftParticles=1 DepthOfField=1 LensDirt=1 LensWater=1 Reflections=4 ReflectionJitter=1 ScreenShafts=1 SunShafts=3 SunQuality=4 SteepParallax=1 ShadowMap=2048")
+GVK_PRESET(Extreme, "SoftWater=1 SoftParticles=1 DepthOfField=1 LensDirt=1 LensWater=1 Reflections=4 ReflectionJitter=1 ScreenShafts=1 SunShafts=3 SunQuality=4 SteepParallax=1 ShadowMap=3072")
 GVK_PRESET(High, "SoftWater=1 SoftParticles=1 DepthOfField=1 LensDirt=1 LensWater=1 Reflections=3 ReflectionJitter=1 ScreenShafts=1 SunShafts=2 SunQuality=3 SteepParallax=1 ShadowMap=2048")
-GVK_PRESET(Default, "SoftWater=1 SoftParticles=1 DepthOfField=1 LensDirt=1 LensWater=1 Reflections=2 ReflectionJitter=1 ScreenShafts=1 SunShafts=1 SunQuality=2 SteepParallax=1 ShadowMap=2048")
-GVK_PRESET(Low, "DepthOfField=1 LensDirt=1 Reflections=1 ReflectionJitter=1 SunQuality=1 ShadowMap=1536")
+GVK_PRESET(Default, "SoftWater=1 SoftParticles=1 DepthOfField=1 LensDirt=1 LensWater=1 Reflections=2 ReflectionJitter=1 SunShafts=1 SunQuality=2 ShadowMap=1536")
+GVK_PRESET(Low, "SoftWater=1 SoftParticles=1 DepthOfField=1 LensDirt=1 Reflections=1 ReflectionJitter=1 SunQuality=1 ShadowMap=1024")
 GVK_PRESET(Minimum, "DepthOfField=1 LensDirt=1 ShadowMap=1024")
 
 GVK_LEFT_OUT("_msaa")

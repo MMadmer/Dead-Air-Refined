@@ -90,13 +90,22 @@ static STextureList g_da_cloud_no_textures;
 // history and the composite leave out (da_clouds_hist.h).
 void CRenderTarget::phase_clouds_march()
 {
-    if (!s_clouds_march || !rt_clouds[0] || !rt_clouds[1] || !g_pGamePersistent)
+    if (!s_clouds_march || !g_pGamePersistent)
         return;
     const int tier = da_cloud_tier();
     if (tier < 2)
     {
+        for (ref_rt& target : rt_clouds)
+            target.destroy();
         clouds_history = false;
         return;
+    }
+    if (!rt_clouds[0])
+    {
+        const u32 width = Device.dwRenderWidth / 2, height = Device.dwRenderHeight / 2;
+        rt_clouds[0].create(r2_RT_clouds0, width, height, gvk::FMT_A16B16G16R16F, 1);
+        rt_clouds[1].create(r2_RT_clouds1, width, height, gvk::FMT_A16B16G16R16F, 1);
+        clouds_history = false;
     }
 
     CBackend& cmd_list = RCache;

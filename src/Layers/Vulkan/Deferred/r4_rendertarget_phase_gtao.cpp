@@ -37,10 +37,11 @@ void CRenderTarget::ao_create()
     s_gtao.create(&blender, "r2" DELIMITER "gtao");
 }
 
-// Ground-truth based ambient occlusion, ported from IX-Ray. Two fullscreen passes at
-// full resolution: the horizon integral writes (view-z, raw AO) into rt_gtao, the
-// guided 8x8 filter turns that into rt_gtao_cur, which the temporal pass accumulates into
-// rt_ssao_temp; combine_1 reads it as s_occ.
+// Ground-truth based ambient occlusion, ported from IX-Ray. Two fullscreen passes: the
+// horizon integral writes (view-z, raw AO) into rt_gtao - for every other pixel of every
+// other line into its corner with r__gtao_half -, the guided 8x8 filter turns that into
+// rt_gtao_cur at full resolution, which the temporal pass accumulates into rt_ssao_temp;
+// combine_1 reads it as s_occ.
 // Runs at the head of phase_combine, i.e. after light accumulation and right before
 // the ambient term is assembled - the donor runs it at the same spot.
 void CRenderTarget::phase_gtao(CBackend& cmd_list)
@@ -48,6 +49,9 @@ void CRenderTarget::phase_gtao(CBackend& cmd_list)
     GPU_MARK_CTX(cmd_list, phase_gtao);
 
     const float p_scale = gtao_screen_scale();
+    const u32 width = Device.dwRenderWidth, height = Device.dwRenderHeight;
+    const u32 step = ps_r__gtao_half ? 2 : 1;
+    const Fvector4 raw{float(step), float((width + step - 1) / step), float((height + step - 1) / step), 0.f};
 
     // Fullscreen quad in the da_fullscreen.vs layout: xy = clip pos, zw = texcoord.
     // Same vertices as phase_da_puddle_refl - a layout that does not match the VS is
@@ -65,23 +69,27 @@ void CRenderTarget::phase_gtao(CBackend& cmd_list)
         // No clear: the pass writes every pixel, sky included (the shader parks sky at
         // "far away, unoccluded" so the filter can reject it by depth).
         u_setrt(cmd_list, rt_gtao, nullptr, nullptr, static_cast<gvk::DepthStencilView*>(nullptr));
+        cmd_list.SetViewport({ 0.f, 0.f, raw.y, raw.z, 0.f, 1.f });
         cmd_list.set_CullMode(CULL_NONE);
         cmd_list.set_Stencil(FALSE);
 
         cmd_list.set_Element(s_gtao->E[0]);
         cmd_list.set_Geometry(g_combine);
         cmd_list.set_c("gtao_parameters", gtao_params(p_scale));
+        cmd_list.set_c("gtao_half", raw);
         cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     }
 
     {
         GPU_MARK_CTX(cmd_list, gtao_filter);
         u_setrt(cmd_list, rt_gtao_cur, nullptr, nullptr, static_cast<gvk::DepthStencilView*>(nullptr));
+        cmd_list.SetViewport({ 0.f, 0.f, float(width), float(height), 0.f, 1.f });
         cmd_list.set_CullMode(CULL_NONE);
         cmd_list.set_Stencil(FALSE);
 
         cmd_list.set_Element(s_gtao->E[1]);
         cmd_list.set_Geometry(g_combine);
+        cmd_list.set_c("gtao_half", raw);
         cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     }
 }

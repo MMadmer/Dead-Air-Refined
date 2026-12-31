@@ -17,12 +17,16 @@
 //     donor's volume: textures\shaders\blue_noise.dds).
 //
 // Drawn with da_fullscreen.vs over g_combine (see r4_rendertarget_phase_gtao.cpp).
-// Runs at FULL resolution, like the donor. The body is gtao_render_pixel (gtao.h).
+// Runs at full resolution, like the donor, or for every other pixel of every other line into the corner of the
+// target (r__gtao_half; gtao_filter.ps gives each pixel its value back). The body is gtao_render_pixel (gtao.h).
 
 #include "gtao.h"
+
+uniform float4 gtao_half; // x: pixels of the picture for one of the pass each way, yz: the pass's size
 
 // The full input signature stays: the pass links against da_fullscreen.vs.
 float2 main(float2 tc0 : TEXCOORD0, float4 hpos : SV_Position) : SV_Target
 {
-    return gtao_render_pixel(uint2(hpos.xy));
+    const uint2 pix = uint2(hpos.xy);
+    return gtao_render_pixel(pix * uint(gtao_half.x), pix);
 }

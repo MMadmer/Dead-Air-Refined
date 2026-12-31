@@ -136,10 +136,21 @@ struct DdsReadOptions
     // skips only with skip_volumes. At least one mip stays.
     uint32_t skip_mips = 0;
     bool skip_volumes = false;
+    // The larger side a skipped chain keeps at least: a texture that is small already loses no mip.
+    uint32_t kept_side = 0;
     // A KTX2 file's sRGB format is described as its linear twin: the renderer shades the colours as they are
     // stored until it samples sRGB textures (IMAGES.md, section 6). A DDS file keeps its format.
     bool srgb_as_linear = false;
 };
+
+// The mips of the top the options leave out of a chain of `mips` whose larger side is `side`.
+constexpr uint32_t skipped_mips(const DdsReadOptions& options, uint32_t mips, uint32_t side)
+{
+    uint32_t skip = options.skip_mips < mips ? options.skip_mips : mips - 1;
+    while (skip && (side >> skip) < options.kept_side)
+        --skip;
+    return skip;
+}
 
 // One stored subresource of an array item, or of a volume mip with all its slices (depth > 1: the slices
 // follow one another, each slice_pitch bytes).

@@ -28,6 +28,7 @@ void CBlender_gtao::Compile(CBlender_Compile& C)
         C.r_CullMode(gvk::LEGACY_CULL_NONE);
 
         C.r_Texture("t_gtao_packed", r2_RT_gtao);
+        C.r_Texture("s_position", r2_RT_P);
 
         C.r_SamplerState("smp_nofilter");
 

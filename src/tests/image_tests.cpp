@@ -2,10 +2,12 @@
 // Released under the MIT licence, see License.txt
 
 // The grid of lights over the picture (Deferred/da_light_grid_math.h): no cell misses a lamp that lights a point of it.
+// The mips of a texture the preset leaves out (Image/gvk_image.h).
 
 #include "xrCore/xrCore.h"
 
 #include "Layers/Vulkan/Deferred/da_light_grid_math.h"
+#include "Layers/Vulkan/Image/gvk_image.h"
 
 #include "check.h"
 
@@ -123,4 +125,19 @@ TEST(image, a_light_grid_takes_few_lamps_that_light_nothing_of_a_cell)
     }
     CHECK(needed > 1000);
     CHECK(taken < needed * 2);
+}
+
+TEST(image, a_texture_loses_no_mip_under_the_side_it_keeps)
+{
+    gvk::image::DdsReadOptions options;
+    options.skip_mips = 2;
+    CHECK(gvk::image::skipped_mips(options, 12, 2048) == 2);
+    CHECK(gvk::image::skipped_mips(options, 2, 2048) == 1);
+    CHECK(gvk::image::skipped_mips(options, 1, 2048) == 0);
+
+    options.kept_side = 512;
+    CHECK(gvk::image::skipped_mips(options, 12, 2048) == 2);
+    CHECK(gvk::image::skipped_mips(options, 11, 1024) == 1);
+    CHECK(gvk::image::skipped_mips(options, 10, 512) == 0);
+    CHECK(gvk::image::skipped_mips(options, 7, 64) == 0);
 }

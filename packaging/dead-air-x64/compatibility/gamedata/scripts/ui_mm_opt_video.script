@@ -20,6 +20,8 @@ local FRAMEGEN_DLSS_FIRST, FRAMEGEN_DLSS_LAST = 2, 6
 local LOW_LATENCY_BOOST = 2
 -- The antialiasing (r__aa) that the sharpness works with.
 local AA_TAA = 3
+-- What a quality preset brings, Minimum to Extreme (xrRender_apply_aa).
+AA_OF_PRESET = { 1, 1, 2, 2, 3 }
 -- The quality preset's tokens (_preset); the grass distance selector's tiers have the same ids.
 local PRESET_IDS = { Minimum = 0, Low = 1, Default = 2, High = 3, Extreme = 4 }
 
@@ -249,15 +251,16 @@ function opt_video:Refresh()
 		end
 	end
 
-	-- A new quality preset brings its own grass distance (the same tiers, the same token ids); the player may
-	-- move it after. The engine does the same on Accept (CCC_Preset). Only a pick not yet accepted counts: the
+	-- A new quality preset brings its own grass distance (the same tiers, the same token ids) and anti-aliasing; the
+	-- player may move both after. The engine does the same on Accept (CCC_Preset). Only a pick not yet accepted counts: the
 	-- dialog reading its groups again (a reopen after Cancel) moves the combo back without a pick.
 	local preset, distance = self.rows.preset_list, self.rows.grass_distance
-	if (preset and distance) then
+	if (preset) then
 		local current = preset.ctrl:CurrentID()
 		local accepted = PRESET_IDS[get_console():get_token("_preset")]
 		if (preset.seen_id ~= nil and current ~= preset.seen_id and current ~= accepted) then
-			distance.ctrl:SetCurrentID(current)
+			if (distance) then distance.ctrl:SetCurrentID(current) end
+			if (self.rows.aa) then self.rows.aa.ctrl:SetCurrentID(AA_OF_PRESET[current + 1]) end
 		end
 		preset.seen_id = current
 	end

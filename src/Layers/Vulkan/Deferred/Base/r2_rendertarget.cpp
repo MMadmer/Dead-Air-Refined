@@ -332,9 +332,8 @@ CRenderTarget::CRenderTarget()
         // First-person self-shadow. The map is its own, tight one instead of a slot in the sun
         // cascades on purpose: the world already casts the actor's body and the item's world
         // model, so a HUD caster in a world cascade would drop a second pair of arms onto the
-        // ground. Its own map shadows the HUD pixels and nothing else. Created regardless of
-        // the preset - one small depth surface - so r__hud_shadow takes effect without a
-        // renderer restart, exactly like the other preset-driven render switches.
+        // ground. Its own map shadows the HUD pixels and nothing else. The map is there while
+        // r__hud_shadow is on (render_hud_shadow).
         {
             // The pass ships its own shader. An installation that updated the binaries but
             // not the content archive has no such file, and compiling a missing shader is
@@ -345,13 +344,8 @@ CRenderTarget::CRenderTarget()
 
             if (hud_shadow_shader_exists)
             {
-                constexpr u32 hud_smapsize = 1024;
-                rt_smap_hud.create(r2_RT_smap_hud, hud_smapsize, hud_smapsize, depth_format);
-                if (rt_smap_hud)
-                {
-                    CBlender_hud_shadow b_hud_shadow;
-                    s_hud_shadow.create(&b_hud_shadow, "null");
-                }
+                CBlender_hud_shadow b_hud_shadow;
+                s_hud_shadow.create(&b_hud_shadow, "null");
             }
         }
 
@@ -436,9 +430,8 @@ CRenderTarget::CRenderTarget()
         // The cloud deck field pass (phase_cloud_map): reads nothing from the frame.
         s_cloud_map.create("da_cloud_map");
         // The volumetric deck: marched at half resolution into clouds0, clouds1 keeps the
-        // previous frame for the temporal blend; the composite lays it over the sky.
-        rt_clouds[0].create(r2_RT_clouds0, Device.dwRenderWidth / 2, Device.dwRenderHeight / 2, gvk::FMT_A16B16G16R16F, 1);
-        rt_clouds[1].create(r2_RT_clouds1, Device.dwRenderWidth / 2, Device.dwRenderHeight / 2, gvk::FMT_A16B16G16R16F, 1);
+        // previous frame for the temporal blend (phase_clouds_march makes them for the tiers
+        // that march); the composite lays it over the sky.
         s_clouds_march.create("da_clouds_march");
         s_clouds_composite.create("da_clouds");
 

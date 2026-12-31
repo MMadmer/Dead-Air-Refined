@@ -37,8 +37,10 @@ struct DaTextureTail
 // Whether a texture of this name streams: a plain file texture of the world (not the interface's, a font, the sky,
 // a lightmap, the terrain, the grass and tree billboards, the engine's own).
 bool da_texture_streams(pcstr name);
+// The preset's texels per pixel (da_texture_stream.cpp kTexelsPerPixel), from the next frame's draws.
+void da_texture_stream_apply_preset(u32 preset);
 // The scene's gathering (any thread): an object of `radius` at `place`, at squared distance `dist_sq`, drawn with `sh` this
-// frame needs its textures' chains from the mip that gives it kTexelsPerPixel texels per pixel of its screen size. A camera
+// frame needs its textures' chains from the mip that gives it the preset's texels per pixel of its screen size. A camera
 // that moves asks for the size at the nearest it comes while a level loads (CameraApproach), unless the memory is short.
 void da_texture_stream_want(const ShaderElement& sh, float radius, const Fvector& place, float dist_sq);
 // The same gathering, of every phase: whether each texture of the shader has its file. One that nobody asked for since its

@@ -276,7 +276,7 @@
 		<text>Available while the HDR output is on.</text>
 	</string>
 	<string id="st_da_x64_video_hint_preset">
-		<text>Draw distance, shadows, grass, reflections and effects at once. The higher, the heavier for the GPU.</text>
+		<text>Draw distance, textures, shadows, grass, reflections and effects at once. The higher, the more it asks of the GPU and its memory.</text>
 	</string>
 	<string id="st_da_x64_video_hint_grass_distance">
 		<text>How far away grass is seen. The farther, the heavier for the GPU.</text>
@@ -360,7 +360,7 @@
 		<text>The height of the grass.</text>
 	</string>
 	<string id="st_da_x64_video_hint_sun_shafts">
-		<text>Brightness of the sun shafts. The two lowest quality presets have none.</text>
+		<text>Brightness of the sun shafts. Only the two highest quality presets have them.</text>
 	</string>
 	<string id="st_da_x64_video_hint_sharp">
 		<text>Sharpness of fine detail. 0 turns it off.</text>

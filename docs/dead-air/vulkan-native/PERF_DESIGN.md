@@ -156,7 +156,7 @@ share of its chunks a light-space pyramid would hide (a CPU estimate from the ca
 
 `render_sun::calculate` fits three cascades (with a snap hysteresis that keeps last frame's matrix while the refit
 stays within a node); `render_sun::decide_maps` (from `render_sun::init`) decides `m_smap_render`: with
-`r__sun_cache_ms` (default 0, off) the maps of cascades 1 and 2 are kept and each is drawn again when it expired
+`r__sun_cache_ms` (0, off, from the Default preset on; 50 on Minimum, 33 on Low) the maps of cascades 1 and 2 are kept and each is drawn again when it expired
 (`cascade_cache_expired`: age in `Device.dwTimeContinual`, the camera turned by three quarters of `da_sun_cache_turn`
 (`Renderer.h`, 0.21 rad), a camera move of 1/32 of the cascade's distance, a sun turn of 0.05 degrees, other render
 targets); two maps due in one frame are staggered by half an interval, so they take turns. A kept map's casters are
@@ -428,7 +428,7 @@ work on every cascade.
   generation takes 0.1 ms more - the first compute dispatch of the break pays for the switch -, and the frame is
   the same; the cut stays for the views where walls hide the plants.
 - `r__sun_cache_ms` above 0. A kept map is safe against the view turning now, but it holds the plants' sway still
-  for the frames it is kept, and the default stays every cascade every frame.
+  for the frames it is kept, and from the Default preset on every cascade is drawn every frame.
 - The rate image stays: it costs 0.135 ms and returns 0.21 of the shafts' pass.
 
 **What the frame is now** (Cordon's first view, 15.4 ms once the billboards are baked): the upscaler 2.0, the sun 2.4

@@ -45,7 +45,8 @@ All functions return `Result` (`Status`, message) or `bool`; no exceptions leave
   format and one `Subresource` per mip and layer (offset, pitches, slice count). Pixels are used in place when
   `DdsImage::in_place`; otherwise (legacy expansions, swizzles, palettes) `decode_dds(data, size, image, dst,
   dst_size)` writes them to a buffer of `decoded_size` bytes. Options: `permissive`, `no_16bpp`, `force_rgb`,
-  `skip_mips` (never for cubes; volumes only with `skip_volumes`; at least one mip stays), `skip_volumes`.
+  `skip_mips` (never for cubes; volumes only with `skip_volumes`; at least one mip stays), `skip_volumes`, `kept_side`
+  (the larger side a skipped chain keeps at least; `skipped_mips` counts what is left out, for the KTX2 reader too).
 - Images: `Image` (owns pixels), `ImageView` (borrows), `make_image`, `copy_image`.
 - Pixels: `convert_image`, `resize_box`, `generate_mips_point`, `transform_scanlines`, `load_scanline`.
 - Compression: `compress_bc1`.
