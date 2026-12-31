@@ -65,7 +65,7 @@ function take_item(ctx, section, count)
 	return removed
 end
 
--- PDA tip; text is cp1251 already. sender: npc_ref | game object | icon key string.
+-- PDA tip; text is as the game writes it. sender: npc_ref | game object | icon key string.
 function news(ctx, text, sender, duration, icon)
 	local a = actor()
 	if not (a and news_manager and news_manager.send_tip) then return false end

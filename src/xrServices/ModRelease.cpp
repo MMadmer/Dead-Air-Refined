@@ -176,28 +176,25 @@ bool mod_parse_file_ref(std::string_view value, ModRelease::FileRef& out)
 void mod_parse_card_line(std::string_view key, std::string_view value, ModRelease::Card& card)
 {
     card.present = true;
-    if (key == "name")
-        card.name = mod_text(value);
-    else if (key == "name@eng")
-        card.nameEng = mod_text(value);
-    else if (key == "author")
-        card.author = mod_text(value);
-    else if (key == "author@eng")
-        card.authorEng = mod_text(value);
-    else if (key == "description")
-        card.description = mod_text(value);
-    else if (key == "description@eng")
-        card.descriptionEng = mod_text(value);
-    else if (key == "website")
+    const size_t mark = key.find('@');
+    const std::pair<std::string_view, ModRelease::Text*> texts[] = {{"name", &card.name}, {"author", &card.author},
+        {"description", &card.description}, {"mode_title", &card.modeTitle}};
+    for (const auto& [name, text] : texts)
+    {
+        if (key.substr(0, mark) != name)
+            continue;
+        if (mark == key.npos)
+            text->plain = mod_text(value);
+        else
+            text->translated.emplace_back(key.substr(mark + 1), mod_text(value));
+        return;
+    }
+    if (key == "website")
         card.website = value;
     else if (key == "network")
         card.network = value == "1";
     else if (key == "mode")
         card.mode = value;
-    else if (key == "mode_title")
-        card.modeTitle = mod_text(value);
-    else if (key == "mode_title@eng")
-        card.modeTitleEng = mod_text(value);
     else if (key == "tags")
     {
         const auto& vocabulary = ModRelease::TagVocabulary();
@@ -260,7 +257,7 @@ bool ModRelease::CatalogPathAllowed(std::string_view path, xr_string& why)
     xr_strlwr(extension);
     static constexpr std::string_view allowed[] = {"ltx", "ltxp", "xml", "xmlp", "script", "txt", "md", "json",
         "csv", "ini", "cfg", "seq", "gif", "mp4", "webm", "wmv", "html", "htm", "css", "png", "jpg", "jpeg", "nqasset", "behasset", "npcasset", "pdaasset",
-        "texasset", "sndasset", "sndevent", "sndmix", "ttf", "meshasset", "itemasset", "tradeasset", "lootasset", "recipeasset", "storyasset", "xspawn", "xcform", "cut", "aiedit", "aimap", "dds", "thm", "ogg", "ogm",
+        "texasset", "sndasset", "sndevent", "sndmix", "effect", "ttf", "meshasset", "itemasset", "tradeasset", "lootasset", "recipeasset", "storyasset", "xspawn", "xcform", "cut", "aiedit", "aimap", "dds", "thm", "ogg", "ogm",
         "ogf", "omf", "skl", "skls", "anm", "ppe", "pe", "pg", "xr", "ps", "vs", "gs", "hs", "ds", "cs", "h", "hlsl", "s", "spawn",
         "graph", "ai", "gct", "cform", "things", "voxels", "details", "env_mod", "fog_vol", "game", "geom", "geomx", "hom", "ps_static",
         "snd_env", "snd_static", "som", "sectors", "wallmarks", "lanims"};

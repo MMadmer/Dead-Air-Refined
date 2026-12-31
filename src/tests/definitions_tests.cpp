@@ -37,7 +37,7 @@
 #include "xrServerEntities/character_info.h"
 #include "xrServerEntities/specific_character.h"
 #endif
-#include "xrEngine/StringTable/StringTable.h"
+#include "xrLocalization/StringTable.h"
 
 #include "check.h"
 

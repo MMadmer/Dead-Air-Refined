@@ -821,7 +821,7 @@ return {
   id = "guide",                                 -- a-z 0-9 _; the file name when left out
   base = "guard",                               -- another character of the module to start from
   abstract = false,                             -- true: a template, never a character in the game
-  name = { rus = "Проводник", eng = "Guide" },  -- or one string; the player's language falls back to rus
+  name = { rus = "Проводник", eng = "Guide" },  -- or one string; a language that is missing: LOCALIZATION.md
   bio = "...",
   community = "stalker",                        -- stalker when unset
   visual = [[actors\stalker_neutral\stalker_neutral_1]],
@@ -974,7 +974,7 @@ return {
   id = "sil_diy",                       -- a-z 0-9 _; the file name when left out
   section = "wpn_sil_diy",              -- "<module>_<id>" when left out
   base = "wpn_sil_pbs1",                -- or a list: `[section] : a, b`
-  name = { rus = "...", eng = "..." },  -- or one string (Russian)
+  name = { rus = "...", eng = "..." },  -- or one string for every language
   description = { rus = "..." },
   icon = { texture = [[ui\my_icons]], x = 3, y = 0, w = 2, h = 1 },
   set = { cost = 1200, inv_weight = 0.4, visual = [[dynamics\weapons\wpn_sil\wpn_sil_diy]] },
@@ -1003,7 +1003,7 @@ return {
 | `base` | string or list | A new item's parents, `[section] : a, b` - a later one wins over an earlier one. A section of the game, of a module loaded before, or of another item of this module (it waits for that one). |
 | `abstract` | boolean | A template: its section with `set`, `unset`, `add`, `drop` and nothing else - no strings, icon, hud, sections or scene. |
 | `edit` | string | Instead of `id`, `section`, `base`, `abstract`: the section the file changes. |
-| `name`, `short_name`, `description` | string or `{ lang = text }` | The strings `<section>_name`, `<section>_short`, `<section>_descr` in `configs\text\<lang>\<module>_items.xml` (published like the characters' tables: every language the items name, and always `rus` and `eng`, falling back to `rus`; UTF-8 becomes Windows-1251), and `inv_name`, `inv_name_short`, `description` naming them. `short_name` left out: `inv_name_short` is the name. Left out altogether: the base's (a new item) or unchanged (a change). A string id that exists is named with `set = { inv_name = "st_x" }`. |
+| `name`, `short_name`, `description` | string or `{ lang = text }` | The strings `<section>_name`, `<section>_short`, `<section>_descr` in `configs\text\<lang>\<module>_items.xml` (published like the characters' tables: in the languages the text names, one string in every language of the game), and `inv_name`, `inv_name_short`, `description` naming them. `short_name` left out: `inv_name_short` is the name. Left out altogether: the base's (a new item) or unchanged (a change). A string id that exists is named with `set = { inv_name = "st_x" }`. |
 | `icon` | `{ texture, x, y, w, h }` | `icons_texture` (left out: taken away, the game's atlas), `inv_grid_x`, `inv_grid_y`, `inv_grid_width`, `inv_grid_height` (`w`, `h` left out: what the section has), in cells of 50 px. A picture (`"icons/x.png"`, `{ file = ... }`) is what a module build turns into this form: the game passes it by with one line, `! XMS: [<module>] <file>: the icon names a picture, which only a built module turns into a texture - the item keeps the icon it has`. |
 | `set` | `{ key = value }` | The section's keys: a string as written, a number without needless decimals, `true` / `false`, a list (`{ a, b }`) as `a, b`. |
 | `unset` | list of keys | Taken away. |
@@ -1773,7 +1773,7 @@ layout = pda\app.pdaasset     ; a .pdaasset inside the module
 
 - The layout is declarative Lua (`return { pda = 1, ... }`), read in the NQ loader's
   sandbox and turned by `scripts\xms_pda_layout.script` into a flat item list (canvas
-  units, colours resolved, texts in cp1251 by `xms_pda.script`). The engine
+  units, colours resolved, texts as the game writes them by `xms_pda.script`). The engine
   (`CUIPdaLayout`, a window per item under the device's screen) draws it. The authoring tool runs
   the same `xms_pda_layout.script` for its checks and preview, so the two agree.
 - **Nothing of the game is written.** No `pda.xml`, no script of the game: without a
@@ -1813,7 +1813,7 @@ layout = pda\app.pdaasset     ; a .pdaasset inside the module
   `describe()` (the live layout as text; while the map slot is up it adds one
   `spot <object id> shown|pointer <x>,<y> <hint>` line per map spot the slot draws, so a
   script can tell the player and its marker are on the app's map). Texts may be UTF-8 or
-  cp1251.
+  what the game writes.
 - Refined ships the sheet `ui_xms_pda` (textures_descr `ui_xms_pda.xml`): the white block
   every rounded rectangle is drawn with, four fades, and ~48 white icons
   (`ui_xms_icon_star`, `_box`, `_map`, `_pin`, ...) a layout tints; made by
@@ -1903,7 +1903,7 @@ cheat = false                        ; true: runs only in debug mode (-dbg)
   name as typed (`""` when there is none), the module id and the command name. The script loads
   on first use; only a function of the script itself counts, not a global it falls back to. A
   string or number the function returns is printed into the console line by line; text may be
-  UTF-8 or cp1251. `xms.command_args(text)` splits the text into words, `"..."` keeping a phrase
+  UTF-8 or what the game writes. `xms.command_args(text)` splits the text into words, `"..."` keeping a phrase
   together (feature-test `xms.commands_api`).
 - A Lua error never reaches the game: the console prints it with the Lua stack under it and the
   game runs on. The function runs as the module's script, not as the player: a console command
@@ -2288,16 +2288,20 @@ What follows from that, for anyone shipping a preset file or a menu page of thei
   that and still carries preset-owned values from its own last save - below the `_preset` line
   that would have set them - so the file has to lose to the preset. The values it saves are
   corrected on the way out, so a `user.ltx` written by an older build heals itself after one run.
+  The game's own files name only what the presets differ in; what all have alike (the sun is on, its
+  near box, the depth of field) is set before the file, so a file of yours may still name it, and a
+  command that does nothing any more is still accepted ([the ladder](VULKAN_RENDERER.md#22-quality-presets)).
   A session override still works: the console command applies until the next start, as always.
 - `xrRender_sync_preset_derived()` runs right after the file and has the last word on everything
   it names, so a preset file that carries a value from both worlds does not fight it. Five of
   those switches (shadow map size, AO technique, grass density and radius, visor droplets) used
   to be held back on renderer start because the menu also showed them; the menu does not any
   more, and they follow the preset like the rest.
-- Anti-aliasing is not the preset's any more (1.5.0): `r__aa` (`st_aa_off`, `st_aa_fxaa`,
-  `st_aa_smaa`, `st_aa_taa`) is the player's own saved choice, and it drives the runtime-only
-  `r2_fxaa`, `r__smaa` and `r__taa`, which a preset file must not set. A saved profile without an
-  `r__aa` line takes the one its preset used to give, once. AMD FSR (`r__fsr`) and NVIDIA DLSS
+- Anti-aliasing is the player's own saved choice (1.5.0): `r__aa` (`st_aa_off`, `st_aa_fxaa`,
+  `st_aa_smaa`, `st_aa_taa`) drives the runtime-only `r2_fxaa`, `r__smaa` and `r__taa`, which a
+  preset file must not set. Choosing another preset brings that preset's `r__aa` and grass distance
+  (1.7.0), and the player may change both after; a replay of the same preset leaves them alone. A
+  saved profile without an `r__aa` line takes its preset's. AMD FSR (`r__fsr`) and NVIDIA DLSS
   (`r__dlss`) replace anti-aliasing while either runs and switch each other off; frame generation
   is `r__framegen`, the low latency mode `r__low_latency` (1.7.0), the HDR output `r__hdr_output` with its two
   levels (1.7.0, `OUTPUT_TRANSFORM.md` section 4): the player's own choices too, which no preset touches. See `VULKAN_RENDERER.md` section 6 for the whole console contract.
@@ -2326,7 +2330,7 @@ What follows from that, for anyone shipping a preset file or a menu page of thei
   it moved up into its place and its nodes sit in the freed slot at the bottom, so a page script
   that still shows them covers nothing.
 - Two more rows left the advanced page: the screen-space sun shafts (`r2_sss_enable`) ride the
-  preset from Default up - five full-screen passes, +0.63 ms at 1080p, which a weak card pays
+  preset from High up - five full-screen passes, +0.63 ms at 1080p, which a weak card pays
   several times over - and the visor dirt (`r2_lensdirt`) is on everywhere but lights only behind
   a mask HUD (see The visor). Both are runtime commands now: a session override, never saved.
 
@@ -2485,15 +2489,15 @@ Every distance the preset sets follows one rule: Minimum sits exactly where the 
 before it had a ladder - the value every preset used to share - and each preset above goes
 further, up to what current games ship (Unreal's default cascades reach 200 m, Unity HDRP's
 500 m, virtual shadow maps the horizon; open worlds draw grass 100-200 m out). A distance where
-current games stop short of ours is not cut. The ladders live in `xrRender_sync_preset_derived()`:
+current games stop short of ours is not cut. The ladders are rows of `kPresetLadder` (`xrRender_console.cpp`):
 
 | Preset | Sun shadows (box / fade end) | Grass shadows | Grass | Puddles | Wet ground / rain map | Water reflections |
 | --- | --- | --- | --- | --- | --- | --- |
-| Minimum | 160 / 140 m | 40 m | 49 m | 20 m | 20 m / 256 | cubemap |
-| Low | 200 / 175 m | 50 m | 70 m | 40 m | 30 m / 512 | 150 m |
-| Default | 240 / 210 m | 60 m | 100 m | 60 m | 45 m / 1024 | 250 m |
-| High | 300 / 262 m | 75 m | 130 m | 90 m | 65 m / 1024 | 350 m |
-| Extreme | 360 / 315 m | 95 m | 160 m | 120 m | 90 m / 2048 | 500 m |
+| Minimum | 160 / 140 m | 40 m | 60 m | 20 m | 20 m / 512 | cubemap |
+| Low | 200 / 175 m | 50 m | 90 m | 40 m | 30 m / 512 | 150 m |
+| Default | 240 / 210 m | 60 m | 105 m | 60 m | 45 m / 1024 | 250 m |
+| High | 300 / 262 m | 75 m | 133 m | 90 m | 65 m / 1024 | 350 m |
+| Extreme | 360 / 315 m | 95 m | 200 m | 120 m | 90 m / 2048 | 500 m |
 
 The sun is drawn through the cascaded path - the only one since 1.7.0 - where the reach is the far
 cascade's box and the fade inside it (`accum_sun_far.ps`), and those were a fixed 160 m and 140 m.
@@ -2700,10 +2704,11 @@ turns every frame (an R2 step) and a temporal pass gathers the turns (`gtao_temp
 frame's AO reprojected through the previous view-projection, clamped to this frame's 3x3 range so
 a moving occluder leaves no trail, dropped where the stored depth is not the depth landing there
 (3 %), blended in at 0.12; a cut or a missed frame starts it over. The filter writes
-`$user$gtao_cur`, the temporal pass `$user$ssao_temp` (what `combine_1` samples) and the history pair. The slices follow the preset - 1 on Low (the cheap
-tier; the temporal pass makes it whole), 2 on Default, 3 above - and GTAO now runs from Low up
-(Minimum keeps AO off): 0.37, 0.41-0.50 and 0.46-0.49 ms at 1440p.
-`r__gtao_slices`, `r__gtao_temporal` (1), `r__gtao_blend` (0.12), re-applied by the preset sync.
+`$user$gtao_cur`, the temporal pass `$user$ssao_temp` (what `combine_1` samples) and the history pair. The slices follow the preset - 1 on Low (the temporal
+pass makes it whole), 2 on Default and High, 3 on Extreme -, and every preset has it: Minimum takes its 2 slices
+for every other pixel of every other line (`r__gtao_half`), and the filter gives each pixel its value back by its own
+depth (`gtao_filter_half`). `r__gtao_slices`, `r__gtao_half`, `r__gtao_temporal` (1), `r__gtao_blend` (0.12),
+re-applied by the preset sync.
 
 ## The mix of a module
 
@@ -4287,11 +4292,11 @@ wiping `appdata/shaders_cache_grizzly` applies a change without an engine rebuil
 ## Rain puddles, wet ground and the far fades
 
 Puddles are part of every quality tier now; what changes with the tier is how far they are drawn
-and what they reflect. The ladders live in `xrRender_sync_preset_derived()` (`xrRender_console.cpp`):
+and what they reflect. The ladders are rows of `kPresetLadder` (`xrRender_console.cpp`):
 
 | Preset | Puddles | Reflection (`r__puddles_refl`) | Puddle distance | Wet ground radius / rain map |
 | --- | --- | --- | --- | --- |
-| Minimum | mask in the G-buffer | none (0) | 20 m | 20 m / 256 |
+| Minimum | mask in the G-buffer | none (0) | 20 m | 20 m / 512 |
 | Low | mask | none (0) | 40 m | 30 m / 512 |
 | Default | mask | sky only, no depth march (1) | 60 m | 45 m / 1024 |
 | High | mask | world ray-march, sky on a miss (2) | 90 m | 65 m / 1024 |
@@ -4588,9 +4593,10 @@ short for its place and a boot is inside the obstacle, and draws each motion wit
 
 **The slide.** A crouch in a sprint, from `slide_from` metres a second on: he goes on at `slide_push` of his speed and loses
 `slide_friction` metres a second each second, less down a slope and more up one, until `slide_ends`, `slide_longest` seconds, a
-wall, water or the edge of the ground. He is as low as he gets, 1.2 m. A jump ends it early. With the key let go of he stands up
-where there is room, and a sprint that is switched on goes on, however long the key was held. `look` of its section is the
-limit of the view. He lies back in it, so his chest and his legs are in view: nothing moves the body from under the eye.
+wall, water or the edge of the ground. He is as low as he gets, 1.2 m. The jump key ends it early: he stands up at once, or as
+soon as there is room, though the crouch be held or switched on, and neither jumps nor climbs before the key is let go of. With
+the crouch let go of he stands up where there is room, and a sprint that is switched on goes on, however long the key was
+held. `look` of its section is the limit of the view. He lies back in it, so his chest and his legs are in view: nothing moves the body from under the eye.
 
 `enabled = false` in `[parkour]` turns all of it off, `slide =` with nothing after it only the slide; a module changes a key
 like any other. The console command `parkour_dbg 1` writes at every press of the key what was found, or why nothing was, and which
@@ -4703,65 +4709,90 @@ that replaces the sleep dialog loses only the guard, with a log line saying so;
 Checked on the rig with 7 % radiation and radioactive artefacts carried: 1 h forecast 1.0, woke at
 1.0; 2 h forecast 0.619, woke at 0.605; 3 h forecast lethal, and a forced 3 h sleep killed.
 
-## An artefact in a container answers for itself
+## Containers
 
-Handing in an artefact meant unpacking it first, and almost every artefact is radioactive: the
-player had to stand in the radiation of their own quest item for as long as the dialogue took,
-every time. The check said no because of a naming detail, not because of a rule anybody wrote.
+An item that says what it holds is a container, and what lies in it is still itself: the same object, with its condition, its
+upgrades and its number, whose parent is the container. No pair of an item and a container needs a section, a script or a picture of
+its own. The keys, the words, the order of the search, the calls for scripts and what becomes of the pairs of before 1.7.0
+(`af_medusa_lead_box`) are in [`CONTAINERS.md`](CONTAINERS.md); here is what a module writes.
 
-**A container does not hold an artefact - it BECOMES it.** Putting one in destroys both objects
-and creates a single new object whose section is the two names joined: `af_medusa` in a `lead_box`
-is one item of section `af_medusa_lead_box`, of the artefact class, with the container's `antirad`
-folded into its radiation so it shields (`itms_manager.container_add`, and `bind_artefact.script`
-for the shielding). Nothing is nested, so there was nothing to look inside: the object was in the
-rucksack all along and its section was simply a different string, which every possession test in
-the game compared against and rejected.
+**A container** is an item of the module (["A module's items"](#a-modules-items)), or any other section, with `holds`:
 
-So the fix is a NAME RULE, and it goes where names are resolved:
+```lua
+-- medicine_box.itemasset
+return {
+  item = 1,
+  id = "medicine_box",
+  section = "medicine_box",
+  base = "lead_box",                       -- the menu of the game's containers with it
+  name = { rus = "Ящик для медикаментов", eng = "Medicine Box" },
+  description = { rus = "Вмещает восемь упаковок медикаментов или проб.", eng = "Holds eight packs of medicine or samples." },
+  icon = { texture = [[ui\my_icons]], x = 0, y = 0, w = 2, h = 2 },
+  set = {
+    holds = { "medicine", "sample" },      -- a kind of items, and the word below
+    holds_not = "vodka",                   -- stronger than holds
+    holds_count = 8,
+    holds_weight = 4,                      -- kg
+    holds_size = "1, 2",                   -- cells of the grid
+    antirad = 0,                           -- it shields from nothing
+    inv_weight = 1.2,
+    cost = 900,
+    ["1icon_layer_x"] = 40,                -- where the picture of the first item inside lies over the icon
+    ["1icon_layer_y"] = 40,
+    ["1icon_layer_scale"] = 0.5,
+  },
+}
+```
 
-* **The engine** answers `db.actor:object("af_medusa")` with the container standing in for it
-  (`da_artefact_container.cpp`, from `CScriptGameObject::GetObjectByName`). That one seam covers
-  every `:object(section)` test there is - `xr_conditions.actor_has_item`, `dialogs.actor_has_item`,
-  the eighteen hand-written `zat_b29` checks, the Jupiter tolls, the DoctorX random fetch, and any
-  mod we have never seen - without touching one of them. It is the LOOKUP that changed, nothing
-  else: `iterate_inventory` is untouched, so the rucksack radiation sweep still sees exactly what
-  it saw before and a containerised artefact still does not irradiate anybody.
-* **The game side** (`dead_air_x64_af_container.script`) covers the two things a lookup cannot.
-  The counters - `actor_has_item_count`, those a mod names in `[counters]` of the list, our own `count_items` - walk the
-  inventory and compare sections themselves, so they are wrapped. And the taking: a quest that
-  takes the artefact must not walk off with the container, so the removal funnels
-  (`dialogs.relocate_item_section_from_actor`, `xr_effects.remove_item`, our `remove_items`) empty
-  it instead - the artefact goes to whoever asked for it, the container comes back empty. That
-  mirrors `itms_manager.container_remove` exactly, stat for stat, minus its animation, because
-  this runs inside a dialogue rather than from the player's own menu click.
+It takes every medicine there is and every one another module adds later. `holds_look` names a section whose icon and model it has
+while something lies inside; `holds_worn = true` puts it on the belt, where the artefacts inside work through its `antirad`.
 
-**Loose first, always.** Every path counts the bare artefacts before it reaches into a bag: a
-player carrying one of each hands over the one in their hand. The loose ones also go through the
-original function untouched, which is what keeps its every side effect - the news line, the trade
-events - exactly as it was; only the shortfall is taken out of a container.
+**An item** says nothing of containers. Its kind comes from its class; one that no kind describes gives itself a word, and every
+container that names the word takes it:
 
-**The rucksack only.** A container on the belt is being worn and its artefact is working there;
-the engine scans `m_ruck` and the script asks `is_on_belt`.
+```lua
+-- water_sample.itemasset
+return {
+  item = 1,
+  id = "water_sample",
+  section = "water_sample",
+  base = "jar",
+  name = { rus = "Проба воды", eng = "Water Sample" },
+  set = { stored_as = "sample" },
+}
+```
 
-**No container's name is written in either half.** `dead_air_x64_af_container.ltx` says where the
-installed container mod keeps its own registry - file and section, both data - and both halves
-read it. A mod that adds a fifth container type has to register it there to work at all, so it
-arrives free; `[artefact_containers_extra]` and the script's `register()` are for one that keeps
-its list somewhere unreadable. `quest_visible = false` turns the whole rule off.
+**A container of the game or of another mod** is changed where its section is: a module's patch of `system.ltx`, or a section of its
+name in `dead_air_x64_af_container.ltx`, which the item's own section goes before key by key:
 
-The one thing this cannot reach is code that destroys an item straight from a lookup -
-`alife():release(alife_object(db.actor:object(sec):id()), true)` - which would eat the container
-rather than empty it. Every section used that way in the shipped trees was checked against the
-container tables: DAR2 uses the idiom for craft parts and armour plates (`af_surge`, `af_kevlar`,
-`af_camelbak`), none of which has a container variant, and the engine only ever stands in when
-`<artefact>_<container>` is a real section - so the case does not arise today. A mod that hands in
-artefacts that way would lose an empty container, not a quest.
+```ini
+; patch\lead_box.ltxp - two artefacts go in
+[lead_box]
+holds_count = 2
+```
 
-`tools\qa\water\af_container.lua` is the acceptance probe: it spawns a filled container on the
-rig, asks the real check, runs the real removal, and measures the inventory against what the save
-started with - seventeen assertions covering the stand-in, the counters, the emptying, the
-hand-over and the loose-first order.
+**Containers made for the game before 1.7.0** go on working as they are. One listed in `plugins\itms_manager.ltx [art_containers]`, in
+`[artefact_containers_extra]` of `dead_air_x64_af_container.ltx`, or named by a script with
+`dead_air_x64_af_container.register("my_box")` holds one artefact, of any mod, with or without a section for the pair.
+`itms_manager.container_add(item, container)`, `container_remove(container)`, `container_fill(container)`, `container_fill_menu` and
+`container_remove_menu` have their names and arguments and move the item itself; a `ui_itm_container.script` that is not the game's
+opens as it did, and the engine's window stands for the game's own.
 
+**A script that looks for an item** by `db.actor:object(section)` finds one that lies in a container, after those that lie loose in the
+rucksack, and gives, transfers or releases it as any other: the container stays with its owner. A script that walks
+`iterate_inventory` sees what is carried directly; to see the rest in the order of the search:
+
+```lua
+dead_air_x64_af_container.each_item(db.actor, function(item, step)  -- true ends it
+	-- step 1: loose in the rucksack, 2: in a container there, 3: on the belt and in the slots, 4: in a container of these
+end)
+local items, loose = dead_air_x64_af_container.items_of(db.actor, "af_medusa")
+local number = dead_air_x64_af_container.count("af_medusa")
+```
+
+A counter of a mod that compares sections itself is named in `[counters]` of `dead_air_x64_af_container.ltx`
+(`script.function` on a line of its own, called with the section and the number needed), and counts what lies in containers as well.
+`quest_visible = false` of `[artefact_containers]` there takes the containers out of every search.
 
 ## Hands that never come back
 
@@ -5024,7 +5055,7 @@ section "Prefix"), and lands on the page Other when none of them answers. Its hi
 `hint`. The callbacks `opt_menu_on_set_values` and `opt_menu_on_accept` are called as before. `[hidden]` of the gameplay file
 takes rows out of the table altogether, because the handlers walk it and would index a control that was never built, and leaves
 their values as they are;
-`[language_lists]` names lists that pick the language of the texts: they offer only the translations that are installed.
+`[language_lists]` names lists that pick the language of the texts: they offer the translations of the game, by their names (`LOCALIZATION.md`).
 
 - "Defaults" sets the page that is open, "Apply" writes what was changed: a question names what needs the sound or the
   screen anew, and a new screen mode goes back by itself when nobody confirms it.
@@ -5154,6 +5185,12 @@ ship in the compatibility archive and fold into the string table **first**, as d
 of the game comes after and overrides whatever both define, however the names sort. A language
 folder holding nothing but this file is still not offered as a language.
 
+## A language
+
+A language is a folder of `configs\text` with a small `language.ltx`; a module may bring a whole one or a part. The files are in
+any encoding their first line names, UTF-8 included; what is not translated yet is shown in the base language, and
+`text_missing` lists it. [`LOCALIZATION.md`](LOCALIZATION.md) has the keys and the functions for scripts.
+
 ## The actor menu's sort and filter row
 
 Every item grid of the inventory, the loot, the trade and the upgrade window starts lower by the height
@@ -5191,8 +5228,8 @@ weighed, taken by Take All, found and removed like any other - it only leaves th
 is packed from the top; "All", or the active filter pressed again, puts back the layout the grid had
 before. Take All and Store All of the loot window (the button, the key, and the script call
 below) move only what the grid shows while a filter is on, everything under "All". Slots, the belt and the quick slots are never filtered. The filter resets when the window
-closes. Categories come from data, never from item names: artefacts and the empty containers of the
-container registry (`dead_air_x64_af_container.ltx`); weapons except binoculars, ammo, grenades and
+closes. Categories come from data, never from item names: artefacts; a container where what it is made for has its own
+([`CONTAINERS.md`](CONTAINERS.md)); weapons except binoculars, ammo, grenades and
 addons (addon classes, anything a weapon section names in `scopes`, `scope_name`, `silencer_name`,
 `grenade_launcher_name`, or a section with `scope_texture`); outfits, helmets and backpacks; eatables
 by their effects - healing, bleeding, protections, a real dose of radiation removal or suppressed
@@ -6055,7 +6092,7 @@ Paths are inside the module, in any folder. A layer is told by its file:
 | --- | --- |
 | `.dds`, `.seq`, `.gif`, `.ogm`, `.mp4`, `.webm`, `.wmv` | a picture, a sequence, a GIF or a video (see *A texture that moves* above) |
 | `.s` (and the `.ps` of the same name beside it) | a shader, with the constants of *A shader of a mod's* above; give it a name of its own, the shaders of all modules share one list |
-| `.html`, `.htm` | a page drawn once into a picture, its transparency kept: HTML and CSS without scripts, nothing from the network; pictures and style sheets next to the page or below it, 64 style sheets at most with the imported ones. `title.eng.html` beside `title.html` is the English player's. A CSS pixel is a pixel of a 1080-line screen |
+| `.html`, `.htm` | a page drawn once into a picture, its transparency kept: HTML and CSS without scripts, nothing from the network; pictures and style sheets next to the page or below it, 64 style sheets at most with the imported ones. `title.<language>.html` beside `title.html` (`title.eng.html`) is the page of the players of that language. A CSS pixel is a pixel of a 1080-line screen |
 
 **Who gives way.** Screens and music are decided apart, per surface: the loading screen, the main menu and the pause
 menu each have their own. A screen is taken from the first of these pools that holds one:
@@ -6077,6 +6114,8 @@ reads is no day: such a screen is never shown, and the log names what it could n
 - `only` with no tracks for the surface is silence.
 - A loading screen nobody has music for leaves the menu's music playing until the level is there; `none`, `video` and
   `only` with no tracks are silence.
+- The music of a menu, and every sound of the level under it, begins once the menu is in the picture: nothing of them is
+  heard while a loading screen stands before it.
 - A surface's music is the tracks whose `play` names it and the playlists whose `play` names it. It plays in order
   only while every playlist in it says `order = list` and no track joins it on its own; otherwise it is shuffled.
 

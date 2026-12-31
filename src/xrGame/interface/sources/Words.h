@@ -4,8 +4,8 @@
 // Words of the game as a window with colours of its own shows them: without the marks of colour a text may carry.
 #pragma once
 
-#include "xrEngine/StringTable/StringTable.h"
-#include "xrEngine/TextSigns.h"
+#include "xrLocalization/StringTable.h"
+#include "xrCore/Text/CodePage.h"
 
 namespace ui
 {
@@ -38,10 +38,6 @@ namespace ui
 // For words that stand on a line of their own.
 [[nodiscard]] inline shared_str from_capital(const shared_str& words)
 {
-    if (!words.size() || (u8(*words.c_str()) >= 0x80 && TextSigns(words.c_str(), true).Utf8()))
-        return words;
-    xr_string raised = words.c_str();
-    raised.front() = UpperOf(raised.front(), StringTable().GetCodePage());
-    return raised.c_str();
+    return words.size() ? shared_str(Capitalised(words.c_str()).c_str()) : words;
 }
 } // namespace ui

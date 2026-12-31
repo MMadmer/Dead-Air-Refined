@@ -822,26 +822,6 @@ void apply(CInifile& ini, const Module& m, const ItemPlan& p)
             ini.xms_mark_item_section(s.name.c_str());
     }
 }
-
-void publish_texts(const Module& m, const xr_vector<ItemText>& texts)
-{
-    if (texts.empty())
-        return;
-    // one table per language anything is named in, and always the game's two: a language an item
-    // says nothing in falls back to its Russian, so no string is ever missing
-    xr_vector<xr_string> langs{"rus", "eng"};
-    for (const ItemText& t : texts)
-        LanguagesOf(t.text, langs);
-    for (const xr_string& lang : langs)
-    {
-        xr_string st = "<?xml version=\"1.0\" encoding=\"windows-1251\"?>\r\n\r\n<string_table>\r\n";
-        for (const ItemText& t : texts)
-            st += "\t<string id=\"" + XmlText(t.id) + "\">\r\n\t\t<text>" + XmlText(TextIn(t.text, lang.c_str())) +
-                "</text>\r\n\t</string>\r\n";
-        st += "</string_table>\r\n";
-        PublishGenerated("configs\\text\\" + lang + "\\" + m.id + "_items.xml", st, m.layer);
-    }
-}
 } // namespace
 } // namespace itemasset
 
@@ -884,7 +864,7 @@ bool BuildItems(const Module& m, CInifile& settings, xr_vector<LtxDirective>& li
     }
 
     u32 made = 0, changed = 0;
-    xr_vector<ItemText> texts;
+    xr_vector<ModuleText> texts;
     unsigned blocks = 0;
     for (const LtxDirective& d : lists)
         blocks = std::max(blocks, d.block);
@@ -948,7 +928,7 @@ bool BuildItems(const Module& m, CInifile& settings, xr_vector<LtxDirective>& li
             Msg("! XMS: [%s] %s: left out - %s", m.id.c_str(), p.file.c_str(), why.c_str());
     }
 
-    publish_texts(m, texts);
+    PublishTexts(m, "items", texts);
     if (made + changed)
         Msg("* XMS: [%s] %u item(s) read from the module (%u new, %u change(s))", m.id.c_str(), made + changed, made,
             changed);

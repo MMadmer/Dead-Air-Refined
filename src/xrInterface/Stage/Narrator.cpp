@@ -10,6 +10,7 @@
 #include "xrInterface/Stage/UIDialogWnd.h"
 #include "xrInterface/Views/Menu/UIOptionRow.h"
 #include "xrInterface/Views/Talk/UIMessageBoxEx.h"
+#include "xrLocalization/Languages.h"
 #include "xrUICore/MessageBox/UIMessageBox.h"
 #include "xrUICore/ui_focus.h"
 
@@ -100,14 +101,6 @@ void read(const CUIWindow& control, xr_string& name, xr_string& value)
     else if (name.empty())
         gather(control, nullptr, name, left);
 }
-
-pcstr letters_of(const shared_str& language)
-{
-    static constexpr std::pair<pcstr, pcstr> known[] = {{"rus", "ru"}, {"ukr", "uk"}, {"pol", "pl"}, {"ger", "de"}, {"deu", "de"},
-        {"fra", "fr"}, {"spa", "es"}, {"ita", "it"}};
-    const auto* const it = std::ranges::find_if(known, [&](const auto& pair) { return language == pair.first; });
-    return it != std::end(known) ? it->second : "en";
-}
 } // namespace
 
 namespace ui
@@ -142,11 +135,11 @@ void Narrator::Say(const xr_string& text, const bool at_once)
     if (const shared_str language = StringTable().GetCurrentLanguage(); language != m_language)
     {
         m_language = language;
-        m_speech->language(letters_of(language));
+        m_speech->language(Localization::current().code.c_str());
     }
     m_speech->speed(g_accessibility.narrator_speed);
     m_speech->volume(g_accessibility.narrator_volume);
-    m_speech->say(PageToUtf8(text, StringTable().GetCodePage()).c_str(), at_once);
+    m_speech->say(PageToUtf8(text).c_str(), at_once);
 }
 
 void Narrator::Follow(const CUIDialogWnd* top)

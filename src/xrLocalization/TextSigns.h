@@ -4,7 +4,7 @@
 // The signs of a text of the interface: characters, and the marks that stand for the key of an action.
 #pragma once
 
-#include "xrCore/xr_types.h"
+#include "xrCore/Text/CodePage.h"
 
 #include <array>
 #include <string_view>
@@ -27,13 +27,18 @@ struct TextSign
 
 // Reads a text sign by sign: bytes of a code page or, for a font that has more characters than a byte, UTF-8 of up to
 // three bytes a character. A text that is not UTF-8 throughout is read as bytes by such a font too.
+//
+// `page`: of the texts of the game. When that is UTF-8 itself, one text may be put together of parts of the game and of an old
+// mod: a byte that is none of a character is one of Windows-1251, and a character beyond the first plane is a sign that is
+// not there.
 class TextSigns
 {
 public:
-    TextSigns(std::string_view text, bool utf8) : m_text(text), m_utf8(utf8)
+    TextSigns(std::string_view text, bool utf8, CodePage page = CodePage::Cyrillic)
+        : m_text(text), m_mixed(utf8 && page == CodePage::Utf8), m_utf8(utf8)
     {
         TextSign sign;
-        while (m_utf8 && Next(sign)) {}
+        while (m_utf8 && !m_mixed && Next(sign)) {}
         m_at = 0;
     }
 
@@ -67,8 +72,15 @@ public:
                 size = 3;
                 code = u16((first & 0x0f) << 12 | Tail(2));
             }
-            else
+            else if (!m_mixed)
                 m_utf8 = false;
+            else if ((first & 0xf8) == 0xf0 && Continues(m_at + 1) && Continues(m_at + 2) && Continues(m_at + 3))
+            {
+                size = 4;
+                code = NoCharacter;
+            }
+            else
+                code = CharacterOf(first, CodePage::Cyrillic);
         }
 
         sign = {m_at, m_at + size, code, action};
@@ -88,8 +100,11 @@ private:
         return bits;
     }
 
+    static constexpr u16 NoCharacter = 0xFFFD;
+
     std::string_view m_text;
     u32 m_at{};
+    const bool m_mixed;
     bool m_utf8;
 };
 

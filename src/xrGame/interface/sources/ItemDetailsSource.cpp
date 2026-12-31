@@ -16,14 +16,15 @@
 #include "item/CustomOutfit.h"
 #include "item/Weapon.h"
 #include "item/WeaponAmmo.h"
-#include "item/da_artefact_container.h"
 #include "item/eatable_item.h"
 #include "item/inventory_item.h"
+#include "item/item_container.h"
 #include "item/upgrade_rules.h"
 #include "object/EntityCondition.h"
 #include "object/GameObject.h"
 #include "object/Level.h"
-#include "xrEngine/StringTable/StringTable.h"
+#include "xrCore/Text/CodePage.h"
+#include "xrLocalization/StringTable.h"
 #include "xrInterface/Model/Inventory.h"
 #include "xrInterface/Model/ItemDetails.h"
 #include "xrScriptEngine/script_engine.hpp"
@@ -102,7 +103,7 @@ ui::ItemCard::Kind card_kind(CInventoryItem& item)
     if (smart_cast<CCustomOutfit*>(&item) || smart_cast<CHelmet*>(&item))
         return ui::ItemCard::Kind::Armour;
     if (smart_cast<CBackpack*>(&item) ||
-        (pSettings->line_exist(section, "af_actor_properties") && !da_af_container::is_container(section.c_str())))
+        (pSettings->line_exist(section, "af_actor_properties") && !item_container::rules(section)))
         return ui::ItemCard::Kind::Worth;
     return ui::ItemCard::Kind::Plain;
 }
@@ -179,7 +180,7 @@ float restored_by(const CArtefact& artefact, const ALife::EConditionRestoreType 
     case ALife::eSatietyRestoreSpeed: return artefact.GetSatietyPower();
     case ALife::ePowerRestoreSpeed: return artefact.GetPowerPower();
     case ALife::eBleedingRestoreSpeed: return artefact.GetBleedingPower();
-    case ALife::eRadiationRestoreSpeed: return artefact.GetRadiationPower();
+    case ALife::eRadiationRestoreSpeed: return item_container::shielded_radiation(artefact);
     default: return 0.f;
     }
 }
@@ -272,29 +273,43 @@ xr_vector<xr_string> plain_lines(pcstr text)
     return made;
 }
 
-constexpr char bullet = '\x95'; // of windows-1251, as the texts are written
+constexpr char32_t bullet = U'\u2022';
 
-bool capital(const char letter) { return (letter >= 'A' && letter <= 'Z') || u8(letter) == 0xA8 || (u8(letter) >= 0xC0 && u8(letter) <= 0xDF); }
+bool capital(const char32_t letter) { return letter < 0x10000 && char32_t(LowerOf(char16_t(letter))) != letter; }
 
-char lowered(const char letter)
+// "Calibre: 5.45" as the middle of a line.
+xr_string from_small(const std::string_view line)
 {
-    if (letter >= 'A' && letter <= 'Z')
-        return char(letter + ('a' - 'A'));
-    return u8(letter) == 0xA8 ? '\xB8' : capital(letter) ? char(u8(letter) + 0x20) : letter;
-}
-
-char raised(const char letter)
-{
-    if (letter >= 'a' && letter <= 'z')
-        return char(letter - ('a' - 'A'));
-    return u8(letter) == 0xB8 ? '\xA8' : u8(letter) >= 0xE0 ? char(u8(letter) - 0x20) : letter;
+    size_t rest = 0;
+    const char32_t first = NextCharacter(line, rest);
+    return capital(first) ? InPage(LowerOf(char16_t(first))).append(line.substr(rest)) : xr_string(line);
 }
 
 // SOME CAPITALS: with nothing after them
-bool heading(const xr_string& line)
+bool heading(const std::string_view line)
 {
-    return line.size() > 2 && line.back() == ':' && capital(line.front()) &&
-        std::all_of(line.begin(), line.end() - 1, [](const char c) { return capital(c) || strchr(" ,-", c); });
+    if (line.size() <= 2 || line.back() != ':')
+        return false;
+    for (size_t at = 0; at + 1 < line.size();)
+    {
+        const bool leads = at == 0;
+        const char32_t c = NextCharacter(line, at);
+        if (!capital(c) && (leads || (c != ' ' && c != ',' && c != '-')))
+            return false;
+    }
+    return true;
+}
+
+// Where the words of a line of a list begin: behind its bullets.
+size_t behind_bullets(const std::string_view line)
+{
+    size_t words = 0;
+    for (size_t at = 0; at < line.size(); words = at)
+    {
+        if (const char32_t c = NextCharacter(line, at); c != ' ' && c != bullet)
+            break;
+    }
+    return words;
 }
 
 // Whether the words are among those a string lists, divided by |.
@@ -333,11 +348,6 @@ bool absent(const xr_string& line)
 // The words of a description, and its lists under signs in place of headings.
 void read_story(const pcstr text, ui::ItemCard& card)
 {
-    const auto lead = [](xr_string line, char (*first)(char))
-    {
-        line.front() = first(line.front());
-        return line;
-    };
     bool in_list = false;
     for (xr_string& line : plain_lines(text))
     {
@@ -348,9 +358,9 @@ void read_story(const pcstr text, ui::ItemCard& card)
             card.notes.push_back({sign_for(std::string_view(line).substr(0, line.size() - 1)), {}});
             in_list = true;
         }
-        else if (line.front() == bullet)
+        else if (const size_t words_at = behind_bullets(line))
         {
-            line.erase(0, line.find_first_not_of(' ', 1));
+            line.erase(0, words_at);
             if (line.empty() || absent(line))
                 continue;
             if (!in_list)
@@ -358,7 +368,7 @@ void read_story(const pcstr text, ui::ItemCard& card)
             in_list = true;
             // "Calibre: 5.45" goes on after the first one as "..., calibre: 5.45"
             xr_string& words = card.notes.back().words;
-            words += words.empty() ? line : ", " + (line.find(':') != line.npos ? lead(line, lowered) : line);
+            words += words.empty() ? line : ", " + (line.find(':') != line.npos ? from_small(line) : line);
         }
         else
         {
@@ -372,7 +382,7 @@ void read_story(const pcstr text, ui::ItemCard& card)
     for (ui::ItemNote& note : card.notes)
     {
         if (!note.sign)
-            note.words = lead(note.words, raised);
+            note.words = Capitalised(note.words);
     }
 }
 
@@ -397,7 +407,7 @@ xr_string in_a_row(const pcstr text)
     xr_string made;
     for (xr_string& line : plain_lines(text))
     {
-        line.erase(0, std::min(line.find_first_not_of("\x95 "), line.size()));
+        line.erase(0, behind_bullets(line));
         if (!line.empty())
             made += made.empty() ? line : ", " + line;
     }
@@ -475,19 +485,20 @@ void describe(ui::ItemCard& card, const shared_str& description, const CWeapon* 
 
 ui::ItemCard card_now(CInventoryItem& item)
 {
+    CInventoryItem& told = told_by(item);
     ui::ItemCard card;
     card.item = item_view(item);
-    card.kind = card_kind(item);
+    card.kind = card_kind(told);
     card.weight = item.Weight();
-    card.scales = scales_of(item, card.kind);
-    card.facts = card.kind == ui::ItemCard::Kind::Worth ? worth_of(item) :
-        item.cast_eatable_item()                        ? effect_of(item.object().cNameSect()) :
+    card.scales = scales_of(told, card.kind);
+    card.facts = card.kind == ui::ItemCard::Kind::Worth ? worth_of(told) :
+        told.cast_eatable_item()                        ? effect_of(told.object().cNameSect()) :
                                                           xr_vector<ui::ItemFact>{};
-    CWeapon* const weapon = card.kind == ui::ItemCard::Kind::Weapon ? item.cast_weapon() : nullptr;
+    CWeapon* const weapon = card.kind == ui::ItemCard::Kind::Weapon ? told.cast_weapon() : nullptr;
     if (weapon)
         card.rounds = rounds_of(*weapon);
-    card.upgrades = upgrades_of(item);
-    describe(card, item.ItemDescription(), weapon);
+    card.upgrades = upgrades_of(told);
+    describe(card, told.ItemDescription(), weapon);
     return card;
 }
 
@@ -501,14 +512,15 @@ std::optional<ui::ItemCard> card_of(const ui::ItemAsk& ask)
     if (ask.pristine)
     {
         const xr_vector<ui::ItemScale> now = std::move(card.scales);
-        item->BeginPristineView();
+        CInventoryItem& told = told_by(*item);
+        told.BeginPristineView();
         card = card_now(*item);
-        item->EndPristineView();
+        told.EndPristineView();
         measure(card.scales, now);
     }
     else if (CInventoryItem* const other = ask.compare != ask.id ? thing_of(ask.compare) : nullptr;
-             other && card_kind(*other) == card.kind)
-        measure(card.scales, scales_of(*other, card.kind));
+             other && card_kind(told_by(*other)) == card.kind)
+        measure(card.scales, scales_of(told_by(*other), card.kind));
 
     // As the price beside it: that of the pile for cartridges only.
     const std::span<const u16> pile = ask.pile;
@@ -540,14 +552,17 @@ std::optional<ui::ItemCard> card_of_kind(const shared_str& section)
 
 u32 state_of(const u16 id)
 {
-    CInventoryItem* const item = thing_of(id);
-    if (!item)
+    CInventoryItem* const thing = thing_of(id);
+    if (!thing)
         return 0;
+    CInventoryItem* const item = &told_by(*thing);
     u32 made = 2166136261u;
     const auto add = [&made](const int part) { made = (made ^ u32(part)) * 16777619u; };
     add(iFloor(item->GetCondition() * 100.f));
-    add(iFloor(item->Weight() * 1000.f + 0.5f));
+    add(iFloor(thing->Weight() * 1000.f + 0.5f));
     add(int(item->upgardes().size()));
+    for (const CInventoryItem* const inside : item_container::contents(*thing))
+        add(inside->object_id());
     if (const CEatableItem* const eaten = item->cast_eatable_item())
         add(eaten->GetRemainingUses());
     if (CWeapon* const weapon = item->cast_weapon())

@@ -7,8 +7,9 @@
 #include "xrCore/xrCore.h"
 #include "Layers/Vulkan/Render/ui_draw_list.h"
 #include "xrEngine/pure.h"
-#include "xrEngine/TextSigns.h"
-#include "xrEngine/StringTable/StringTable.h"
+#include "xrLocalization/TextSigns.h"
+#include "xrLocalization/StringTable.h"
+#include "xrLocalization/TextMarks.h"
 #include "xrEngine/xr_level_controller.h"
 
 #include "check.h"
@@ -181,11 +182,11 @@ TEST(ui, a_mark_of_a_key_is_one_sign)
 TEST(ui, a_string_names_the_keys_of_actions)
 {
     const xr_string mark = ActionMark(kJUMP).data();
-    CHECK(xr_string(CStringTable::ParseLine("[$$ACTION_jump$$] $$ACTION_jump$$", "test").c_str()) ==
+    CHECK(xr_string(Localization::with_marks("[$$ACTION_jump$$] $$ACTION_jump$$", "test").c_str()) ==
         "[" + mark + "] " + mark);
-    CHECK(xr_string(CStringTable::ParseLine("$$ACTION_no_such$$ $$ACTION_jump$$", "test").c_str()) ==
+    CHECK(xr_string(Localization::with_marks("$$ACTION_no_such$$ $$ACTION_jump$$", "test").c_str()) ==
         "$$ACTION_no_such$$ " + mark);
-    CHECK(xr_string(CStringTable::ParseLine("$$ACTION_jump", "test").c_str()) == "$$ACTION_jump");
+    CHECK(xr_string(Localization::with_marks("$$ACTION_jump", "test").c_str()) == "$$ACTION_jump");
 }
 
 TEST(ui, a_text_that_is_no_id_stays_the_text)

@@ -4,7 +4,8 @@
 #include "GameFont.h"
 #include "xr_level_controller.h"
 #include "Render.h"
-#include "StringTable/StringTable.h"
+#include "xrLocalization/Languages.h"
+#include "xrLocalization/StringTable.h"
 
 #include "Include/xrRender/UIRender.h"
 #include "Include/xrRender/UIShader.h"
@@ -15,11 +16,18 @@ namespace
 // screen, and its letters come from their outlines, as sharp as the screen can show them.
 constexpr u32 kTextureLines = 1080;
 
-// The letters 0x20 to 0xff of a page are what texts of the language are made of.
-void want_page(FontFaces& faces, FontFace& face, CodePage page)
+// What texts of the language are made of: the letters 0x20 to 0xff of its page, or, for one that has no page, those of ASCII
+// and of its keyboard.
+void want_letters(FontFaces& faces, FontFace& face, CodePage page)
 {
-    for (u32 byte = 0x20; byte < 0x100; ++byte)
+    for (u32 byte = 0x20; byte < (page == CodePage::Utf8 ? 0x7Fu : 0x100u); ++byte)
         faces.Want(face, CharacterOf(u8(byte), page));
+    if (page == CodePage::Utf8)
+        for (const auto& row : Localization::current().keyboard.keys)
+            for (const char32_t key : row)
+                for (const char16_t letter : {char16_t(key), UpperOf(char16_t(key))})
+                    if (letter)
+                        faces.Want(face, letter);
     faces.Update(Device.dwFrame);
 }
 } // namespace
@@ -85,6 +93,14 @@ void CGameFont::Initialize(pcstr cShader, pcstr cTextureName, float em)
     xr_strcpy(buf, cTexture);
     if (strext(buf))
         *strext(buf) = 0;
+    if (!is_di && _lang.size() && !FS.exist(fn, "$game_textures$", buf, ".ini"))
+    {
+        Msg("! [fonts] there is no %s: the letters of the font without the suffix are taken", fn);
+        xr_strcpy(cTexture, sizeof(cTexture), cTextureName);
+        xr_strcpy(buf, cTexture);
+        if (strext(buf))
+            *strext(buf) = 0;
+    }
     R_ASSERT2(FS.exist(fn, "$game_textures$", buf, ".ini"), fn);
     CInifile* ini = CInifile::Create(fn);
 
@@ -176,8 +192,10 @@ void CGameFont::Initialize(pcstr cShader, pcstr cTextureName, float em)
 
     CInifile::Destroy(ini);
 
+    // A picture holds the letters of one page: a language in UTF-8 is drawn from the outlines alone.
+    const bool outlines = m_page == CodePage::Utf8 && !IsMultibyte();
     m_scale = float(Device.dwHeight) / float(kTextureLines);
-    if (em > 0.f || Device.dwHeight != kTextureLines)
+    if (em > 0.f || Device.dwHeight != kTextureLines || outlines)
     {
         if (!m_faces)
             m_faces = FontFaces::Shared();
@@ -188,7 +206,12 @@ void CGameFont::Initialize(pcstr cShader, pcstr cTextureName, float em)
             const float own = m_faces->EmOfAtlas(cTextureName);
             m_scale = em / (own > 0.f ? own : fHeight);
         }
-        if (!IsMultibyte() && (!xr_strcmp(cShader, "font") || !xr_strcmp(cShader, "hud\\font")))
+        if (outlines)
+        {
+            m_faces->StandIn(Localization::current().font.c_str());
+            m_face = m_faces->OfAnyAtlas(cTexture, fHeight);
+        }
+        else if (!IsMultibyte() && (!xr_strcmp(cShader, "font") || !xr_strcmp(cShader, "hud\\font")))
             m_face = m_faces->OfAtlas(cTexture);
     }
     // Letters of whole pixels stay so.
@@ -202,7 +225,12 @@ void CGameFont::Initialize(pcstr cShader, pcstr cTextureName, float em)
     {
         m_face.size *= m_scale;
         m_face.baseline = float(iFloor(m_face.baseline * m_scale + 0.5f));
-        want_page(*m_faces, *m_face.face, m_page);
+        if (outlines)
+        {
+            m_characters.clear();
+            m_unicode = true;
+        }
+        want_letters(*m_faces, *m_face.face, m_page);
     }
 
     fCurrentHeight = fHeight;
@@ -227,7 +255,7 @@ void CGameFont::UseFace(pcstr face, float size)
     m_unicode = true;
     m_face = {own, size, float(iFloor(own->Ascent() * size + 0.5f))};
     fHeight = fCurrentHeight = float(iCeil(line * size));
-    want_page(*m_faces, *own, m_page);
+    want_letters(*m_faces, *own, m_page);
 }
 
 static inline float DI2PX(float x)

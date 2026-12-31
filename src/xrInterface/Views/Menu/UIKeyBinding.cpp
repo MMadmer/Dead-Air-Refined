@@ -7,7 +7,7 @@
 #include "xrUICore/Buttons/UIBtnHint.h"
 #include "xrUICore/Cursor/UICursor.h"
 #include "xrUICore/ui_base.h"
-#include "xrEngine/StringTable/StringTable.h"
+#include "xrLocalization/StringTable.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrUICore/Lines/UILines.h"

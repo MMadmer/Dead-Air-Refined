@@ -34,7 +34,7 @@ const XMS::Module* Owner();
 void SetLive(CUIPdaLayout* layout);
 CUIPdaLayout* Live();
 
-// {placeholder} values set at run time (cp1251). Every change is staged for the next save.
+// {placeholder} values set at run time (as the game writes texts). Every change is staged for the next save.
 void SetVar(pcstr name, pcstr value);
 bool GetVar(pcstr name, xr_string& value);
 

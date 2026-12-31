@@ -4,42 +4,12 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Services/ModSearch.h"
 
+#include "xrCore/Text/CodePage.h"
+
 namespace
 {
-// Windows-1251: Latin and Cyrillic letters folded to lower case, ё (and Ё) to е, the Ukrainian and
-// Belarusian letters to their lower case; 0 for what is not a letter or a digit.
-u8 fold_char(u8 c)
-{
-    if (c >= '0' && c <= '9')
-        return c;
-    if (c >= 'a' && c <= 'z')
-        return c;
-    if (c >= 'A' && c <= 'Z')
-        return static_cast<u8>(c + ('a' - 'A'));
-    if (c >= 0xE0)
-        return c;
-    if (c >= 0xC0)
-        return static_cast<u8>(c + 0x20);
-    switch (c)
-    {
-    case 0xA8:
-    case 0xB8: return 0xE5; // Ё ё -> е
-    case 0xAA: return 0xBA; // Є
-    case 0xBA: return 0xBA;
-    case 0xAF: return 0xBF; // Ї
-    case 0xBF: return 0xBF;
-    case 0xB2: return 0xB3; // І
-    case 0xB3: return 0xB3;
-    case 0xA5: return 0xB4; // Ґ
-    case 0xB4: return 0xB4;
-    case 0xA1: return 0xA2; // Ў
-    case 0xA2: return 0xA2;
-    default: return 0;
-    }
-}
-
 // At most one substitution, insertion, deletion or swap of neighbours apart.
-bool within_one_edit(std::string_view a, std::string_view b)
+bool within_one_edit(std::u32string_view a, std::u32string_view b)
 {
     if (a.size() > b.size())
         std::swap(a, b);
@@ -60,7 +30,7 @@ bool within_one_edit(std::string_view a, std::string_view b)
 }
 
 // How well a query word starts a word: 1 exactly, 0.6 with one typo, 0 not at all.
-float match_word(std::string_view query, std::string_view word)
+float match_word(std::u32string_view query, std::u32string_view word)
 {
     if (word.starts_with(query))
         return 1.f;
@@ -72,10 +42,10 @@ float match_word(std::string_view query, std::string_view word)
     return 0.f;
 }
 
-float match_field(std::string_view query, std::string_view field)
+float match_field(std::u32string_view query, std::u32string_view field)
 {
     float best = 0.f;
-    for (const std::string_view word : ModSearch::Words(field))
+    for (const std::u32string_view word : ModSearch::Words(field))
     {
         best = std::max(best, match_word(query, word));
         if (best >= 1.f)
@@ -85,35 +55,49 @@ float match_field(std::string_view query, std::string_view field)
 }
 } // namespace
 
-xr_string ModSearch::Fold(std::string_view text)
+char32_t ModSearch::Fold(const char32_t character)
 {
-    xr_string out;
+    if (character < 0x80)
+        return isalnum(int(character)) ? char32_t(tolower(int(character))) : 0;
+    if (character >= 0x10000)
+        return character;
+    const char16_t c = char16_t(character), lower = LowerOf(c);
+    if (lower == u'\u0451')
+        return U'\u0435';
+    // A letter has another case, or belongs to an alphabet without cases: those lie behind the Latin ones and around the
+    // block of the punctuation and the signs.
+    const bool letter = lower != c || UpperOf(c) != c || c == u'\u00DF' || (c >= 0x370 && (c < 0x2000 || c >= 0x2C00));
+    return letter ? lower : 0;
+}
+
+std::u32string ModSearch::Fold(const std::string_view text)
+{
+    std::u32string out;
     out.reserve(text.size());
-    for (const char c : text)
+    for (size_t at = 0; at < text.size();)
     {
-        const u8 folded = fold_char(static_cast<u8>(c));
-        out += folded ? static_cast<char>(folded) : ' ';
+        const char32_t folded = Fold(NextCharacter(text, at));
+        out += folded ? folded : U' ';
     }
     return out;
 }
 
-xr_vector<std::string_view> ModSearch::Words(std::string_view folded)
+xr_vector<std::u32string_view> ModSearch::Words(const std::u32string_view folded)
 {
-    xr_vector<std::string_view> words;
-    size_t start = folded.find_first_not_of(' ');
-    while (start != std::string_view::npos)
+    xr_vector<std::u32string_view> words;
+    for (size_t start = folded.find_first_not_of(U' '); start != folded.npos; start = folded.find_first_not_of(U' ', start))
     {
-        const size_t end = folded.find(' ', start);
-        words.push_back(folded.substr(start, end == std::string_view::npos ? std::string_view::npos : end - start));
-        start = end == std::string_view::npos ? end : folded.find_first_not_of(' ', end);
+        const size_t end = std::min(folded.find(U' ', start), folded.size());
+        words.push_back(folded.substr(start, end - start));
+        start = end;
     }
     return words;
 }
 
-float ModSearch::Score(const xr_vector<xr_string>& query, const Fields& fields)
+float ModSearch::Score(const xr_vector<std::u32string>& query, const Fields& fields)
 {
     float total = 0.f;
-    for (const xr_string& word : query)
+    for (const std::u32string& word : query)
     {
         const float best = std::max({8.f * match_field(word, fields.name), 4.f * match_field(word, fields.tags),
             3.f * match_field(word, fields.author), 1.f * match_field(word, fields.description)});

@@ -121,8 +121,9 @@ sig = 0123456789abcdef:...
 
 - `[card]` is what the Mod Browser shows: the module's own manifest with every string
   table id resolved (the browser shows modules that are not installed, whose string tables
-  it does not have). Text follows MOD_UPDATES 1.1; `<key>@eng` is the English text, used
-  when the game runs in English, the plain key otherwise.
+  it does not have). Text follows MOD_UPDATES 1.1; `<key>@<language>` (`name@eng`) is the text in
+  that language, by its folder. It is taken in the order of [`LOCALIZATION.md`](LOCALIZATION.md), and
+  the plain key is the one in Russian.
 - `mode` is `plain` (the ordinary game), `any` (every game), `new <mode id>` (a mode the
   module brings), `mode <mode id>` (a mode another module or the game has) or `modes <id>,
   <id>...` (several of them - `plain` among them is the ordinary game, a mode the module brings
@@ -420,7 +421,7 @@ module could change.
 
 - Paths: MOD_UPDATES 2.2, and no component starting with a dot.
 - A file has no extension or one of: `ltx ltxp xml xmlp script txt md json csv ini cfg seq
-  gif mp4 webm wmv html htm css png jpg jpeg nqasset behasset npcasset pdaasset texasset sndasset sndevent sndmix ttf meshasset itemasset tradeasset lootasset recipeasset storyasset xspawn xcform cut aiedit aimap dds thm ogg ogm ogf omf skl skls anm ppe pe pg xr ps vs
+  gif mp4 webm wmv html htm css png jpg jpeg nqasset behasset npcasset pdaasset texasset sndasset sndevent sndmix effect ttf meshasset itemasset tradeasset lootasset recipeasset storyasset xspawn xcform cut aiedit aimap dds thm ogg ogm ogf omf skl skls anm ppe pe pg xr ps vs
   gs hs ds cs h hlsl s spawn graph ai gct cform details env_mod fog_vol game geom geomx hom
   ps_static snd_env snd_static som sectors wallmarks lanims things voxels`.
 - Whatever its name, a file must not start like a program or a container: a PE image

@@ -6,6 +6,7 @@
 #include "xrInterface/Views/Services/CommunityHtmlCanvas.h"
 
 #include "xrEngine/da_media.h"
+#include "xrLocalization/Languages.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrCore/DiskFiles.h"
 #include "xrUICore/ui_defs.h"
@@ -143,11 +144,19 @@ bool CUIXmsScreenLayers::AddPage(const XMS::Module& module, const XMS::ScreenLay
     if (!w || !h)
         return false;
 
-    // a page of the player's language first: night.eng.html next to night.html
+    // A page of the player's language first, night.eng.html next to night.html, then of those that stand in for it; the page
+    // without a language is in that of the game itself.
     const xr_string whole = module.root + layer.file;
     const size_t dot = whole.rfind('.');
     xr_string text;
-    if (!read_text(whole.substr(0, dot) + "." + StringTable().GetCurrentLanguage().c_str() + whole.substr(dot), text) && !read_text(whole, text))
+    bool found = false;
+    for (const xr_string& language : Localization::order())
+    {
+        found = read_text(whole.substr(0, dot) + "." + language + whole.substr(dot), text);
+        if (found || language == Localization::native())
+            break;
+    }
+    if (!found && !read_text(whole, text))
     {
         Msg("! [screens] %s: the page cannot be read", whole.c_str());
         return false;

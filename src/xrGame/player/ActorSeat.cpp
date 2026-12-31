@@ -15,7 +15,7 @@
 #include "object/script_game_object.h"
 #include "object/seats/Seat.h"
 #include "xrEngine/CameraBase.h"
-#include "xrEngine/StringTable/StringTable.h"
+#include "xrLocalization/StringTable.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "item/attachment_owner.h"

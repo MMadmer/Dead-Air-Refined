@@ -40,11 +40,8 @@ xr_string format(pcstr pattern, ...)
     return buffer;
 }
 
-// The asset is UTF-8 when a tool wrote it and may be Windows-1251 when a person did; everything
-// the game reads is cp1251.
-xr_string game_text(const xr_string& text) { return Utf8ToPage(text); }
-
-xr_string xml(const xr_string& text)
+// The asset is UTF-8 when a tool wrote it and may be Windows-1251 when a person did; the configs are Windows-1251.
+xr_string xml(const xr_string& text, const CodePage page = CodePage::Cyrillic)
 {
     xr_string out;
     out.reserve(text.size());
@@ -59,7 +56,7 @@ xr_string xml(const xr_string& text)
         default: out += c; break;
         }
     }
-    return game_text(out);
+    return Utf8ToPage(out, page);
 }
 
 xr_string trimmed(const xr_string& text)
@@ -79,20 +76,11 @@ bool plain_name(const xr_string& text)
     return true;
 }
 
-xr_string text_in(const Value& v, pcstr lang)
+// What it says in the language; a text of one string says it in every one.
+const xr_string* text_in(const Value& v, const xr_string& language)
 {
-    if (v.type == Value::String)
-        return v.s;
-    if (v.type != Value::Table)
-        return xr_string();
-    for (pcstr wanted : {lang, "rus"})
-        if (const Value* x = v.get(wanted))
-            if (x->type == Value::String)
-                return x->s;
-    for (const Value& x : v.vals)
-        if (x.type == Value::String)
-            return x.s;
-    return xr_string();
+    const Value* const text = v.type == Value::Table ? v.get(language.c_str()) : &v;
+    return text && text->type == Value::String ? &text->s : nullptr;
 }
 
 void languages_of(const Value& v, xr_vector<xr_string>& out)
@@ -747,29 +735,15 @@ bool BuildCharacters(const Module& m, const CInifile& settings, CharacterConfigs
     publish("configs\\gameplay\\" + out.characters + ".xml", desc, m.layer);
     publish("configs\\gameplay\\" + out.profiles + ".xml", prof, m.layer);
 
-    // one table per language anything is named in, and always the game's two: a language a
-    // character says nothing in falls back to its Russian, so no string is ever missing
-    xr_vector<xr_string> langs{"rus", "eng"};
+    xr_vector<ModuleText> texts;
     for (const Character& c : all)
     {
-        languages_of(c.name, langs);
-        languages_of(c.bio, langs);
+        const xr_string gid = mod + "_" + c.id;
+        texts.push_back({gid + "_name", c.name});
+        if (!text_empty(c.bio))
+            texts.push_back({gid + "_bio", c.bio});
     }
-    for (const xr_string& lang : langs)
-    {
-        xr_string st = "<?xml version=\"1.0\" encoding=\"windows-1251\"?>\r\n\r\n<string_table>\r\n";
-        for (const Character& c : all)
-        {
-            const xr_string gid = mod + "_" + c.id;
-            st += "\t<string id=\"" + xml(gid + "_name") + "\">\r\n\t\t<text>" + xml(text_in(c.name, lang.c_str())) +
-                "</text>\r\n\t</string>\r\n";
-            if (!text_empty(c.bio))
-                st += "\t<string id=\"" + xml(gid + "_bio") + "\">\r\n\t\t<text>" + xml(text_in(c.bio, lang.c_str())) +
-                    "</text>\r\n\t</string>\r\n";
-        }
-        st += "</string_table>\r\n";
-        publish("configs\\text\\" + lang + "\\" + mod + "_npc.xml", st, m.layer);
-    }
+    PublishTexts(m, "npc", texts);
 
     out.count = u32(all.size());
     Msg("* XMS: [%s] %u character(s) read from the module", mod.c_str(), out.count);
@@ -777,10 +751,39 @@ bool BuildCharacters(const Module& m, const CInifile& settings, CharacterConfigs
 }
 
 void PublishGenerated(const xr_string& relative, const xr_string& text, u16 layer) { publish(relative, text, layer); }
-xr_string GameText(const xr_string& text) { return game_text(text); }
-xr_string XmlText(const xr_string& text) { return xml(text); }
-xr_string TextIn(const LuaValue& text, pcstr lang) { return text_in(text, lang); }
-void LanguagesOf(const LuaValue& text, xr_vector<xr_string>& out) { languages_of(text, out); }
+xr_string GameText(const xr_string& text) { return Utf8ToPage(text, CodePage::Cyrillic); }
+
+void PublishTexts(const Module& m, pcstr name, const xr_vector<ModuleText>& texts)
+{
+    if (texts.empty())
+        return;
+    xr_vector<xr_string> languages;
+    for (const ModuleText& text : texts)
+        languages_of(text.text, languages);
+    // A text of one string is in no language of its own: every one of the game shows it.
+    if (xr_vector<pstr>* folders = FS.file_list_open("$game_config$", "text" DELIMITER, FS_ListFolders | FS_RootOnly))
+    {
+        for (const pcstr folder : *folders)
+        {
+            const xr_string language(folder, xr_strlen(folder) - 1); // it ends with a separator
+            if (language != "map_desc" && !std::ranges::contains(languages, language))
+                languages.push_back(language);
+        }
+        FS.file_list_close(folders);
+    }
+    for (const xr_string& language : languages)
+    {
+        // What the language has no text for the game takes from the others.
+        xr_string strings;
+        for (const ModuleText& text : texts)
+            if (const xr_string* const said = text_in(text.text, language))
+                strings += "\t<string id=\"" + xml(text.id, CodePage::Utf8) + "\">\r\n\t\t<text>" + xml(*said, CodePage::Utf8) +
+                    "</text>\r\n\t</string>\r\n";
+        if (!strings.empty())
+            publish("configs\\text\\" + language + "\\" + m.id + "_" + name + ".xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n\r\n<string_table>\r\n" + strings + "</string_table>\r\n", m.layer);
+    }
+}
 
 void FinishCharacters()
 {

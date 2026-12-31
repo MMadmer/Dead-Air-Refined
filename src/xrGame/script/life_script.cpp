@@ -11,7 +11,7 @@
 #include "xrCore/XMS/xms_core.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/StringTable/StringTable.h"
+#include "xrLocalization/StringTable.h"
 #include "xrEngine/device.h"
 #include "xrLife/Names.h"
 #include "xrScriptEngine/script_engine.hpp"

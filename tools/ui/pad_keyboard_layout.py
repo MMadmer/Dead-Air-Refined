@@ -59,7 +59,7 @@ def keyboard(p):
             p.plain(-5, -5, KEY + 10, KEY + 10, 'focus')
 
         at = 0
-        for name, cells, words, sign in (('shift', 2, '', chevron(2)), ('alphabet', 2, 'st_pad_latin', None), ('space', 4, '', space),
+        for name, cells, words, sign in (('shift', 2, '', chevron(2)), ('alphabet', 2, '', None), ('space', 4, '', space),
                                          ('erase', 2, '', chevron(1)), ('done', 2, '', check)):
             x, w = EDGE + at * STEP, cells * STEP - 6
             plate(p, name, x, KEYS + 4 * STEP, w, words, size=22, sign=sign)

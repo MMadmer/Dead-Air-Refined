@@ -45,7 +45,9 @@ void os_clipboard::paste_from_clipboard(pstr buffer, size_t buffer_size)
     SDL_free(clipData);
 
     // A line has no room for what is no letter: a line break, a tabulation, the page's unused byte.
-    const size_t length = std::min(string.size(), buffer_size - 1);
-    std::transform(string.begin(), string.begin() + length, buffer, [](const char c) { return u8(c) < ' ' || c == 0x7F || u8(c) == 0x98 ? ' ' : c; });
+    const bool bytes = TextPage() != CodePage::Utf8;
+    const size_t length = WholeCharacters(string, buffer_size - 1);
+    std::transform(string.begin(), string.begin() + length, buffer,
+        [bytes](const char c) { return u8(c) < ' ' || c == 0x7F || (bytes && u8(c) == 0x98) ? ' ' : c; });
     buffer[length] = 0;
 }

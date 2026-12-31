@@ -7,7 +7,7 @@
 #include "interface/sources/Sources.h"
 
 #include "base/character_definitions.h"
-#include "xrEngine/StringTable/StringTable.h"
+#include "xrLocalization/StringTable.h"
 #include "xrInterface/Model/Debug.h"
 #include "xrScriptEngine/script_engine.hpp"
 

@@ -349,12 +349,12 @@ void TuningTool::draw_section()
 
             ImGui::TableNextColumn();
             ImGui::SetNextItemWidth(-1.f);
-            const xr_string shown = PageToUtf8(text);
+            const xr_string shown = PageToUtf8(text, CodePage::Cyrillic); // as the configs are
             if (char buffer[1024]; shown.size() < sizeof(buffer))
             {
                 xr_strcpy(buffer, shown.c_str());
                 if (ImGui::InputText("##value", buffer, sizeof(buffer), ImGuiInputTextFlags_EnterReturnsTrue))
-                    set_line(key, value, Utf8ToPage(buffer).c_str());
+                    set_line(key, value, Utf8ToPage(buffer, CodePage::Cyrillic).c_str());
             }
             else
                 ImGui::TextUnformatted(shown.c_str());

@@ -10,7 +10,7 @@
 #include "base/factions.h"
 #include "object/relation_registry.h"
 #include "player/Actor.h"
-#include "xrEngine/StringTable/StringTable.h"
+#include "xrLocalization/StringTable.h"
 #include "xrInterface/Model/PdaPages.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrUICore/XML/UITextureMaster.h"

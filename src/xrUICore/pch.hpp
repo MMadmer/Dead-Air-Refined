@@ -4,7 +4,7 @@
 
 #include "xrEngine/stdafx.h"
 #include "xrEngine/xr_level_controller.h"
-#include "xrEngine/StringTable/StringTable.h"
+#include "xrLocalization/StringTable.h"
 
 
 #include "ui_defs.h"

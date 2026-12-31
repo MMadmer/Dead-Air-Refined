@@ -37,10 +37,11 @@ UpdateService::Snapshot screens_release(UpdateService::State state)
 {
     auto texts = std::make_shared<UpdateService::Texts>();
     texts->version = texts->majorVersion = "1.8.0";
-    texts->themeEn = texts->themeRu = texts->majorThemeEn = texts->majorThemeRu = "A release";
+    UpdateService::Notes& notes = texts->notes.emplace_back();
+    notes.theme = "A release";
     for (int i = 0; i < 24; ++i)
-        texts->changesEn += "- A change of the release, told in as many words as it takes to go on to the next line\\n";
-    texts->changesRu = texts->majorChangesEn = texts->majorChangesRu = texts->changesEn;
+        notes.changes += "- A change of the release, told in as many words as it takes to go on to the next line\\n";
+    texts->majorNotes = texts->notes;
 
     UpdateService::Snapshot snapshot;
     snapshot.state = state;

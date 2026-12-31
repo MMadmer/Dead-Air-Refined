@@ -6,6 +6,7 @@
 
 #include "xrCore/DiskFiles.h"
 #include "xrCore/Text/CodePage.h"
+#include "xrLocalization/Languages.h"
 
 
 namespace
@@ -415,6 +416,8 @@ void CommunityHtmlCanvas::get_media_features(litehtml::media_features& media) co
 
 void CommunityHtmlCanvas::get_language(litehtml::string& language, litehtml::string& culture) const
 {
-    language = "ru";
-    culture.clear();
+    const xr_string& code = Localization::current().code;
+    const size_t region = std::min(code.find('-'), code.size());
+    language.assign(code, 0, region);
+    culture.assign(code, std::min(region + 1, code.size()));
 }

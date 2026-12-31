@@ -247,7 +247,7 @@ bread
 vodka = 4, 1
 
 == made: configs/text/eng/qa.first_items.xml
-<?xml version="1.0" encoding="windows-1251"?>
+<?xml version="1.0" encoding="utf-8"?>
 
 <string_table>
 \x09<string id="qa.first_tea_name">
@@ -259,7 +259,7 @@ vodka = 4, 1
 </string_table>
 
 == made: configs/text/eng/qa.first_npc.xml
-<?xml version="1.0" encoding="windows-1251"?>
+<?xml version="1.0" encoding="utf-8"?>
 
 <string_table>
 \x09<string id="qa.first_guide_name">
@@ -271,7 +271,7 @@ vodka = 4, 1
 </string_table>
 
 == made: configs/text/rus/qa.first_items.xml
-<?xml version="1.0" encoding="windows-1251"?>
+<?xml version="1.0" encoding="utf-8"?>
 
 <string_table>
 \x09<string id="qa.first_tea_name">
@@ -283,7 +283,7 @@ vodka = 4, 1
 </string_table>
 
 == made: configs/text/rus/qa.first_npc.xml
-<?xml version="1.0" encoding="windows-1251"?>
+<?xml version="1.0" encoding="utf-8"?>
 
 <string_table>
 \x09<string id="qa.first_guide_name">

@@ -3572,8 +3572,8 @@ bool valid_command_function(const xr_string& spec)
     return lua_identifier(view.substr(0, dot)) && lua_identifier(view.substr(dot + 1));
 }
 
-// The console draws Windows-1251. A module's text is UTF-8 unless it was written in the game's
-// own code page, which is passed as it is - the Mods window's rule.
+// The console takes texts in the page of the game's. A module's text is UTF-8 unless it was written in
+// that page, which is passed as it is - the Mods window's rule.
 xr_string console_text(std::string_view text) { return Utf8ToPage(text); }
 
 // One log line per line of the text, each with `prefix` in front.

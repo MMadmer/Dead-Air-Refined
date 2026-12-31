@@ -1,11 +1,13 @@
-//////////////////////////////////////////////////////////////////////////
-// string_table.h: таблица строк, используемых в игре
-//////////////////////////////////////////////////////////////////////////
-
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The texts of the game by their names, in the language in use. A text the language lacks is that of its base
+// (Languages.h, `order`).
 #pragma once
 
 #include "xrCommon/xr_hash_map.h"
 #include "xrCommon/xr_string.h"
+#include "xrCommon/xr_vector.h"
 #include "xrCore/Text/CodePage.h"
 #include "xrCore/xrstring.h"
 #include "xrCore/xr_token.h"
@@ -70,24 +72,18 @@ public:
     // Raised every time the strings are read: whoever keeps a translation asks for it again.
     static u32 Revision() { return revision; }
 
+    // More of the language in use, and of the others: Languages.h.
     shared_str GetCurrentLanguage() const;
-    bool IsRussian() const;
     shared_str GetCurrentFontPrefix() const;
     CodePage GetCodePage() const; // of the texts of the language in use
     shared_str GetCurrency() const;
     xr_token* GetLanguagesToken() const;
 
-    // Puts the marks of actions' keys (TextSigns.h) in place of $$ACTION_<name>$$; `id` names the string in the log.
-    static STRING_VALUE ParseLine(pcstr str, pcstr id);
-
     static u32 LanguageID;
     static string32 LanguageIDInLTX;
 
 private:
-    void Load(LPCSTR xml_file, STRING_TABLE_MAP& strings);
-    bool LoadCache(pcstr cachePath, u32 signature, STRING_TABLE_MAP& strings, STRING_TABLE_CLASHES& clashes);
-    void SaveCache(pcstr cachePath, u32 signature, const STRING_TABLE_MAP& strings, const STRING_TABLE_CLASHES& clashes);
-    void FillLanguageToken();
+    void ReadTexts();
     void SetLanguage();
 
     static u32 revision;
@@ -96,3 +92,9 @@ private:
 };
 
 CStringTable& StringTable();
+
+namespace Localization
+{
+// Writes to the log which texts the language in use lacks, and in what files of the others they stand.
+void tell_missing();
+} // namespace Localization

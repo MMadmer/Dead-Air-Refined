@@ -32,6 +32,7 @@ mock.deleted = {}			-- "<module>/<relpath>" -> true
 mock.time_hours = 12
 mock.opts = {}
 mock.list_files_missing = false
+mock.languages = { "rus", "eng" }	-- game.language_order(): the one in use first
 mock.dialogs_registered = {}	-- dialog id -> init function name (xms.dialog_register)
 mock.dialog_shared = {}		-- dialog id -> recorded phrase graph (CSharedClass: outlives Lua states)
 mock.dialog_invalidated = {}	-- dialog id -> count
@@ -168,10 +169,48 @@ function ctime_mt:diffSec(o) return self.secs - o.secs end
 function ctime_mt:set() end
 local function ctime(secs) return setmetatable({ secs = secs or 0 }, ctime_mt) end
 
+-- The engine's text_from_utf8 (src/xrCore/Text/CodePage) in a language of the page Windows-1251.
+local CYRILLIC = {
+	[0x0402] = 0x80, [0x0403] = 0x81, [0x201A] = 0x82, [0x0453] = 0x83, [0x201E] = 0x84,
+	[0x2026] = 0x85, [0x2020] = 0x86, [0x2021] = 0x87, [0x20AC] = 0x88, [0x2030] = 0x89,
+	[0x0409] = 0x8A, [0x2039] = 0x8B, [0x040A] = 0x8C, [0x040C] = 0x8D, [0x040B] = 0x8E,
+	[0x040F] = 0x8F, [0x0452] = 0x90, [0x2018] = 0x91, [0x2019] = 0x92, [0x201C] = 0x93,
+	[0x201D] = 0x94, [0x2022] = 0x95, [0x2013] = 0x96, [0x2014] = 0x97, [0x2122] = 0x99,
+	[0x0459] = 0x9A, [0x203A] = 0x9B, [0x045A] = 0x9C, [0x045C] = 0x9D, [0x045B] = 0x9E,
+	[0x045F] = 0x9F, [0x00A0] = 0xA0, [0x040E] = 0xA1, [0x045E] = 0xA2, [0x0408] = 0xA3,
+	[0x00A4] = 0xA4, [0x0490] = 0xA5, [0x00A6] = 0xA6, [0x00A7] = 0xA7, [0x0401] = 0xA8,
+	[0x00A9] = 0xA9, [0x0404] = 0xAA, [0x00AB] = 0xAB, [0x00AC] = 0xAC, [0x00AD] = 0xAD,
+	[0x00AE] = 0xAE, [0x0407] = 0xAF, [0x00B0] = 0xB0, [0x00B1] = 0xB1, [0x0406] = 0xB2,
+	[0x0456] = 0xB3, [0x0491] = 0xB4, [0x00B5] = 0xB5, [0x00B6] = 0xB6, [0x00B7] = 0xB7,
+	[0x0451] = 0xB8, [0x2116] = 0xB9, [0x0454] = 0xBA, [0x00BB] = 0xBB, [0x0458] = 0xBC,
+	[0x0405] = 0xBD, [0x0455] = 0xBE, [0x0457] = 0xBF,
+}
+for character = 0x0410, 0x044F do CYRILLIC[character] = 0xC0 + (character - 0x0410) end
+
+local function text_from_utf8(s)
+	local out, i = {}, 1
+	while (i <= #s) do
+		local b = string.byte(s, i)
+		local more = b < 0x80 and 0 or b >= 0xF0 and 3 or b >= 0xE0 and 2 or b >= 0xC0 and 1
+		if not (more) then return s end
+		local character = more == 0 and b or b - ({ 0xC0, 0xE0, 0xF0 })[more]
+		for k = 1, more do
+			local c = string.byte(s, i + k)
+			if not (c and c >= 0x80 and c < 0xC0) then return s end
+			character = character * 64 + (c - 0x80)
+		end
+		out[#out + 1] = character < 0x80 and string.char(character) or CYRILLIC[character] and string.char(CYRILLIC[character]) or "?"
+		i = i + more + 1
+	end
+	return table.concat(out)
+end
+
 game = {
 	get_game_time = function() return ctime(mock.game_secs) end,
 	CTime = function() return ctime(0) end,
 	translate_string = function(s) return s end,
+	text_from_utf8 = text_from_utf8,
+	language_order = function() return mock.languages end,
 }
 
 -- ---------------------------------------------------------------------------- objects

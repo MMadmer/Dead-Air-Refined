@@ -263,8 +263,7 @@ void line_edit_control::set_edit(pcstr str)
     if (!str) // luabind maps Lua nil to null, and mod menus do pass nil here
         str = "";
 
-    size_t str_size = xr_strlen(str);
-    clamp<size_t>(str_size, 0, m_buffer_size - 1);
+    const size_t str_size = WholeCharacters(str, m_buffer_size - 1);
     xr_strncpy(m_edit_str, m_buffer_size, str, str_size);
     m_edit_str[str_size] = 0;
 
@@ -359,11 +358,11 @@ void line_edit_control::on_text_input(const char *text)
     clear_inserted();
     compute_positions();
 
-    for (const char c : Utf8ToPage(text))
-    {
-        if (char_is_allowed(c))
-            insert_character(c);
-    }
+    xr_string typed = Utf8ToPage(text);
+    std::erase_if(typed, [this](const char c) { return !char_is_allowed(c); });
+    typed.resize(WholeCharacters(typed, m_buffer_size - 1));
+    for (const char c : typed)
+        insert_character(c);
     add_inserted_text();
 
     m_edit_str[m_buffer_size - 1] = 0;
@@ -459,7 +458,7 @@ void line_edit_control::update_bufs()
     m_buf3[0] = 0;
 
     const size_t edit_size = xr_strlen(m_edit_str);
-    const u8 ds = (m_cursor_view && m_insert_mode && m_p2 < edit_size) ? 1 : 0;
+    const size_t ds = m_cursor_view && m_insert_mode ? CharacterAfter(m_edit_str, m_p2) - m_p2 : 0;
     xr_strncpy(m_buf0, m_buffer_size, m_edit_str, m_cur_pos);
     xr_strncpy(m_buf1, m_buffer_size, m_edit_str, m_p1);
     xr_strncpy(m_buf2, m_buffer_size, m_edit_str + m_p1, m_p2 - m_p1 + ds);
@@ -494,12 +493,12 @@ void line_edit_control::add_inserted_text()
     size_t new_size = xr_strlen(m_inserted);
     if (m_buffer_size - 1 < m_p1 + new_size)
     {
-        m_inserted[m_buffer_size - 1 - m_p1] = 0;
-        new_size = xr_strlen(m_inserted);
+        new_size = WholeCharacters(m_inserted, m_buffer_size - 1 - m_p1);
+        m_inserted[new_size] = 0;
     }
     xr_strncpy(buf + m_p1, m_buffer_size - m_p1, m_inserted, _min(new_size, m_buffer_size - m_p1)); // part 2
 
-    const u8 ds = (m_insert_mode && m_p2 < old_edit_size) ? 1 : 0;
+    const size_t ds = m_insert_mode ? CharacterAfter(m_edit_str, m_p2) - m_p2 : 0;
     xr_strncpy(buf + m_p1 + new_size, m_buffer_size - (m_p1 + new_size), m_edit_str + m_p2 + ds,
         _min(old_edit_size - m_p2 - ds, m_buffer_size - m_p1 - new_size)); // part 3
     buf[m_buffer_size] = 0;
@@ -564,14 +563,14 @@ void line_edit_control::delete_selected(bool back)
     {
         if (back)
         {
-            u8 dp = ((m_p1 == m_p2) && m_p1 > 0) ? 1 : 0;
+            const size_t dp = m_p1 == m_p2 ? m_p1 - CharacterBefore(m_edit_str, m_p1) : 0;
             xr_strncpy(m_undo_buf, m_buffer_size, m_edit_str + m_p1 - dp, m_p2 - m_p1 + dp);
             xr_strncpy(m_edit_str + m_p1 - dp, m_buffer_size - (m_p1 - dp), m_edit_str + m_p2, edit_len - m_p2);
             m_cur_pos = m_p1 - dp;
         }
         else
         {
-            u8 dn = ((m_p1 == m_p2) && m_p2 < edit_len) ? 1 : 0;
+            const size_t dn = m_p1 == m_p2 ? CharacterAfter(m_edit_str, m_p2) - m_p2 : 0;
             xr_strncpy(m_undo_buf, m_buffer_size, m_edit_str + m_p1, m_p2 - m_p1 + dn);
             xr_strncpy(m_edit_str + m_p1, m_buffer_size - m_p1, m_edit_str + m_p2 + dn, edit_len - m_p2 - dn);
             m_cur_pos = m_p1;
@@ -606,12 +605,8 @@ void line_edit_control::delete_word_forward()
 
 void line_edit_control::move_pos_home() { m_cur_pos = 0; }
 void line_edit_control::move_pos_end() { m_cur_pos = xr_strlen(m_edit_str); }
-void line_edit_control::move_pos_left()
-{
-    if (m_cur_pos > 0)
-        --m_cur_pos;
-}
-void line_edit_control::move_pos_right() { ++m_cur_pos; }
+void line_edit_control::move_pos_left() { m_cur_pos = CharacterBefore(m_edit_str, m_cur_pos); }
+void line_edit_control::move_pos_right() { m_cur_pos = CharacterAfter(m_edit_str, m_cur_pos); }
 void line_edit_control::move_pos_left_word()
 {
     size_t i = m_cur_pos > 0 ? m_cur_pos - 1 : 0;

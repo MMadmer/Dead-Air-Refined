@@ -721,7 +721,7 @@ appear in.
 filtered away, the engine ends the talk after that phrase, whoever's turn it is,
 and says so in the log (`No available phrase to say`). The player would be left
 without a farewell, so the runtime appends a hidden unconditional
-leaf — `Пока.` when it is the player's turn, `...` when it is the NPC's — with the
+leaf — the string `st_nq_goodbye` when it is the player's turn, `...` when it is the NPC's — with the
 lowest goodwill so it is picked last. It is added whenever **any** child carries a
 condition, not only when they all do: an unconditional sibling is not proof the
 group survives, because the engine refuses to re-add a phrase id it already knows
@@ -784,7 +784,7 @@ line.
 
 ### 6.2 Texts and placeholders
 
-Phrase texts are handed to the engine as raw cp1251 (the engine's `translate()`
+Phrase texts are handed to the engine as the game writes them (§10; the engine's `translate()`
 returns an unknown key unchanged, so no string table is generated — see §10).
 
 A text containing `{` is registered with the engine's script-text hook and
@@ -916,7 +916,7 @@ The environment gains one extra global, `nq`, rebuilt for every call:
 | `nq.ref_go(name)` | game object behind a ref, or `nil` |
 | `nq.signal(name)` | emit a signal for `event.signal` |
 | `nq.news(text[, sender[, duration]])` | PDA tip; `text` is UTF-8 and converted for you |
-| `nq.tr(text)` | UTF-8 → cp1251 |
+| `nq.tr(text)` | UTF-8 → the code page of the game's texts |
 | `nq.log(fmt, …)` | log line prefixed with the quest and node |
 | `nq.give_item(section[, n])` | like `item.give` |
 | `nq.take_item(section[, n])` | like `item.take` |
@@ -932,13 +932,13 @@ cp1251 bytes into a `.nqasset`.
 
 ## 10. Texts and localisation
 
-- Assets are UTF-8. A `text` parameter is either a plain string (the default
-  language, `rus`) or a table keyed by language: `{ rus = "…", eng = "…" }`.
-- At load the runtime picks the language from
-  `localization.ltx [string_table] language`, falls back to `rus`, then to any
-  string present, and converts **UTF-8 → cp1251** in pure Lua: the full Cyrillic
-  block plus `Ё ё — – « » “ ” … № €` and the rest of the code page. Anything with
-  no cp1251 equivalent becomes `?` and raises `W040` with the count.
+- Assets are UTF-8. A `text` parameter is either a plain string (for every
+  language) or a table keyed by language: `{ rus = "…", eng = "…" }`.
+- At load the runtime takes the string of the language in use, then of those that
+  stand in for it (`game.language_order()`, `LOCALIZATION.md`), then any string
+  present, and converts it to the code page of the language with
+  `game.text_from_utf8`. A character the page lacks becomes the nearest sign or `?`;
+  the latter raises `W040` with the count.
 - Converted strings go into the engine raw — `AddPhrase`, `set_title`,
   `send_tip`. `translate()` returns an unknown key unchanged, so no string table
   is generated for a module and nothing has to be registered.
@@ -1181,7 +1181,7 @@ load). `E` blocks — the build refuses, and the game does not load the quest.
 | `W022` | the same target is listed twice on one pin; the duplicate edge is ignored |
 | `W030` | a `ref` has a creator but may be used before it is created on at least one path *(editor only)* |
 | `W031` | `spawn.squad` with `hold = false`: the squad may wander off into the simulation |
-| `W040` | a character with no cp1251 equivalent in a text (replaced by `?`) |
+| `W040` | a character the language of the game cannot write in a text (replaced by `?`) |
 | `W050` | custom Lua could not be syntax-checked *(editor only)* |
 | `W060` | a value was not found in the linked game's index — story id, section, level, smart, profile, info portion *(editor only)* |
 | `W061` | the file name does not match the quest `id` *(editor only)* |

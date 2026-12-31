@@ -82,14 +82,15 @@ local function add_problem(st, code, path, fmt, ...)
 	if (string.sub(code, 1, 1) == "E") then st.errors = st.errors + 1 end
 end
 
--- text value -> string of the requested language (rus is the base of every text)
+-- text value -> string of the requested language, or of the first of several that it has; of any
+-- without one
 function pick_text(v, lang)
 	if (type(v) == "string") then return v end
 	if (type(v) == "number") then return tostring(v) end
 	if (type(v) ~= "table") then return nil end
-	if (lang and type(v[lang]) == "string") then return v[lang] end
-	if (type(v.rus) == "string") then return v.rus end
-	if (type(v.eng) == "string") then return v.eng end
+	for _, l in ipairs(type(lang) == "table" and lang or { lang }) do
+		if (type(v[l]) == "string") then return v[l] end
+	end
 	local keys = {}
 	for k, s in pairs(v) do
 		if (type(k) == "string" and type(s) == "string") then keys[#keys + 1] = k end
@@ -701,12 +702,13 @@ function upgrade(asset)
 end
 
 -- ---------------------------------------------------------------------------- normalize
--- asset: the table a .pdaasset returns. opts: { lang = "rus" | "eng" | ... }.
+-- asset: the table a .pdaasset returns. opts: { lang = the folder of a language, or a list of them in
+-- the order they are asked for a text }.
 -- Returns a layout: { ok, problems, errors, warnings, id, title, canvas, start, keys,
 -- device, vars, pages, items, lists } - see the contract for every field.
 function normalize(asset, opts)
 	opts = opts or {}
-	local st = { problems = {}, errors = 0, lang = opts.lang or "rus", palette = {}, styles = {},
+	local st = { problems = {}, errors = 0, lang = opts.lang, palette = {}, styles = {},
 		page_ids = {}, pages = {}, widget_ids = {}, items = {}, lists = {}, list_defs = {},
 		deferred_ids = {}, deferred_vars = {}, var_names = {}, set_vars = {}, bad_colors = {},
 		canvas_w = CANVAS_W, canvas_h = CANVAS_H }

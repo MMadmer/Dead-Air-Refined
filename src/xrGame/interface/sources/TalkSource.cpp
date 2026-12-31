@@ -19,7 +19,7 @@
 #include "player/PhraseDialogManager.h"
 #include "xrEngine/CameraBase.h"
 #include "xrEngine/ObjectRef.h"
-#include "xrEngine/StringTable/StringTable.h"
+#include "xrLocalization/StringTable.h"
 #include "xrInterface/Model/Talk.h"
 #include "xrInterface/Views/Talk/UITalkWnd.h"
 

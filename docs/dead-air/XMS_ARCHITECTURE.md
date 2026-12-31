@@ -13,7 +13,7 @@ Status: **P0–P4 implemented in the engine** (2026-08-11), P5–P6 are design. 
 | Items | implemented | `*.itemasset` anywhere in an enabled module, read by `XMS/xms_items.cpp` in the config stage after the module's characters and before its overlays: new sections (`[section] : base`), changes of sections that exist, their strings (published with the characters' `PublishGenerated`, swept by `FinishCharacters`), icons, hud and other sections through the `CInifile` XMS calls at the module's layer; recipes into `[xms_craft]`; loot, stock, scenes and lists as `#file` patches. The ability `item-assets`. QA: as above. Contract: MODDING.md, "A module's items" |
 | Stories | implemented | `*.storyasset` anywhere in an enabled module, read by `src/xrGame/run/life_stories.cpp` when a life begins, after the game's own under `gamedata\stories` ([STORIES.md](STORIES.md)) |
 | P1 XML `.xmlp` | implemented | `XMS/xms_xml.cpp`, hook in `XMLDocument::Load`; the patches change the document's tree (`xrCore/XML/XmlTree.h`) |
-| P1 layered string table | implemented | `StringTable.cpp` (sort by layer + `CompositionHash` in the cache signature) |
+| P1 layered string table | implemented | `src/xrLocalization` (sort by layer + `CompositionHash` in the cache signature) |
 | P2 multicast callbacks | implemented | `script_callback_ex.h` (subscribers with a 0–1 fast path), `game_object:add_callback/remove_callback` in `script_game_object_*` |
 | P2 xms Lua core | implemented | `src/xrGame/run/xms_game.cpp`: `xms_native_*` natives + the embedded bootstrap (`xms.require`, `xms.hook` pre/post/around, `xms.registry`, `xms.save_data/load_data`, `xms.story_id`); loose override via `gamedata\scripts\xms.script` |
 | P3 saves | implemented | the `XMS1` manifest + per-mod chunks `0x584D0000|ns` in `.scov` (`xms_game.cpp`, hooks in `save_extension_gameplay.cpp` and `alife_storage_manager.cpp`), unknown-section skip in `alife_object_registry.cpp::get_object`, dangling-children pruning in `alife_storage_manager.cpp::load`. A module's objects and what the game's objects carry of its data in `.scov` (`0x584F|ns`, `0x5845|ns`, `XMK1`), placeholders and the lineage in `.scop`, absent modules kept (`XmsSaves`, §9 item 7). QA: `tools/qa/saves/Run-ModuleSavesQa.ps1` |
@@ -112,7 +112,7 @@ This matters more than the problem list — half the foundation is already there
   `textures_descr`, UI styles and loose particles are already built on it.
 * **`#include "dir\*.ltx"`** — the single additive config primitive, already present
   (`src/xrCore/xr_ini.cpp`).
-* **The string table already merges N files into one map and logs overrides** (`StringTable.cpp`) —
+* **The string table already merges N files into one map and logs overrides** (`src/xrLocalization/StringTable.cpp`) —
   a ready model to generalize.
 * **`.scov` (SaveExtensionContainer)** — an already additive, chunked, id-tagged,
   versioned save sidecar with per-chunk CRC that **skips** broken chunks and **preserves**
@@ -345,7 +345,7 @@ no file patch registered nothing is noted and nothing is applied.
 
 ### 5.4 String table
 
-Already merges N files and logs overrides (`StringTable.cpp`). All that is needed: ordering by
+Already merges N files and logs overrides (`src/xrLocalization/StringTable.cpp`). All that is needed: ordering by
 layer priority instead of the alphabet + provenance in the ledger. An evening of work.
 
 ---
@@ -906,7 +906,7 @@ mtimes):
 | Artifact | Cache | Precedent |
 |---|---|---|
 | the composed `pSettings` | a binary snapshot instead of parsing ~196 ltx | new, the fattest win |
-| the string table | already exists | `StringTable.cpp` |
+| the string table | already exists | `src/xrLocalization/StringTable.cpp` |
 | the composed XML documents | a binary snapshot | new |
 | the composite `game.graph` | mmap of a ready blob — the same format as vanilla | the format does not change |
 | the composite `level.ai` | same | the format does not change |
@@ -1044,7 +1044,7 @@ while the game is composed or a list is first read, never per frame.
 | Name | Where | Who keeps it |
 |---|---|---|
 | an id of an xml list: dialog, info portion, article, character, specific character, task | `definitions.cpp` (`read_definitions`) | the file read first (the order of the config's `files` list), as always; a row only when a module's file is one side - a file's owner is the module whose overlay serves it (`XMS::FileOwner`), a file the game makes of a module's characters included |
-| a string id | `StringTable.cpp` | the later module in the load order: the fold order of §5.4, unchanged, with a file the game makes of a module's characters or items folded in as that module's. A row only when the earlier owner is another module - a module replacing the game's text is what the fold is for. The rows ride beside the cached table (cache version 5, with modules only; a game without modules keeps version 4), so a start that reads the cache says them too |
+| a string id | `src/xrLocalization/StringTable.cpp` | the later module in the load order: the fold order of §5.4, unchanged, with a file the game makes of a module's characters or items folded in as that module's. A row only when the earlier owner is another module - a module replacing the game's text is what the fold is for. The rows ride beside the cached table (cache version 5, with modules only; a game without modules keeps version 4), so a start that reads the cache says them too |
 | a mode id (`[provides_mode]`) | `xms_core.cpp` (`ModeProvider`), `xms.known_modes` | the first module in load order: the new-game screen offers the mode once, with its title; a later module bringing the id still runs in that mode (`ModuleApplies`), like a module whose `mode` line names it |
 | a console command | `xms_game.cpp` (`RegisterModuleCommands`) | the game, then the first module in load order; a later one is refused |
 | an item section (an item, its `_hud`, a row of its `sections`) | `xms_items.cpp` | whoever made it first; a new item over it is refused, and a row names both modules when another module made it (`ModuleOfSection`) |

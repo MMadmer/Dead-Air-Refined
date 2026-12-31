@@ -30,18 +30,21 @@ enum class Payload : u8
     Delta
 };
 
+// What a release says of itself in one language, in UTF-8.
+struct Notes
+{
+    xr_string language; // the code of the heading of its block, in small letters: en
+    xr_string theme;    // the headline over the list of the changes; empty: the notes carry no theme section
+    xr_string changes;
+};
+
 // What a release says of itself. A set of texts is never changed: the service puts another one in its place, and a window reads
 // the one it was given for as long as it likes.
 struct Texts
 {
     xr_string version;
     xr_string message; // why the last step failed, for the log
-    // Optional headline of the release, shown above the change list. Empty when the release
-    // notes carry no theme section.
-    xr_string themeEn;
-    xr_string themeRu;
-    xr_string changesEn;
-    xr_string changesRu;
+    xr_vector<Notes> notes;
 
     // A release with a HIGHER MAJOR than the installed one. It is not an update: a new major
     // breaks compatibility with saves and mods, so it is announced separately and installed
@@ -49,10 +52,7 @@ struct Texts
     // be offered 1.99.1 here AND told that 2.1.0 exists.
     xr_string majorVersion;
     xr_string majorUrl;
-    xr_string majorThemeEn;
-    xr_string majorThemeRu;
-    xr_string majorChangesEn;
-    xr_string majorChangesRu;
+    xr_vector<Notes> majorNotes;
 };
 
 // Cheap enough for every frame.

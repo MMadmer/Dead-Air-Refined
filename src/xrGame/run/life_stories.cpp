@@ -9,9 +9,10 @@
 #include "xrCore/Text/CodePage.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrCore/XMS/xms_luadata.h"
-#include "xrEngine/StringTable/StringTable.h"
+#include "xrLocalization/StringTable.h"
 
 #include "xrLife/Names.h"
+#include "xrLocalization/Languages.h"
 
 #include <bit>
 #include <charconv>
@@ -63,31 +64,18 @@ constexpr std::string_view things[]{
     "player", "place", "beasts", "faction", "good", "thing", "money", "hours", "count"};
 constexpr std::string_view arms[]{"pistol", "rifle", "sniper", "shotgun", "launcher", "grenade", "knife"};
 
-CodePage page_of(const std::string_view language)
-{
-    if (language == "pol" || language == "cze" || language == "hun")
-        return CodePage::CentralEuropean;
-    if (language == "ger" || language == "fra" || language == "ita" || language == "spa" || language == "por")
-        return CodePage::Western;
-    return CodePage::Cyrillic;
-}
-
-// In which order a text is looked for, when it has not every language.
-std::array<std::string_view, 3> tongues(const std::string_view language)
-{
-    if (language == "ukr" || language == "bel")
-        return {language, "rus", "eng"};
-    return {language, "eng", "rus"};
-}
-
 // ---- the stories ----------------------------------------------------------------------------------------------------
 
 bool is_text(const LuaValue& value) { return value.type == LuaValue::String; }
 bool is_number(const LuaValue& value) { return value.type == LuaValue::Number; }
 bool is_table(const LuaValue& value) { return value.type == LuaValue::Table; }
+// The folder of a language is called by two or three letters; a word of the format in a wrong place is none.
 bool is_language(const std::string_view key)
 {
-    return key.size() == 3 && std::ranges::all_of(key, [](const char c) { return c >= 'a' && c <= 'z'; });
+    constexpr std::string_view fields[]{"as", "to", "on", "no", "who"};
+    if (std::ranges::contains(fields, key))
+        return false;
+    return (key.size() == 2 || key.size() == 3) && std::ranges::all_of(key, [](const char c) { return c >= 'a' && c <= 'z'; });
 }
 
 template <typename Row>
@@ -1341,19 +1329,20 @@ xr_string word(const pcstr kind, const std::string_view of, const std::string_vi
     return found.empty() && *(which + 1) ? word(kind, of, {}) : found;
 }
 
+// A file is in UTF-8 or in the page of the language it speaks.
 xr_string spoken(const std::string_view text, const std::string_view language)
 {
-    return Utf8ToPage(text, page_of(language));
+    return Utf8ToPage(IsUtf8(text) ? xr_string(text) : PageToUtf8(text, Localization::language(language).page));
 }
 
 // The texts of the language, or of the one that stands in for it, and which it is.
 std::pair<const xr_vector<xr_string>*, std::string_view> in_tongue(
     const Languages& texts, const std::string_view language)
 {
-    for (const std::string_view tongue : tongues(language))
+    for (const xr_string& tongue : Localization::order(language))
         for (const auto& [spoken_in, variants] : texts)
-            if (std::string_view{spoken_in} == tongue)
-                return {&variants, tongue};
+            if (spoken_in == tongue)
+                return {&variants, spoken_in};
     return {&texts.front().second, texts.front().first};
 }
 
@@ -1563,14 +1552,16 @@ class Wording
     }
 
     // A sentence begins with a capital, whatever word stands there.
-    void put(xr_string words)
+    void put(const xr_string& words)
     {
         const size_t last = m_line.find_last_not_of(' ');
-        const bool begins = last == xr_string::npos ||
-            (last + 1 < m_line.size() && std::string_view{".!?\x85"}.find(m_line[last]) != std::string_view::npos);
-        if (begins && !words.empty())
-            words[0] = UpperOf(words[0], page_of(m_language));
-        m_line += words;
+        bool begins = last == xr_string::npos;
+        if (!begins && last + 1 < m_line.size())
+        {
+            size_t sign = CharacterBefore(m_line, last + 1);
+            begins = std::u32string_view{U".!?\u2026"}.contains(NextCharacter(m_line, sign));
+        }
+        m_line += begins ? Capitalised(words) : words;
     }
 
 public:

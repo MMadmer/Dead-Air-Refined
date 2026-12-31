@@ -58,7 +58,7 @@ private:
     struct Entry
     {
         ui::DebugRow row;
-        xr_string folded_name, low_section; // for the search
+        std::u32string folded_name, low_section; // for the search
     };
     struct Tab
     {

@@ -6,7 +6,7 @@
 #include "ui_base.h"
 #include "Static/UIPadGlyph.h"
 #include "Windows/UIWindow.h"
-#include "xrEngine/StringTable/StringTable.h"
+#include "xrLocalization/StringTable.h"
 #include "xrEngine/Text/FontFaces.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrEngine/xr_input.h"

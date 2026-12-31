@@ -4,7 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Hud/UIHudTip.h"
 
-#include "xrEngine/TextSigns.h"
+#include "xrLocalization/TextSigns.h"
 #include "xrInterface/Views/Hud/UIHudLook.h"
 #include "xrInterface/Views/Items/UIItemPicture.h"
 #include "xrInterface/Views/Kit/Icons.h"

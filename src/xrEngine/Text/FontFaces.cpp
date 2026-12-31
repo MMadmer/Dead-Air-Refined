@@ -131,6 +131,7 @@ FontFaces::FontFaces()
     if (!FS.exist(fn, "$game_config$", "dead_air_x64_fonts.ltx"))
         return;
     const CInifile ini(fn, TRUE);
+    m_common = ini.read_if_exists<pcstr>("any_letter", "face", "");
     if (!ini.section_exist("font_faces"))
         return;
     for (const CInifile::Item& item : ini.r_section("font_faces").Data)
@@ -211,14 +212,42 @@ SizedFace FontFaces::OfAtlas(pcstr texture)
     return {Open(traced->face.c_str()), traced->size, traced->baseline};
 }
 
+SizedFace FontFaces::OfAnyAtlas(pcstr texture, float line)
+{
+    if (const Traced* const traced = TracedOf(texture))
+        if (FontFace* const own = Open(traced->face.c_str()))
+            return {own, traced->size, traced->baseline};
+    FontFace* const common = m_common.size() ? Open(m_common.c_str()) : nullptr;
+    if (!common)
+        return {};
+    const float size = line / std::max(common->Ascent() + common->Descent(), 0.1f);
+    return {common, size, common->Ascent() * size};
+}
+
+void FontFaces::StandIn(pcstr font)
+{
+    m_others.clear();
+    for (const pcstr name : {font, m_common.c_str()})
+        if (FontFace* const face = name && name[0] ? Open(name) : nullptr)
+            m_others.push_back(face);
+}
+
+FontFace* FontFaces::Other(char16_t character) const
+{
+    const auto it = std::ranges::find_if(m_others, [character](const FontFace* face) { return face->Has(character); });
+    return it != m_others.end() ? *it : nullptr;
+}
+
 void FontFaces::Want(FontFace& face, char16_t character)
 {
     FontFace::Letter& letter = face.At(character);
     if (letter.state != FontFace::State::Unknown)
         return;
-    letter.state = face.m_font.GlyphOf(character) ? FontFace::State::Ahead : FontFace::State::Empty;
+    letter.state = face.Has(character) ? FontFace::State::Ahead : FontFace::State::Lacked;
     if (letter.state == FontFace::State::Ahead)
         m_wanted.push_back({&face, character});
+    else if (FontFace* const other = Other(character))
+        Want(*other, character);
 }
 
 void FontFaces::Miss(FontFace& face, char16_t character)

@@ -5,7 +5,7 @@
 #include "base/date_text.h"
 
 #include "base/date_time.h"
-#include "xrEngine/StringTable/StringTable.h"
+#include "xrLocalization/StringTable.h"
 
 namespace InventoryUtilities
 {

@@ -26,7 +26,7 @@
 #include "level/map_manager.h"
 #include "object/Level.h"
 #include "player/Actor.h"
-#include "xrEngine/StringTable/StringTable.h"
+#include "xrLocalization/StringTable.h"
 
 #include "xrLife/Names.h"
 

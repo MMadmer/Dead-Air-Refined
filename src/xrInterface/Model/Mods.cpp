@@ -11,6 +11,7 @@
 #include "xrCore/XMS/xms_core.h"
 #include "xrCore/XMS/xms_netmark.h"
 #include "xrEngine/XR_IOConsole.h"
+#include "xrLocalization/Languages.h"
 #include "xrServices/ModCatalog.h"
 #include "xrServices/ModRelease.h"
 #include "xrServices/ModUpdateService.h"
@@ -69,11 +70,18 @@ bool mods_in_flight(State state)
     return state == State::Queued || state == State::Preparing || state == State::Downloading;
 }
 
-// A card carries both languages; an English game without English text reads the Russian.
-xr_string mods_card_text(const xr_string& rus, const xr_string& eng)
+// The language the game would take a text of; the words of the author himself are in that of the game.
+xr_string mods_card_text(const ModRelease::Text& text)
 {
-    const bool english = 0 == xr_strcmp(StringTable().GetCurrentLanguage().c_str(), "eng");
-    return Utf8ToPage(english && !eng.empty() ? eng : rus);
+    for (const xr_string& folder : Localization::order())
+    {
+        const auto it = std::ranges::find(text.translated, folder, &std::pair<xr_string, xr_string>::first);
+        if (it != text.translated.end() && !it->second.empty())
+            return Utf8ToPage(it->second);
+        if (folder == Localization::native())
+            break;
+    }
+    return Utf8ToPage(text.plain);
 }
 
 xr_vector<xr_string> mods_split_tags(const xr_string& text)
@@ -123,7 +131,7 @@ xr_string mods_module_mode(const XMS::Module& module)
 // MOD_CATALOG 6: plain | any | new <id> | mode <id> | modes <id>, <id>...; the title is the card's.
 xr_string mods_card_mode(const ModRelease::Card& card)
 {
-    const xr_string title = mods_card_text(card.modeTitle, card.modeTitleEng);
+    const xr_string title = mods_card_text(card.modeTitle);
     if (card.mode.starts_with("new "))
         return mods_with("st_mods_mode_new", title);
     if (card.mode.starts_with("mode "))
@@ -170,7 +178,7 @@ private:
         xr_string date;
         bool withdrawn{}; // installed from the browser, then taken out of it by its author: no update of it is accepted
         xr_string revoked; // why an installed mod without an entry was revoked
-        xr_string foldName; // ModSearch
+        std::u32string foldName; // ModSearch
         float score{};
     };
 
@@ -325,9 +333,9 @@ void ModsSource::FromCard(Item& item, const ModCatalog::Entry& entry) const
     const ModRelease::Card& card = entry.release.card;
     item.id = entry.id;
     item.entry = &entry;
-    item.name = mods_card_text(card.name, card.nameEng);
-    item.author = mods_card_text(card.author, card.authorEng);
-    item.description = mods_multiline(mods_card_text(card.description, card.descriptionEng));
+    item.name = mods_card_text(card.name);
+    item.author = mods_card_text(card.author);
+    item.description = mods_multiline(mods_card_text(card.description));
     item.version = entry.release.version;
     item.tags = card.tags;
     std::ranges::copy(card.links, item.links);
@@ -381,9 +389,9 @@ void ModsSource::Gather()
     m_model.tags.Set(std::move(tags));
 
     // the folded text outlives the words that point into it
-    const xr_string folded = ModSearch::Fold(filter.query);
-    xr_vector<xr_string> query;
-    for (const std::string_view word : ModSearch::Words(folded))
+    const std::u32string folded = ModSearch::Fold(filter.query);
+    xr_vector<std::u32string> query;
+    for (const std::u32string_view word : ModSearch::Words(folded))
         query.emplace_back(word);
     std::erase_if(m_items, [&](Item& item)
     {

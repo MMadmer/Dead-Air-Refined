@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Debug/UIDebugMenuWnd.h"
 
+#include "xrCore/Text/CodePage.h"
 #include "xrEngine/xr_input.h"
 #include "xrInterface/Model/ItemDetails.h"
 #include "xrInterface/Model/Items.h"
@@ -11,6 +12,7 @@
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrInterface/Views/Services/ModSearch.h"
+#include "xrLocalization/Languages.h"
 #include "xrUICore/Buttons/UI3tButton.h"
 #include "xrUICore/EditBox/UIEditBox.h"
 #include "xrUICore/ScrollView/UIScrollView.h"
@@ -28,92 +30,97 @@ namespace
 // ---- the search ----------------------------------------------------------------------------------------------------
 // Every word of the query has to match the game name (the start of a word of it, inside it, or one typo away -
 // ModSearch's rule) or the internal name (its start, the start of a part after an underscore, inside it, or its
-// letters in order), in the layout it was typed in or in the other one (QWERTY <-> JCUKEN: "fr47" finds "ak47").
+// letters in order), in the layout it was typed in or in the one of a language of the game (Latin "fr47" finds "ak47"
+// typed with the Russian layout on).
 
-// the same key in the two layouts, lower case, Windows-1251
-constexpr std::string_view kEnKeys = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`";
-constexpr u8 kRuKeys[] = {0xE9, 0xF6, 0xF3, 0xEA, 0xE5, 0xED, 0xE3, 0xF8, 0xF9, 0xE7, 0xF5, 0xFA, 0xF4, 0xFB, 0xE2,
-    0xE0, 0xEF, 0xF0, 0xEE, 0xEB, 0xE4, 0xE6, 0xFD, 0xFF, 0xF7, 0xF1, 0xEC, 0xE8, 0xF2, 0xFC, 0xE1, 0xFE, 0xB8};
-static_assert(std::size(kRuKeys) == kEnKeys.size());
+// What the keys of the keyboard on the screen (Localization::Keyboard) write in the Latin layout of a real one.
+constexpr std::u32string_view kLatinKeys[] = {U"1234567890-=", U"qwertyuiop[]", U"asdfghjkl;'`", U"zxcvbnm,./"};
+static_assert(std::size(kLatinKeys) == Localization::Keyboard::Rows);
 
-xr_string swap_layout(std::string_view word)
+// The words with the letters of one layout as the same keys write them in the other one, in both directions.
+xr_vector<std::u32string> in_other_layouts(const std::u32string_view word)
 {
-    xr_string out(word);
-    for (char& c : out)
+    xr_vector<std::u32string> found;
+    for (const Localization::Language& language : Localization::languages())
     {
-        const size_t en = kEnKeys.find(c);
-        if (en != std::string_view::npos)
+        const auto as_the_other = [&keys = language.keyboard.keys](const char32_t c)
         {
-            c = static_cast<char>(kRuKeys[en]);
-            continue;
-        }
-        for (size_t i = 0; i != std::size(kRuKeys); ++i)
-            if (static_cast<u8>(c) == kRuKeys[i])
-            {
-                c = kEnKeys[i];
-                break;
-            }
+            for (size_t row = 0; row < std::size(kLatinKeys); ++row)
+                for (size_t column = 0; column < kLatinKeys[row].size(); ++column)
+                {
+                    const char32_t latin = kLatinKeys[row][column], own = keys[row][column];
+                    if (own >= 0x80 && (c == latin || c == own))
+                        return c == own ? latin : ModSearch::Fold(own);
+                }
+            return c;
+        };
+        std::u32string typed(word);
+        std::ranges::transform(typed, typed.begin(), as_the_other);
+        if (typed != word)
+            found.push_back(std::move(typed));
     }
-    return out;
+    return found;
 }
 
-// Cyrillic typed for a Latin internal name, letter by letter ("medkit" spelt in Cyrillic finds it); Windows-1251,
-// lower case.
-xr_string transliterate(std::string_view word)
+// Cyrillic typed for a Latin internal name, letter by letter ("medkit" spelt in Cyrillic finds it); lower case.
+std::u32string transliterate(const std::u32string_view word)
 {
-    static constexpr pcstr kLatin[32] = {"a", "b", "v", "g", "d", "e", "zh", "z", "i", "y", "k", "l", "m", "n", "o", "p",
-        "r", "s", "t", "u", "f", "h", "c", "ch", "sh", "sch", "", "y", "", "e", "yu", "ya"};
-    xr_string out;
-    for (const char c : word)
+    static constexpr std::u32string_view kLatin[32] = {U"a", U"b", U"v", U"g", U"d", U"e", U"zh", U"z", U"i", U"y", U"k",
+        U"l", U"m", U"n", U"o", U"p", U"r", U"s", U"t", U"u", U"f", U"h", U"c", U"ch", U"sh", U"sch", U"", U"y", U"", U"e",
+        U"yu", U"ya"};
+    std::u32string out;
+    for (const char32_t c : word)
     {
-        const u8 b = static_cast<u8>(c);
-        if (b >= 0xE0)
-            out += kLatin[b - 0xE0];
-        else if (b == 0xB8)
-            out += "e";
+        if (c >= 0x430 && c <= 0x44F)
+            out += kLatin[c - 0x430];
         else
-            out += c;
+            out += c == 0x451 ? U'e' : c;
     }
     return out;
 }
 
-xr_string lower_ascii(std::string_view text)
+std::u32string in_small(const std::string_view text)
 {
-    xr_string out(text);
-    for (char& c : out)
-        if (c >= 'A' && c <= 'Z')
-            c = static_cast<char>(c - 'A' + 'a');
+    std::u32string out;
+    for (size_t at = 0; at < text.size();)
+    {
+        const char32_t c = NextCharacter(text, at);
+        out += c < 0x10000 ? char32_t(LowerOf(char16_t(c))) : c;
+    }
     return out;
 }
 
-bool subsequence(std::string_view text, std::string_view word)
+// An internal name is in ASCII.
+const xr_string& internal_name(const ui::DebugRow& row) { return row.section.empty() ? row.key : row.section; }
+
+bool subsequence(std::u32string_view text, std::u32string_view word)
 {
     size_t at = 0;
-    for (const char c : word)
+    for (const char32_t c : word)
     {
         at = text.find(c, at);
-        if (at == std::string_view::npos)
+        if (at == text.npos)
             return false;
         ++at;
     }
     return true;
 }
 
-float word_score(std::string_view name, std::string_view sec, std::string_view word)
+float word_score(std::u32string_view name, std::u32string_view sec, std::u32string_view word)
 {
     float best = 0.f;
-    if (const size_t at = name.find(word); at != std::string_view::npos)
-        best = std::max(best, at == 0 ? 10.f : name[at - 1] == ' ' ? 8.f : 5.f);
-    if (const size_t at = sec.find(word); at != std::string_view::npos)
-        best = std::max(best, at == 0 ? 9.f : sec[at - 1] == '_' ? 7.f : 4.f);
+    if (const size_t at = name.find(word); at != name.npos)
+        best = std::max(best, at == 0 ? 10.f : name[at - 1] == U' ' ? 8.f : 5.f);
+    if (const size_t at = sec.find(word); at != sec.npos)
+        best = std::max(best, at == 0 ? 9.f : sec[at - 1] == U'_' ? 7.f : 4.f);
     if (best > 0.f)
         return best;
     // one typo in a long word of the name
     if (word.size() >= 5)
     {
-        const xr_vector<xr_string> one{xr_string(word)};
+        const xr_vector<std::u32string> one{std::u32string(word)};
         ModSearch::Fields fields;
-        fields.name = xr_string(name);
+        fields.name = name;
         if (ModSearch::Score(one, fields) > 0.f)
             return 3.f;
     }
@@ -123,14 +130,18 @@ float word_score(std::string_view name, std::string_view sec, std::string_view w
 }
 
 // 0: no match
-float entry_score(std::string_view name, std::string_view sec, const xr_vector<xr_string>& words, std::string_view whole)
+float entry_score(std::u32string_view name, std::u32string_view sec, const xr_vector<std::u32string>& words,
+    std::u32string_view whole)
 {
     float total = 0.f;
-    for (const xr_string& word : words)
+    for (const std::u32string& word : words)
     {
         float s = word_score(name, sec, word);
         if (s <= 0.f)
-            s = 0.9f * word_score(name, sec, swap_layout(word));
+        {
+            for (const std::u32string& other : in_other_layouts(word))
+                s = std::max(s, 0.9f * word_score(name, sec, other));
+        }
         if (s <= 0.f)
             s = 0.8f * word_score(name, sec, transliterate(word));
         if (s <= 0.f)
@@ -778,7 +789,7 @@ void CUIDebugMenuWnd::BuildTab(Tab& tab)
         Entry& entry = tab.entries.emplace_back();
         entry.row = std::move(row);
         entry.folded_name = ModSearch::Fold(entry.row.name);
-        entry.low_section = lower_ascii(entry.row.section.empty() ? entry.row.key : entry.row.section);
+        entry.low_section = in_small(internal_name(entry.row));
     }
     if (!tab.all && tab.category == 0 && !tab.categories.empty())
         tab.category = 1;
@@ -851,18 +862,18 @@ void CUIDebugMenuWnd::Refilter(bool keep_top)
     Tab& tab = *Current();
     tab.query = m_search->GetText();
     tab.shown.clear();
-    const xr_string folded = ModSearch::Fold(tab.query);
-    xr_vector<xr_string> words;
-    for (const std::string_view word : ModSearch::Words(folded))
+    const std::u32string folded = ModSearch::Fold(tab.query);
+    xr_vector<std::u32string> words;
+    for (const std::u32string_view word : ModSearch::Words(folded))
         words.emplace_back(word);
     // the internal names keep their underscores: "wpn_ak" is one word of them
-    const xr_string whole = lower_ascii(tab.query);
-    xr_vector<xr_string> raw;
-    for (size_t start = whole.find_first_not_of(" \t"); start != xr_string::npos;)
+    const std::u32string whole = in_small(tab.query);
+    xr_vector<std::u32string> raw;
+    for (size_t start = whole.find_first_not_of(U" \t"); start != whole.npos;)
     {
-        const size_t end = whole.find_first_of(" \t", start);
-        raw.emplace_back(whole.substr(start, end == xr_string::npos ? end : end - start));
-        start = end == xr_string::npos ? end : whole.find_first_not_of(" \t", end);
+        const size_t end = whole.find_first_of(U" \t", start);
+        raw.push_back(whole.substr(start, end == whole.npos ? end : end - start));
+        start = end == whole.npos ? end : whole.find_first_not_of(U" \t", end);
     }
 
     xr_vector<std::pair<float, u32>> scored;
@@ -1355,7 +1366,7 @@ void CUIDebugMenuWnd::LogState() const
     Msg("* [debug menu] tab %s, category %zu, query '%s', %zu of %zu shown, first '%s', picked '%s', count %d, "
         "choice %d, status '%s'",
         tab.id.c_str(), tab.category, tab.query.c_str(), tab.shown.size(), tab.entries.size(),
-        tab.shown.empty() ? "" : tab.entries[tab.shown[0]].low_section.c_str(),
-        tab.chosen < tab.entries.size() ? tab.entries[tab.chosen].low_section.c_str() : "", tab.count, tab.choice + 1,
+        tab.shown.empty() ? "" : internal_name(tab.entries[tab.shown[0]].row).c_str(),
+        tab.chosen < tab.entries.size() ? internal_name(tab.entries[tab.chosen].row).c_str() : "", tab.count, tab.choice + 1,
         tab.answer.said.c_str());
 }

@@ -70,9 +70,14 @@ face_size = 12             ; an em in units of the 768-line interface; without i
 
 ## Encodings
 
-`src/xrCore/Text/CodePage.h` is the one place that knows the code pages: Windows-1251, and 1252 or 1250 for a language
-that is drawn with the `_west` or the `_cent` bitmaps. The tables are the engine's own, the system's locale has no
-say in what a text reads as.
+`src/xrCore/Text/CodePage.h` is the one place that knows the code pages: Windows-1251, 1252 or 1250, or UTF-8, as the
+language in use says ([`LOCALIZATION.md`](LOCALIZATION.md)). 1252 and 1250 are drawn with the `_west` and the `_cent`
+bitmaps. The tables are the engine's own, the system's locale has no say in what a text reads as.
+
+A language in UTF-8 is drawn with outlines alone, in the faces of the `_west` bitmaps. A letter the face of a text lacks comes
+from the language's own font (`font` of its `language.ltx`), else from the face `[any_letter]` of `dead_air_x64_fonts.ltx`
+names, at the size of the text; one that none of them has is a gap, and the log names it once. A byte that is no UTF-8 in
+such a text, of an old config or an old mod, is read as Windows-1251.
 
 ## How a letter is drawn
 

@@ -32,6 +32,8 @@ constexpr SScreen inventory_screens[] = {
     {"bench_install", "inventory_bench.xml", make_bench_install},
     {"bench_repair", "inventory_bench.xml", make_bench_repair},
     {"bench_refusal", "inventory_bench.xml", make_bench_refusal},
+    {"container", "actor_menu_container.xml", make_container},
+    {"container_one", "actor_menu_container.xml", make_container_one},
     {"inventory", "actor_menu.xml", make_inventory},
     {"inventory_empty", "actor_menu.xml", make_inventory_empty},
     {"inventory_search", "actor_menu.xml", make_inventory_search},

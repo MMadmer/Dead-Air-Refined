@@ -193,7 +193,7 @@ void Lessons::LookAtCard(float now)
     const Lesson* const row = Find(id);
     const float stayed = now - m_since;
     const bool gone = !row || !g_ui_lessons || !in_view();
-    m_performed = m_performed || row && Performed(*row, shown);
+    m_performed = m_performed || (row && Performed(*row, shown));
     // A save made while it is up knows it as well.
     if (!m_read && !gone && stayed >= read_within)
     {

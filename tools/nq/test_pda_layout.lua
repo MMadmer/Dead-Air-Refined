@@ -81,6 +81,7 @@ check(lay.warnings == 0, "no warnings")
 if (lay.warnings ~= 0) then dump(lay) end
 check(lay.id == "courier" and lay.title == "Курьер", "id and the rus title")
 check(L.normalize(deep(base), { lang = "eng" }).title == "Courier", "the eng title for an English game")
+check(L.normalize(deep(base), { lang = { "ger", "eng", "rus" } }).title == "Courier", "the first of the languages asked for that the text has")
 check(lay.canvas.w == 960 and lay.canvas.h == 680, "the default canvas")
 check(lay.start == "orders", "start page")
 check(lay.keys.map == "page:map" and lay.keys.tasks == "page:orders" and lay.keys.contacts == "stock:eptContacts",

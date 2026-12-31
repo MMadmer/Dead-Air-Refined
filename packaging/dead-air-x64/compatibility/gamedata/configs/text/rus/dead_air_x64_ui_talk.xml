@@ -15,4 +15,7 @@
     <string id="st_travel_irradiated">
         <text>Нельзя отправиться в путь: высокий уровень облучения</text>
     </string>
+    <string id="st_nq_goodbye">
+        <text>Пока.</text>
+    </string>
 </string_table>

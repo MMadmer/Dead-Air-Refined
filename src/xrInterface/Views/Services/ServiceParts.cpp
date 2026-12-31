@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Services/ServiceParts.h"
 
+#include "xrCore/Text/CodePage.h"
 #include "xrEngine/GameFont.h"
 #include "Include/xrRender/UIShader.h"
 #include "xrInterface/Model/Mods.h"
@@ -160,13 +161,13 @@ void ServiceParts::SetWords(CUIStatic* owner, pcstr id)
 
 xr_string ServiceParts::Initial(const xr_string& name)
 {
-    const size_t first = name.find_first_not_of(" \t\"'\xAB");
-    if (first == xr_string::npos)
-        return {};
-    u8 c = static_cast<u8>(name[first]);
-    if ((c >= 'a' && c <= 'z') || c >= 0xE0)
-        c = static_cast<u8>(c - 0x20);
-    return xr_string(1, static_cast<char>(c));
+    for (size_t at = 0; at < name.size();)
+    {
+        const char32_t c = NextCharacter(name, at);
+        if (!std::u32string_view(U" \t\"'\u00AB").contains(c))
+            return Capitalised(InPage(c));
+    }
+    return {};
 }
 
 void ServiceParts::SetPicture(CUIStatic* picture, CUIStatic* initial, const xr_string& texture, const xr_string& name)

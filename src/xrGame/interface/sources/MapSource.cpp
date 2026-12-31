@@ -15,7 +15,7 @@
 #include "level/map_manager.h"
 #include "object/Level.h"
 #include "player/Actor.h"
-#include "xrEngine/StringTable/StringTable.h"
+#include "xrLocalization/StringTable.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrUICore/PropertiesBox/UIPropertiesBox.h"
 #include "xrUICore/ui_base.h"

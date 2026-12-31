@@ -10,7 +10,6 @@
 
 #include "xrCore/Platform/Program.h"
 #include "xrCore/ProductVersion.h"
-#include "xrCore/Text/CodePage.h"
 #include "xrCore/Threading/OwnThread.h"
 
 #include "xrContentSync/AssetClient.h"
@@ -229,106 +228,66 @@ bool valid_digest(std::string_view digest)
     });
 }
 
-// The optional headline of a release, shown above the change list. Lives in its own section
-// inside the language block; a release without one simply has no section and the dialogs drop
-// the line. The first non-empty, non-bullet line under the heading is the theme.
-std::string extract_release_theme(
-    std::string_view body, std::string_view languageHeading, std::string_view themeHeading)
+// The code of "EN" or "PT-BR" in small letters; empty for a heading that is no language's.
+xr_string language_of(const std::string_view heading)
 {
-    bool inLanguage = false;
-    bool inTheme = false;
-    while (!body.empty())
-    {
-        const size_t end = body.find('\n');
-        const std::string_view line = Net::Trim(body.substr(0, end));
-        if (end == std::string_view::npos)
-            body = {};
-        else
-            body.remove_prefix(end + 1);
-
-        if (line.starts_with("## "))
-        {
-            if (inTheme)
-                return {}; // the section ended without any text in it
-            if (!inLanguage)
-                inLanguage = line == languageHeading;
-            else if (line == themeHeading)
-                inTheme = true;
-            else if (line == "## EN" || line == "## RU")
-                return {}; // the language block ended
-            continue;
-        }
-
-        if (!inTheme || line.empty())
-            continue;
-        // A bullet here means the section holds a list, not a headline - not a theme.
-        if ((line[0] == '*' || line[0] == '-') && line.size() > 1 && line[1] == ' ')
-            return {};
-
-        constexpr size_t MaximumThemeBytes = 256;
-        if (line.size() > MaximumThemeBytes)
-            return {};
-        return std::string(line.data(), line.size());
-    }
-    return {};
+    const size_t letters = std::min(heading.find('-'), heading.size());
+    const auto fits = [](const char c) { return (c >= 'A' && c <= 'Z') || c == '-'; };
+    if (letters < 2 || letters > 3 || !std::ranges::all_of(heading, fits))
+        return {};
+    return xr_string(Net::Lowered(heading));
 }
 
-std::string extract_release_changes(std::string_view body, std::string_view languageHeading,
-    std::string_view changesHeading, std::string_view themeHeading)
+// A block of a language begins with its code and holds a list of changes and, before or after it, the theme: one line.
+// A block of a language without words of its own here calls these sections as the English one does.
+xr_vector<UpdateService::Notes> notes_of(std::string_view body)
 {
-    enum class ParseState
+    enum class Section
     {
-        SeekingLanguage,
-        SeekingChanges,
-        Collecting
+        Other,
+        Theme,
+        Changes
     };
+    constexpr std::string_view themes[] = {"Theme", "Тема"}, changes[] = {"Changes", "Изменения"};
+    constexpr size_t MaximumThemeBytes = 256, MaximumChangelogBytes = 32 * 1024;
 
-    ParseState state = ParseState::SeekingLanguage;
-    std::string result;
+    xr_vector<UpdateService::Notes> found;
+    Section section = Section::Other;
     while (!body.empty())
     {
-        const size_t end = body.find('\n');
+        const size_t end = std::min(body.find('\n'), body.size());
         const std::string_view line = Net::Trim(body.substr(0, end));
-        if (end == std::string_view::npos)
-            body = {};
-        else
-            body.remove_prefix(end + 1);
+        body.remove_prefix(std::min(end + 1, body.size()));
 
         if (line.starts_with("## "))
         {
-            if (state == ParseState::SeekingLanguage)
-            {
-                if (line == languageHeading)
-                    state = ParseState::SeekingChanges;
-            }
-            else if (state == ParseState::SeekingChanges && line == changesHeading)
-                state = ParseState::Collecting;
-            // The theme section may sit between the language heading and the changes; step
-            // over it instead of treating it as the end of the block.
-            else if (state == ParseState::SeekingChanges && line == themeHeading)
-                continue;
-            else
-                break;
+            const std::string_view heading = Net::Trim(line.substr(3));
+            section = Section::Other;
+            if (xr_string language = language_of(heading); !language.empty())
+                found.emplace_back().language = std::move(language);
+            else if (!found.empty() && std::ranges::contains(themes, heading))
+                section = Section::Theme;
+            else if (!found.empty() && std::ranges::contains(changes, heading))
+                section = Section::Changes;
             continue;
         }
+        if (section == Section::Other || line.empty())
+            continue;
 
-        if (state != ParseState::Collecting || line.size() < 3 ||
-            !((line[0] == '*' || line[0] == '-') && line[1] == ' '))
+        UpdateService::Notes& notes = found.back();
+        const bool bullet = line.size() > 1 && (line[0] == '*' || line[0] == '-') && line[1] == ' ';
+        if (section == Section::Theme)
         {
-            continue;
+            // A section with a list in it, or with much text, is no headline.
+            if (!bullet && line.size() <= MaximumThemeBytes)
+                notes.theme = line;
+            section = Section::Other;
         }
-
-        constexpr size_t MaximumChangelogBytes = 32 * 1024;
-        const std::string_view item = Net::Trim(line.substr(2));
-        const size_t extraBytes = item.size() + (result.empty() ? 2 : 4);
-        if (item.empty() || result.size() + extraBytes > MaximumChangelogBytes)
-            continue;
-        if (!result.empty())
-            result.append("\\n");
-        result.append("- ");
-        result.append(item.data(), item.size());
+        else if (const std::string_view item = bullet ? Net::Trim(line.substr(2)) : std::string_view{};
+            !item.empty() && notes.changes.size() + item.size() + 4 <= MaximumChangelogBytes)
+            notes.changes.append(notes.changes.empty() ? "- " : "\\n- ").append(item);
     }
-    return result;
+    return found;
 }
 
 // The hash of a digest as GitHub writes it, "sha256:<hex>", in the case Net::Hex writes.
@@ -557,11 +516,7 @@ void check_worker(const std::stop_token& stop)
         {
             texts.majorVersion = major->tag;
             texts.majorUrl = major->url;
-            texts.majorThemeEn = extract_release_theme(major->body, "## EN", "## Theme");
-            texts.majorThemeRu = Utf8ToPage(extract_release_theme(major->body, "## RU", "## Тема"));
-            texts.majorChangesEn = extract_release_changes(major->body, "## EN", "## Changes", "## Theme");
-            texts.majorChangesRu = Utf8ToPage(
-                extract_release_changes(major->body, "## RU", "## Изменения", "## Тема"));
+            texts.majorNotes = notes_of(major->body);
         });
         Msg("* Major release announced: %s (installed %s)", major->tag.c_str(), DeadAirRefined::Version);
     }
@@ -585,12 +540,8 @@ void check_worker(const std::stop_token& stop)
     const UpdateChoice& choice = *update;
     change_texts([&](UpdateService::Texts& texts)
     {
-        const std::string& body = choice.release.body;
         texts.version = choice.release.tag;
-        texts.themeEn = extract_release_theme(body, "## EN", "## Theme");
-        texts.themeRu = Utf8ToPage(extract_release_theme(body, "## RU", "## Тема"));
-        texts.changesEn = extract_release_changes(body, "## EN", "## Changes", "## Theme");
-        texts.changesRu = Utf8ToPage(extract_release_changes(body, "## RU", "## Изменения", "## Тема"));
+        texts.notes = notes_of(choice.release.body);
         texts.message.clear();
     });
 
@@ -636,8 +587,8 @@ void check_worker(const std::stop_token& stop)
     Msg("* Update available: %s -> %s, %s, %llu byte(s) of update", DeadAirRefined::Version, choice.release.tag.c_str(),
         payload == UpdateService::Payload::Delta ? "delta of the full archive" : choice.full.name.c_str(),
         static_cast<unsigned long long>(payloadBytes));
-    const std::shared_ptr<const UpdateService::Texts> texts = current_texts();
-    Msg("* Update changelog: EN %zu bytes, RU %zu bytes", texts->changesEn.size(), texts->changesRu.size());
+    for (const UpdateService::Notes& notes : current_texts()->notes)
+        Msg("* Update notes: %s, %zu bytes of changes", notes.language.c_str(), notes.changes.size());
     instance.state.store(UpdateService::State::Available, std::memory_order_release);
 
     // The content the new version adds is measured after the offer is up, not before it: on a

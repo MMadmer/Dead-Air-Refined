@@ -1,10 +1,10 @@
-"""Check that every settings screen has a hover hint on every setting, and its texts, in both languages.
+"""Check that every settings screen has a hover hint on every setting, and its texts, in every language.
 
 The options dialog (ui_mm_opt_main.script, the same dialog from the main menu and from the pause
 menu) and the weather dialog of the main menu (atmosfear_options.script) show a hint when the cursor
-rests on a row. A hint is a string id, translated when it is shown: an id in neither string table
-shows nothing, one only in Russian shows the raw id to an English player. This walks every place the
-two dialogs take a hint from and asks both tables:
+rests on a row. A hint is a string id, translated when it is shown: an id no string table has
+shows nothing. This walks every place the two dialogs take a hint from and asks the table of every
+language the overlay has:
 
 - the four files of rows, configs\\dead_air_x64_<file>_options.ltx (dead_air_x64_option_list.script):
   every [rows] entry of video, sound and controls has the hint st_da_x64_<file>_hint_<row>, one of
@@ -19,7 +19,7 @@ two dialogs take a hint from and asks both tables:
   settings each), the one hint of its per-level rows and the one row of its seasons page;
 - every `hint` attribute in ui_mm_opt.xml and ui_mm_opt_16.xml.
 
-What those screens show is checked in both languages as well: the headers of the sections of
+What those screens show is checked in every language as well: the headers of the sections of
 configs\\dead_air_x64_option_pages.ltx, row captions (with the files' [captions] and the Game options'
 own), the values and buttons the files name, the colour presets, the key list's groups and actions, the levels and
 lists of the weather dialog, the texts the dialogs' nodes carry (tabs, buttons, column captions), the
@@ -54,7 +54,7 @@ import places  # noqa: E402
 
 OVERLAY = REPO / 'packaging' / 'dead-air-x64' / 'compatibility' / 'gamedata'
 ENGINE_GAMEDATA = REPO / 'res' / 'gamedata'
-LANGUAGES = ('rus', 'eng')
+LANGUAGES = sorted(path.parent.name for path in (OVERLAY / 'configs' / 'text').glob('*/language.ltx'))
 ENGINE_TEXTS = ('grizzly.xml', 'openxray.xml')
 # The groups of checks that are hints, not captions.
 HINT_GROUPS = ('video', 'sound', 'controls', 'keys', 'gameplay', 'game', 'weather', 'xml')

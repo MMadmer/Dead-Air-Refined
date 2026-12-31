@@ -559,9 +559,9 @@ Assert-That 'an icon that is a picture is passed by, with its line' ($log -match
 $strings = Join-Path $published 'configs\text\rus\items_qa_items.xml'
 Assert-That 'the strings are published per language' ((Test-Path -LiteralPath $strings) -and (Test-Path -LiteralPath (Join-Path $published 'configs\text\eng\items_qa_items.xml')))
 if (Test-Path -LiteralPath $strings) {
-    $text = [IO.File]::ReadAllText($strings, $cp1251)
-    Assert-That 'in cp1251, escaped' ($text.Contains('Блестит &lt;очень&gt;') -and $text.Contains('items_qa_drink_name'))
-    Assert-That 'an English install gets the English name' ([IO.File]::ReadAllText((Join-Path $published 'configs\text\eng\items_qa_items.xml'), $cp1251).Contains('Golden PM'))
+    $text = [IO.File]::ReadAllText($strings)
+    Assert-That 'in UTF-8, escaped' ($text.Contains('Блестит &lt;очень&gt;') -and $text.Contains('items_qa_drink_name'))
+    Assert-That 'an English install gets the English name' ([IO.File]::ReadAllText((Join-Path $published 'configs\text\eng\items_qa_items.xml')).Contains('Golden PM'))
 }
 $report = Join-Path $qaAppData 'xms_report.json'
 Assert-That 'the report carries the file patches' ((Test-Path -LiteralPath $report) -and ([IO.File]::ReadAllText($report)).Contains('misc\\trade\\trade_presets.ltx: merchant.items_qa_marker'))

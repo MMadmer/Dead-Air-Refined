@@ -95,6 +95,9 @@ public:
     void CopyFrom(const XmlTree& source);
     void Clear();
 
+    // As the declaration names it, "utf-8" for a file with a byte order mark; empty: the file names none.
+    pcstr Encoding() const { return m_encoding; }
+
     XmlError Error() const { return m_error; }
     pcstr ErrorText() const;
 
@@ -125,5 +128,6 @@ private:
 
     std::pmr::monotonic_buffer_resource m_arena{ 4096 };
     XmlNode m_document;
+    pcstr m_encoding{ "" };
     XmlError m_error{ XmlError::None };
 };

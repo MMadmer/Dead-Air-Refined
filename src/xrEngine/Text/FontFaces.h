@@ -49,7 +49,8 @@ class FontFace
         Unknown,
         Ahead, // asked for before a text needs it
         Missed,
-        Empty, // nothing to draw: a space, a letter the font lacks
+        Empty,  // nothing to draw: a space
+        Lacked, // the font has no such letter
         Drawn,
     };
     struct Letter
@@ -66,6 +67,7 @@ class FontFace
     Letter& At(char16_t character);
 
 public:
+    bool Has(char16_t character) const { return m_font.GlyphOf(character) != 0; }
     // In em.
     float Advance(char16_t character) const { return m_font.Advance(m_font.GlyphOf(character)); }
     float Ascent() const { return m_font.Ascent(); }
@@ -101,6 +103,18 @@ public:
     // The size of its em in texels, whatever the picture is now; nought for one that was not traced.
     float EmOfAtlas(pcstr texture) const;
 
+    // The same whatever the picture is now, and for a texture that was not traced the common face in lines as high: for a
+    // text whose letters no picture holds.
+    SizedFace OfAnyAtlas(pcstr texture, float line);
+    // The faces a letter is taken from when its own lacks it: this one, unless the name is empty, and the common one.
+    void StandIn(pcstr font);
+    // In em, of the face the letter is drawn with.
+    float Advance(const FontFace& face, char16_t character) const
+    {
+        const FontFace* const other = m_others.empty() || face.Has(character) ? nullptr : Other(character);
+        return (other ? *other : face).Advance(character);
+    }
+
     // Null for a letter that has nothing to draw or is not drawn yet, `coming` then; one that is not drawn goes before all
     // asked ahead.
     const LetterPicture* Picture(FontFace& face, char16_t character, bool& coming)
@@ -113,6 +127,9 @@ public:
         }
         if (letter.state <= FontFace::State::Ahead)
             Miss(face, character);
+        if (letter.state == FontFace::State::Lacked)
+            if (FontFace* const other = Other(character))
+                return Picture(*other, character, coming);
         coming = letter.state == FontFace::State::Missed;
         return nullptr;
     }
@@ -156,6 +173,8 @@ private:
     static inline u32 s_refilled{};
 
     const Traced* TracedOf(pcstr texture) const;
+    // The first of those that stand in that has the letter, or null.
+    FontFace* Other(char16_t character) const;
     void Miss(FontFace& face, char16_t character);
     bool Place(const DrawnLetter& drawn);
     // Room for the letter on the page being filled, else on the next one. False when every page holds letters of this frame.
@@ -164,6 +183,8 @@ private:
 
     xr_unordered_map<xr_string, std::unique_ptr<FontFace>> m_faces;
     xr_unordered_map<xr_string, Traced> m_traced; // by the name of the atlas
+    shared_str m_common;                          // the face with the most letters
+    xr_vector<FontFace*> m_others;                // stand in, in this order
     FactoryPtr<IUIShader> m_shader;
 
     xr_vector<Page> m_pages;

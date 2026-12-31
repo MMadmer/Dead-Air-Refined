@@ -46,6 +46,42 @@ TEST(codepage, a_text_of_the_page_stays)
         CHECK(std::string_view(Utf8ToPage(bad)) == bad);
 }
 
+// A letter of two bytes, a sign of three, one of four, and a byte of an old text of Windows-1251 between them.
+TEST(codepage, a_text_goes_by_characters)
+{
+    const std::string_view mixed = "a\xD0\x9F\xE2\x80\x94\xCF\xF0\x9F\x98\x80";
+    const size_t ends[] = {1, 3, 6, 7, 11};
+    const char32_t characters[] = {U'a', 0x041F, 0x2014, 0x041F, 0x1F600};
+
+    size_t at = 0;
+    for (size_t i = 0; i < std::size(ends); ++i)
+    {
+        const size_t begin = at;
+        CHECK(CharacterAfter(mixed, at, CodePage::Utf8) == ends[i]);
+        CHECK(NextCharacter(mixed, at, CodePage::Utf8) == characters[i] && at == ends[i]);
+        CHECK(CharacterBefore(mixed, at, CodePage::Utf8) == begin);
+    }
+    CHECK(CharacterAfter(mixed, at, CodePage::Utf8) == at && CharacterBefore(mixed, 0, CodePage::Utf8) == 0);
+    CHECK(CharacterCount(mixed, CodePage::Utf8) == std::size(ends));
+    CHECK(CharacterCount(mixed, CodePage::Cyrillic) == mixed.size());
+    CHECK(CharacterAfter(mixed, 1, CodePage::Cyrillic) == 2 && CharacterBefore(mixed, 3, CodePage::Cyrillic) == 2);
+
+    const size_t whole[] = {0, 1, 1, 3, 3, 3, 6, 7, 7, 7, 7, 11, 11};
+    for (size_t size = 0; size < std::size(whole); ++size)
+        CHECK(WholeCharacters(mixed, size, CodePage::Utf8) == whole[size], "%zu", size);
+    CHECK(WholeCharacters(mixed, 2, CodePage::Cyrillic) == 2);
+}
+
+TEST(codepage, a_text_begins_with_a_capital)
+{
+    CHECK(Capitalised("word", CodePage::Cyrillic) == "Word");
+    CHECK(Capitalised("\xF1\xEB\xEE\xE2\xEE", CodePage::Cyrillic) == "\xD1\xEB\xEE\xE2\xEE");
+    CHECK(Capitalised("\xC5\x82", CodePage::Utf8) == "\xC5\x81");
+    // Words of a mod in UTF-8 in a game of another page.
+    CHECK(Capitalised("\xD1\x81\xD0\xBB", CodePage::Cyrillic) == "\xD0\xA1\xD0\xBB");
+    CHECK(Capitalised("", CodePage::Utf8).empty() && Capitalised("1 a", CodePage::Utf8) == "1 a");
+}
+
 // The pairs of cases as the invariant tables of Windows have them: upper and lower, for the bytes beyond ASCII.
 TEST(codepage, cases_of_the_letters)
 {

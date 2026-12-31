@@ -20,27 +20,6 @@
 
 namespace
 {
-constexpr std::u32string_view latin[] = { U"1234567890-_", U"qwertyuiop.,", U"asdfghjkl'!?", U"zxcvbnm()+/:" };
-constexpr std::u32string_view russian[] = { U"1234567890-_",
-    U"\u0439\u0446\u0443\u043A\u0435\u043D\u0433\u0448\u0449\u0437\u0445\u044A",
-    U"\u0444\u044B\u0432\u0430\u043F\u0440\u043E\u043B\u0434\u0436\u044D\u0451",
-    U"\u044F\u0447\u0441\u043C\u0438\u0442\u044C\u0431\u044E.,!" };
-
-char32_t capital(char32_t c)
-{
-    if ((c >= U'a' && c <= U'z') || (c >= 0x430 && c <= 0x44F))
-        return c - 32;
-    return c == 0x451 ? 0x401 : c;
-}
-
-// the code page of the game's fonts
-char typed(char32_t c)
-{
-    char byte = '?';
-    ByteOf(c, CodePage::Cyrillic, byte);
-    return byte;
-}
-
 // The sign of the gamepad's button that does an action.
 class CUIPadSign final : public CUIWindow
 {
@@ -77,12 +56,15 @@ struct CUIPadKeyboard::Board
     struct Letters
     {
         int row{-1}, column{};
-        bool capital{}, russian{};
+        size_t alphabet{};
+        u32 revision{};
+        bool capital{};
         bool operator==(const Letters&) const = default;
     };
 
     CUIWindow window{"CUIPadKeyboard"};
     CUIStatic *field{}, *caret{}, *chosen{}, *alphabet{}, *shift{}, *shift_lit{};
+    CUIWindow* alphabet_sign{};
     std::array<std::array<CUIStatic*, Columns>, Rows> keys{};
     float below{}, above{}; // the text that is written stands above the keyboard, or under it
 
@@ -134,6 +116,8 @@ CUIPadKeyboard::Board::Board()
         sign->SetAutoDelete(true);
         CUIXmlInitBase::InitWindow(xml, path, 0, sign);
         window.AttachChild(sign);
+        if (action == kUI_TAB_NEXT)
+            alphabet_sign = sign;
     }
 }
 
@@ -148,36 +132,81 @@ bool CUIPadKeyboard::Shown(const CUIDialogWnd& window)
     return edit == &window;
 }
 
-// The letters of the game's language come first.
-bool CUIPadKeyboard::Russian() const
+// The keyboards of the languages, the one in use first, each once and only when the page of the texts has its letters.
+void CUIPadKeyboard::FindAlphabets()
 {
-    const shared_str current = StringTable().GetCurrentLanguage();
-    const std::string_view language = current ? current.c_str() : "";
-    const bool cyrillic = language == "rus" || language == "ukr" || language == "bel";
-    return cyrillic != m_other_alphabet;
+    if (!m_alphabets.empty() && m_revision == StringTable().Revision())
+        return;
+    m_revision = StringTable().Revision();
+    m_alphabet = 0;
+    m_alphabets.clear();
+
+    const auto written = [page = TextPage()](const char32_t letter)
+    {
+        char byte;
+        return !letter || page == CodePage::Utf8 || ByteOf(letter, page, byte);
+    };
+    const auto add = [&](const bool only_written)
+    {
+        for (const xr_string& folder : Localization::order())
+        {
+            const Localization::Language language = Localization::language(folder);
+            const auto& rows = language.keyboard.keys;
+            if (language.keyboard == Localization::Keyboard{} ||
+                std::ranges::contains(m_alphabets, language.keyboard, &Alphabet::keyboard) ||
+                (only_written && !std::ranges::all_of(rows, [&](const auto& row) { return std::ranges::all_of(row, written); })))
+                continue;
+            xr_string name = language.code.substr(0, language.code.find('-'));
+            std::ranges::transform(name, name.begin(), [](const char c) { return char(toupper(u8(c))); });
+            m_alphabets.push_back({language.keyboard, std::move(name)});
+        }
+    };
+    add(true);
+    // Descriptions may give every language a keyboard of another page: one is needed all the same.
+    if (m_alphabets.empty())
+        add(false);
+    Settle();
 }
 
-char32_t CUIPadKeyboard::Letter(int row, int column) const
+// The chosen place has a key.
+void CUIPadKeyboard::Settle()
 {
-    const char32_t c = (Russian() ? russian : latin)[row][column];
-    return m_capital ? capital(c) : c;
+    const auto& keys = m_alphabets[m_alphabet].keyboard.keys;
+    while (!keys[m_row][m_column])
+    {
+        m_column = (m_column + 1) % Columns;
+        if (!m_column)
+            m_row = (m_row + 1) % Rows;
+    }
+}
+
+xr_string CUIPadKeyboard::Letter(int row, int column) const
+{
+    const char32_t c = m_alphabets[m_alphabet].keyboard.keys[row][column];
+    if (!c)
+        return {};
+    return m_capital ? Capitalised(InPage(c)) : InPage(c);
 }
 
 void CUIPadKeyboard::Write(CUIDialogWnd& window) const
 {
-    const char32_t c = Letter(m_row, m_column);
-    const char utf8[] = { c < 0x80 ? char(c) : char(0xC0 | (c >> 6)), c < 0x80 ? '\0' : char(0x80 | (c & 0x3F)), '\0' };
-    window.OnTextInput(utf8);
+    window.OnTextInput(PageToUtf8(Letter(m_row, m_column)).c_str());
 }
 
 void CUIPadKeyboard::Move(const Fvector2& way)
 {
-    m_column = (m_column + (way.x > 0.5f) - (way.x < -0.5f) + Columns) % Columns;
-    m_row = (m_row + (way.y > 0.5f) - (way.y < -0.5f) + Rows) % Rows;
+    FindAlphabets();
+    // A place without a key is passed by.
+    do
+    {
+        m_column = (m_column + (way.x > 0.5f) - (way.x < -0.5f) + Columns) % Columns;
+        m_row = (m_row + (way.y > 0.5f) - (way.y < -0.5f) + Rows) % Rows;
+    } while (!m_alphabets[m_alphabet].keyboard.keys[m_row][m_column]);
 }
 
 bool CUIPadKeyboard::Press(CUIDialogWnd& window, int key)
 {
+    FindAlphabets();
     m_held = key;
     m_next_repeat = Device.ContinualSeconds() + 0.4f;
     switch (GetBindedAction(key, EKeyContext::UI))
@@ -189,7 +218,10 @@ bool CUIPadKeyboard::Press(CUIDialogWnd& window, int key)
         break;
     case kUI_ACTION_2: window.OnTextInput(" "); break;
     case kUI_TAB_PREV: m_capital = !m_capital; break;
-    case kUI_TAB_NEXT: m_other_alphabet = !m_other_alphabet; break;
+    case kUI_TAB_NEXT:
+        m_alphabet = (m_alphabet + 1) % m_alphabets.size();
+        Settle();
+        break;
     case kUI_BACK: CUICustomEdit::Focused()->Commit(); break;
     default:
         if (GetBindedAction(key) != kQUIT)
@@ -221,11 +253,13 @@ void CUIPadKeyboard::ShowText(CUICustomEdit& edit)
     xr_string words = board.text;
     if (const size_t line = words.rfind('\n'); line != xr_string::npos)
         words.erase(0, line + 1);
-    // More never has room, and the rest of a long text is not measured.
-    if (constexpr size_t most = 160; words.size() > most)
-        words.erase(0, words.size() - most);
     if (edit.TextItemControl()->IsPasswordMode())
-        words.assign(words.size(), '*');
+        words.assign(CharacterCount(words), '*');
+    size_t from = 0;
+    // More never has room, and the rest of a long text is not measured.
+    constexpr size_t most = 160;
+    for (size_t left = CharacterCount(words); left > most; --left)
+        from = CharacterAfter(words, from);
 
     const float indent = board.field->TextItemControl()->GetTextOffset().x;
     const auto width = [font = board.field->GetFont()](pcstr line)
@@ -234,9 +268,8 @@ void CUIPadKeyboard::ShowText(CUICustomEdit& edit)
         UI().ClientToScreenScaledWidth(taken);
         return taken;
     };
-    size_t from = 0;
     while (from < words.size() && width(words.c_str() + from) > board.field->GetWidth() - 2.f * indent)
-        ++from;
+        from = CharacterAfter(words, from);
     board.field->SetText(words.c_str() + from);
     if (board.caret)
     {
@@ -248,18 +281,17 @@ void CUIPadKeyboard::ShowText(CUICustomEdit& edit)
 void CUIPadKeyboard::ShowLetters()
 {
     Board& board = *m_board;
-    const Board::Letters now{m_row, m_column, m_capital, Russian()};
+    const Board::Letters now{m_row, m_column, m_alphabet, m_revision, m_capital};
     if (board.letters == now)
         return;
     const Board::Letters& was = board.letters;
-    const bool others = was.row < 0 || was.capital != now.capital || was.russian != now.russian;
+    const bool others = was.row < 0 || was.capital != now.capital || was.alphabet != now.alphabet || was.revision != now.revision;
     board.letters = now;
 
-    const auto put = [](CUIStatic* key, char32_t letter)
+    const auto put = [](CUIStatic* key, const xr_string& letter)
     {
-        const char words[] = {typed(letter), '\0'};
         if (key)
-            key->SetText(words);
+            key->SetText(letter.c_str());
     };
     put(board.chosen, Letter(m_row, m_column));
     if (const CUIStatic* under = board.keys[m_row][m_column]; under && board.chosen)
@@ -270,15 +302,26 @@ void CUIPadKeyboard::ShowLetters()
     for (int row = 0; row < Rows; ++row)
     {
         for (int column = 0; column < Columns; ++column)
-            put(board.keys[row][column], Letter(row, column));
+        {
+            const xr_string letter = Letter(row, column);
+            put(board.keys[row][column], letter);
+            if (board.keys[row][column])
+                board.keys[row][column]->Show(!letter.empty());
+        }
     }
     if (board.shift)
         board.shift->Show(!m_capital);
     if (board.shift_lit)
         board.shift_lit->Show(m_capital);
     // The key says what it gives.
+    const bool several = m_alphabets.size() > 1;
     if (board.alphabet)
-        board.alphabet->SetTextST(now.russian ? "st_pad_latin" : "st_pad_cyrillic");
+    {
+        board.alphabet->Show(several);
+        board.alphabet->SetText(m_alphabets[(m_alphabet + 1) % m_alphabets.size()].name.c_str());
+    }
+    if (board.alphabet_sign)
+        board.alphabet_sign->Show(several);
 }
 
 void CUIPadKeyboard::Draw()
@@ -286,6 +329,7 @@ void CUIPadKeyboard::Draw()
     if (!m_board || m_board->look != UICanvas::Look())
         m_board = std::make_unique<Board>();
 
+    FindAlphabets();
     CUICustomEdit& edit = *CUICustomEdit::Focused();
     ShowText(edit);
     ShowLetters();

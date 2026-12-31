@@ -90,19 +90,6 @@ function New-DeadAirCompatibilityArchive {
         [Text.EncoderExceptionFallback]::new(),
         [Text.DecoderExceptionFallback]::new()
     )
-    foreach ($localizedTextName in @("dead_air_x64.xml", "dead_air_x64_mods.xml", "dead_air_1_2_1.xml")) {
-        $localizedTextPath =
-            Join-Path $compatibilityStageGameRoot "configs\text\rus\$localizedTextName"
-        try {
-            $localizedText = [IO.File]::ReadAllText($localizedTextPath, $utf8)
-        }
-        catch [Text.DecoderFallbackException] {
-            $localizedText = [IO.File]::ReadAllText($localizedTextPath, $windows1251)
-        }
-        $localizedText = $localizedText.Replace('encoding="utf-8"', 'encoding="windows-1251"')
-        [IO.File]::WriteAllText($localizedTextPath, $localizedText, $windows1251)
-    }
-
     $gravityGunScriptPath =
         Join-Path $compatibilityStageGameRoot "scripts\bind_gr_gun.script"
     try {

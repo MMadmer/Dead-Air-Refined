@@ -15,7 +15,7 @@ std::string name_on_disk(const std::string_view name)
     while (at < name.size() && NextUtf8(name, at) != NotUtf8)
         ;
     // (Two writings meet: a name that is UTF-8 already came from the system, a variable or an argument.)
-    std::string said = at == name.size() ? std::string(name) : std::string(PageToUtf8(name));
+    std::string said = at == name.size() ? std::string(name) : std::string(PageToUtf8(name, CodePage::Cyrillic));
     std::ranges::replace(said, '\\', '/');
     return said;
 }

@@ -87,7 +87,10 @@ public:
         if (!*m_at)
             return (void)Fail(XmlError::Empty);
         if (StartsWith("\xef\xbb\xbf"))
+        {
             m_encoding = Encoding::Utf8;
+            m_tree.m_encoding = "utf-8";
+        }
 
         for (bool more = SkipSpace(); more && *m_at == '<';)
         {
@@ -419,6 +422,7 @@ private:
             const bool utf8 = encoding.empty() || 0 == xr_strnicmp(encoding.c_str(), "utf-8", 5)
                 || 0 == xr_strnicmp(encoding.c_str(), "utf8", 4);
             m_encoding = utf8 ? Encoding::Utf8 : Encoding::Bytes;
+            m_tree.m_encoding = m_tree.Keep(encoding);
         }
         return closed;
     }
@@ -441,6 +445,7 @@ void XmlTree::CopyFrom(const XmlTree& source)
     Clear();
     for (const XmlNode* child = source.m_document.FirstChild(); child; child = child->NextSibling())
         Append(m_document, *child);
+    m_encoding = Keep(source.m_encoding);
     m_error = source.m_error;
     beneath = source.beneath;
 }
@@ -448,6 +453,7 @@ void XmlTree::CopyFrom(const XmlTree& source)
 void XmlTree::Clear()
 {
     m_document = {};
+    m_encoding = "";
     m_error = XmlError::None;
     m_arena.release();
     beneath.reset();

@@ -310,7 +310,7 @@ const CTextRun& CUILines::SimpleRun()
     m_run_room = room;
     const std::string_view text{ m_text.c_str(), m_text.size() };
     if (uFlags.test(flPasswordMode))
-        m_pFont->Layout(m_run, xr_string(text.size(), '*'));
+        m_pFont->Layout(m_run, xr_string(CharacterCount(text), '*'));
     else
     {
         m_pFont->Layout(m_run, text);

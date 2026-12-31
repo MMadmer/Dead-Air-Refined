@@ -187,7 +187,7 @@ last of them usually has none.
 
 | Field | Says |
 |---|---|
-| `rus`, `eng`, ... | the text by the three letters of the language: one, or a list of up to 32 of which one is drawn. A language that is missing falls back to English |
+| `rus`, `eng`, ... | the text by the folder of the language (two or three letters): one, or a list of up to 32 of which one is drawn. A language that is missing falls back to its base ([`LOCALIZATION.md`](LOCALIZATION.md)) |
 | `who` | who says it; without it the first of the cast |
 | `to` | whom he answers |
 | `after = "10m"` or `{"5m", "2h"}` | how long after the line before; in a long story days and weeks |

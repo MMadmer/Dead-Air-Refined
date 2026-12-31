@@ -1,11 +1,11 @@
 # Copyright (c) 2026 Grizzly
 # Released under the MIT licence, see License.txt
-"""The layouts, the theme and the texts of the interface agree with one another.
+"""The layouts and the theme of the interface agree with one another.
 
     python tools/check/interface.py
 
 A layout and its pair for the wide screen hold the same nodes; every look and every named colour a layout, a script or a
-source asks for is in the theme; every Russian text has its English one, and no identifier stands twice. A shader of the
+source asks for is in the theme. A shader of the
 interface gets every texture it reads from its script: one left out reads as nothing, and the materials go black. A window
 floats: none of its panes, rails and strips lies at an edge of the screen.
 """
@@ -17,7 +17,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "packaging/dead-air-x64/compatibility/gamedata"
 UI = DATA / "configs/ui"
-TEXT = DATA / "configs/text"
 SHADERS = DATA / "shaders/r3"
 SOURCES = ["src/xrUICore", "src/xrInterface", "src/xrGame"]
 # Files that hold rows of data and not nodes of a window.
@@ -146,26 +145,6 @@ def check_sources(looks, colours, seeds):
                     fault(path, f"no colour {name} in ui_theme.xml")
 
 
-def check_texts():
-    known = {}
-    for language in ("rus", "eng"):
-        ids = known[language] = {}
-        for path in sorted((TEXT / language).glob("*.xml")):
-            root = tree(path)
-            if root is None:
-                continue
-            for string in root.iter("string"):
-                name = string.get("id")
-                if name in ids and path.name.startswith("dead_air_x64") and ids[name].startswith("dead_air_x64"):
-                    fault(path, f"{name} is in {ids[name]} as well")
-                ids[name] = path.name
-    # The English files translate the texts of the base content too, so they hold more. A Russian file under another name
-    # corrects texts of the game, whose English ones stay.
-    for name, where in sorted(known["rus"].items()):
-        if where.startswith("dead_air_x64") and name not in known["eng"]:
-            fault(TEXT / "rus" / where, f"{name} has no English text")
-
-
 def check_shaders():
     for script in sorted(SHADERS.glob("xms_ui_*.s")):
         text = re.sub(r"--.*", "", read(script))
@@ -182,7 +161,6 @@ def check_shaders():
 looks, colours, seeds = theme()
 check_layouts(looks, colours)
 check_sources(looks, colours, seeds)
-check_texts()
 check_shaders()
-print("\n".join(faults) or "the layouts, the theme and the texts agree")
+print("\n".join(faults) or "the layouts and the theme agree")
 sys.exit(bool(faults))

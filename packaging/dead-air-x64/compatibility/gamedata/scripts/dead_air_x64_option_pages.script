@@ -74,31 +74,6 @@ end
 
 -- ---- the rows of gameplay_options
 
--- Languages that are actually installed. A text folder counts when it holds at least half as many files as the fullest one:
--- a handful of add-on strings is not a translation, and switching to it leaves nearly every text in the game as a raw id.
-local function installed_languages()
-	local fs = getFS()
-	local counts, fullest = {}, 0
-	local folders = fs:file_list_open("$game_config$", "text\\", bit_or(FS.FS_ListFolders, FS.FS_RootOnly))
-	for i = 0, folders:Size() - 1 do
-		local language = string.gsub(folders:GetAt(i), "[\\/]+$", "")
-		local files = fs:file_list_open("$game_config$", "text\\" .. language .. "\\", bit_or(FS.FS_ListFiles, FS.FS_RootOnly))
-		counts[language] = files:Size()
-		fullest = math.max(fullest, counts[language])
-		files:Free()
-	end
-	folders:Free()
-
-	local languages = {}
-	for language, count in pairs(counts) do
-		if (count * 2 >= fullest) then
-			languages[#languages + 1] = language
-		end
-	end
-	table.sort(languages)
-	return languages
-end
-
 -- What the maker of an option gets for its list. He reads and writes the values he gave, while the list shows a language by
 -- its name and a number as the language of the texts writes it; and a value written is a line chosen, not a text alone.
 local function values_of_list(ctrl, values, texts)
@@ -137,7 +112,7 @@ local function option_list(dialog, key, option, row)
 	for i, value in ipairs(option.list) do
 		values[i] = tostring(value)
 		local named = "ui_mm_" .. key .. "_" .. values[i]
-		ctrl:AddItem(list.has_string(named) and game.translate_string(named) or
+		ctrl:AddItem(option.titles and option.titles[i] or list.has_string(named) and game.translate_string(named) or
 			(tonumber(values[i]) and list.said_number(values[i]) or values[i]), i - 1)
 	end
 	option.ctrl = values_of_list(ctrl, values)
@@ -207,12 +182,15 @@ function Pages:hide_options(ini)
 		options[key] = nil
 	end
 
-	-- A language switch lists the installed translations; with one installed it switches nothing.
+	-- A language switch lists the translations of the game; with one there it switches nothing.
 	for key in pairs(list.ini_map(ini, "language_lists")) do
 		if (options[key] and options[key].typ == "list") then
-			local languages = installed_languages()
-			options[key].list = languages
-			if (#languages < 2) then
+			local ids, titles = {}, {}
+			for i, language in ipairs(game.languages()) do
+				ids[i], titles[i] = language.id, language.title
+			end
+			options[key].list, options[key].titles = ids, titles
+			if (#ids < 2) then
 				options[key] = nil
 			end
 		end

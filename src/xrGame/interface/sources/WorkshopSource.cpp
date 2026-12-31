@@ -18,7 +18,7 @@
 #include "object/character_info.h"
 #include "object/script_game_object.h"
 #include "player/Actor.h"
-#include "xrEngine/StringTable/StringTable.h"
+#include "xrLocalization/StringTable.h"
 #include "xrInterface/Model/Inventory.h"
 #include "xrInterface/Model/Workshop.h"
 #include "xrInterface/Views/Kit/Icons.h"

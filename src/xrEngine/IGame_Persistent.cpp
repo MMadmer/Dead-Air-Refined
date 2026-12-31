@@ -5,7 +5,7 @@
 #include "GameFont.h"
 #include "ILoadingScreen.h"
 #include "PerformanceAlert.hpp"
-#include "StringTable/StringTable.h"
+#include "xrLocalization/StringTable.h"
 #include "xrScriptEngine/script_engine.hpp"
 
 #include "IGame_Level.h"

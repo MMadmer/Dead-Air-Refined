@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Include/xrAPI/IGameFont.hpp"
-#include "xrEngine/TextSigns.h"
+#include "xrLocalization/TextSigns.h"
 #include "xrEngine/Text/FontFaces.h"
 #include "xrCore/Text/CodePage.h"
 #include "xrCommon/xr_vector.h"
@@ -74,7 +74,7 @@ class CGameFont final : public IGameFont
 
     void Restamp();
     bool KnowsAtlas();
-    TextSigns Signs(std::string_view text) const { return {text, IsMultibyte() || m_unicode}; }
+    TextSigns Signs(std::string_view text) const { return {text, IsMultibyte() || m_unicode, m_page}; }
     // The code this font has for a character of the text.
     u16 CodeOf(const TextSigns& signs, u16 code) const
     {
@@ -83,7 +83,7 @@ class CGameFont final : public IGameFont
     // The room of a character, in pixels.
     float Cell(u16 code) const
     {
-        return m_unicode ? m_face.face->Advance(char16_t(code)) * m_face.size : m_characters[code].z;
+        return m_unicode ? m_faces->Advance(*m_face.face, char16_t(code)) * m_face.size : m_characters[code].z;
     }
     float Advance(u16 code) const;
     float Width(const TextSign& sign) const;

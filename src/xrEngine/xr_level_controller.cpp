@@ -4,7 +4,8 @@
 #include "ActionMap.h"
 #include "xr_input.h"
 
-#include "StringTable/StringTable.h"
+#include "xrLocalization/StringTable.h"
+#include "xrLocalization/TextMarks.h"
 
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
@@ -20,6 +21,19 @@ static void BindingsChanged()
     g_action_map.Build(g_key_bindings);
     ++g_bindings_stamp;
 }
+
+// The texts name actions, and they are read before the bindings are.
+static const struct TextsKnowActions
+{
+    TextsKnowActions()
+    {
+        Localization::know_actions([](const pcstr name) -> std::optional<u32>
+        {
+            const game_action* const action = ActionNameToPtr(name);
+            return action ? std::optional(u32(action->id)) : std::nullopt;
+        });
+    }
+} g_texts_know_actions;
 
 u32 BindingsStamp() { return g_bindings_stamp; }
 

@@ -37,6 +37,6 @@ std::string Narrow(const std::wstring_view text)
     return utf8;
 }
 
-std::wstring WidenAnsi(const std::string_view text) { return Widen(PageToUtf8(text)); }
-std::string NarrowAnsi(const std::wstring_view text) { return Utf8ToPage(Narrow(text)).c_str(); }
+std::wstring WidenAnsi(const std::string_view text) { return Widen(PageToUtf8(text, CodePage::Cyrillic)); }
+std::string NarrowAnsi(const std::wstring_view text) { return Utf8ToPage(Narrow(text), CodePage::Cyrillic).c_str(); }
 } // namespace Platform

@@ -81,12 +81,6 @@
     <string id="st_pad_upgrade">
         <text>Установить</text>
     </string>
-    <string id="st_pad_latin">
-        <text>EN</text>
-    </string>
-    <string id="st_pad_cyrillic">
-        <text>РУ</text>
-    </string>
     <string id="ui_mm_grp_gamepad">
         <text>Геймпад</text>
     </string>

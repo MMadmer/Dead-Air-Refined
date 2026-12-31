@@ -405,7 +405,7 @@ Assert-That 'no file of the module was made for any of it' (-not (Test-Path -Lit
 Assert-That 'what the last start published and this one did not is gone' (-not (Test-Path -LiteralPath $stale))
 $desc = [IO.File]::ReadAllText((Join-Path $published 'configs\gameplay\character_desc_chars_a.xml'), [Text.Encoding]::GetEncoding(1251))
 Assert-That 'a template is no character' (-not $desc.Contains('chars_a_base"'))
-$strings = [IO.File]::ReadAllText((Join-Path $published 'configs\text\rus\chars_a_npc.xml'), [Text.Encoding]::GetEncoding(1251))
+$strings = [IO.File]::ReadAllText((Join-Path $published 'configs\text\rus\chars_a_npc.xml'))
 Assert-That 'a text is escaped and converted' ($strings.Contains('Знает дорогу &lt;домой&gt;'))
 Assert-That 'an English install gets the English name' ([IO.File]::ReadAllText((Join-Path $published 'configs\text\eng\chars_a_npc.xml')).Contains('Guide'))
 $stamp = (Get-Item -LiteralPath (Join-Path $published 'configs\text\rus\chars_a_npc.xml')).LastWriteTimeUtc

@@ -32,7 +32,7 @@ local M = getfenv(1)			-- this script's namespace: per-dialog init closures live
 
 local PHRASE = { ["dialog.npc_phrase"] = "npc", ["dialog.actor_phrase"] = "actor" }
 local AUTO_PREFIX = "nq_auto_"
-local AUTO_TEXT = { actor = (util.to_cp1251("Пока.")), npc = "..." }
+local AUTO_TEXT = { actor = "st_nq_goodbye", npc = "..." }
 local FN_PRE, FN_ACT, FN_TEXT = "xms_nq_dialog.pre", "xms_nq_dialog.act", "xms_nq_dialog.text"
 
 local K = {}

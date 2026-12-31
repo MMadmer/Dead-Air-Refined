@@ -301,13 +301,13 @@ void CUICustomEdit::Draw()
             istr = cursor_str + ix;
             str_length = font->SizeOf_(istr);
             UI().ClientToScreenScaledWidth(str_length);
-            ++ix;
+            ix = u32(CharacterAfter(cursor_str, ix));
         }
         istr = cursor_str + ix;
         LPCSTR astr = ec().str_edit() + ix;
         const size_t str_size = xr_strlen(ec().str_edit());
 
-        u32 jx = 1;
+        u32 jx = u32(CharacterAfter(astr, 0));
         xr_strncpy(m_out_str, sizeof(m_out_str), astr, jx);
 
         str_length = font->SizeOf_(m_out_str);
@@ -318,7 +318,7 @@ void CUICustomEdit::Draw()
             xr_strncpy(m_out_str, sizeof(m_out_str), astr, jx);
             str_length = font->SizeOf_(m_out_str);
             UI().ClientToScreenScaledWidth(str_length);
-            ++jx;
+            jx = u32(CharacterAfter(astr, jx));
         }
         xr_strncpy(m_out_str, sizeof(m_out_str), astr, jx);
 
@@ -326,14 +326,7 @@ void CUICustomEdit::Draw()
 
         if (TextItemControl()->IsPasswordMode())
         {
-            string256 passText;
-            shared_str str(istr);
-            // Clamp to the buffer: text length is user-controlled and 256 was written blind.
-            int sz = std::min((int)str.size(), (int)sizeof(passText) - 1);
-            for (int i = 0; i < sz; i++)
-                passText[i] = '*';
-            passText[sz] = 0;
-            m_dx_cur = font->SizeOf_(passText); // cursor_str
+            m_dx_cur = font->SizeOf_(xr_string(CharacterCount(istr), '*').c_str()); // cursor_str
         }
         else
             m_dx_cur = font->SizeOf_(istr); // cursor_str

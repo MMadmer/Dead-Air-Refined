@@ -6,10 +6,10 @@
 // A module's own PDA interface (XmsPda): the screens a .pdaasset declares, drawn inside the device's screen, with a live
 // map in a slot of them. A layout with a `tab` is a page beside the game's own; any other has the whole screen.
 //
-// The layout arrives as a flat item list from xms_pda.script (canvas units, colours resolved, texts in cp1251); this class
-// only draws it and makes it react. Every item is one CUIPdaItem window under its parent's window, so the stock window tree
-// does the clipping, the input and the drawing order. Three roots: the chrome and the pages go under the stock section a
-// stock page shows, the overlay stays above everything.
+// The layout arrives as a flat item list from xms_pda.script (canvas units, colours resolved, texts as the game writes
+// them); this class only draws it and makes it react. Every item is one CUIPdaItem window under its parent's window, so
+// the stock window tree does the clipping, the input and the drawing order. Three roots: the chrome and the pages go under
+// the stock section a stock page shows, the overlay stays above everything.
 
 #include "xrUICore/Windows/UIWindow.h"
 #include "xrScriptEngine/script_space_forward.hpp"
@@ -193,7 +193,7 @@ public:
     const CUIPdaLayout::SItem& Item() const { return m_item; }
     CUIPdaLayout::SItem& Item() { return m_item; }
 
-    void SetLabel(pcstr text); // cp1251, placeholders already filled in
+    void SetLabel(pcstr text); // placeholders already filled in
     void SetRowSelected(bool v);
 
     // list: where the rows go, and the "nothing here" line

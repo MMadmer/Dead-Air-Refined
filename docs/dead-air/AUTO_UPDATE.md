@@ -61,11 +61,11 @@ The full archive contains the same installed runtime payload as the setup
 program, including the updater, maintenance program and uninstaller launcher.
 Neither of them contains content bundles.
 
-The release description follows the bilingual template in `PROJECT_RULES.md`.
-The English `## Changes` list must be inside `## EN`, and the Russian
-`## Изменения` list must be inside `## RU`. Only bullet items from those exact
-sections are shown by the client; installation instructions and the other
-language are never included in the update dialog.
+The release description follows the bilingual template in `PROJECT_RULES.md`:
+a block for each language under a heading with its code in capitals (`## EN`,
+`## RU`, `## PT-BR`), and in it the list under `## Changes` or `## Изменения`.
+Only bullet items of that list are shown by the client; installation
+instructions and the other languages are never included in the update dialog.
 
 Each language block may also carry an optional `## Theme` / `## Тема` section
 holding one short line — the headline of the release. The dialogs print it in
@@ -120,9 +120,9 @@ When a newer version is available, the native C++ dialog displays the installed
 version, available version, download size and the release changes in a scroll
 view. The size is the whole wait: the update - the delta, when there is one -
 plus the content the new version adds, which is fetched before the update is
-armed (see *Content and the update*). It selects Russian changes only when the
-active string-table language is `rus` or `ru`; every other language uses the
-English section. Declining the offer dismisses it until the next game launch.
+armed (see *Content and the update*). The changes are those of the block with the
+code of the language in use (`code` of its `language.ltx`, [`LOCALIZATION.md`](LOCALIZATION.md)),
+then of the languages that stand in for it. Declining the offer dismisses it until the next game launch.
 During download, the dialog displays transferred and total mebibytes together
 with a progress bar that the update and its content fill together. Installation
 remains unavailable until everything downloaded has passed its verification:
@@ -558,6 +558,8 @@ content manifest. `-SourceRoot`, `-BundleCache`, `-OutputManifest`,
 `-PortVersion` and `-ReleaseTag` are mandatory; `-GroupsFile` defaults to
 `packaging/dead-air-x64/content/groups.ltx`, and `-DisjointFrom` takes the
 compatibility archive so the build fails if any virtual path exists in both.
+`-PreviousManifest` takes the manifest of the last published release, and every
+bundle that one names keeps its tag: it is not uploaded again.
 `-AllowRepack` forces a repack over a cache hit and is diagnostic only. There
 is no switch that skips content. `-BundleCache` is what makes an unchanged
 bundle free across releases — it is not build output and must never be deleted.
@@ -664,8 +666,10 @@ purpose.
    Then `build_shader_pack.ps1`: the compiled shaders and the journal of pipelines the release brings
    (`vulkan-native/SHADERS.md`, section 6). The installer of step 3 refuses a pack that is not of the
    release's shaders.
-2. `dead_air_x64_content_bundles.ps1` — new bundles, their chunk maps, their packs and the new
-   `content-manifest.txt`. Review the `groups.ltx` diff before anything else:
+2. `dead_air_x64_content_bundles.ps1` with `-PreviousManifest` — new bundles, their chunk maps, their
+   packs and the new `content-manifest.txt`. `python tools/package/content_audit.py` before it says
+   whether the authored tree holds anything the game never reads
+   ([`CONTENT_BUNDLES.md`](CONTENT_BUNDLES.md), *What nothing reads*). Review the `groups.ltx` diff before anything else:
    the builder appends an `[assign]` line for every new content directory, and
    such a line is a permanent commitment. Editing one later moves files between
    bundles, changes both bundles' bytes, changes both filenames, and makes

@@ -10,6 +10,7 @@
 #include "base/item_def.h"
 #include "base/section_defs.h"
 #include "interface/sources/InventoryToolsSource.h"
+#include "interface/sources/ItemsSource.h"
 #include "item/ActorBackpack.h"
 #include "item/ActorHelmet.h"
 #include "item/Artefact.h"
@@ -20,15 +21,16 @@
 #include "item/WeaponAmmo.h"
 #include "item/WeaponBinoculars.h"
 #include "item/WeaponKnife.h"
-#include "item/da_artefact_container.h"
 #include "item/eatable_item.h"
 #include "item/inventory_item.h"
+#include "item/item_container.h"
 #include "item/item_kinds.h"
 #include "object/GameObject.h"
 #include "object/script_game_object.h"
 #include "player/Actor.h"
 #include "player/ActorCondition.h"
-#include "xrEngine/StringTable/StringTable.h"
+#include "xrCore/Text/CodePage.h"
+#include "xrLocalization/StringTable.h"
 #include "xrInterface/Model/ItemDetails.h"
 #include "xrScriptEngine/script_engine.hpp"
 
@@ -298,7 +300,7 @@ float restore_of(CInventoryItem& item, ALife::EConditionRestoreType type, bool& 
     if (CArtefact* af = smart_cast<CArtefact*>(&item))
     {
         return pick(af->GetHealthPower(), af->GetPowerPower(), af->GetBleedingPower(), af->GetSatietyPower(),
-                   af->GetRadiationPower()) * item.GetCondition();
+                   item_container::shielded_radiation(*af)) * item.GetCondition();
     }
     if (CCustomOutfit* outfit = smart_cast<CCustomOutfit*>(&item))
     {
@@ -317,8 +319,9 @@ float restore_of(CInventoryItem& item, ALife::EConditionRestoreType type, bool& 
 }
 
 // The value of one parameter of one item; `shown` is what its cell prints.
-bool read_value(const SParam& param, CInventoryItem& item, const price_function& price, float& value, float& shown)
+bool read_value(const SParam& param, CInventoryItem& thing, const price_function& price, float& value, float& shown)
 {
+    CInventoryItem& item = told_by(thing);
     const shared_str& source = param.source;
     pcstr id = source.c_str();
     CWeapon* weapon = smart_cast<CWeapon*>(&item);
@@ -348,11 +351,11 @@ bool read_value(const SParam& param, CInventoryItem& item, const price_function&
     else if (source == "condition")
         value = item.GetCondition();
     else if (source == "weight")
-        value = item.Weight();
+        value = thing.Weight();
     else if (source == "price")
-        value = float(price(item));
+        value = float(price(thing));
     else if (source == "price_per_kg")
-        value = float(price(item)) / std::max(item.Weight(), 0.05f);
+        value = float(price(thing)) / std::max(thing.Weight(), 0.05f);
     else if (source == "uses")
     {
         CEatableItem* eatable = item.cast_eatable_item();
@@ -541,8 +544,9 @@ std::optional<float> guard_share(CInventoryItem& item, ALife::EHitType type)
     return most > EPS ? armor / most : armor;
 }
 
-EKind kind_of(CInventoryItem& item)
+EKind kind_of(CInventoryItem& thing)
 {
+    CInventoryItem& item = told_by(thing);
     if (CWeapon* weapon = smart_cast<CWeapon*>(&item))
     {
         if (smart_cast<CWeaponKnife*>(weapon))
@@ -555,8 +559,10 @@ EKind kind_of(CInventoryItem& item)
         return EKind::Helmet;
     if (smart_cast<CBackpack*>(&item))
         return EKind::Backpack;
+    if (item_container::rules(item.m_section_id))
+        return EKind::Misc;
     if (smart_cast<CArtefact*>(&item))
-        return da_af_container::is_container(item.object().cNameSect().c_str()) ? EKind::Misc : EKind::Artefact;
+        return EKind::Artefact;
     if (smart_cast<CWeaponAmmo*>(&item))
         return EKind::Ammo;
     if (smart_cast<CGrenade*>(&item))
@@ -658,7 +664,7 @@ xr_string format_value(const SParam& param, float shown)
     if (f == "mps")
         return told(0, "st_cmp_unit_mps");
     if (f == "deg")
-        return ui::decimal(rad2deg(v), 2) + "\xB0"; // the degree sign of windows-1251, the fonts' own
+        return ui::decimal(rad2deg(v), 2) + InPage(U'\u00B0');
     if (f == "yes")
         return StringTable().translate(v > 0.5f ? "st_cmp_yes" : "st_cmp_no").c_str();
     // as many decimals as the size needs

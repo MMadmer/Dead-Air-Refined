@@ -23,7 +23,7 @@ xr_string line_of(const std::span<char* const> arguments)
         const bool quoted = argument.empty() || argument.contains(' ');
         line += line.empty() ? "" : " ";
         line += quoted ? "\"" : "";
-        line += Utf8ToPage(argument);
+        line += Utf8ToPage(argument, CodePage::Cyrillic);
         line += quoted ? "\"" : "";
     }
     return line;

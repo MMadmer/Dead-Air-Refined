@@ -34,7 +34,7 @@
         <pad_shift x="26.67" y="278.76" width="16" height="21.33"/>
         <alphabet x="91.73" y="267.38" width="69.33" height="44.09">
             <shape style="tool_button"/>
-            <text font="letterica18" font_size="15.64" align="c" vert_align="c" color="$text_dim">st_pad_latin</text>
+            <text font="letterica18" font_size="15.64" align="c" vert_align="c" color="$text_dim"></text>
         </alphabet>
         <pad_alphabet x="99.2" y="278.76" width="16" height="21.33"/>
         <space x="164.27" y="267.38" width="141.87" height="44.09">

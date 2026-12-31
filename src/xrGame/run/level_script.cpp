@@ -34,6 +34,7 @@
 #include "alife/alife_simulator.h"
 #include "alife/alife_time_manager.h"
 #include "xrInterface/Views/Lessons/UIGameTutorial.h"
+#include "xrLocalization/Languages.h"
 #include "alife/alife_object_registry.h"
 #include "alife/xrServer_Objects_ALife_Monsters.h"
 #include "interface/HUDManager.h"
@@ -817,6 +818,38 @@ void stop_tutorial()
 }
 
 LPCSTR translate_string(LPCSTR str) { return StringTable().translate(str).c_str(); }
+
+// The folders of the languages in the order a text is asked for, the one in use first.
+luabind::object language_order(lua_State* L)
+{
+    luabind::object folders = luabind::newtable(L);
+    int count = 0;
+    for (const xr_string& folder : Localization::order())
+        folders[++count] = folder.c_str();
+    return folders;
+}
+
+// Those the options offer: a list of { id = folder, title = name in the page of the texts }.
+luabind::object offered_languages(lua_State* L)
+{
+    luabind::object offered = luabind::newtable(L);
+    int count = 0;
+    for (const Localization::Language& language : Localization::languages())
+    {
+        if (!language.offered)
+            continue;
+        luabind::object row = luabind::newtable(L);
+        row["id"] = language.folder.c_str();
+        row["title"] = Localization::title(language).c_str();
+        offered[++count] = row;
+    }
+    return offered;
+}
+
+// What the game draws and what a file in UTF-8 says; a text that is so already stays.
+luabind::string text_from_utf8(const luabind::string& text) { return Utf8ToPage(text).c_str(); }
+luabind::string text_to_utf8(const luabind::string& text) { return IsUtf8(text) ? text : luabind::string(PageToUtf8(text).c_str()); }
+
 bool has_active_tutotial() { return (g_tutorial != nullptr); }
 
 // Alundaio: namespace level exports extension
@@ -1421,6 +1454,10 @@ void CLevel::script_register(lua_State* luaState)
         def("active_tutorial_name", +[](){ return g_tutorial->GetTutorName(); }),
         def("translate_string", &translate_string),
         def("reload_language", +[]() { StringTable().ReloadLanguage(); }),
+        def("language_order", &language_order),
+        def("languages", &offered_languages),
+        def("text_from_utf8", &text_from_utf8),
+        def("text_to_utf8", &text_to_utf8),
         def("log_stack_trace", static_cast<void (*)(const char*)>(&xrDebug::LogStackTrace)),
         def("jump_to_level", +[](pcstr level_name)
         {

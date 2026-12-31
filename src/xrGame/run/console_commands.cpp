@@ -374,6 +374,15 @@ public:
     }
 };
 
+class CCC_TextMissing : public IConsole_Command
+{
+public:
+    CCC_TextMissing(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+
+    void Execute(pcstr) override { Localization::tell_missing(); }
+    void Info(TInfo& info) override { xr_strcpy(info, "lists the texts the language in use lacks"); }
+};
+
 class CCC_ALifeTimeFactor : public IConsole_Command
 {
 public:
@@ -3316,6 +3325,7 @@ void CCC_RegisterCommands()
     CMD1(CCC_GameDifficulty, "g_game_difficulty");
     CMD1(CCC_GameLanguage, "g_language");
     CMD3(CCC_String, "g_language_ltx", CStringTable::LanguageIDInLTX, std::size(CStringTable::LanguageIDInLTX));
+    CMD1(CCC_TextMissing, "text_missing");
 
     CMD3(CCC_Mask, "g_backrun", &psActorFlags, AF_RUN_BACKWARD);
 

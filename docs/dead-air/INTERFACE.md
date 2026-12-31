@@ -47,6 +47,11 @@ The look is new, the places are not. A player of the original finds every part w
   screen stands under the time it came and the name of its writer.
 - **A task shows its steps** (`SGameTaskObjective`) wherever the task itself is listed: done, failed, going on, ahead,
   and whether the step has a place on the map. A hidden step and a step without a title are not shown.
+- **A container has one window, whatever it holds** ([`CONTAINERS.md`](CONTAINERS.md), `CUIContainerWnd` over
+  `ui::container()`): on the left the things of the rucksack that are of its kind, on the right the container and what lies
+  in it. A press or A moves a thing to the other side; into a container of one thing it goes in place of what lies there.
+  What is of the kind and has no room now is marked as refused. The window opens by the menu of the container, over the
+  window of things, and goes with it. A thing dropped onto the cell of a container goes in without it.
 
 ## 3. The parts
 
@@ -253,8 +258,8 @@ the contrast. Those of the interface:
 A window has two files, `name.xml` for 4:3 and `name_16.xml` for 16:9, for mods replace and patch them by these names. Both
 are written from one description by `tools/ui/layout.py`: lengths are pixels of a screen of 1080 lines, the parts are those of
 the kit. `tools/ui/layout_preview.py` draws a file as far as rectangles and words go. `tools/check/interface.py` holds that
-the two files have the same nodes, that every look and colour they name is in the theme and that every Russian string has
-an English one.
+the two files have the same nodes and that every look and colour they name is in the theme; `tools/check/texts.py` holds that
+every language has every text.
 
 - **Names of nodes are a contract.** Scripts, patches of modules and old layouts ask for them. A node that is not seen today
   stays a node: a mod which gives it a place or a picture shows it again.
@@ -301,7 +306,7 @@ What a mod or a script adds, in any number:
 
 | Window | What a mod or a script adds, in any number |
 |---|---|
-| Things | actions in `actor_menu_tools.xml`; lines of the item's menu by `use1_functor` to `use4_functor` and `default_use_text`; keys by `inventory_hotkeys_<name>.xml`; rows and profiles of the comparison by `item_compare_<name>.ltx`; cells of the belt by `artefact_count` of the suit, for everything with `belt = true` |
+| Things | actions in `actor_menu_tools.xml`; lines of the item's menu by `use1_functor` to `use4_functor` and `default_use_text`; keys by `inventory_hotkeys_<name>.xml`; rows and profiles of the comparison by `item_compare_<name>.ltx`; cells of the belt by `artefact_count` of the suit, for everything with `belt = true`; containers by `holds` of an item (`CONTAINERS.md`) |
 | Upgrades | templates of a tree in `inventory_upgrade.xml`: columns and cells (up to 5, 9 and 8 cells today); properties of `upgrades_properties.ltx`; the words of a refusal in `inventory_upgrades.cur_hint`; the text of the repair question |
 | Workshop, stove, carcass | recipes and materials of their tables; any number of parts of a mutant |
 | Talk | replies, turns, turns with a picture (`iconed_answer_item`), lines of trade (`iconed_trade_info`) |

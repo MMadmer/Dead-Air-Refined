@@ -18,7 +18,7 @@
 #include "object/character_info.h"
 #include "player/Actor.h"
 #include "player/da_pda3d.h"
-#include "xrEngine/StringTable/StringTable.h"
+#include "xrLocalization/StringTable.h"
 #include "xrInterface/Model/Pda.h"
 #include "xrInterface/Views/Hud/UIMainIngameWnd.h"
 #include "xrUICore/ui_base.h"

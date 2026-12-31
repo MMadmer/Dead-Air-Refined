@@ -52,6 +52,11 @@ CONFIG_HEAD = """; Written by tools/ui/trace_fonts.py.
 ;
 ; atlas = face, the size of its em and the line its letters stand on (pixels of the atlas), the checksum of its picture:
 ; an atlas whose picture a mod replaces is drawn as the mod made it.
+;
+; [any_letter] is the face with the most letters: a language that is in UTF-8 takes from it those another face lacks.
+[any_letter]
+face = arial
+
 [font_faces]
 """
 # The letters of this atlas are capitals throughout.

@@ -60,21 +60,27 @@ struct FileRef
     bool present{};
 };
 
+// A text of the card in UTF-8: as the author wrote it (`name`), and by the folders of the languages it is translated to
+// (`name@eng`).
+struct Text
+{
+    xr_string plain;
+    xr_vector<std::pair<xr_string, xr_string>> translated;
+};
+
 // [card] (docs/dead-air/MOD_CATALOG.md 4): what the Mod Browser shows, the module's own
 // manifest with every string table id resolved. Text is UTF-8 as the author wrote it.
 struct Card
 {
     bool present{};
-    xr_string name, nameEng;
-    xr_string author, authorEng;
-    xr_string description, descriptionEng;
+    Text name, author, description;
     xr_string website;
     // by XMS::LinkKind; GitHub is the release's own repository and is not a key of the card
     xr_string links[7];
     // the module's code works with the network (MOD_CATALOG 10.4)
     bool network{};
     xr_string mode; // "plain", "new <id>" or "mode <id>"
-    xr_string modeTitle, modeTitleEng;
+    Text modeTitle;
     xr_vector<xr_string> tags; // MOD_CATALOG 6.2, unknown words dropped
     FileRef thumbnail;
     FileRef manifest;

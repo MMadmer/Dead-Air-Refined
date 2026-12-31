@@ -397,13 +397,13 @@ local function is_int(v)
 	return type(v) == "number" and math.floor(v) == v
 end
 
--- Converts a text param to cp1251, counting lost characters (W040).
+-- Converts a text param to the page of the game's texts, counting lost characters (W040).
 local function canon_text(v, st, node, slot)
 	local s = util.pick_text(v)
 	if (s == nil) then return nil end
 	local out, lost = util.to_cp1251(s)
 	if (lost > 0) then
-		problem(st.problems, "W040", node, slot, "%d character(s) outside cp1251 replaced by '?'", lost)
+		problem(st.problems, "W040", node, slot, "%d character(s) the language of the game cannot write replaced by '?'", lost)
 	end
 	return out
 end

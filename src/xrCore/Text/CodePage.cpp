@@ -4,8 +4,12 @@
 #include "stdafx.h"
 #include "CodePage.h"
 
+#include <atomic>
+
 namespace
 {
+std::atomic<CodePage> s_text_page{CodePage::Cyrillic};
+
 using UpperHalf = std::array<char16_t, 0x80>;
 
 // A byte of a page that stands for nothing is the control character of its value.
@@ -89,10 +93,16 @@ constexpr char nearest(char32_t c)
 // Where the cases of a letter stand side by side. 1: the upper one is even, 2: it is odd, 0: they stand elsewhere.
 constexpr int pair_of(const char16_t c)
 {
-    if ((c >= 0x100 && c <= 0x137 && c != 0x130 && c != 0x131) || (c >= 0x14A && c <= 0x177) || c == 0x490 || c == 0x491)
+    if ((c >= 0x100 && c <= 0x137 && c != 0x130 && c != 0x131) || (c >= 0x14A && c <= 0x177) || (c >= 0x200 && c <= 0x21F) ||
+        (c >= 0x460 && c <= 0x481) || (c >= 0x48A && c <= 0x4BF) || (c >= 0x4D0 && c <= 0x52F) ||
+        (c >= 0x1E00 && c <= 0x1E95) || (c >= 0x1EA0 && c <= 0x1EFF))
         return 1;
-    return (c >= 0x139 && c <= 0x148) || (c >= 0x179 && c <= 0x17E) ? 2 : 0;
+    return (c >= 0x139 && c <= 0x148) || (c >= 0x179 && c <= 0x17E) || (c >= 0x4C1 && c <= 0x4CE) ? 2 : 0;
 }
+
+// The Greek letters with a mark: the upper case and the lower one.
+constexpr std::pair<char16_t, char16_t> kGreekMarked[] = {{0x386, 0x3AC}, {0x388, 0x3AD}, {0x389, 0x3AE}, {0x38A, 0x3AF},
+    {0x38C, 0x3CC}, {0x38E, 0x3CD}, {0x38F, 0x3CE}};
 
 void append_utf8(xr_string& to, char32_t c)
 {
@@ -103,14 +113,34 @@ void append_utf8(xr_string& to, char32_t c)
         to += char(0xC0 | c >> 6);
         to += char(0x80 | (c & 0x3F));
     }
-    else
+    else if (c < 0x10000)
     {
         to += char(0xE0 | c >> 12);
         to += char(0x80 | (c >> 6 & 0x3F));
         to += char(0x80 | (c & 0x3F));
     }
+    else
+    {
+        to += char(0xF0 | c >> 18);
+        to += char(0x80 | (c >> 12 & 0x3F));
+        to += char(0x80 | (c >> 6 & 0x3F));
+        to += char(0x80 | (c & 0x3F));
+    }
+}
+
+void append_in_page(xr_string& to, char32_t c, CodePage page)
+{
+    if (page == CodePage::Utf8)
+        return append_utf8(to, c);
+    char byte;
+    if (!ByteOf(c, page, byte))
+        byte = nearest(c) ? nearest(c) : '?';
+    to += byte;
 }
 } // namespace
+
+CodePage TextPage() { return s_text_page.load(std::memory_order_relaxed); }
+void SetTextPage(const CodePage page) { s_text_page.store(page, std::memory_order_relaxed); }
 
 char16_t CharacterOf(u8 byte, CodePage page) { return byte < 0x80 ? char16_t(byte) : upper(page)[byte - 0x80]; }
 
@@ -121,6 +151,8 @@ bool ByteOf(char32_t character, CodePage page, char& byte)
         byte = char(character);
         return true;
     }
+    if (page == CodePage::Utf8)
+        return false;
     const UpperHalf& half = upper(page);
     const auto it = std::find(half.begin(), half.end(), character);
     if (it == half.end())
@@ -131,24 +163,34 @@ bool ByteOf(char32_t character, CodePage page, char& byte)
 
 char16_t LowerOf(const char16_t c)
 {
-    if ((c >= 'A' && c <= 'Z') || (c >= 0xC0 && c <= 0xDE && c != 0xD7) || (c >= 0x410 && c <= 0x42F))
+    if ((c >= 'A' && c <= 'Z') || (c >= 0xC0 && c <= 0xDE && c != 0xD7) || (c >= 0x391 && c <= 0x3AB && c != 0x3A2) ||
+        (c >= 0x410 && c <= 0x42F))
         return c + 0x20;
     if (c >= 0x400 && c <= 0x40F)
         return c + 0x50;
+    if (c >= 0x531 && c <= 0x556)
+        return c + 0x30;
     if (c == 0x178)
         return 0xFF;
+    if (const auto it = std::ranges::find(kGreekMarked, c, &std::pair<char16_t, char16_t>::first); it != std::end(kGreekMarked))
+        return it->second;
     const int pair = pair_of(c);
     return pair && c % 2 == pair - 1 ? c + 1 : c;
 }
 
 char16_t UpperOf(const char16_t c)
 {
-    if ((c >= 'a' && c <= 'z') || (c >= 0xE0 && c <= 0xFE && c != 0xF7) || (c >= 0x430 && c <= 0x44F))
+    if ((c >= 'a' && c <= 'z') || (c >= 0xE0 && c <= 0xFE && c != 0xF7) || (c >= 0x3B1 && c <= 0x3CB && c != 0x3C2) ||
+        (c >= 0x430 && c <= 0x44F))
         return c - 0x20;
     if (c >= 0x450 && c <= 0x45F)
         return c - 0x50;
+    if (c >= 0x561 && c <= 0x586)
+        return c - 0x30;
     if (c == 0xFF)
         return 0x178;
+    if (const auto it = std::ranges::find(kGreekMarked, c, &std::pair<char16_t, char16_t>::second); it != std::end(kGreekMarked))
+        return it->first;
     const int pair = pair_of(c);
     return pair && c % 2 != pair - 1 ? c - 1 : c;
 }
@@ -189,17 +231,27 @@ char32_t NextUtf8(std::string_view text, size_t& at)
     return c;
 }
 
+bool IsUtf8(const std::string_view text)
+{
+    for (size_t at = 0; at < text.size();)
+        if (NextUtf8(text, at) == NotUtf8)
+            return false;
+    return true;
+}
+
 xr_string PageToUtf8(std::string_view text, CodePage page)
 {
     xr_string out;
     out.reserve(text.size() * 2);
-    for (const char byte : text)
-        append_utf8(out, CharacterOf(u8(byte), page));
+    for (size_t at = 0; at < text.size();)
+        append_utf8(out, NextCharacter(text, at, page));
     return out;
 }
 
 xr_string Utf8ToPage(std::string_view text, CodePage page)
 {
+    if (page == CodePage::Utf8)
+        return IsUtf8(text) ? xr_string(text) : PageToUtf8(text, CodePage::Cyrillic);
     xr_string out;
     out.reserve(text.size());
     for (size_t at = 0; at < text.size();)
@@ -207,14 +259,87 @@ xr_string Utf8ToPage(std::string_view text, CodePage page)
         const char32_t c = NextUtf8(text, at);
         if (c == NotUtf8)
             return xr_string(text);
-        char byte;
-        if (!ByteOf(c, page, byte))
-        {
-            byte = nearest(c);
-            if (!byte)
-                byte = '?';
-        }
-        out += byte;
+        append_in_page(out, c, page);
     }
     return out;
+}
+
+char32_t NextCharacter(const std::string_view text, size_t& at, const CodePage page)
+{
+    if (page == CodePage::Utf8)
+        if (const char32_t c = NextUtf8(text, at); c != NotUtf8)
+            return c;
+    return CharacterOf(u8(text[at++]), page);
+}
+
+size_t CharacterAfter(const std::string_view text, size_t at, const CodePage page)
+{
+    if (at >= text.size())
+        return text.size();
+    NextCharacter(text, at, page);
+    return at;
+}
+
+size_t CharacterCount(const std::string_view text, const CodePage page)
+{
+    size_t count = 0;
+    for (size_t at = 0; at < text.size(); at = CharacterAfter(text, at, page))
+        ++count;
+    return count;
+}
+
+size_t WholeCharacters(const std::string_view text, const size_t size, const CodePage page)
+{
+    if (size >= text.size())
+        return text.size();
+    constexpr size_t longest = 4;
+    for (size_t back = 1; page == CodePage::Utf8 && back < std::min(longest, size + 1); ++back)
+    {
+        // One that begins before the cut and ends after it is left out.
+        size_t end = size - back;
+        if (NextUtf8(text, end) != NotUtf8 && end > size)
+            return size - back;
+    }
+    return size;
+}
+
+size_t CharacterBefore(const std::string_view text, const size_t at, const CodePage page)
+{
+    if (!at)
+        return 0;
+    if (page == CodePage::Utf8)
+    {
+        constexpr size_t longest = 4;
+        for (size_t size = 2; size <= std::min(at, longest); ++size)
+        {
+            size_t end = at - size;
+            if (NextUtf8(text, end) != NotUtf8 && end == at)
+                return at - size;
+        }
+    }
+    return at - 1;
+}
+
+xr_string InPage(const char32_t character, const CodePage page)
+{
+    xr_string out;
+    append_in_page(out, character, page);
+    return out;
+}
+
+xr_string Capitalised(const std::string_view text, CodePage page)
+{
+    if (text.empty())
+        return {};
+    // A mod may give words in UTF-8 to a game in another page.
+    if (u8(text.front()) >= 0x80 && IsUtf8(text))
+        page = CodePage::Utf8;
+    size_t rest = 0;
+    const char32_t first = NextCharacter(text, rest, page);
+    const char32_t raised = first < 0x10000 ? char32_t(UpperOf(char16_t(first))) : first;
+    char byte;
+    // A letter whose capital the page lacks stays as it is.
+    if (raised == first || (page != CodePage::Utf8 && !ByteOf(raised, page, byte)))
+        return xr_string(text);
+    return InPage(raised, page).append(text.substr(rest));
 }

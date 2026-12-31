@@ -500,6 +500,10 @@ c = codes_of([[return { nq = 1, id = "x", nodes = {
 check(c.W031 == 1 and c.W040 == 1 and c.W070 == 1, "W031 hold=false, W040 char outside cp1251, W070 no flow.end")
 local _, qq = codes_of([[return { nq = 1, id = "x", title = { eng = "Eng", rus = "Рус" }, nodes = { { id = "s", kind = "trigger.start", out = { next = "e" } }, { id = "e", kind = "flow.end", once = "yes" } } }]])
 check(qq.title == mock.cp("Рус") and qq.errors == 1, "language pick rus + E006 once type")
+mock.languages = { "ger", "eng", "rus" }
+check(xms_nq_util.pick_text({ eng = "Eng", rus = "Рус" }) == "Eng", "a text without the language in use is taken from the next one of its order")
+check(xms_nq_util.pick_text({ pol = "Pol" }) == "Pol", "a text in none of them is taken as it is")
+mock.languages = { "rus", "eng" }
 c = codes_of([[return { nq = 1, id = "x", nodes = { { id = "s", kind = "trigger.start", out = { next = "t" } }, { id = "t", kind = "dialog.topic", params = { npc = { story = "n" }, text = "hi" }, once = false } } }]])
 check(c.W012 == 1 and c.W013 == 1, "W012 topic without phrases, W013 topic once=false without conds")
 
@@ -757,7 +761,7 @@ check(has(mock.talk_topics(), D_T), "topic offered")
 g = mock.dialog_load(D_T)
 check(g.phrases["0"].text == mock.cp("Тема 0.") and g.phrases["0"].script.text == nil, "root text formatted statically at build (x=0)")
 check(g.phrases.n1.script.text == "xms_nq_dialog.text", "phrase with a placeholder uses SetScriptText")
-check(g.phrases["nq_auto_n1"] ~= nil and g.phrases["nq_auto_n1"].text == mock.cp("Пока.") and g.phrases["nq_auto_n1"].gw == -10002, "automatic actor reply added last")
+check(g.phrases["nq_auto_n1"] ~= nil and g.phrases["nq_auto_n1"].text == "st_nq_goodbye" and g.phrases["nq_auto_n1"].gw == -10002, "automatic actor reply added last")
 check(#g.phrases["nq_auto_n1"].script.pre == 0 and #g.phrases["nq_auto_n1"].script.act == 0, "automatic reply: no scripts")
 check(g.edges["nq_auto_n1"] == nil, "automatic reply is a leaf")
 mock.talk_start(D_T)
@@ -1158,12 +1162,7 @@ check(core.quest_status("mod_a.ev_rep") == "active", "repeat trigger keeps its q
 if (failed > 0) then fail_dump() end
 
 -- ============================================================================ (t) cp1251 conversion
--- The engine's script loader does not turn a decimal escape into a byte: "\208" arrives in the Lua
--- state as the three characters 2, 0, 8. Anything in the runtime that has to talk about raw bytes
--- must therefore build them with string.char, which is what this section pins down. Every value
--- below is assembled that way on purpose - written as escapes the test would pass in the harness
--- (LuaJIT loads files directly here) and still ship a runtime that never converts anything.
-section("(t) UTF-8 -> cp1251 conversion works on byte values built at run time")
+section("(t) texts of the assets reach the engine in the page of its texts")
 
 local function B(...)
 	local t = { ... }

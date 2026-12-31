@@ -15,4 +15,7 @@
     <string id="st_travel_irradiated">
         <text>You cannot travel: your radiation dose is high</text>
     </string>
+    <string id="st_nq_goodbye">
+        <text>See you.</text>
+    </string>
 </string_table>

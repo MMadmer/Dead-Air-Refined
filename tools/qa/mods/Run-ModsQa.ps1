@@ -580,8 +580,8 @@ function Test-ModsText {
     # filled with $Arguments in turn. Read from the tables the QA root was given.
     param([AllowNull()][AllowEmptyString()][string]$Value, [Parameter(Mandatory)][string]$Id, [string[]]$Arguments = @())
     $cp1251 = [Text.Encoding]::GetEncoding(1251)
-    foreach ($language in @('rus', 'eng')) {
-        $table = [xml][IO.File]::ReadAllText((Join-Path $compatGameData "configs\text\$language\dead_air_x64_mods.xml"), $cp1251)
+    foreach ($texts in Get-ChildItem -Path (Join-Path $compatGameData "configs\text\*\dead_air_x64_mods.xml")) {
+        $table = [xml][IO.File]::ReadAllText($texts.FullName, $cp1251)
         $node = @($table.string_table.string | Where-Object { $_.id -eq $Id }) | Select-Object -First 1
         if (-not $node) { continue }
         $expected = [string]$node.text

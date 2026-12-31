@@ -381,15 +381,15 @@ public:
 
         const auto texts = std::make_shared<UpdateService::Texts>();
         texts->version = "1.6.1";
-        texts->themeEn = texts->themeRu = texts->majorThemeEn = texts->majorThemeRu = "%c[ui_clr_1]Seasons";
-        xr_string changes;
+        UpdateService::Notes& notes = texts->notes.emplace_back();
+        notes.theme = "%c[ui_clr_1]Seasons";
         for (int i = 1; i <= 24; ++i)
         {
             string256 line;
             xr_sprintf(line, "- Change %d of the release, a line long enough to wrap in the list of the window.\\n", i);
-            changes += line;
+            notes.changes += line;
         }
-        texts->changesEn = texts->changesRu = texts->majorChangesEn = texts->majorChangesRu = changes;
+        texts->majorNotes = texts->notes;
         texts->majorVersion = "2.0.0";
         UpdateService::Snapshot snapshot;
         snapshot.texts = texts;

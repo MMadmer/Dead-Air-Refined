@@ -1,7 +1,8 @@
 # Draws a layout as far as rectangles, looks and words go, to see what overlaps and what does not fit before the game is
 # built. Not the game's picture: the materials are flat, an item or a video is an empty frame.
 #
-#   python tools\ui\layout_preview.py ui_name.xml [out folder]      name.png (4:3) and name_16.png, and words that do not fit
+#   python tools\ui\layout_preview.py ui_name.xml [out folder]      name.png (4:3) and name_16.png in a folder of every
+#                                                                    language, and words that do not fit
 #   python tools\ui\layout_preview.py --nodes path\to\layout.xml     the paths of its nodes, for keeps= of layout.write
 import glob
 import os
@@ -40,16 +41,16 @@ def colour(value, colours, default=(0, 0, 0, 0)):
     return tuple(int(m[1][i:i + 2], 16) for i in (0, 2, 4)) + (int(m[2] or 'FF', 16),) if m else default
 
 
-def strings():
+def strings(language):
     known = {}
-    for path in glob.glob(os.path.join(CONFIGS, 'text', 'rus', '*.xml')):
+    for path in glob.glob(os.path.join(CONFIGS, 'text', language, '*.xml')):
         text = open(path, 'rb').read().decode('cp1251', 'replace')
         for m in re.finditer(r'<string id="([^"]+)">\s*<text>(.*?)</text>', text, re.S):
             known[m[1]] = m[2]
     return known
 
 
-def draw(path, out):
+def draw(path, language, out):
     from PIL import Image, ImageDraw, ImageFont
     fonts = os.path.join(CONFIGS, '..', 'fonts')
     wide = path.endswith('_16.xml')
@@ -57,7 +58,7 @@ def draw(path, out):
     size = (1920 if wide else 1440, 1080)
     im = Image.new('RGBA', size, (70, 78, 82, 255))
     colours, styles = theme()
-    words = strings()
+    words = strings(language)
 
     def style_of(name, seen=()):
         s = dict(styles.get(name, {}))
@@ -132,4 +133,6 @@ if __name__ == '__main__':
         out = sys.argv[2] if len(sys.argv) > 2 else '.'
         for name in (sys.argv[1], sys.argv[1].replace('.xml', '_16.xml')):
             if os.path.exists(os.path.join(layout.ROOT, name)):
-                draw(os.path.join(layout.ROOT, name), out)
+                for description in sorted(glob.glob(os.path.join(CONFIGS, 'text', '*', 'language.ltx'))):
+                    language = os.path.basename(os.path.dirname(description))
+                    draw(os.path.join(layout.ROOT, name), language, os.path.join(out, language))

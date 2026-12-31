@@ -10,19 +10,13 @@
 // (xms_tables.h). Contract: docs/dead-air/MODDING.md, "A module's items". What an asset asks for
 // is its plan, made without the configs.
 
+#include "xms_characters.h"
 #include "xms_ltxp.h"
 
 class CInifile;
 
 namespace XMS
 {
-// A string the item names and what it says, one string or { language = text }.
-struct ItemText
-{
-    xr_string id;
-    LuaValue text;
-};
-
 // Another section the item makes or changes.
 struct ItemSection
 {
@@ -49,7 +43,7 @@ struct ItemPlan
     xr_string hud_parents;
     xr_vector<LtxDirective> hud_ops; // section left empty
     xr_vector<ItemSection> sections;
-    xr_vector<ItemText> texts;
+    xr_vector<ModuleText> texts;
     // the use scene: directives of the scenes' config, and of the system config (no file) for its hud
     xr_vector<LtxDirective> lists;
     bool icon_picture{false}; // the icon is a picture only a built module turns into a texture

@@ -37,6 +37,8 @@ public:
 
     bool IsErrored() const { return m_tree && m_tree->Error() != XmlError::None; }
     pcstr GetErrorDesc() const { return m_tree ? m_tree->ErrorText() : ""; }
+    // What its declaration says; empty: nothing.
+    pcstr Encoding() const { return m_tree ? m_tree->Encoding() : ""; }
 
     //чтение элементов
     pcstr Read(pcstr path, const size_t index, pcstr default_str_val) const;
@@ -93,7 +95,7 @@ protected:
     bool m_bIgnoreMissingEndTagError{};
 
 public:
-    virtual shared_str correct_file_name(pcstr path, pcstr fn) { return fn; }
+    virtual shared_str correct_file_name(pcstr /*path*/, pcstr fn) { return fn; }
 
 private:
     // A layout of ours and one of a mod for the same window (XmlLayers.h)

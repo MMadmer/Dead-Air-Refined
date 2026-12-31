@@ -19,7 +19,7 @@
 #include "player/Actor.h"
 #include "player/actor_statistic_mgr.h"
 #include "interface/FactionState.h"
-#include "xrEngine/StringTable/StringTable.h"
+#include "xrLocalization/StringTable.h"
 #include "xrInterface/Model/PdaPages.h"
 #include "xrScriptEngine/script_engine.hpp"
 
