@@ -84,7 +84,7 @@ jobs:
       # What the preset takes from the distribution (docs/dead-air/DEPENDENCIES.md, "Built and packaged x64 libraries").
       - run: |
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends clang-21 lld-21 ninja-build liblzo2-2 libcurl4-openssl-dev libssl-dev
+          sudo apt-get install --yes --no-install-recommends clang-21 lld-21 ninja-build pkg-config liblzo2-2 libogg-dev libtheora-dev libvorbis-dev libopenal-dev libpango1.0-dev libcurl4-openssl-dev libssl-dev
       - run: python3 tools/check.py --build --has tests suites
       - if: failure()
         uses: actions/upload-artifact@v7
