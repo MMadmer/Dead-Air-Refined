@@ -8,13 +8,20 @@
 
 #pragma once
 
+#include "Include/xrRender/animation_motion.h"
+
 class CStalkerAnimationData;
 class IKinematicsAnimated;
 
 class CStalkerAnimationDataStorage
 {
 public:
-    using OBJECT = std::pair<IKinematicsAnimated*, CStalkerAnimationData*>;
+    // The sets of motions are held here themselves: the model that brought them is let go of with its last owner.
+    struct OBJECT
+    {
+        xr_vector<shared_motions> motions;
+        CStalkerAnimationData* data{};
+    };
     using OBJECTS = xr_vector<OBJECT>;
 
 private:
