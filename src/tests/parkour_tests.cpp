@@ -236,11 +236,13 @@ TEST(parkour, the_ground_behind_a_fence_is_looked_at)
     CHECK(deep && deep->spots == Obstacle::most_spots);
     if (deep)
         CHECK_NEAR(deep->Behind(0.6f)->floor, -1.5f, 0.02f);
-    CHECK(!find({fence(1.f)})->spots); // an abyss
-    CHECK(!find({ground, fence(1.f), fence(4.f, 1.f, 1.2f)})->spots); // a wall right behind it
-    CHECK(find({ground, fence(1.f), Block::Box({-3.f, 1.95f, 0.5f}, {3.f, 3.f, 5.f}), Block::Box({-3.f, 1.4f, 1.f}, {3.f, 3.f, 5.f})})
-            ->Behind(0.4f)
-            ->stance != Stance::Upright);
+    const auto abyss = find({fence(1.f)});
+    CHECK(abyss && !abyss->spots);
+    const auto walled = find({ground, fence(1.f), fence(4.f, 1.f, 1.2f)}); // a wall right behind it
+    CHECK(walled && !walled->spots);
+    const auto roofed = find({ground, fence(0.8f), Block::Box({-3.f, 1.73f, 0.5f}, {3.f, 3.f, 5.f})});
+    const auto under_roof = roofed ? roofed->Behind(0.4f) : std::nullopt;
+    CHECK(under_roof && under_roof->stance == Stance::Crouched);
 
     // Another fence, a creature and an edge farther on: only who ends before them goes over.
     Block creature = Block::Box({-0.3f, 0.f, 1.9f}, {0.3f, 1.8f, 2.5f});
