@@ -1,6 +1,8 @@
 target_sources(xrGameInterface PRIVATE
     Sources.cpp
     Sources.h
+    ContainerSource.cpp
+    ContainerSource.h
     DebugSource.cpp
     HudSource.cpp
     HudSource.h

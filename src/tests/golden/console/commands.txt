@@ -114,6 +114,7 @@ default_controls		(no arguments)
 demo_play		(no arguments)
 demo_record		(no arguments)
 demo_set_cam_position	(0.000000, 0.000000, 0.000000)	vector3 in range [-3.402823e+38,-3.402823e+38,-3.402823e+38]-[3.402823e+38,3.402823e+38,3.402823e+38]
+devices		(no arguments)
 disable_lens_flare	0	integer value in range [0,1]
 disconnect		(no arguments)
 dump_resources		(no arguments)
@@ -528,6 +529,7 @@ r__grass_tint	0.12	float value in range [0.000,1.000]
 r__grass_tint_base	1.	float value in range [0.000,4.000]
 r__grass_tint_scale	12.	float value in range [1.000,64.000]
 r__gtao_blend	0.12	float value in range [0.020,1.000]
+r__gtao_half	0	integer value in range [0,1]
 r__gtao_slices	3	integer value in range [1,4]
 r__gtao_temporal	1	integer value in range [0,1]
 r__hdr_output	st_hdr_off	st_hdr_off/st_hdr_hdr10/st_hdr_scrgb
@@ -755,6 +757,7 @@ stat_memory		(no arguments)
 stat_motions		(no arguments)
 stat_textures		(no arguments)
 sv_dedicated_server_update_rate	100	has no effect
+text_missing		lists the texts the language in use lacks
 texture_lod	1	integer value in range [0,4]
 time_dilation_inventory	off	'on/off' or '1/0'
 time_dilation_pda	off	'on/off' or '1/0'

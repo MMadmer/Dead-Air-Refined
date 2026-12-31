@@ -487,7 +487,6 @@ xray_game_module(xrGameCreature
     ai/monsters/ai_monster_defs.h
     ai/monsters/ai_monster_effector.cpp
     ai/monsters/ai_monster_effector.h
-    ai/monsters/ai_monster_motion_stats.h
     ai/monsters/ai_monster_shared_data.h
     ai/monsters/ai_monster_squad.cpp
     ai/monsters/ai_monster_squad.h

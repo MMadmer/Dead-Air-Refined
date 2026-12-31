@@ -47,14 +47,15 @@ MODULES = [
 ] + [(f"game {name}", [f"src/xrGame/{name}/*"]) for name in GAME] + [
     ("game base", ["src/xrGame/StdAfx.h", "src/xrGame/pch_script.h"]),
 ] + [(name, [f"src/{name}/*"]) for name in (
-    "xrNet", "xrContentSync", "xrAssets", "xrMaterialSystem", "xrSound", "xrScriptEngine", "xrVoxel", "xrServices", "xrCDB",
-    "xrEffects", "xrNav", "xrCrowd", "xrLife", "xrAICore", "xrPhysics", "xrEngine", "xrUICore", "xrInterface", "xr_3da")]
+    "xrNet", "xrContentSync", "xrAssets", "xrLocalization", "xrMaterialSystem", "xrDevices", "xrSound", "xrScriptEngine",
+    "xrVoxel", "xrServices", "xrCDB", "xrEffects", "xrNav", "xrCrowd", "xrLife", "xrAICore", "xrPhysics", "xrEngine", "xrUICore",
+    "xrInterface", "xr_3da")]
 
 # From the module all stand on to the ones nothing stands on.
 ORDER = [
     "xrNet", "xrContentSync",                                                                  # platform: without the engine
     "xrCore", "Include", "world",                                                              # base and platform
-    "xrAssets", "xrMaterialSystem", "xrSound", "xrScriptEngine", "xrVoxel", "xrServices",      # services
+    "xrAssets", "xrLocalization", "xrMaterialSystem", "xrDevices", "xrSound", "xrScriptEngine", "xrVoxel", "xrServices",  # services
     "xrCDB",                                                                                   # scene
     "animation", "xrEffects", "xrNav", "xrCrowd", "xrLife", "xrAICore", "xrPhysics",         # simulation
     "xrEngine",                                                                                # kernel
@@ -84,7 +85,8 @@ DEVICE_HANDLES = VULKAN + "Core/gvk_interop.h"
 ABOVE_THE_BACKEND = ("renderer scene", "renderer frame")
 
 # The code of one system, and the compiler's words. The headers beside these folders are one for every system.
-MODULES_WITH_A_PLATFORM = ("xrNet", "xrCore", "xrEngine", "xrInterface", "xrServices", "xrContentSync", "Layers/Vulkan", "xr_3da")
+MODULES_WITH_A_PLATFORM = ("xrNet", "xrCore", "xrDevices", "xrEngine", "xrInterface", "xrServices", "xrContentSync",
+    "Layers/Vulkan", "xr_3da")
 SYSTEMS = tuple(f"src/{module}/Platform/{system}/" for module in MODULES_WITH_A_PLATFORM for system in ("Windows", "Linux"))
 PLATFORM = [folder + "*" for folder in SYSTEMS] + ["src/xrCore/Platform/*.cpp", "src/Common/Compiler.inl"]
 OWN_PROGRAMS = ["src/tests/*", "src/utils/*"]

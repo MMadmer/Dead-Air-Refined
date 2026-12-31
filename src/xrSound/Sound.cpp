@@ -107,14 +107,14 @@ void CSoundManager::CreateDevicesList()
 {
     SoundRender = xr_new<CSoundRender_Core>(*this);
 
-    xr_vector<xr_string> names;
-    if (!strstr(Core.Params, "-nosound"))
-        names = SoundDevice::names();
     AddDevice(SYSTEM_DEVICE, "");
-    for (const xr_string& name : names)
+    if (!strstr(Core.Params, "-nosound"))
     {
-        Msg("* SOUND: there is %s", name.c_str());
-        AddDevice(menu_name(name), name);
+        outputs = xr_make_unique<xray::devices::SoundOutputs>();
+        outputs->start();
+        for (const xr_string& name : outputs->list().names)
+            AddDevice(menu_name(name), name);
+        Msg("* SOUND: the system has %zu outputs", soundDeviceNames.size() - 1);
     }
 
     GEnv.Sound = SoundRender;
@@ -148,9 +148,12 @@ pcstr CSoundManager::DeviceName(u32 id) const
     return id < soundDeviceNames.size() ? soundDeviceNames[id].c_str() : "";
 }
 
-void CSoundManager::UpdateDevices(const xr_vector<xr_string>& names)
+void CSoundManager::UpdateDevices()
 {
-    for (const xr_string& name : names)
+    if (!outputs || outputsVersion == outputs->version())
+        return;
+    outputsVersion = outputs->version();
+    for (const xr_string& name : outputs->list().names)
     {
         if (std::ranges::find(soundDeviceNames, name) != soundDeviceNames.end())
             continue;
@@ -158,6 +161,12 @@ void CSoundManager::UpdateDevices(const xr_vector<xr_string>& names)
         if (!awaitedDevice.empty() && awaitedDevice == soundDevices[soundDeviceNames.size() - 1].name)
             ChooseDevice(xr_string(awaitedDevice).c_str());
     }
+}
+
+void CSoundManager::TellDevices(xr_vector<xray::devices::Listed>& devices) const
+{
+    if (outputs)
+        outputs->tell(devices);
 }
 
 void CSoundManager::Create()
@@ -168,7 +177,7 @@ void CSoundManager::Create()
         return;
     }
     if (!awaitedDevice.empty())
-        Msg("! SOUND: there is no '%s', the system's device plays until it comes", awaitedDevice.c_str());
+        Log("! SOUND: the chosen device is not there, the system's plays until it comes");
     env_load();
     string_path catalog;
     FS.update_path(catalog, "$app_data_root$", "cache" DELIMITER "sounds.bin");
@@ -199,6 +208,7 @@ void CSoundManager::Destroy()
 {
     GEnv.Sound = nullptr;
     xr_delete(SoundRender);
+    outputs.reset();
     env_unload();
 
     for (const xr_token& token : soundDevices)

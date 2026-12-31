@@ -89,6 +89,8 @@ xray_game_module(xrGameAlife
     alife_trader.cpp
     alife_trader_abstract.cpp
     alife_update_manager.h
+    container_rules.cpp
+    container_rules.h
     ef_base.h
     ef_pattern.cpp
     ef_pattern.h
@@ -99,12 +101,16 @@ xray_game_module(xrGameAlife
     encyclopedia_article_defs.h
     far_reader.cpp
     far_reader.h
+    fused_items.cpp
+    fused_items.h
     game_location_selector.h
     game_location_selector_inline.h
     game_news.cpp
     game_news.h
     game_sv_base.h
     GameTaskDefs.h
+    held_things.cpp
+    held_things.h
     InfoPortion.cpp
     InfoPortion.h
     IPlayedLevel.h

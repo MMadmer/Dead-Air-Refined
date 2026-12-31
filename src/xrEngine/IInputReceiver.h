@@ -39,6 +39,9 @@ public:
     virtual void IR_OnControllerPress(int /*dik*/, const ControllerAxisState& /*state*/) {}
     virtual void IR_OnControllerRelease(int /*dik*/, const ControllerAxisState& /*state*/) {}
     virtual void IR_OnControllerHold(int /*dik*/, const ControllerAxisState& /*state*/) {}
+    // A stick that is held, by the time it is held for and not by frames: where it stood on average and for how many
+    // seconds since it was last told of. The press and the hold tell where it stands.
+    virtual void IR_OnControllerStick(int /*dik*/, const ControllerAxisState& /*state*/, float /*seconds*/) {}
 
     // The turn of the gamepad since the last frame, radians: right, down.
     virtual void IR_OnControllerAttitudeChange(Fvector /*change*/) {}

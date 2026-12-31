@@ -25,6 +25,8 @@ target_sources(xrInterface PRIVATE
     UIBenchPicture.h
     UIBenchQuestion.cpp
     UIBenchQuestion.h
+    UIContainerWnd.cpp
+    UIContainerWnd.h
     UIInventoryUpgradeWnd.cpp
     UIInventoryUpgradeWnd.h
     UIInvUpgrade.cpp

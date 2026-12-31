@@ -15,6 +15,7 @@ function(xray_game_module target)
         xrContentSync
         xrCore
         xrEngine
+        xrLocalization
         xrMaterialSystem
         xrNet
         xrServices

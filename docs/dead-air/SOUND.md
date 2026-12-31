@@ -78,7 +78,7 @@ of the second on the mixer's, and the second alone speaks to OpenAL.
 | `SoundLevels` | `SoundLevels.{h,cpp}` | how loud a sound is, fiftieth by fiftieth of a second, measured as it is decoded |
 | `SoundCache`, `SoundStream` | | the samples of a voice: a short sound decoded whole and shared, a long one in blocks |
 | `SoundEffects` | `SoundRender_Effects.{h,cpp}` | four reverbs and the filters of a voice (EFX) |
-| `SoundDevice` | `SoundDevice.{h,cpp}` | the output: opened with explicit settings, follows the system's device, comes back to the chosen one, offline a mixer that is asked for its samples |
+| `SoundDevice` | `SoundDevice.{h,cpp}` | the output: opened with explicit settings, on the device `xrDevices` names ([`DEVICES.md`](DEVICES.md)), offline a mixer that is asked for its samples |
 
 `SoundCatalog`, `SoundFindings` and `SoundFile` serve both: what a file says of itself and what is found in its samples,
 kept between runs; the Vorbis reader.
@@ -140,7 +140,8 @@ together do. A paused sound, or one whose speed is below a hundredth, stands sti
 **The music** of the menu and of the loading screens (`ISoundManager::play_music`) belongs to no scene and to no frame: a
 list plays for whoever asked last. The list that plays already goes on where it is when it is asked for again, another
 one takes over by a crossfade of 0.8 s, and `keep_music` hands what plays on to the next owner: the menu's music plays
-through the load of a level unless a module's loading screen has its own. The next track of a list begins at the very
+through the load of a level unless a module's loading screen has its own. The menu asks for its music as its window is made and
+begins it once it has been in the picture (`CMainMenu::BeHeard`), the world under it with it. The next track of a list begins at the very
 sample the last one ends at. A pause of the game that is older than the music does not hold it. It is on
 the bus `music`.
 
@@ -532,7 +533,8 @@ channels - goes to the front speakers as it is, never through the filters of a h
 channels each to its own, one channel to both, or nearer to one side when its position names one, as loud as a sound of
 the world from there. A user's `alsoft.ini` still overrides the library's own settings.
 
-A change of the output, the player's or the system's, is made by the mixer's thread; the frame does not wait for it. A
+The outputs are listed and watched by the module of devices ([`DEVICES.md`](DEVICES.md)). A change of the output, the
+player's or the system's, is made by the mixer's thread; the frame does not wait for it. A
 game that starts on a computer with no output at all stays silent until its next start.
 
 ## The check without a device

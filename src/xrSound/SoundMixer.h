@@ -57,7 +57,7 @@ public:
     explicit SoundMixer(const SoundMixTable& table) : m_table(table) {}
     ~SoundMixer() { close(); }
 
-    bool open(pcstr device, SoundDevice::Headphones headphones);
+    bool open(xray::devices::SoundOutputs& outputs, pcstr device, SoundDevice::Headphones headphones);
     // `speakers`: 0 is headphones.
     bool open_offline(u32 rate, u32 speakers);
     void close();
@@ -79,8 +79,6 @@ public:
     [[nodiscard]] bool play_film(std::shared_ptr<SoundFeed> feed);
 
     void choose_device(pcstr name, SoundDevice::Headphones headphones);
-    // The names of the devices, once after a new one has come.
-    [[nodiscard]] bool take_device_names(xr_vector<xr_string>& names);
 
     // Offline: the next `frames` of the mix, interleaved.
     void render(float* samples, u32 frames);
@@ -129,8 +127,6 @@ private:
     xr_string m_device_name;
     SoundDevice::Headphones m_headphones{};
     bool m_device_chosen{};
-    xr_vector<xr_string> m_device_names;
-    bool m_device_names_changed{};
     Report m_report;
 
     // The mixer's own.

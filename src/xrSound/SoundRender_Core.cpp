@@ -70,7 +70,7 @@ void CSoundRender_Core::open(pcstr device, pcstr catalog)
     }
     m_device_choice = snd_device_id;
     m_headphones = chosen_headphones();
-    bPresent = opened(m_mixer.open(device, SoundDevice::Headphones(m_headphones)));
+    bPresent = opened(m_mixer.open(Parent.Outputs(), device, SoundDevice::Headphones(m_headphones)));
 }
 
 void CSoundRender_Core::open_offline(u32 rate, u32 speakers) { bPresent = opened(m_mixer.open_offline(rate, speakers)); }
@@ -581,8 +581,7 @@ void CSoundRender_Core::publish()
 // The device and the headphones the player has chosen in the options.
 void CSoundRender_Core::follow_choice()
 {
-    if (xr_vector<xr_string> names; m_mixer.take_device_names(names))
-        Parent.UpdateDevices(names);
+    Parent.UpdateDevices();
     if (m_device_choice == snd_device_id && m_headphones == chosen_headphones())
         return;
     m_device_choice = snd_device_id;

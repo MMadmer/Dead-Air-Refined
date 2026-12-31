@@ -85,6 +85,8 @@ void CActor::IR_OnKeyboardHold(int cmd) { HoldAction(static_cast<EGameActions>(c
 void CActor::IR_OnControllerPress(int cmd, const ControllerAxisState& state)
 {
     const EGameActions action = static_cast<EGameActions>(cmd);
+    if (action == kLOOK_AROUND)
+        m_gamepad_look.Reset();
     if (!HoldStick(action, state))
         PressAction(action, state.magnitude);
 }
@@ -94,6 +96,21 @@ void CActor::IR_OnControllerHold(int cmd, const ControllerAxisState& state)
     const EGameActions action = static_cast<EGameActions>(cmd);
     if (!HoldStick(action, state))
         HoldAction(action, state.magnitude);
+}
+
+void CActor::IR_OnControllerStick(int cmd, const ControllerAxisState& stick, float seconds)
+{
+    if (cmd != kLOOK_AROUND || !LooksAround())
+        return;
+    Fvector2 turn = m_gamepad_look.Turn(stick, IsZoomAimingMode(), LookZoom(), seconds);
+    turn.mul(m_aim_assist.LookScale());
+    TurnView(turn.x, turn.y);
+}
+
+bool CActor::LooksAround()
+{
+    return !IsTalking() && !GamePersistent().IsTuningHud() &&
+        (!m_input_external_handler || m_input_external_handler->authorized(kLOOK_AROUND));
 }
 
 void CActor::PressAction(EGameActions action, float depth)
@@ -323,17 +340,9 @@ bool CActor::HoldStick(EGameActions action, const ControllerAxisState& stick)
     switch (action)
     {
     case kLOOK_AROUND:
-    {
-        // a tumbling player looks around all the same
-        if (IsTalking() || GamePersistent().IsTuningHud() ||
-            (m_input_external_handler && !m_input_external_handler->authorized(action)))
-            return true;
-        Fvector2 turn = m_gamepad_look.Turn(stick, IsZoomAimingMode(), LookZoom());
-        turn.mul(m_aim_assist.LookScale());
-        m_look_push = stick.magnitude;
-        TurnView(turn.x, turn.y);
+        if (LooksAround())
+            m_look_push = stick.magnitude;
         return true;
-    }
     case kMOVE_AROUND:
         if (!Heeds(action))
             return true;

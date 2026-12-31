@@ -31,9 +31,9 @@ SoundVoice::Tick music_tick(SoundVoice::Tick tick)
 }
 } // namespace
 
-bool SoundMixer::open(pcstr device, SoundDevice::Headphones headphones)
+bool SoundMixer::open(xray::devices::SoundOutputs& outputs, pcstr device, SoundDevice::Headphones headphones)
 {
-    if (!m_device.open(device, headphones) || !create())
+    if (!m_device.open(outputs, device, headphones) || !create())
         return false;
     m_thread = Threading::RunThread("Sound", [this] { run(); });
     return true;
@@ -167,15 +167,6 @@ void SoundMixer::choose_device(pcstr name, SoundDevice::Headphones headphones)
     m_headphones = headphones;
     m_device_chosen = true;
     m_wake.raise();
-}
-
-bool SoundMixer::take_device_names(xr_vector<xr_string>& names)
-{
-    ScopeLock lock(&m_lock);
-    if (!std::exchange(m_device_names_changed, false))
-        return false;
-    names = std::move(m_device_names);
-    return true;
 }
 
 void SoundMixer::render(float* samples, u32 frames)
@@ -323,12 +314,6 @@ bool SoundMixer::take_orders()
     if (chosen)
         m_device.choose(device.c_str(), headphones);
     m_device.update(m_ticked);
-    if (xr_vector<xr_string> names; m_device.take_names(names))
-    {
-        ScopeLock lock(&m_lock);
-        m_device_names = std::move(names);
-        m_device_names_changed = true;
-    }
     return fresh;
 }
 

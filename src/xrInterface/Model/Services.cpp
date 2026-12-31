@@ -7,6 +7,7 @@
 
 #include "xrCore/Debug/CrashReport.h"
 #include "xrEngine/XR_IOConsole.h"
+#include "xrLocalization/Languages.h"
 #include "xrServices/BugReportService.h"
 #include "xrServices/ContentService.h"
 #include "xrServices/UpdateService.h"
@@ -23,9 +24,19 @@ xr_string services_space_words(u64 required, u64 free)
     return StringTable().Format("st_services_fail_space", gibibytes(required).c_str(), gibibytes(free).c_str());
 }
 
-const xr_string& services_of_language(const xr_string& english, const xr_string& russian)
+// In the language the game would take a text of, else in any there is.
+const UpdateService::Notes& services_notes(const xr_vector<UpdateService::Notes>& notes)
 {
-    return StringTable().IsRussian() ? russian : english;
+    static const UpdateService::Notes none;
+    for (const xr_string& folder : Localization::order())
+    {
+        const xr_string code = Localization::language(folder).code;
+        const auto it = std::ranges::find_if(
+            notes, [&code](const UpdateService::Notes& one) { return 0 == xr_stricmp(one.language.c_str(), code.c_str()); });
+        if (it != notes.end())
+            return *it;
+    }
+    return notes.empty() ? none : notes.front();
 }
 } // namespace
 
@@ -58,8 +69,9 @@ void ui::Release::Fill(const UpdateService::Snapshot& snapshot)
     }
     const UpdateService::Texts& texts = *snapshot.texts;
     version = texts.version;
-    theme = services_of_language(texts.themeEn, texts.themeRu);
-    changes = services_of_language(texts.changesEn, texts.changesRu);
+    const UpdateService::Notes& notes = services_notes(texts.notes);
+    theme = Utf8ToPage(notes.theme);
+    changes = Utf8ToPage(notes.changes);
     // The size grows once the check has measured the content the new version adds.
     load = snapshot.spaceRequired ? DownloadView(snapshot.spaceFree, snapshot.spaceRequired) :
                                     DownloadView(snapshot.downloadedBytes, snapshot.totalBytes);
@@ -117,8 +129,9 @@ void ui::MajorRelease::Fill(const UpdateService::Snapshot& snapshot)
 {
     const UpdateService::Texts& texts = *snapshot.texts;
     version = texts.majorVersion;
-    theme = services_of_language(texts.majorThemeEn, texts.majorThemeRu);
-    changes = services_of_language(texts.majorChangesEn, texts.majorChangesRu);
+    const UpdateService::Notes& notes = services_notes(texts.majorNotes);
+    theme = Utf8ToPage(notes.theme);
+    changes = Utf8ToPage(notes.changes);
 }
 
 ui::MajorRelease& ui::major_release()

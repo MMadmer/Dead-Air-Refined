@@ -478,6 +478,12 @@ void CUISequencer::IR_OnControllerHold(int key, const ControllerAxisState& state
         m_pStoredInputReceiver->IR_OnControllerHold(key, state);
 }
 
+void CUISequencer::IR_OnControllerStick(int key, const ControllerAxisState& state, float seconds)
+{
+    if (!GrabInput() && m_pStoredInputReceiver)
+        m_pStoredInputReceiver->IR_OnControllerStick(key, state, seconds);
+}
+
 void CUISequencer::IR_OnTextInput(pcstr text)
 {
     if (!GrabInput() && m_pStoredInputReceiver)

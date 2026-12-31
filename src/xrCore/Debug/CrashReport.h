@@ -6,6 +6,7 @@
 #include "xrCore/xr_types.h"
 
 #include <atomic>
+#include <span>
 
 struct CrashRuntimeTelemetry
 {
@@ -19,6 +20,18 @@ struct CrashRuntimeTelemetry
     float fps{};
     float frameMilliseconds{};
     float renderMilliseconds{};
+};
+
+// A device a person holds or wears: what it is and how soon it is heard. Never its name, which may hold its owner's.
+struct CrashDevice
+{
+    pcstr kind;
+    pcstr state;
+    bool used;
+    float readings; // a second, 0: it speaks by itself
+    u32 events; // of the last seconds, and how old they were when they were heard, on average and at most
+    float age_ms;
+    float oldest_ms;
 };
 
 // The adapter's video memory: on the card (local) and in system memory (non-local), each the budget the system gives
@@ -79,6 +92,7 @@ void NoteSkippedBundle(pcstr name);
 void SetRenderer(pcstr renderer);
 void SetGpuInfo(pcstr name, u32 vendorId, u32 deviceId, u64 dedicatedBytes, u64 sharedBytes,
     u32 featureLevel, u64 driverVersion);
+void SetDevices(std::span<const CrashDevice> devices);
 void SetLocation(pcstr location);
 void SetSavePath(pcstr path);
 void BeginOperation(pcstr operation);

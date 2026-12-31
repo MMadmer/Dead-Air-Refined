@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <bitset>
 #include <optional>
 #include <span>
@@ -7,6 +8,10 @@
 #include <SDL3/SDL.h>
 
 #include "xrCore/_vector2.h"
+#include "xrDevices/Ages.h"
+#include "xrDevices/Input.h"
+#include "xrDevices/Listed.h"
+#include "xrDevices/Motion.h"
 #include "pure.h"
 #include "xr_gamepad.h"
 
@@ -116,7 +121,7 @@ struct ControllerState
 
     std::bitset<XR_CONTROLLER_BUTTON_COUNT> buttons;
 
-    SDL_JoystickID id{}; // The current active controller ID, 0 without one
+    u32 id{}; // The current active controller ID, 0 without one
 
     const ControllerAxisState& get_axis(const int key) const noexcept
     {
@@ -128,7 +133,6 @@ struct ControllerState
         static ControllerAxisState dummy{};
         return dummy;
     }
-
 };
 
 class IInputReceiver;
@@ -153,7 +157,6 @@ public:
     enum
     {
         COUNT_MOUSE_BUTTONS = MOUSE_COUNT,
-        COUNT_MOUSE_AXIS = 4,
         COUNT_KB_BUTTONS = SDL_SCANCODE_COUNT,
     };
 
@@ -166,15 +169,31 @@ public:
     };
 
 private:
+    using Event = xray::devices::Event;
+
+    // A gamepad that is attached, as its events have told of it.
+    struct Pad
+    {
+        xray::devices::PadInfo info;
+        std::array<xray::devices::StickPath, 2> sticks; // out of their dead zones
+        std::array<float, 2> triggers{}; // how deep they are pulled, 0: let go of
+        xray::devices::Ages ages;
+    };
+
     InputStatistics stats;
+
+    xray::devices::Input devices;
+    xr_vector<Event> waiting; // for the next frame, in the order of their time
+    u64 moment{}; // which of it is being heard
+    u64 stickMoment{}; // the same by the clock of the frames while that is not the wall's
+    xray::devices::Ages keyboardAges, mouseAges;
 
     std::bitset<COUNT_KB_BUTTONS> keyboardState;
     std::bitset<COUNT_MOUSE_BUTTONS> mouseState;
-    int mouseAxisState[COUNT_MOUSE_AXIS]{};
     ControllerState controllerState;
 
-    xr_vector<SDL_Event> events; // the storage of TakeEvents
-    xr_string texts; // of these events, one after another, each with its end
+    xr_string text; // that is being heard, a character at a time
+    int textTarget{};
 
     // Moved and not told of yet.
     Fvector2 mouseMove{}, mouseScroll{};
@@ -186,56 +205,43 @@ private:
 
     xr_vector<IInputReceiver*> cbStack;
 
-    xr_vector<SDL_Gamepad*> controllers;
+    xr_vector<Pad> pads; // the one that was plugged in first is the first
 
     // Held when the receiver of the input changed: nobody's until they are let go.
     std::bitset<XR_CONTROLLER_BUTTON_COUNT> staleButtons;
     bool staleTriggers[2]{};
 
-    u64 gyroTime{};
-    bool gyroOn{};
-
-    struct Rumble
-    {
-        float low, high;
-        u32 until;
-    };
-    xr_vector<Rumble> rumbles;
-    float rumbleLow{}, rumbleHigh{};
-    u32 rumbleSent{};
-
-    GamepadTriggerEffect triggerEffects[2]; // left, right
-    SDL_JoystickID effectsPad{};
-    u32 light{};
-    SDL_JoystickID lightPad{};
-
-    float touchPoint[2]{};
-    bool touched{};
     mutable u32 mouseWarped{}; // the pointer moved by the game is not a hand on the mouse
 
     void SetCurrentInputType(InputType type);
 
-    // Every event of the devices that waits in the queue, in its order. Valid until the next call.
-    std::span<const SDL_Event> TakeEvents();
-    // The motions that wait before the first press, release or text. Valid until the next call.
-    std::span<const SDL_Event> TakeMotions();
-    void TellMotion();
-    void KeyEvent(const SDL_KeyboardEvent& event);
-    void MouseEvent(const SDL_Event& event);
-    void ControllerEvent(const SDL_Event& event);
+    void TakeWaiting();
+    void ForgetMotions();
+    void ForgetText();
+    void MoveTo(u64 time);
+    void Age(const Event& event, u64 now);
+    [[nodiscard]] bool IsAct(const Event& event) const;
 
-    ControllerAxisState TriggerState(int side, s16 position);
+    void Hear(const Event& event);
+    void TellMotion();
+    void TellStick(int side);
+    void KeyEvent(int key, bool down);
+    void MouseEvent(const Event& event);
+    void TextEvent(const Event& event);
+    void ControllerEvent(const Event& event);
+    void LoseFocus();
+
+    ControllerAxisState TriggerState(int side, float depth);
     void MoveControllerAxis(int axis, ControllerAxisState state);
     void HoldController(const ControllerState& before);
 
-    void OpenController(SDL_JoystickID id);
-    void CloseController(SDL_JoystickID id);
-    SDL_Gamepad* ActiveGamepad() const;
-    bool ControllerEventMeant(const SDL_Event& event) const;
+    [[nodiscard]] Pad* FindPad(u32 id);
+    [[nodiscard]] const Pad* ActivePad() const;
+    void AttachPad(u32 id);
+    void DetachPad(u32 id);
+    [[nodiscard]] bool TakesOver(const Event& event) const;
     void HandOverController();
     void LetGoController();
-    void UpdateRumble();
-    void ReleaseGamepad(SDL_Gamepad* pad);
 
     CallList<pureKeyMapChanged> seqKeyMapChanged;
 
@@ -282,18 +288,24 @@ public:
     CInput(const bool exclusive = true);
     ~CInput();
 
+    // The devices are heard from here on (docs/dead-air/DEVICES.md).
+    void Listen(bool gamepads);
+
     void OnFrame();
     // One frame of input: the receiver on top hears what happened in the order it happened, then what is held.
-    void Process(std::span<const SDL_Event> taken);
-    // Right before the view of the frame is made: what the mouse, the gyroscope and the touchpad moved since OnFrame. A
-    // press waits for the next frame, and so does all that moved after it: it is heard with the view it was made at.
+    void Process(std::span<const xray::devices::Event> taken, u64 now = SDL_GetTicksNS());
+    // Right before the view of the frame is made: what the mouse, the sticks, the gyroscope and the touchpad moved since
+    // OnFrame. A press waits for the next frame, and so does all that moved after it: it is heard with the view it was
+    // made at.
     void LastLook();
     void OnAppActivate() override;
     void OnAppDeactivate() override;
 
     IInputReceiver* CurrentIR();
 
-    bool IsControllerAvailable() const { return !controllers.empty(); }
+    bool IsControllerAvailable() const { return !pads.empty(); }
+    // The keyboard, the mouse and the gamepads, for whoever asks what is attached.
+    void TellDevices(xr_vector<xray::devices::Listed>& list);
 
     auto GetCurrentInputType() const { return currentInputType; }
     auto IsCurrentInputTypeController() const { return GetCurrentInputType() == InputType::Controller; }

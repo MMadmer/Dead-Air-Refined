@@ -41,6 +41,12 @@ using Fvector2 = _vector2<float>;
 struct Fbox3;
 using Fbox = Fbox3;
 
+namespace xray::devices
+{
+struct Listed;
+class SoundOutputs;
+} // namespace xray::devices
+
 extern float psSoundVEffects;
 extern float psSoundVFactor;
 extern float psSoundVMusic;
@@ -392,6 +398,9 @@ class CSoundManager
     xr_vector<xr_token> soundDevices;
     xr_vector<xr_string> soundDeviceNames;
     std::atomic_bool soundDevicesListed{};
+    // Knows of them from the system; without it there is no sound. The version of its list the names are of.
+    xr_unique_ptr<xray::devices::SoundOutputs> outputs;
+    u32 outputsVersion{};
     // The menu's name of the device the player has chosen, while the computer lacks it.
     xr_string awaitedDevice;
 
@@ -421,7 +430,11 @@ public:
     bool ChooseDevice(pcstr menuName);
     [[nodiscard]] pcstr GetAwaitedDevice() const { return awaitedDevice.c_str(); }
     [[nodiscard]] pcstr DeviceName(u32 id) const;
-    void UpdateDevices(const xr_vector<xr_string>& names);
+    // Once a frame: the menu learns of the ones that have come.
+    void UpdateDevices();
+    [[nodiscard]] xray::devices::SoundOutputs& Outputs() const { return *outputs; }
+    // All there are and the one that plays, for whoever asks what is attached.
+    void TellDevices(xr_vector<xray::devices::Listed>& devices) const;
 
     void Create();
     void CreateOffline(const SoundOffline& output);

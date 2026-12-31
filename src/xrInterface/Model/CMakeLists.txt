@@ -1,4 +1,6 @@
 target_sources(xrInterface PRIVATE
+    Container.cpp
+    Container.h
     Debug.cpp
     Debug.h
     Hud.cpp

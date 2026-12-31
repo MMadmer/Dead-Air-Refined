@@ -20,6 +20,7 @@ target_link_libraries(xrInterface
     xrCore
     xrEngine
     xrImGui
+    xrLocalization
     xrNet
     xrScriptEngine
     xrServices

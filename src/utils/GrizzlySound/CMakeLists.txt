@@ -31,6 +31,7 @@ target_include_directories(GrizzlySound PRIVATE
 
 target_link_libraries(GrizzlySound PRIVATE
     xrCore
+    xrDevices
     xrMaterialSystem
     xrSound
     xrVoxel

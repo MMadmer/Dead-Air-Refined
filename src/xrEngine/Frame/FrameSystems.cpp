@@ -4,6 +4,7 @@
 
 #include "FrameSystems.h"
 
+#include "AttachedDevices.h"
 #include "Engine.h"
 #include "IGame_Level.h"
 #include "IGame_Persistent.h"
@@ -22,6 +23,7 @@ void run_input()
 {
     if (pInput)
         pInput->OnFrame();
+    devices::report_attached();
 }
 
 // What the loaders brought is finished before the renderer makes use of it: a millisecond of a frame in play, as much as

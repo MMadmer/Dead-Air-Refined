@@ -20,8 +20,6 @@ xray_game_module(xrGameItem
     CustomOutfit.h
     CustomRocket.cpp
     CustomRocket.h
-    da_artefact_container.cpp
-    da_artefact_container.h
     da_gamepad_feedback.h
     da_hud_hands.cpp
     da_hud_hands.h
@@ -74,6 +72,10 @@ xray_game_module(xrGameItem
     InventoryBox.h
     InventoryOwner.cpp
     InventoryOwner.h
+    item_container.cpp
+    item_container.h
+    item_contents.cpp
+    item_contents.h
     item_kinds.h
     item_list.h
     item_manager.h
@@ -128,6 +130,7 @@ xray_game_module(xrGameItem
     WeaponSVD.cpp
     WeaponSVD.h
     WeaponUpgrade.cpp
+    worn_artefacts.h
     worn_protection.cpp
     parts/hiding_part.cpp
     HandsDirector.cpp

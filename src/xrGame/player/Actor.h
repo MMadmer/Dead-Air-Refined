@@ -62,8 +62,8 @@ struct InfoDefinition;
 struct GAME_NEWS_DATA;
 class CActorCondition;
 class CCustomOutfit;
-class CAI_Stalker;
 class CWeaponKnife;
+class KnifePrey;
 class CEncyclopediaRegistryWrapper;
 class CGameTaskRegistryWrapper;
 class CGameNewsRegistryWrapper;
@@ -552,7 +552,6 @@ protected:
     ParkourAct m_act;
     float m_parkour_waits{}; // seconds until who has asked for a jump on the run is by the obstacle
     float m_parkour_due{}; // and until one is looked for again
-    bool m_parkour_key{}; // the key that began a motion has not been let go of since
     ref_sound m_parkour_sounds[u32(ParkourMove::Sign::Count)];
     ref_sound m_slide_sound;
     // Takes from the wish what the parkour has answered.
@@ -565,7 +564,7 @@ protected:
     void SetDown(const Fvector& feet, Stance stance);
     void EndParkour(u32 wish);
     bool BeginSlide(u32 wish, const MoveSense& sense);
-    void GoOnSliding(u32 wish, const MoveSense& sense, float dt);
+    void GoOnSliding(const MoveSense& sense, float dt);
     void HearAct();
     void LeaveAct();
     void DropAct();
@@ -582,7 +581,7 @@ protected:
     // The kills with a knife (MODDING.md, "Knife kills").
     struct Prey
     {
-        CAI_Stalker* man;
+        KnifePrey* man;
         KnifeKill::Side side;
         KnifeKill::Man how;
         bool ready; // for a fight, and does not have his back to the player
@@ -601,13 +600,13 @@ protected:
     std::optional<Prey> LookForPrey();
     // Or else says why there is none.
     std::optional<KillPlan> PlanKill(float chance, pcstr& why);
-    CAI_Stalker* HeldPrey() const;
+    KnifePrey* HeldPrey() const;
     void GoOnKilling(u32 wish);
-    void StickKnife(CAI_Stalker& man);
-    void PullKnife(CAI_Stalker& man);
+    void StickKnife(KnifePrey& prey);
+    void PullKnife(CEntityAlive& man);
     // Out of every wound it is still in.
-    void PullKnifeOut(CAI_Stalker& man);
-    void FinishPrey(CAI_Stalker& man);
+    void PullKnifeOut(CEntityAlive& man);
+    void FinishPrey(KnifePrey& prey);
     // Whoever has the blade in him already dies, another one is free.
     void LetPreyGo();
 
@@ -623,9 +622,7 @@ public:
     bool HandsHoldOn() const { return HandsBusy() && cam_active == eacFirstEye; }
     bool IsSliding() const { return m_act.kind == ParkourAct::Kind::Slide; }
     bool IsKilling() const { return m_act.kind == ParkourAct::Kind::Kill; }
-    // Takes the man before him by the knife; false: there is none, or no room, or no knife. A blow of the knife in his hands
-    // says which one it is.
-    bool KillByKnife(const CWeaponKnife* struck_with = nullptr);
+    bool KillByKnife(const CWeaponKnife* struck_with = nullptr) override;
     // Whether the quick strike would take somebody; looked for ten times a second.
     bool MayKillByKnife();
     // He stands or runs before something the jump key would take him over or onto.
@@ -669,6 +666,7 @@ public:
 
     void IR_OnControllerPress(int dik, const ControllerAxisState& state) override;
     void IR_OnControllerHold(int dik, const ControllerAxisState& state) override;
+    void IR_OnControllerStick(int dik, const ControllerAxisState& state, float seconds) override;
 
     void IR_OnControllerAttitudeChange(Fvector change) override;
 
@@ -688,6 +686,8 @@ private:
     void HoldAction(EGameActions action, float depth);
     // A stick of the gamepad; false for any other action.
     bool HoldStick(EGameActions action, const ControllerAxisState& stick);
+    // Whether the look stick turns the view: a tumbling player looks around all the same.
+    [[nodiscard]] bool LooksAround();
 
     // Every turn of the view comes here, in radians: the player's own, or the seat's.
     void TurnView(float right, float down);

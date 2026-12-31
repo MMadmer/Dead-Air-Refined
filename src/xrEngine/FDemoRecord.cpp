@@ -776,6 +776,12 @@ void CDemoRecord::IR_OnControllerHold(int key, const ControllerAxisState& state)
     }
 }
 
+void CDemoRecord::IR_OnControllerStick(int key, const ControllerAxisState& state, float seconds)
+{
+    if (m_b_redirect_input_to_level)
+        g_pGameLevel->IR_OnControllerStick(key, state, seconds);
+}
+
 void CDemoRecord::IR_OnControllerRelease(int key, const ControllerAxisState& state)
 {
     if (m_b_redirect_input_to_level)

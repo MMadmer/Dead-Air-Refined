@@ -35,24 +35,6 @@ pcstr channels_name(ALCenum mode)
 }
 } // namespace
 
-xr_vector<xr_string> SoundDevice::names()
-{
-    xr_vector<xr_string> result;
-    pcstr name = alcGetString(nullptr, ALC_ALL_DEVICES_SPECIFIER);
-    while (name && *name)
-    {
-        result.emplace_back(name);
-        name += xr_strlen(name) + 1;
-    }
-    return result;
-}
-
-xr_string SoundDevice::system_name()
-{
-    pcstr name = alcGetString(nullptr, ALC_DEFAULT_ALL_DEVICES_SPECIFIER);
-    return name ? name : "";
-}
-
 SoundDevice::Attributes SoundDevice::attributes() const
 {
     const ALCint hrtf = m_headphones == Headphones::Auto ? ALC_DONT_CARE_SOFT :
@@ -82,28 +64,31 @@ SoundDevice::Attributes SoundDevice::attributes() const
     return list;
 }
 
-bool SoundDevice::open(pcstr name, Headphones headphones)
+bool SoundDevice::open(xray::devices::SoundOutputs& outputs, pcstr name, Headphones headphones)
 {
     close();
-    // Who plays on the system's own device goes on doing so when the system gets another one.
-    m_name = system_name() == name ? "" : name;
+    m_outputs = &outputs;
     m_headphones = headphones;
+    m_seen = outputs.version();
 
-    m_device = alcOpenDevice(m_name.empty() ? nullptr : m_name.c_str());
-    if (!m_device && !m_name.empty())
+    if (m_choice.choose(name, outputs.list()).chosen)
+        m_device = alcOpenDevice(m_choice.chosen().c_str());
+    const bool chosen = m_device;
+    if (!m_device)
     {
-        Msg("! SOUND: '%s' cannot be opened, the system's device plays instead", m_name.c_str());
+        if (!m_choice.chosen().empty())
+            Log("! SOUND: the chosen device cannot be opened, the system's plays instead");
         m_device = alcOpenDevice(nullptr);
-        m_substitute = m_device;
     }
     if (!m_device)
     {
         Log("! SOUND: no device to play on");
         return false;
     }
+    m_choice.opened(chosen);
     if (!open_context())
         return false;
-    watch();
+    m_reports_loss = alcIsExtensionPresent(m_device, "ALC_EXT_disconnect");
     return true;
 }
 
@@ -155,10 +140,6 @@ bool SoundDevice::open_context()
 
 void SoundDevice::close()
 {
-    if (m_event_callback)
-        m_event_callback(nullptr, nullptr);
-    m_event_callback = nullptr;
-
     if (m_context)
     {
         alcMakeContextCurrent(nullptr);
@@ -169,30 +150,10 @@ void SoundDevice::close()
         alcCloseDevice(m_device);
     m_device = nullptr;
     m_render = nullptr;
-    m_substitute = m_lost = m_reports_loss = false;
-}
-
-void SoundDevice::watch()
-{
-    m_lost = false;
-    m_default_changed = m_device_added = false;
-    m_reports_loss = alcIsExtensionPresent(m_device, "ALC_EXT_disconnect");
-
-    LPALCEVENTCONTROLSOFT control{};
-    if (!alcIsExtensionPresent(nullptr, "ALC_SOFT_system_events") || !load(nullptr, control, "alcEventControlSOFT") ||
-        !load(nullptr, m_event_callback, "alcEventCallbackSOFT"))
-        return;
-    m_event_callback(
-        [](ALCenum event, ALCenum type, ALCdevice*, ALCsizei, const ALCchar*, void* self) noexcept {
-            if (type != ALC_PLAYBACK_DEVICE_SOFT)
-                return;
-            auto& device = *static_cast<SoundDevice*>(self);
-            (event == ALC_EVENT_TYPE_DEFAULT_DEVICE_CHANGED_SOFT ? device.m_default_changed : device.m_device_added) =
-                true;
-        },
-        this);
-    const ALCenum events[] = { ALC_EVENT_TYPE_DEFAULT_DEVICE_CHANGED_SOFT, ALC_EVENT_TYPE_DEVICE_ADDED_SOFT };
-    control(ALCsizei(std::size(events)), events, ALC_TRUE);
+    m_gone = m_reports_loss = false;
+    if (m_outputs)
+        m_outputs->tell_open("", {});
+    m_outputs = nullptr;
 }
 
 void SoundDevice::look_at_output()
@@ -204,16 +165,19 @@ void SoundDevice::look_at_output()
     m_on_headphones = mode == ALC_STEREO_HRTF_SOFT;
     if (is_offline())
         return;
-    Msg("* SOUND: %s, %s, %d Hz, %d blocks a second", alcGetString(m_device, ALC_ALL_DEVICES_SPECIFIER),
-        channels_name(mode), rate, refresh);
+    string256 state;
+    xr_sprintf(state, "%s, %d Hz, %d blocks a second", channels_name(mode), rate, refresh);
+    // Without the name, which may hold its owner's: the log goes into reports.
+    Msg("* SOUND: %s", state);
+    m_outputs->tell_open(m_choice.plays(m_outputs->list()).c_str(), state);
 }
 
 bool SoundDevice::reopen(pcstr name, pcstr what)
 {
     if (!m_reopen(m_device, name, attributes().data()))
         return false;
-    m_lost = false;
-    m_substitute = !name && !m_name.empty();
+    m_gone = false;
+    m_choice.opened(name);
     Msg("* SOUND: %s", what);
     look_at_output();
     return true;
@@ -222,42 +186,23 @@ bool SoundDevice::reopen(pcstr name, pcstr what)
 void SoundDevice::choose(pcstr name, Headphones headphones)
 {
     m_headphones = headphones;
-    m_name = system_name() == name ? "" : name;
-    if (m_name.empty() || !reopen(m_name.c_str(), "the output has changed"))
-        reopen(nullptr, m_name.empty() ? "the output has changed" : "the chosen device cannot be opened");
+    m_seen = m_outputs->version();
+    if (m_choice.choose(name, m_outputs->list()).chosen && reopen(m_choice.chosen().c_str(), "the output has changed"))
+        return;
+    reopen(nullptr, m_choice.chosen().empty() ? "the output has changed" : "the chosen device cannot be opened");
 }
 
-bool SoundDevice::take_names(xr_vector<xr_string>& names)
-{
-    if (!m_names_changed)
-        return false;
-    m_names_changed = false;
-    names = std::move(m_names);
-    return true;
-}
-
-// What has happened to the devices of the system since the last time.
+// What has happened to the outputs since the last time. A chosen one that is back takes over from the one that stood in for it.
 void SoundDevice::follow(bool lost)
 {
-    const bool added = m_device_added.exchange(false);
-    const bool default_changed = m_default_changed.exchange(false);
-    if (lost && !m_lost)
-    {
+    if (lost && !std::exchange(m_gone, true))
         Log("! SOUND: the output device is gone");
-        m_lost = true;
-    }
-    if (added)
-    {
-        m_names = names();
-        m_names_changed = true;
-    }
-    // A chosen device that is back takes over from the one that stood in for it.
-    if (!m_name.empty() && (m_lost || (added && m_substitute)) && reopen(m_name.c_str(), "the chosen device is back"))
+    m_seen = m_outputs->version();
+    const xray::devices::OutputChoice::Move move = m_choice.follow(m_outputs->list(), lost);
+    if (move.chosen && reopen(m_choice.chosen().c_str(), "the chosen device is back"))
         return;
-    if (m_lost)
-        reopen(nullptr, "the output device was lost, the system's plays");
-    else if (default_changed && (m_name.empty() || m_substitute))
-        reopen(nullptr, "the system's device has changed");
+    if (move.system)
+        reopen(nullptr, m_gone ? "the output device was lost, the system's plays" : "the system's device has changed");
 }
 
 void SoundDevice::update(double now)
@@ -270,7 +215,9 @@ void SoundDevice::update(double now)
         alcGetIntegerv(m_device, ALC_CONNECTED, 1, &connected);
         lost = !connected;
     }
-    if (lost || m_device_added || m_default_changed)
+    if (lost)
+        m_outputs->look_again();
+    if (lost || m_outputs->version() != m_seen)
         follow(lost);
 }
 

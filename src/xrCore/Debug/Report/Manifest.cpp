@@ -369,6 +369,21 @@ void tell_machine(Json& json, const Facts& facts)
         json.put("non_local_usage_bytes", memory.nonLocalUsage);
     });
 
+    json.list("devices", std::span(context.device, std::min<size_t>(context.devices, std::size(context.device))),
+        [&](const AttachedDevice& device)
+        {
+            json.object([&]
+            {
+                json.put("kind", device.kind);
+                json.put("state", device.state);
+                json.put("used", device.used);
+                json.put("readings_per_second", device.readings);
+                json.put("events", device.events);
+                json.put("event_age_ms", device.age_ms);
+                json.put("event_age_maximum_ms", device.oldest_ms);
+            });
+        });
+
     json.object("process", [&]
     {
         json.put("read_bytes", process.read_bytes);

@@ -35,12 +35,13 @@ DiscordPresence s_presence;
 
 bool asked_for(pcstr key) { return strstr(s_command_line, key); }
 
-void start_sdl()
+// (The gamepads are started by xrDevices, on the thread that reads them.)
+void start_sdl() { R_ASSERT3(SDL_Init(SDL_INIT_VIDEO), "Unable to initialize SDL", SDL_GetError()); }
+
+void start_input()
 {
-    SDL_InitFlags flags = SDL_INIT_VIDEO;
-    if (!asked_for("-no_gamepad"))
-        flags |= SDL_INIT_GAMEPAD;
-    R_ASSERT3(SDL_Init(flags), "Unable to initialize SDL", SDL_GetError());
+    pInput = xr_new<CInput>(!asked_for("-i"));
+    pInput->Listen(!asked_for("-no_gamepad"));
 }
 
 void start_splash()
@@ -173,7 +174,7 @@ constexpr Service services[]{
     {"engine", {"core"}, [] { Engine.Initialize(); }, [] { Engine.Destroy(); }},
     {"ImGui", {"core"}, [] { Device.InitializeImGui(); }, [] { Device.DestroyImGui(); }},
     {"window", {"core", "ImGui"}, [] { Device.Initialize(); }, [] { Device.Finalize(); }},
-    {"input", {"window"}, [] { pInput = xr_new<CInput>(!asked_for("-i")); }, [] { xr_delete(pInput); }, beside},
+    {"input", {"window"}, &start_input, [] { xr_delete(pInput); }, beside},
     {"configuration", {"core"}, &start_configuration, &DropGameConfig},
     {"light animations", {"configuration"}, [] { LALib.OnCreate(); }, [] { LALib.OnDestroy(); }, beside},
     // What the streamer mode keeps from playing. The game's list is a config, which is read on this thread.

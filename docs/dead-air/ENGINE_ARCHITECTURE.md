@@ -44,7 +44,7 @@ fails, and so does a row whose debt is paid, until `--settle` takes it out. `--g
 |---|---|---|
 | base | `xrCommon`, `Common`, `xrCore` (types, maths, containers, strings, memory, threading, log), `src/Include` (the faces the renderer shows to those below it), `src/Common/world` (the contracts of section 5) | jobs, arenas, handles, clocks, random streams |
 | platform | `xrCore` (files, archives, ini, XMS core, content, crash handling), `xrContentSync`, `xrNet` (addresses, HTTP, hashes, signatures, JSON; the standard library and the system alone, so both stand before the base) | the virtual file system, asynchronous reads, atomic writes, the network |
-| services | `xrAssets`, `xrMaterialSystem`, `xrSound`, `xrScriptEngine`, `xrVoxel`, `xrServices` (the updates, the Mod Browser's catalog, the content, the remote documents, the bug reports) | each knows its data, none knows the game: a window polls a service through its snapshot and acts for it on the engine |
+| services | `xrAssets`, `xrLocalization` (the languages and the texts, [`LOCALIZATION.md`](LOCALIZATION.md)), `xrMaterialSystem`, `xrDevices` (what a person holds, wears or presses, [`DEVICES.md`](DEVICES.md)), `xrSound`, `xrScriptEngine`, `xrVoxel`, `xrServices` (the updates, the Mod Browser's catalog, the content, the remote documents, the bug reports) | each knows its data, none knows the game: a window polls a service through its snapshot and acts for it on the engine |
 | scene | `xrCDB` (static collision, the spatial index, sectors) | where things are |
 | simulation | `xrPhysics`, `xrCore/Animation`, `xrNav` / `xrAICore`, `xrEffects`, `xrCrowd`, `xrLife` | how things move and what the world is about |
 | kernel | `xrEngine` (the frame schedule, the scheduler, the object list, input, the console, the device) | when things happen |
@@ -113,7 +113,7 @@ miss: a specialisation of a template is brought by the header of the template or
 **A question asked upwards is a header of those who ask.** Where a module needs an answer from one that stands on it, it
 declares the question in its own folder, or lower, and the answer is given in the module that has what it takes:
 `object/IPlayer.h` is answered by the player, `object/Screen.h` by the interface, `alife/IPlayedLevel.h` by the level that
-runs. A class may be declared low and its work done high in the same way, when those below only hold it. The rule is kept over
+runs, `player/KnifePrey.h`, whom a knife takes, by the stalker. A class may be declared low and its work done high in the same way, when those below only hold it. The rule is kept over
 the `#include` lines, which is what decides how much a change compiles again and how much has to be known to read a file; the
 program itself is linked whole, and a call through such a header does go upwards at run time.
 
@@ -215,7 +215,7 @@ it, and the camera stands where the body came to. What the frame update of an ob
 blast, the walk of a creature - is stepped in the next frame, before the update that shows it.
 
 The view is made last of what moves. Whoever the player looks through, and all he carries, wait in
-`CObjectList::Update` for the Camera phase. There `CInput::LastLook` tells what the mouse, the gyroscope and the
+`CObjectList::Update` for the Camera phase. There `CInput::LastLook` tells what the mouse, the sticks, the gyroscope and the
 touchpad moved while the turns, the steps and the other objects took their time, by the same calls as in the Input
 phase, so sensitivity, limits, windows and scripts hold and nothing is told twice. It stops at the first press: a press
 is heard in the Input phase, with the view it was made at. The camera, the hands and the shots of a frame see one view,
@@ -372,6 +372,9 @@ chassis, a hiding place - is an `ObjectPart`, in a creature too. `part<>()` of a
   so nobody adds a job under a lock the job takes. A service that sends itself the next job under its own lock does it by
   `AddServiceJob`: after `Stop()` such a job is over without having run.
 
+The keyboard, the mouse, the gamepads and the outputs of sound have the threads of `xrDevices` ([`DEVICES.md`](DEVICES.md)); no
+other part of the engine reads a device or waits for one.
+
 A subsystem makes a thread of its own only when it waits on a device, the network or the operating system: a
 `Threading::OwnThread` (`src/xrCore/Threading/OwnThread.h`), or `Threading::RunThread` where it computes with the engine's
 numbers. `xrContentSync`, which stands before the base, is given its threads by the program that uses it
@@ -418,7 +421,8 @@ the first line that holds is taken; no mode is without a way out, death too, for
 slow-down of a hit - is a value of its own. `CActor` gathers what the body and the things around it say (`MoveSense`),
 `Plan` answers which way to go, at what gait, and whether to jump, the physics step is taken, and `Settle` is told how it
 went; what else has to happen (a camera, the hands, a callback) comes back as news and is done in one place,
-`CActor::AnswerMovement`. The machine knows no object of the game, so the native tests go over the whole table. Scripts,
+`CActor::AnswerMovement`. A key does one thing for one press: a jump key that has ended a slide, or was held over a slide, a
+landing roll or a landing, asks for no jump until it is pressed anew. The machine knows no object of the game, so the native tests go over the whole table. Scripts,
 saves, animations and creatures read the movement as the old bits of `EMoveCommand`, which `Bits()` alone makes: nobody
 sets a bit. How fast a gait is stands in `Gait.h`, the numbers of the roll in `LandingRoll.h`. The body walks, rolls and
 climbs in the frame `CActor::WalkFrame()` answers, the one place the actor's up is taken from.
@@ -1144,7 +1148,8 @@ sampling of what they do and the names of that code, the local time, libraries l
 decodes) and of SDL (windows, input, display modes, the clipboard). The headers of the layer are one for both systems; `Platform/Windows` and `Platform/Linux` each implement
 all of them, and CMake takes the folder of the system it builds for. A Windows header, type or macro stays inside a
 `.cpp` of such a layer. A module that asks the system for something only it needs has a layer of its own, of the same
-form: `xrEngine/Platform` (the window beyond what SDL knows of it, the frames of an AVI), `xrInterface/Platform` (what paints the
+form: `xrEngine/Platform` (the window beyond what SDL knows of it, the frames of an AVI), `xrDevices/Platform` (when a key was
+pressed), `xrInterface/Platform` (what paints the
 pages of modules), `xrServices/Platform` (the secrets kept for the user and the key a review is signed with),
 `Layers/Vulkan/Platform` (the surface of a window, the display's own modes, the loading screen's window, the taskbar's preview, and
 the vendors' SDKs - DLSS, Reflex, XeSS and the way FSR is reached -; [`LINUX.md`](LINUX.md) says what each system offers),
@@ -1165,8 +1170,9 @@ where a library comes from on a system in the file of that system (`XRay.Depende
 - **Paths** are written with one case and compared without case, because old content mixes both; the virtual file system
   resolves a name to the real one through its index. New code joins with `/` or the `Path` helpers and never compares a
   path by bytes. An `#include`, of C++ or HLSL, is written with `/` and in the case of the file on the disk.
-- **Text** the game reads (scripts, configs, string tables) is Windows-1251 and stays so: it is converted by the engine's
-  own table (`Text/CodePage.h`), never by the system's locale. File names and everything the engine writes for itself are
+- **Text** the game reads: scripts and configs are Windows-1251, a string table is what its first line says, and all of it is
+  shown in the code page of the language (`LOCALIZATION.md`). It is converted by the engine's own tables
+  (`Text/CodePage.h`), never by the system's locale. File names and everything the engine writes for itself are
   UTF-8 inside and become the system's form in the platform layer.
 - **Types and macros**: sizes are spelled (`u32`, `s64`), never `long`; no `DWORD`, `HANDLE`, `TCHAR`, `HRESULT`, `__try` or
   `__forceinline` outside the platform layer and `src/Common/Compiler.inl`, whose names stand for them. A thread sleeps by

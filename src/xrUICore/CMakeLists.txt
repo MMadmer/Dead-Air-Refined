@@ -141,6 +141,7 @@ target_link_libraries(xrUICore
     xrEngine
     xrImGui
     xrCore
+    xrLocalization
     xrSound
 )
 

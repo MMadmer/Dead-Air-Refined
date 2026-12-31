@@ -2,7 +2,8 @@
 // Released under the MIT licence, see License.txt
 
 // The keys, the mouse and the gamepad on their way to the game: nothing pressed or moved is lost, everything is told in its
-// order, and the last look at the devices takes motion alone.
+// order, a stick by its time and not by frames, whoever loses the focus lets go of everything, and the last look at the
+// devices takes motion alone.
 
 #include "xrCore/xrCore.h"
 
@@ -17,12 +18,16 @@
 
 namespace
 {
+using xray::devices::Event;
+using Kind = Event::Kind;
+
 // Writes down what it is told, a word for each call.
 struct Listener final : IInputReceiver
 {
     std::string told;
     Fvector2 moved{};
     int moves{};
+    float turned{}, held{}; // by a stick, to the right by its seconds, and all of them
     IInputReceiver* heir{}; // takes the input over at the first press
 
     void say(const char* what, int code) { told += std::string(told.empty() ? "" : " ") + what + std::to_string(code); }
@@ -47,6 +52,19 @@ struct Listener final : IInputReceiver
         ++moves;
     }
 
+    static bool is_axis(int key) { return key > XR_CONTROLLER_AXIS_INVALID; }
+    static int number(int key) { return key - (is_axis(key) ? int(XR_CONTROLLER_AXIS_INVALID) : int(XR_CONTROLLER_BUTTON_INVALID)); }
+    void IR_OnControllerPress(int key, const ControllerAxisState&) override { say(is_axis(key) ? "pushed" : "pad", number(key)); }
+    void IR_OnControllerRelease(int key, const ControllerAxisState&) override { say(is_axis(key) ? "left" : "pad_up", number(key)); }
+    void IR_OnControllerStick(int key, const ControllerAxisState& state, float seconds) override
+    {
+        if (key != XR_CONTROLLER_AXIS_RIGHT)
+            return;
+        turned += state.x * seconds;
+        held += seconds;
+    }
+    void IR_OnControllerLost() override { say("lost", 0); }
+
     std::string heard() { return std::exchange(told, {}); }
 };
 
@@ -67,47 +85,25 @@ struct Devices
         pInput = nullptr;
     }
 
-    std::string frame(const std::vector<SDL_Event>& events)
+    std::string frame(const std::vector<Event>& events, u64 now = SDL_GetTicksNS())
     {
-        input.Process({ events.data(), events.size() });
+        input.Process({ events.data(), events.size() }, now);
         return player.heard();
     }
 };
 
-SDL_Event motion(float x, float y)
-{
-    SDL_Event event{};
-    event.type = SDL_EVENT_MOUSE_MOTION;
-    event.motion.xrel = x;
-    event.motion.yrel = y;
-    return event;
-}
+Event motion(float x, float y) { return { .kind = Kind::MouseMove, .x = x, .y = y }; }
+Event wheel(float y) { return { .kind = Kind::MouseWheel, .y = y }; }
+Event button(int number, bool down) { return { .kind = Kind::MouseButton, .down = down, .code = u32(number) }; }
+Event key(SDL_Scancode code, bool down) { return { .kind = Kind::Key, .down = down, .code = u32(code) }; }
+Event letter(char character, bool goes_on) { return { .kind = Kind::Text, .down = goes_on, .code = u32(character) }; }
 
-SDL_Event wheel(float y)
-{
-    SDL_Event event{};
-    event.type = SDL_EVENT_MOUSE_WHEEL;
-    event.wheel.y = y;
-    return event;
-}
-
-SDL_Event button(int number, bool down)
-{
-    SDL_Event event{};
-    event.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
-    event.button.button = u8(number);
-    event.button.down = down;
-    return event;
-}
-
-SDL_Event key(SDL_Scancode code, bool down)
-{
-    SDL_Event event{};
-    event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
-    event.key.scancode = code;
-    event.key.down = down;
-    return event;
-}
+constexpr u32 PAD = 9;
+constexpr u32 LEFT = 0, RIGHT = 1;
+Event attached() { return { .device = PAD, .kind = Kind::PadAttached }; }
+Event pad_button(u32 number, bool down, u64 time = 0) { return { time, PAD, Kind::PadButton, down, number }; }
+Event trigger(u32 side, bool pulled, float depth) { return { .device = PAD, .kind = Kind::PadTrigger, .down = pulled, .code = side, .x = depth }; }
+Event stick(u32 side, float x, u64 time = 0) { return { .time = time, .device = PAD, .kind = Kind::PadStick, .code = side, .x = x }; }
 
 // The queue of the library, which the last look reads by itself.
 struct Queue
@@ -119,20 +115,30 @@ struct Queue
     }
     ~Queue() { SDL_QuitSubSystem(SDL_INIT_EVENTS); }
 
-    void put(std::vector<SDL_Event> events)
+    static void move(float x)
     {
-        for (SDL_Event& event : events)
-            CHECK(SDL_PushEvent(&event));
+        SDL_Event event{};
+        event.type = SDL_EVENT_MOUSE_MOTION;
+        event.motion.xrel = x;
+        SDL_PushEvent(&event);
+    }
+    static void press(int number, bool down)
+    {
+        SDL_Event event{};
+        event.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+        event.button.button = u8(number);
+        event.button.down = down;
+        SDL_PushEvent(&event);
+    }
+    static void repeat(SDL_Scancode code)
+    {
+        SDL_Event event{};
+        event.type = SDL_EVENT_KEY_DOWN;
+        event.key.scancode = code;
+        event.key.down = event.key.repeat = true;
+        SDL_PushEvent(&event);
     }
 };
-
-SDL_Event text(const char* typed)
-{
-    SDL_Event event{};
-    event.type = SDL_EVENT_TEXT_INPUT;
-    event.text.text = typed;
-    return event;
-}
 } // namespace
 
 TEST(input, the_view_has_turned_before_the_shot_and_not_by_what_came_after)
@@ -145,7 +151,7 @@ TEST(input, the_view_has_turned_before_the_shot_and_not_by_what_came_after)
 TEST(input, devices_are_heard_in_the_order_they_spoke)
 {
     Devices devices;
-    CHECK(devices.frame({ button(3, true), key(SDL_SCANCODE_R, true), wheel(1), wheel(1), button(3, false), text("r"),
+    CHECK(devices.frame({ button(3, true), key(SDL_SCANCODE_R, true), wheel(1), wheel(1), button(3, false), letter('r', false),
               key(SDL_SCANCODE_R, false) }) == "press2 down21 wheel2 release2 \"r\" up21");
 }
 
@@ -178,7 +184,7 @@ TEST(input, no_motion_is_lost)
 {
     Devices devices;
     // More of them than a queue of the old size held.
-    devices.frame(std::vector<SDL_Event>(5000, motion(1.f, -2.f)));
+    devices.frame(std::vector<Event>(5000, motion(1.f, -2.f)));
     CHECK(devices.player.moves == 1);
     CHECK(devices.player.moved.x == 5000.f && devices.player.moved.y == -10000.f);
 
@@ -192,7 +198,13 @@ TEST(input, the_last_look_takes_what_moved_before_the_next_press)
 {
     Queue queue;
     Devices devices;
-    queue.put({ motion(3, 0), motion(4, 0), button(1, true), motion(5, 0), button(1, false), motion(6, 0) });
+    devices.input.Listen(false);
+    queue.move(3);
+    queue.move(4);
+    queue.press(1, true);
+    queue.move(5);
+    queue.press(1, false);
+    queue.move(6);
 
     devices.input.LastLook();
     CHECK(devices.player.heard() == "move7");
@@ -207,17 +219,122 @@ TEST(input, the_last_look_tells_of_motion_alone)
 {
     Queue queue;
     Devices devices;
+    devices.input.Listen(false);
     CHECK(devices.frame({ key(SDL_SCANCODE_W, true) }) == "down26 held26");
 
     // the repeats of a key that is held stop no look
-    SDL_Event repeat = key(SDL_SCANCODE_W, true);
-    repeat.key.repeat = true;
-    queue.put({ motion(1, 0), repeat, motion(2, 0) });
+    queue.move(1);
+    queue.repeat(SDL_SCANCODE_W);
+    queue.move(2);
     devices.input.LastLook();
     CHECK(devices.player.heard() == "move3");
 
     devices.input.OnFrame();
     CHECK(devices.player.heard() == "held26");
+}
+
+TEST(input, a_text_of_many_letters_is_told_as_one)
+{
+    Devices devices;
+    CHECK(devices.frame({ letter('a', true), letter('b', false), key(SDL_SCANCODE_A, true), letter('c', false) }) ==
+        " \"ab\" down4 \"c\" held4");
+}
+
+TEST(input, whoever_loses_the_focus_lets_go_of_everything)
+{
+    Devices devices;
+    CHECK(devices.frame({ attached(), key(SDL_SCANCODE_W, true), button(1, true), pad_button(0, true), trigger(RIGHT, true, 1.f),
+              stick(LEFT, 1.f), Event{ .kind = Kind::FocusLost } }) == "down26 press1 pad1 pushed4 up26 release1 pad_up1 left4");
+    CHECK(devices.frame({}).empty());
+    // What was held of the gamepad acts again when it is pressed anew.
+    CHECK(devices.frame({ pad_button(0, false), trigger(RIGHT, false, 0.f) }).empty());
+    CHECK(devices.frame({ pad_button(0, true), trigger(RIGHT, true, 0.6f) }) == "pad1 pushed4");
+}
+
+TEST(input, a_trigger_pulled_and_let_go_within_a_frame_is_told)
+{
+    Devices devices;
+    CHECK(devices.frame({ attached(), trigger(LEFT, true, 0.5f), trigger(LEFT, false, 0.1f) }) == "pushed3 left3");
+    CHECK(devices.frame({}).empty());
+}
+
+TEST(input, a_gamepad_that_goes_lets_go_and_is_missed)
+{
+    Devices devices;
+    CHECK(!devices.input.IsControllerAvailable());
+    CHECK(devices.frame({ attached(), pad_button(2, true) }) == "pad3");
+    CHECK(devices.input.IsControllerAvailable());
+    CHECK(devices.frame({ Event{ .device = PAD, .kind = Kind::PadDetached } }) == "pad_up3 lost0");
+    CHECK(!devices.input.IsControllerAvailable());
+}
+
+TEST(input, a_stick_is_told_by_its_time_and_before_the_press)
+{
+    constexpr u64 MS = 1'000'000;
+    Devices devices;
+    CHECK(devices.frame({ attached(), stick(RIGHT, 1.f, 1000 * MS) }, 1100 * MS) == "pushed2");
+    CHECK_NEAR(devices.player.held, 0.1f, 0.0001f);
+    CHECK_NEAR(devices.player.turned, 0.1f, 0.0001f);
+
+    // To the right for a half of the frame and to the left for the other.
+    devices.frame({ stick(RIGHT, -1.f, 1150 * MS) }, 1200 * MS);
+    CHECK_NEAR(devices.player.held, 0.2f, 0.0001f);
+    CHECK_NEAR(devices.player.turned, 0.1f, 0.0001f);
+
+    struct Aiming final : IInputReceiver
+    {
+        float turned{}, at_press{};
+        void IR_OnControllerStick(int, const ControllerAxisState& state, float seconds) override { turned += state.x * seconds; }
+        void IR_OnControllerPress(int key, const ControllerAxisState&) override
+        {
+            if (key < XR_CONTROLLER_AXIS_INVALID)
+                at_press = turned;
+        }
+    } aiming;
+    aiming.IR_Capture();
+    devices.frame({}, 1300 * MS); // the stick goes on for the new one
+    aiming.turned = 0.f;
+    devices.frame({ pad_button(0, true, 1325 * MS) }, 1400 * MS);
+    CHECK_NEAR(aiming.at_press, -0.025f, 0.0001f);
+    CHECK_NEAR(aiming.turned, -0.1f, 0.0001f);
+    aiming.IR_Release();
+}
+
+TEST(input, a_gamepad_that_takes_over_tells_of_its_stick_from_then_on)
+{
+    constexpr u64 MS = 1'000'000;
+    Devices devices;
+    CHECK(devices.frame({ attached(), stick(RIGHT, 0.f, 1000 * MS) }, 1000 * MS).empty());
+    CHECK(devices.frame({ stick(RIGHT, 1.f, 61'000 * MS) }, 61'100 * MS) == "pushed2");
+    CHECK_NEAR(devices.player.held, 0.1f, 0.0001f);
+    CHECK_NEAR(devices.player.turned, 0.1f, 0.0001f);
+}
+
+TEST(input, the_last_look_takes_the_newest_of_a_stick)
+{
+    Queue queue;
+    Devices devices;
+    devices.input.Listen(false);
+    devices.frame({ attached(), stick(RIGHT, 1.f, SDL_GetTicksNS()) });
+    const float before = devices.player.held;
+    SDL_Delay(3);
+    devices.input.LastLook();
+    CHECK(devices.player.held > before + 0.002f);
+    CHECK_NEAR(devices.player.turned, devices.player.held, 0.0001f);
+}
+
+TEST(input, a_stick_turns_the_view_alike_at_any_rate_of_frames)
+{
+    const auto turned = [](int frames)
+    {
+        CGamepadLook look;
+        float right = 0.f;
+        for (int i = 0; i < frames; ++i)
+            right += look.Turn({ 0.5f, 0.f, 0.5f }, false, 1.f, 1.f / float(frames)).x;
+        return right;
+    };
+    CHECK(turned(30) > 0.f);
+    CHECK_NEAR(turned(30), turned(500), 0.001f);
 }
 
 TEST(input, a_window_that_opens_hears_what_comes_after)

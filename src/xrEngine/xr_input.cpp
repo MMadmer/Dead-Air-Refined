@@ -48,6 +48,22 @@ float psControllerCursorAutohideTime = 1.5f;
 
 static bool AltF4Pressed = false;
 
+namespace
+{
+// The way of a stick from the edge of its rest to the edge of its reach.
+Fvector2 OutOfDeadZone(Fvector2 stick)
+{
+    const float inner = psControllerStickInnerDeadZone, outer = _max(psControllerStickOuterDeadZone, inner + 0.01f);
+    const float magnitude = stick.magnitude();
+    if (magnitude <= inner)
+        return {};
+    stick.mul(_min((magnitude - inner) / (outer - inner), 1.f) / magnitude);
+    return stick;
+}
+
+ControllerAxisState StickState(const Fvector2& stick) { return { stick, _min(stick.magnitude(), 1.f) }; }
+} // namespace
+
 CInput::CInput(const bool exclusive)
 {
     exclusiveInput = exclusive;
@@ -67,24 +83,15 @@ CInput::CInput(const bool exclusive)
 
     for (int i = 0; i < SDL_SYSTEM_CURSOR_COUNT; ++i)
         mouseCursors[i] = SDL_CreateSystemCursor(static_cast<SDL_SystemCursor>(i));
-
-    int count = 0;
-    if (SDL_JoystickID* gamepads = SDL_GetGamepads(&count))
-    {
-        for (int i = 0; i < count; ++i)
-            OpenController(gamepads[i]);
-        SDL_free(gamepads);
-    }
 }
+
+void CInput::Listen(const bool gamepads) { devices.start(SDL_GetWindowID(Device.m_sdlWnd), gamepads); }
 
 CInput::~CInput()
 {
     GrabInput(false);
 
-    if (const auto pad = ActiveGamepad())
-        ReleaseGamepad(pad);
-    for (auto& controller : controllers)
-        SDL_CloseGamepad(controller);
+    devices.stop();
 
     for (auto& cursor : mouseCursors)
     {
@@ -95,19 +102,6 @@ CInput::~CInput()
 
     Device.seqAppDeactivate.Remove(this);
     Device.seqAppActivate.Remove(this);
-}
-
-void CInput::OpenController(SDL_JoystickID id)
-{
-    // A gamepad that was there at the start is announced by an event as well.
-    if (!SDL_IsGamepad(id) || SDL_GetGamepadFromID(id))
-        return;
-
-    if (const auto controller = SDL_OpenGamepad(id))
-    {
-        controllers.emplace_back(controller);
-        Msg("* Gamepad: %s", SDL_GetGamepadName(controller));
-    }
 }
 
 //-----------------------------------------------------------------------
@@ -124,93 +118,40 @@ void CInput::SetCurrentInputType(InputType type)
 
     currentInputType = type;
     if (type == KeyboardMouse)
+        devices.output().rest();
+}
+
+void CInput::TakeWaiting()
+{
+    SDL_PumpEvents();
+    devices.take(waiting);
+}
+
+void CInput::MoveTo(const u64 time)
+{
+    moment = std::max(moment, time);
+    if (!CTimerBase::FrameClockActive())
+        stickMoment = moment;
+}
+
+void CInput::Age(const Event& event, const u64 now)
+{
+    switch (event.kind)
     {
-        if (const auto pad = ActiveGamepad())
-            ReleaseGamepad(pad);
+    case Event::Kind::Key: keyboardAges.heard(event.time, now); break;
+    case Event::Kind::MouseMove:
+    case Event::Kind::MouseButton:
+    case Event::Kind::MouseWheel: mouseAges.heard(event.time, now); break;
+    default:
+        if (Pad* const pad = event.device ? FindPad(event.device) : nullptr)
+            pad->ages.heard(event.time, now);
     }
 }
 
-std::span<const SDL_Event> CInput::TakeEvents()
+// More than a motion of the view: it is for the next frame, with everything after it.
+bool CInput::IsAct(const Event& event) const
 {
-    constexpr int portion = 256;
-    for (size_t taken = 0;;)
-    {
-        if (events.size() < taken + portion)
-            events.resize(taken + portion);
-        const int count = SDL_PeepEvents(&events[taken], portion, SDL_GETEVENT, SDL_EVENT_KEY_DOWN,
-            SDL_EVENT_GAMEPAD_STEAM_HANDLE_UPDATED);
-        taken += _max(count, 0);
-        if (count < portion)
-            return { events.data(), taken };
-    }
-}
-
-namespace
-{
-enum class ForView
-{
-    Turns,
-    Ends, // an act: it is for the next frame, with everything after it
-    Nothing,
-};
-
-ForView WhatForView(const SDL_Event& event)
-{
-    switch (event.type)
-    {
-    case SDL_EVENT_MOUSE_MOTION:
-    case SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION:
-    case SDL_EVENT_GAMEPAD_SENSOR_UPDATE: return ForView::Turns;
-
-    case SDL_EVENT_KEY_DOWN: return event.key.repeat ? ForView::Nothing : ForView::Ends;
-
-    // The sticks are read once a frame, a trigger is a button.
-    case SDL_EVENT_GAMEPAD_AXIS_MOTION:
-        return event.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || event.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER ?
-            ForView::Ends : ForView::Nothing;
-
-    case SDL_EVENT_KEY_UP:
-    case SDL_EVENT_TEXT_INPUT:
-    case SDL_EVENT_KEYMAP_CHANGED:
-    case SDL_EVENT_MOUSE_BUTTON_DOWN:
-    case SDL_EVENT_MOUSE_BUTTON_UP:
-    case SDL_EVENT_MOUSE_WHEEL:
-    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-    case SDL_EVENT_GAMEPAD_BUTTON_UP:
-    case SDL_EVENT_GAMEPAD_ADDED:
-    case SDL_EVENT_GAMEPAD_REMOVED:
-    case SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN:
-    case SDL_EVENT_GAMEPAD_TOUCHPAD_UP: return ForView::Ends;
-
-    default: return ForView::Nothing;
-    }
-}
-} // namespace
-
-std::span<const SDL_Event> CInput::TakeMotions()
-{
-    struct Taking
-    {
-        xr_vector<SDL_Event>& events;
-        size_t taken{};
-        bool ended{};
-    } taking{ events };
-
-    SDL_FilterEvents([](void* data, SDL_Event* event)
-    {
-        Taking& taking = *static_cast<Taking*>(data);
-        const ForView what = taking.ended ? ForView::Nothing : WhatForView(*event);
-        taking.ended |= what == ForView::Ends;
-        if (what != ForView::Turns)
-            return true;
-
-        if (taking.taken == taking.events.size())
-            taking.events.emplace_back();
-        taking.events[taking.taken++] = *event;
-        return false;
-    }, &taking);
-
-    return { events.data(), taking.taken };
+    return !xray::devices::is_motion(event.kind) || event.kind == Event::Kind::MouseWheel || TakesOver(event);
 }
 
 void CInput::LastLook()
@@ -218,86 +159,69 @@ void CInput::LastLook()
     if (AltF4Pressed || Device.dwPrecacheFrame)
         return;
 
-    SDL_PumpEvents();
-    for (const SDL_Event& event : TakeMotions())
+    TakeWaiting();
+    const u64 now = SDL_GetTicksNS();
+    size_t heard = 0;
+    while (heard < waiting.size() && !IsAct(waiting[heard]))
     {
-        if (event.type == SDL_EVENT_MOUSE_MOTION)
-            MouseEvent(event);
-        else if (IsControllerAvailable())
-            ControllerEvent(event);
+        const Event event = waiting[heard++];
+        Age(event, now);
+        Hear(event);
     }
+    MoveTo(heard < waiting.size() ? waiting[heard].time : now);
+    waiting.erase(waiting.begin(), waiting.begin() + ptrdiff_t(heard));
     TellMotion();
 }
 
-void CInput::Process(const std::span<const SDL_Event> taken)
+// The keys pressed while a level loads wait for it. What moved meanwhile is nobody's turn of the view.
+void CInput::ForgetMotions()
+{
+    MoveTo(SDL_GetTicksNS());
+    std::erase_if(waiting, [this](const Event& event)
+    {
+        if (event.kind == Event::Kind::PadAttached)
+        {
+            AttachPad(event.device);
+            return true;
+        }
+        if (!xray::devices::is_motion(event.kind))
+            return false;
+        if (Pad* const pad = event.kind == Event::Kind::PadStick ? FindPad(event.device) : nullptr)
+            pad->sticks[event.code].move(OutOfDeadZone({ event.x, event.y }), stickMoment);
+        return true;
+    });
+    for (Pad& pad : pads)
+    {
+        for (xray::devices::StickPath& stick : pad.sticks)
+            stick.forget(stickMoment);
+    }
+}
+
+// What was typed before the window of the text changed is nobody's.
+void CInput::ForgetText()
+{
+    TakeWaiting();
+    std::erase_if(waiting, [](const Event& event) { return event.kind == Event::Kind::Text; });
+}
+
+void CInput::Process(const std::span<const Event> taken, const u64 now)
 {
     // Let go and pressed again between two frames is held on; what was pressed since the last frame is not held yet.
     const auto mouseBefore = mouseState;
     const auto controllerBefore = controllerState;
-    mouseAxisState[2] = 0;
-    mouseAxisState[3] = 0;
+    textTarget = textInputCounter;
+    // Frames that are made for a film take the time they show, not the time they are made in.
+    if (CTimerBase::FrameClockActive())
+        stickMoment += u64(double(Device.fTimeDeltaUnscaled) * 1e9);
 
-    // The library frees the texts of its events when it is asked for the next ones, which a receiver may do.
-    texts.clear();
-    for (const SDL_Event& event : taken)
-        if (event.type == SDL_EVENT_TEXT_INPUT)
-            texts.append(event.text.text).push_back('\0');
-    pcstr text = texts.c_str();
-    const int textTarget = textInputCounter;
-
-    for (const SDL_Event& event : taken)
+    for (const Event& event : taken)
     {
-        switch (event.type)
-        {
-        case SDL_EVENT_KEY_DOWN:
-        case SDL_EVENT_KEY_UP:
-            if (!event.key.repeat)
-                KeyEvent(event.key);
-            if (AltF4Pressed)
-                return;
-            break;
-
-        case SDL_EVENT_TEXT_INPUT:
-            // The window this was typed into may have closed meanwhile, or another one opened.
-            if (textTarget == textInputCounter)
-            {
-                TellMotion();
-                cbStack.back()->IR_OnTextInput(text);
-            }
-            text += xr_strlen(text) + 1;
-            break;
-
-        case SDL_EVENT_KEYMAP_CHANGED:
-            seqKeyMapChanged.Process();
-            break;
-
-        case SDL_EVENT_MOUSE_MOTION:
-        case SDL_EVENT_MOUSE_BUTTON_DOWN:
-        case SDL_EVENT_MOUSE_BUTTON_UP:
-        case SDL_EVENT_MOUSE_WHEEL:
-            MouseEvent(event);
-            break;
-
-        case SDL_EVENT_GAMEPAD_ADDED:
-            OpenController(event.gdevice.which);
-            break;
-
-        case SDL_EVENT_GAMEPAD_REMOVED:
-            CloseController(event.gdevice.which);
-            break;
-
-        case SDL_EVENT_GAMEPAD_AXIS_MOTION:
-        case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-        case SDL_EVENT_GAMEPAD_BUTTON_UP:
-        case SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN:
-        case SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION:
-        case SDL_EVENT_GAMEPAD_TOUCHPAD_UP:
-        case SDL_EVENT_GAMEPAD_SENSOR_UPDATE:
-            if (IsControllerAvailable())
-                ControllerEvent(event);
-            break;
-        }
+        Age(event, now);
+        Hear(event);
+        if (AltF4Pressed)
+            return;
     }
+    MoveTo(now);
     TellMotion();
 
     HoldController(controllerBefore);
@@ -309,6 +233,26 @@ void CInput::Process(const std::span<const SDL_Event> taken)
             cbStack.back()->IR_OnMouseHold(MOUSE_1 + i);
 }
 
+void CInput::Hear(const Event& event)
+{
+    MoveTo(event.time);
+    switch (event.kind)
+    {
+    case Event::Kind::Key: KeyEvent(int(event.code), event.down); break;
+    case Event::Kind::Text: TextEvent(event); break;
+    case Event::Kind::Layout: seqKeyMapChanged.Process(); break;
+
+    case Event::Kind::MouseMove:
+    case Event::Kind::MouseButton:
+    case Event::Kind::MouseWheel: MouseEvent(event); break;
+
+    case Event::Kind::PadAttached: AttachPad(event.device); break;
+    case Event::Kind::PadDetached: DetachPad(event.device); break;
+    case Event::Kind::FocusLost: LoseFocus(); break;
+    default: ControllerEvent(event); break;
+    }
+}
+
 // What moved is told as one until a button, a key or a text comes: a shot goes where the player looked when he pulled.
 void CInput::TellMotion()
 {
@@ -318,6 +262,8 @@ void CInput::TellMotion()
         return fis_zero(moved.x) && fis_zero(moved.y) ? std::nullopt : std::optional{ moved };
     };
 
+    for (const int side : { 0, 1 })
+        TellStick(side);
     // The mouse may take over while the gamepad is held, a gyroscope that plays the mouse above all.
     if (currentInputType != Controller)
         gyroTurn = touchMove = {};
@@ -331,11 +277,24 @@ void CInput::TellMotion()
         cbStack.back()->IR_OnMouseWheel(scroll->x, scroll->y);
 }
 
+// Where a stick that is pushed stood since it was last told of, and for how long.
+void CInput::TellStick(const int side)
+{
+    // The clock of the frames takes no longer steps either.
+    constexpr float LONGEST = 0.25f;
+    Pad* const pad = FindPad(controllerState.id);
+    if (!pad || fis_zero(controllerState.axes[side].magnitude))
+        return;
+    const auto [at, seconds] = pad->sticks[side].take(stickMoment);
+    if (seconds > 0.f)
+        cbStack.back()->IR_OnControllerStick(XR_CONTROLLER_AXIS_LEFT + side, StickState(at), std::min(seconds, LONGEST));
+}
+
 // The state changes with each event: a receiver that asks for Ctrl finds it as it was when the key was pressed.
-void CInput::KeyEvent(const SDL_KeyboardEvent& event)
+void CInput::KeyEvent(const int key, const bool down)
 {
     TellMotion();
-    keyboardState[event.scancode] = event.down;
+    keyboardState[key] = down;
 
     if (keyboardState[SDL_SCANCODE_F4] && (keyboardState[SDL_SCANCODE_LALT] || keyboardState[SDL_SCANCODE_RALT]))
     {
@@ -346,56 +305,67 @@ void CInput::KeyEvent(const SDL_KeyboardEvent& event)
     }
 
     SetCurrentInputType(KeyboardMouse);
-    if (event.down)
-        cbStack.back()->IR_OnKeyboardPress(event.scancode);
+    if (down)
+        cbStack.back()->IR_OnKeyboardPress(key);
     else
-        cbStack.back()->IR_OnKeyboardRelease(event.scancode);
+        cbStack.back()->IR_OnKeyboardRelease(key);
 }
 
-void CInput::MouseEvent(const SDL_Event& event)
+void CInput::TextEvent(const Event& event)
 {
-    switch (event.type)
+    char character[5]{};
+    SDL_UCS4ToUTF8(event.code, character);
+    text += character;
+    if (event.down)
+        return;
+
+    const xr_string typed = std::exchange(text, {});
+    // The window this was typed into may have closed meanwhile, or another one opened.
+    if (textTarget != textInputCounter)
+        return;
+    TellMotion();
+    cbStack.back()->IR_OnTextInput(typed.c_str());
+}
+
+void CInput::MouseEvent(const Event& event)
+{
+    switch (event.kind)
     {
-    case SDL_EVENT_MOUSE_MOTION:
+    case Event::Kind::MouseMove:
     {
         // The mouse takes over from a gamepad when it is moved, not when the desk shakes or the game warps the pointer.
         constexpr float Shake = 6.f;
         constexpr u32 WarpEcho = 100, Still = 250;
-        const Fvector2 step{ event.motion.xrel, event.motion.yrel };
+        const Fvector2 step{ event.x, event.y };
         mouseMove.add(step);
         if (Device.dwTimeContinual > std::exchange(mouseMoved, Device.dwTimeContinual) + Still)
             mouseTravel = {};
         mouseTravel.add(step);
-        mouseAxisState[0] = static_cast<int>(event.motion.x);
-        mouseAxisState[1] = static_cast<int>(event.motion.y);
         if (_max(_abs(mouseTravel.x), _abs(mouseTravel.y)) > Shake && Device.dwTimeContinual > mouseWarped + WarpEcho)
             SetCurrentInputType(KeyboardMouse);
         break;
     }
 
-    case SDL_EVENT_MOUSE_WHEEL:
-        mouseScroll.add({ event.wheel.x, event.wheel.y });
-        mouseAxisState[2] += event.wheel.integer_x;
-        mouseAxisState[3] += event.wheel.integer_y;
+    case Event::Kind::MouseWheel:
+        mouseScroll.add({ event.x, event.y });
         SetCurrentInputType(KeyboardMouse);
         break;
 
-    case SDL_EVENT_MOUSE_BUTTON_DOWN:
-    case SDL_EVENT_MOUSE_BUTTON_UP:
+    default:
     {
         // SDL can report vendor-specific buttons beyond the supported range.
-        if (!event.button.button || event.button.button > COUNT_MOUSE_BUTTONS)
+        if (!event.code || event.code > COUNT_MOUSE_BUTTONS)
             break;
 
         // Mouse2 is a middle button in SDL,
         // but in X-Ray this is a right button
         constexpr int RemapIdx[] = { 0, 2, 1, 3, 4, 5, 6, 7 };
         static_assert(std::size(RemapIdx) == COUNT_MOUSE_BUTTONS);
-        const int idx = RemapIdx[event.button.button - 1];
+        const int idx = RemapIdx[event.code - 1];
 
         TellMotion();
-        mouseState[idx] = event.button.down;
-        if (event.button.down)
+        mouseState[idx] = event.down;
+        if (event.down)
         {
             SetCurrentInputType(KeyboardMouse);
             cbStack.back()->IR_OnMousePress(MOUSE_1 + idx);
@@ -435,35 +405,25 @@ constexpr int ControllerButtonToKey[] =
 };
 static_assert(std::size(ControllerButtonToKey) == XR_CONTROLLER_BUTTON_COUNT);
 
-ControllerAxisState ReadStick(SDL_Gamepad* pad, SDL_GamepadAxis x, SDL_GamepadAxis y)
-{
-    Fvector2 axis{ float(SDL_GetGamepadAxis(pad, x)), float(SDL_GetGamepadAxis(pad, y)) };
-    axis.div(SDL_JOYSTICK_AXIS_MAX);
-
-    const float inner = psControllerStickInnerDeadZone, outer = _max(psControllerStickOuterDeadZone, inner + 0.01f);
-    const float magnitude = axis.magnitude();
-    if (magnitude <= inner)
-        return {};
-
-    const float normalized = _min((magnitude - inner) / (outer - inner), 1.f);
-    axis.mul(normalized / magnitude);
-    return { axis, normalized };
-}
-
 constexpr int FirstTrigger = XR_CONTROLLER_AXIS_TRIGGER_LEFT - XR_CONTROLLER_AXIS_LEFT;
 constexpr ControllerAxisState Pressed{ 1.f };
 constexpr ControllerAxisState Released{ 0.f };
 } // namespace
 
-// A stick that drifts on the desk and a sensor say nothing about who plays with what.
-bool CInput::ControllerEventMeant(const SDL_Event& event) const
+// The gamepad is played with from here on, instead of the mouse or of another one. A stick that drifts on the desk and a
+// sensor say nothing about who plays with what.
+bool CInput::TakesOver(const Event& event) const
 {
-    constexpr Sint16 Pushed = SDL_JOYSTICK_AXIS_MAX / 3;
-    switch (event.type)
+    constexpr float Pushed = 1.f / 3.f;
+    if (!event.device || (currentInputType == Controller && controllerState.id == event.device))
+        return false;
+    switch (event.kind)
     {
-    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-    case SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN: return true;
-    case SDL_EVENT_GAMEPAD_AXIS_MOTION: return event.gaxis.value > Pushed || event.gaxis.value < -Pushed;
+    case Event::Kind::PadFinger: return true;
+    case Event::Kind::PadButton: return event.down;
+    case Event::Kind::PadTrigger:
+    case Event::Kind::PadDepth:
+    case Event::Kind::PadStick: return _max(_abs(event.x), _abs(event.y)) > Pushed;
     default: return false;
     }
 }
@@ -496,121 +456,136 @@ void CInput::LetGoController()
             cbStack.back()->IR_OnControllerRelease(XR_CONTROLLER_AXIS_LEFT + axis, Released);
 }
 
-void CInput::CloseController(SDL_JoystickID id)
+// The window that hears the keys is another one: nobody will say when they are let go of. What is held of the gamepad acts
+// again when it is pressed anew.
+void CInput::LoseFocus()
 {
-    const auto it = std::find(controllers.begin(), controllers.end(), SDL_GetGamepadFromID(id));
-    if (it == controllers.end())
-        return;
+    TellMotion();
+    devices.output().rest();
 
-    SDL_CloseGamepad(*it);
-    controllers.erase(it);
-    if (controllerState.id == id)
+    for (int key = 0; key < COUNT_KB_BUTTONS; ++key)
+        if (keyboardState[key])
+        {
+            keyboardState[key] = false;
+            cbStack.back()->IR_OnKeyboardRelease(key);
+        }
+    for (int button = 0; button < COUNT_MOUSE_BUTTONS; ++button)
+        if (mouseState[button])
+        {
+            mouseState[button] = false;
+            cbStack.back()->IR_OnMouseRelease(MOUSE_1 + button);
+        }
+
+    for (Pad& pad : pads)
     {
+        for (xray::devices::StickPath& stick : pad.sticks)
+            stick.move({}, stickMoment);
+    }
+    const Pad* const pad = ActivePad();
+    if (!pad)
+        return;
+    const u32 id = pad->info.id;
+    const auto buttons = staleButtons | controllerState.buttons;
+    const auto triggers = pad->triggers;
+    LetGoController();
+    controllerState.id = id;
+    staleButtons = buttons;
+    for (const int side : { 0, 1 })
+        staleTriggers[side] = triggers[side] > 0.f;
+}
+
+CInput::Pad* CInput::FindPad(const u32 id)
+{
+    const auto found = std::ranges::find(pads, id, [](const Pad& pad) { return pad.info.id; });
+    return found == pads.end() ? nullptr : &*found;
+}
+
+const CInput::Pad* CInput::ActivePad() const { return const_cast<CInput*>(this)->FindPad(controllerState.id); }
+
+void CInput::AttachPad(const u32 id)
+{
+    pads.push_back({ .info = devices.gamepads().info(id).value_or(xray::devices::PadInfo{ .id = id }) });
+}
+
+void CInput::DetachPad(const u32 id)
+{
+    const bool used = controllerState.id == id;
+    if (used)
         TellMotion();
+    std::erase_if(pads, [id](const Pad& pad) { return pad.info.id == id; });
+    if (used)
+    {
         LetGoController();
+        devices.output().use(0);
         cbStack.back()->IR_OnControllerLost();
     }
 }
 
-void CInput::ControllerEvent(const SDL_Event& event)
+void CInput::ControllerEvent(const Event& event)
 {
-    // `which` lies at one place in every event of a gamepad.
-    if (ControllerEventMeant(event))
+    Pad* const pad = FindPad(event.device);
+    if (!pad)
+        return;
+    const int side = int(event.code);
+    if (event.kind == Event::Kind::PadStick)
+        pad->sticks[side].move(OutOfDeadZone({ event.x, event.y }), stickMoment);
+    const bool trigger = event.kind == Event::Kind::PadTrigger || event.kind == Event::Kind::PadDepth;
+    const float depth = trigger && event.down ? event.x : 0.f;
+    if (trigger)
+        pad->triggers[side] = depth;
+
+    if (TakesOver(event))
     {
-        const bool returns = currentInputType != Controller, another = controllerState.id != event.gbutton.which;
-        if (returns || another)
-            TellMotion();
+        TellMotion();
         SetCurrentInputType(Controller);
-        if (another)
+        if (controllerState.id != event.device)
         {
-            if (const auto pad = ActiveGamepad())
-                ReleaseGamepad(pad);
             LetGoController();
-            controllerState.id = event.gbutton.which;
-            gyroOn = false;
+            controllerState.id = event.device;
+            devices.output().use(event.device);
+            // Where its sticks lay while another one was played with is no part of this push.
+            for (xray::devices::StickPath& stick : pad->sticks)
+                stick.forget(stickMoment);
         }
-        if (returns || another)
-            seqKeyMapChanged.Process(); // its buttons have names of their own
+        seqKeyMapChanged.Process(); // its buttons have names of their own
     }
-    if (controllerState.id != event.gbutton.which)
+    if (controllerState.id != event.device)
         return;
 
-    switch (event.type)
+    switch (event.kind)
     {
-    case SDL_EVENT_GAMEPAD_AXIS_MOTION:
-        // A trigger pulled and let go of between two frames is pressed all the same. The sticks are read once a frame.
-        if (event.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || event.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)
+    // A trigger pulled and let go of between two frames is pressed all the same.
+    case Event::Kind::PadTrigger:
+    case Event::Kind::PadDepth: MoveControllerAxis(FirstTrigger + side, TriggerState(side, depth)); break;
+
+    case Event::Kind::PadButton:
+        if (event.code >= std::size(ControllerButtonToKey)) // more buttons than the game has names for
+            break;
+        TellMotion();
+        controllerState.buttons[event.code] = event.down;
+        if (const bool stale = staleButtons[event.code]; event.down)
         {
-            const int side = event.gaxis.axis - SDL_GAMEPAD_AXIS_LEFT_TRIGGER;
-            MoveControllerAxis(FirstTrigger + side, TriggerState(side, event.gaxis.value));
+            staleButtons[event.code] = false;
+            cbStack.back()->IR_OnControllerPress(ControllerButtonToKey[event.code], Pressed);
         }
-        break;
-
-    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-        if (event.gbutton.button >= std::size(ControllerButtonToKey)) // more buttons than the game has names for
-            break;
-        TellMotion();
-        staleButtons[event.gbutton.button] = false;
-        controllerState.buttons[event.gbutton.button] = true;
-        cbStack.back()->IR_OnControllerPress(ControllerButtonToKey[event.gbutton.button], Pressed);
-        break;
-
-    case SDL_EVENT_GAMEPAD_BUTTON_UP:
-        if (event.gbutton.button >= std::size(ControllerButtonToKey))
-            break;
-        TellMotion();
-        controllerState.buttons[event.gbutton.button] = false;
-        if (staleButtons[event.gbutton.button])
-            staleButtons[event.gbutton.button] = false;
+        else if (stale)
+            staleButtons[event.code] = false;
         else
-            cbStack.back()->IR_OnControllerRelease(ControllerButtonToKey[event.gbutton.button], Released);
+            cbStack.back()->IR_OnControllerRelease(ControllerButtonToKey[event.code], Released);
         break;
 
-    case SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN:
-    case SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION:
-        if (event.gtouchpad.finger)
-            break;
-        if (touched && event.type == SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION)
-            touchMove.add({ event.gtouchpad.x - touchPoint[0], event.gtouchpad.y - touchPoint[1] });
-        touched = true;
-        touchPoint[0] = event.gtouchpad.x;
-        touchPoint[1] = event.gtouchpad.y;
-        break;
-
-    case SDL_EVENT_GAMEPAD_TOUCHPAD_UP:
-        if (!event.gtouchpad.finger)
-            touched = false;
-        break;
-
-    case SDL_EVENT_GAMEPAD_SENSOR_UPDATE:
-    {
-        if (event.gsensor.sensor != SDL_SENSOR_GYRO)
-            break;
-
-        // The sensor tells a speed, in radians a second: the turn is that speed over the time it was held.
-        const u64 time = event.gsensor.sensor_timestamp ? event.gsensor.sensor_timestamp : event.gsensor.timestamp;
-        const float dt = gyroTime && time > gyroTime ? float(double(time - gyroTime) * 1e-9) : 0.f;
-        gyroTime = time;
-        constexpr float LongestGap = 0.05f, Tremor = 0.01f;
-        const Fvector2 speed{ -event.gsensor.data[1], -event.gsensor.data[0] };
-        if (dt < LongestGap && speed.magnitude() > Tremor)
-            gyroTurn.mad(speed, dt);
-        break;
+    case Event::Kind::PadTouch: touchMove.add({ event.x, event.y }); break;
+    case Event::Kind::PadTurn: gyroTurn.add({ event.x, event.y }); break;
+    default: break;
     }
-    } // switch (event.type)
 }
 
-// A trigger is a button too: pressed past a quarter of its way, let go nearer to its rest.
-ControllerAxisState CInput::TriggerState(const int side, const s16 position)
+ControllerAxisState CInput::TriggerState(const int side, const float depth)
 {
-    constexpr float Press = 0.25f, Release = 0.15f;
     bool& stale = staleTriggers[side];
-    const float value = float(position) / SDL_JOYSTICK_AXIS_MAX;
-    const bool active = stale || !fis_zero(controllerState.axes[FirstTrigger + side].magnitude);
-    if (value > (active ? Release : Press))
-        return stale ? Released : ControllerAxisState{ value };
-    stale = false;
-    return Released;
+    if (depth <= 0.f)
+        stale = false;
+    return stale ? Released : ControllerAxisState{ depth };
 }
 
 void CInput::MoveControllerAxis(const int axis, ControllerAxisState state)
@@ -633,16 +608,10 @@ void CInput::MoveControllerAxis(const int axis, ControllerAxisState state)
 
 void CInput::HoldController(const ControllerState& before)
 {
-    const auto pad = ActiveGamepad();
-    if (!pad)
+    const bool there = ActivePad();
+    devices.gamepads().feel_turns(there && psGamepadGyro != GyroOff ? controllerState.id : 0);
+    if (!there)
         return;
-
-    if (const bool wanted = psGamepadGyro != GyroOff; wanted != gyroOn)
-    {
-        SDL_SetGamepadSensorEnabled(pad, SDL_SENSOR_GYRO, wanted);
-        gyroOn = wanted;
-        gyroTime = 0;
-    }
 
     for (int i = 0; i < XR_CONTROLLER_BUTTON_COUNT; ++i)
     {
@@ -652,21 +621,24 @@ void CInput::HoldController(const ControllerState& before)
 
     for (int i = 0; i < XR_CONTROLLER_AXIS_COUNT; ++i)
     {
-        const auto trigger = [&](int side)
-        { return TriggerState(side, SDL_GetGamepadAxis(pad, SDL_GamepadAxis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER + side))); };
-        ControllerAxisState state;
-        switch (XR_CONTROLLER_AXIS_LEFT + i)
-        {
-        case XR_CONTROLLER_AXIS_LEFT: state = ReadStick(pad, SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY); break;
-        case XR_CONTROLLER_AXIS_RIGHT: state = ReadStick(pad, SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY); break;
-        default: state = trigger(i - FirstTrigger); break;
-        }
-
         // Asked for at each axis: the one before it may have handed the input over.
+        Pad* const pad = FindPad(controllerState.id);
+        if (!pad)
+            return;
+        const bool stick = i < FirstTrigger;
+        const ControllerAxisState state =
+            stick ? StickState(pad->sticks[i].at()) : TriggerState(i - FirstTrigger, pad->triggers[i - FirstTrigger]);
         const bool held = !fis_zero(controllerState.axes[i].magnitude) && !fis_zero(before.axes[i].magnitude);
         MoveControllerAxis(i, state);
-        if (held && !fis_zero(controllerState.axes[i].magnitude))
+        const bool active = !fis_zero(controllerState.axes[i].magnitude);
+        if (held && active)
             cbStack.back()->IR_OnControllerHold(XR_CONTROLLER_AXIS_LEFT + i, controllerState.axes[i]);
+        if (!stick)
+            continue;
+        // One that has just been pushed tells of its way here.
+        TellStick(i);
+        if (Pad* const same = active ? nullptr : FindPad(controllerState.id))
+            same->sticks[i].forget(stickMoment);
     }
 }
 
@@ -839,8 +811,7 @@ void CInput::EnableTextInput()
     if (textInputCounter == 1)
         SDL_StartTextInput(Device.m_sdlWnd);
 
-    SDL_PumpEvents();
-    SDL_FlushEvents(SDL_EVENT_TEXT_EDITING, SDL_EVENT_TEXT_INPUT);
+    ForgetText();
 }
 
 void CInput::DisableTextInput()
@@ -852,8 +823,7 @@ void CInput::DisableTextInput()
     if (textInputCounter == 0)
         SDL_StopTextInput(Device.m_sdlWnd);
 
-    SDL_PumpEvents();
-    SDL_FlushEvents(SDL_EVENT_TEXT_EDITING, SDL_EVENT_TEXT_INPUT);
+    ForgetText();
 }
 
 void CInput::RegisterKeyMapChangeWatcher(pureKeyMapChanged* watcher)
@@ -914,8 +884,7 @@ void CInput::OnAppActivate()
 
 void CInput::OnAppDeactivate()
 {
-    if (const auto pad = ActiveGamepad())
-        ReleaseGamepad(pad);
+    devices.output().rest();
 
     if (CurrentIR())
         CurrentIR()->IR_OnDeactivate();
@@ -933,27 +902,73 @@ void CInput::OnFrame()
     stats.FrameStart();
     stats.FrameTime.Begin();
 
-    SDL_PumpEvents();
-    if (Device.dwPrecacheFrame == 0)
-    {
-        Process(TakeEvents());
-        UpdateRumble();
-    }
+    TakeWaiting();
+    if (Device.dwPrecacheFrame)
+        ForgetMotions();
     else
     {
-        // The keys pressed while a level loads wait for it. What moved meanwhile is nobody's turn of the view, and there
-        // is enough of it to fill the queue up, the release of a key left out.
-        SDL_FlushEvents(SDL_EVENT_MOUSE_MOTION, SDL_EVENT_MOUSE_MOTION);
-        SDL_FlushEvents(SDL_EVENT_MOUSE_WHEEL, SDL_EVENT_MOUSE_WHEEL);
-        SDL_FlushEvents(SDL_EVENT_JOYSTICK_AXIS_MOTION, SDL_EVENT_JOYSTICK_UPDATE_COMPLETE);
-        SDL_FlushEvents(SDL_EVENT_GAMEPAD_AXIS_MOTION, SDL_EVENT_GAMEPAD_AXIS_MOTION);
-        SDL_FlushEvents(SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN, SDL_EVENT_GAMEPAD_STEAM_HANDLE_UPDATED);
+        // Whoever hears of them may ask for text, which looks into what waits.
+        xr_vector<Event> taken = std::exchange(waiting, {});
+        Process(taken);
+        if (waiting.empty())
+        {
+            taken.clear();
+            waiting.swap(taken); // for its memory
+        }
     }
-    // Touch screens, sensors, the clipboard: the game never reads them.
-    SDL_FlushEvents(SDL_EVENT_FINGER_DOWN, SDL_EVENT_USER - 1);
 
     stats.FrameTime.End();
     stats.FrameEnd();
+}
+
+void CInput::TellDevices(xr_vector<xray::devices::Listed>& list)
+{
+    const u64 now = SDL_GetTicksNS();
+    const auto tell = [&](xray::devices::Listed device, xray::devices::Ages& ages)
+    {
+        const xray::devices::Ages::Told told = ages.tell(now);
+        device.events = told.events;
+        device.age = told.average;
+        device.oldest = told.most;
+        list.push_back(std::move(device));
+    };
+    // The system tells the keys of several keyboards as those of one, and so with mice.
+    const auto names = [](Uint32* const ids, const int count, const char* (SDLCALL* name_of)(Uint32))
+    {
+        xr_string all;
+        for (int i = 0; i < count; ++i)
+        {
+            pcstr const name = name_of(ids[i]);
+            if (!name || !*name)
+                continue;
+            if (!all.empty())
+                all += ", ";
+            all += name;
+        }
+        SDL_free(ids);
+        return all;
+    };
+
+    int count = 0;
+    Uint32* const keyboards = SDL_GetKeyboards(&count);
+    tell({ .kind = "keyboard", .name = names(keyboards, count, &SDL_GetKeyboardNameForID), .used = IsCurrentInputTypeKeyboardMouse() },
+        keyboardAges);
+    Uint32* const mice = SDL_GetMice(&count);
+    tell({ .kind = "mouse", .name = names(mice, count, &SDL_GetMouseNameForID), .used = IsCurrentInputTypeKeyboardMouse() }, mouseAges);
+
+    for (Pad& pad : pads)
+    {
+        xr_string state = pad.info.model;
+        for (const auto& [part, name] : { std::pair{ GamepadPart::Gyro, ", gyroscope" }, std::pair{ GamepadPart::Triggers, ", triggers that resist" },
+                 std::pair{ GamepadPart::Light, ", light" } })
+        {
+            if (pad.info.has(part))
+                state += name;
+        }
+        tell({ .kind = "gamepad", .name = pad.info.name, .state = std::move(state),
+                 .used = IsCurrentInputTypeController() && controllerState.id == pad.info.id, .rate = devices.gamepads().rate() },
+            pad.ages);
+    }
 }
 
 IInputReceiver* CInput::CurrentIR()

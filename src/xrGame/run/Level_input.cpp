@@ -66,6 +66,7 @@ struct KeyUse
     bool down{};
     bool own{}; // the context's own action, not the one the key has in the whole game
     bool given{}; // to the entity
+    bool held{}; // by the entity: its last hold of a stick has reached it
     bool window{}; // the window on top knows the button: the scripts hear nothing of it
 };
 KeyUse s_keys[XR_CONTROLLER_AXIS_MAX];
@@ -532,7 +533,7 @@ void CLevel::IR_OnControllerPress(int key, const ControllerAxisState& state)
 
     if (IInputReceiver* entity = input_entity())
     {
-        s_keys[key].given = true;
+        s_keys[key].given = s_keys[key].held = true;
         entity->IR_OnControllerPress(use.action, state);
     }
 }
@@ -583,6 +584,7 @@ void CLevel::IR_OnControllerHold(int key, const ControllerAxisState& state)
     }
 
     const KeyUse use = use_of(key);
+    s_keys[key].held = false;
     if (is_action_disabled(use.action))
         return;
 
@@ -616,7 +618,20 @@ void CLevel::IR_OnControllerHold(int key, const ControllerAxisState& state)
     }
 
     if (IInputReceiver* entity = input_entity())
+    {
+        s_keys[key].held = true;
         entity->IR_OnControllerHold(use.action, state);
+    }
+}
+
+// Whoever takes a stick takes it at its press and at each hold: its way goes the same way without asking anew.
+void CLevel::IR_OnControllerStick(int key, const ControllerAxisState& state, float seconds)
+{
+    const KeyUse use = s_keys[key];
+    if (!use.held || g_bDisableAllInput || (Device.Paused() && !psActorFlags.test(AF_NO_CLIP)))
+        return;
+    if (IInputReceiver* entity = input_entity())
+        entity->IR_OnControllerStick(use.action, state, seconds);
 }
 
 void CLevel::IR_OnControllerAttitudeChange(Fvector change)

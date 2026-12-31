@@ -237,6 +237,8 @@ The manifest records:
 - loaded module names, image sizes, timestamps and selected binary hashes;
 - Windows version, CPU model, topology and supported instruction sets;
 - GPU, driver version, D3D feature level and memory capacities;
+- the keyboard, the mouse, the gamepads and the outputs of sound (`devices`): the kind of each, what is known of it, which is
+  used, how often it is read and how old its events were when the game heard them;
 - physical RAM, commit, disk space and system/session uptime;
 - process memory, virtual-address layout, I/O totals, handles and thread count;
 - current and aggregate CPU, I/O, FPS, frame-time and render-time load;
@@ -286,6 +288,7 @@ gained fields, and consumers already interpret only the fields they understand.
 The sender-facing report excludes:
 
 - user and computer names;
+- the names and the serial numbers of devices: a gamepad or a headset may be named after its owner;
 - user profile, installation and application-data paths;
 - command-line and environment contents;
 - player identity outside the verbatim save payload;

@@ -4,15 +4,13 @@
 #pragma once
 
 #include "Common/Noncopyable.hpp"
-#include "xrCommon/xr_string.h"
-#include "xrCommon/xr_vector.h"
+#include "xrDevices/SoundOutputs.h"
 
 #include <AL/al.h>
 #include <AL/alc.h>
 #include <AL/alext.h>
 
 #include <array>
-#include <atomic>
 
 #define A_CHK(expr) \
     do              \
@@ -22,8 +20,9 @@
 
 // The output of the sound engine: a device of the system and the context the sources live in. It survives what
 // happens to the device - unplugged, back again, another one made the system's - and takes a change of its settings
-// while it plays; the system takes its time over either. Offline there is no device: the mixer is asked for its samples
-// (docs/dead-air/SOUND.md). Once open, of the mixer's thread alone.
+// while it plays; which outputs there are and which is the system's, xrDevices knows. The library keeps the device to itself
+// while it goes from one output to another, and nothing sounds meanwhile. Offline there is no device: the mixer is asked for its
+// samples (docs/dead-air/SOUND.md). Once open, of the mixer's thread alone.
 class SoundDevice final : Noncopyable
 {
 public:
@@ -41,16 +40,11 @@ public:
     static constexpr ALCint STEREO_SOURCES = 16;
     static constexpr ALCint SENDS = 2;
 
-    // The names of the devices of the system, in UTF-8.
-    [[nodiscard]] static xr_vector<xr_string> names();
-    // The device the system plays on, "" when it names none.
-    [[nodiscard]] static xr_string system_name();
-
     ~SoundDevice() { close(); }
 
     // An empty name is the device the system plays on, whichever that is at the moment. A device that cannot be opened
     // is stood in for by the system's until it is back.
-    bool open(pcstr name, Headphones headphones);
+    bool open(xray::devices::SoundOutputs& outputs, pcstr name, Headphones headphones);
     // `channels`: ALC_STEREO_SOFT, ALC_QUAD_SOFT, ALC_5POINT1_SOFT, ALC_7POINT1_SOFT...
     bool open_offline(u32 rate, ALCenum channels, Headphones headphones);
     void close();
@@ -64,8 +58,6 @@ public:
     void update(double now);
     // Another device or other settings of it take over.
     void choose(pcstr name, Headphones headphones);
-    // The names of the devices, once after a new one has come.
-    [[nodiscard]] bool take_names(xr_vector<xr_string>& names);
 
     // Offline: the next `frames` of the mix, interleaved.
     void render(float* samples, u32 frames);
@@ -89,7 +81,9 @@ private:
     ALCdevice* m_device{};
     ALCcontext* m_context{};
 
-    xr_string m_name; // empty: what the system plays on
+    xray::devices::SoundOutputs* m_outputs{};
+    xray::devices::OutputChoice m_choice;
+    u32 m_seen{}; // the version of the list of outputs
     Headphones m_headphones{};
     u32 m_offline_rate{};
     ALCenum m_offline_channels{};
@@ -98,21 +92,16 @@ private:
     LPALPROCESSUPDATESSOFT m_process{};
     LPALCREOPENDEVICESOFT m_reopen{};
     LPALCRENDERSAMPLESSOFT m_render{};
-    LPALCEVENTCALLBACKSOFT m_event_callback{};
     LPALCGETINTEGER64VSOFT m_get_clock{};
     LPALSOURCEPLAYATTIMESOFT m_play_at{};
     LPALGETSOURCEDVSOFT m_get_offset{};
 
-    std::atomic_bool m_default_changed{}, m_device_added{}; // raised on a thread of the system
-    bool m_reports_loss{}, m_lost{}, m_substitute{};
+    bool m_reports_loss{}, m_gone{};
     bool m_on_headphones{};
     double m_next_check{};
-    xr_vector<xr_string> m_names;
-    bool m_names_changed{};
 
     [[nodiscard]] Attributes attributes() const;
     bool open_context();
-    void watch();
     void follow(bool lost);
     bool reopen(pcstr name, pcstr what);
     void look_at_output();

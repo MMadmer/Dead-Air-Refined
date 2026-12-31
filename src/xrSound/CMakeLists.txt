@@ -124,6 +124,7 @@ target_link_libraries(xrSound
     PRIVATE
     xrCore
     xrCDB
+    xrDevices
     xrMaterialSystem
     OpenAL::OpenAL
     Ogg::Ogg

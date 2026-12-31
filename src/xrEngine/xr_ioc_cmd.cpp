@@ -5,6 +5,7 @@
 #include "xrCore/SettingsFile.h"
 #include "IGame_Level.h"
 
+#include "AttachedDevices.h"
 #include "XR_IOConsole.h"
 #include "da_watchdog.h"
 #include "xr_ioc_cmd.h"
@@ -100,6 +101,15 @@ public:
         for (const xray::frame::Schedule::Entry& entry : Engine.Frame.entries())
             Msg("- %-11s %-15s %7.3f ms", xray::frame::phase_name(entry.system.phase), entry.system.name, entry.ms);
     }
+};
+
+// What is attached, what is played with, how often it is read and how old its events are when they are heard.
+class CCC_Devices : public IConsole_Command
+{
+public:
+    CCC_Devices(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+
+    void Execute(pcstr) override { xray::devices::tell_attached(); }
 };
 
 // dar_trace [frames]: what every thread and the card do in the next frames, written among the logs for chrome://tracing
@@ -863,6 +873,7 @@ void CCC_Register()
     CMD4(CCC_Integer, "dar_hitch_ms", &Hitches::slower_than_ms, 0, 1000);
     CMD1(CCC_Hitches, "dar_hitches");
     CMD1(CCC_FrameSchedule, "dar_frame_schedule");
+    CMD1(CCC_Devices, "devices");
     CMD1(CCC_Trace, "dar_trace");
     CMD1(CCC_Scheduler, "dar_scheduler");
 

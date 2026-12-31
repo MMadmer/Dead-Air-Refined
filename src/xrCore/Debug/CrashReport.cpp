@@ -464,6 +464,25 @@ void CrashReporter::SetGpuInfo(pcstr name, u32 vendorId, u32 deviceId, u64 dedic
     });
 }
 
+void CrashReporter::SetDevices(const std::span<const CrashDevice> devices)
+{
+    update_context([devices](RuntimeContext& context)
+    {
+        context.devices = 0;
+        for (const CrashDevice& it : devices.first(std::min(devices.size(), std::size(context.device))))
+        {
+            AttachedDevice& noted = context.device[context.devices++];
+            copy_text(noted.kind, it.kind);
+            copy_text(noted.state, it.state);
+            noted.used = it.used;
+            noted.readings = it.readings;
+            noted.events = it.events;
+            noted.age_ms = it.age_ms;
+            noted.oldest_ms = it.oldest_ms;
+        }
+    });
+}
+
 void CrashReporter::SetLocation(pcstr location)
 {
     update_context([location](RuntimeContext& context)

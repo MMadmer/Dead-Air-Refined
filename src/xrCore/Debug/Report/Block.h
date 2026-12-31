@@ -45,6 +45,17 @@ struct SessionLoad
     u64 writeBytesPerSecondMaximum;
 };
 
+struct AttachedDevice
+{
+    string32 kind;
+    string128 state;
+    bool used;
+    float readings;
+    u32 events;
+    float age_ms;
+    float oldest_ms;
+};
+
 struct RuntimeContext
 {
     string32 renderer;
@@ -65,6 +76,8 @@ struct RuntimeContext
     u64 processWriteBytesPerSecond;
     SessionLoad sessionLoad;
     CrashRuntimeTelemetry telemetry;
+    u32 devices;
+    AttachedDevice device[16];
 };
 
 // The files a report is made of, named the engine's way. Each is said once, as soon as it is known.

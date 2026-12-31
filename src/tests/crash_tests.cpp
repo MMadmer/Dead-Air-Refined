@@ -13,6 +13,7 @@
 #include <contrib/minizip/unzip.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <csignal>
@@ -152,6 +153,7 @@ int die(int argc, char** argv)
     Core.Initialize("GrizzlyTests", "", false);
     CrashReporter::Start();
     CrashReporter::SetLocation("nowhere");
+    CrashReporter::SetDevices(std::array{CrashDevice{"gamepad", "ps5", true, 1000.f, 7, 0.5f, 2.f}});
     Msg("the folder is %s", argv[1]);
     Msg("%s", LAST_WORDS);
     for (const Way& way : ways)
@@ -232,6 +234,8 @@ Report report_of(const End& end, const char* way, const char* prefix, const char
     CHECK(says(manifest, "\"schema\":\"dead-air-refined.session-report/1\""), "%s: %s", way, manifest.substr(0, 200).c_str());
     CHECK(says(manifest, std::format("\"type\":\"{}\"", type)), "%s", way);
     CHECK(says(manifest, "\"location\":\"nowhere\""), "%s", way);
+    CHECK(says(manifest, "\"devices\":[{\"kind\":\"gamepad\",\"state\":\"ps5\",\"used\":true,\"readings_per_second\":1000.000,"),
+        "%s", way);
     CHECK(says(report["session.log"], LAST_WORDS), "%s: the log has its end", way);
     CHECK(!says(report["session.log"], end.folder), "%s: a folder is nobody's to know", way);
     return report;

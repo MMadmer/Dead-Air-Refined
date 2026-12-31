@@ -358,14 +358,6 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrEngine
-    NAME "Engine\\Game API\\StringTable"
-    FILES
-    StringTable/StringTable.cpp
-    StringTable/StringTable.h
-)
-
-target_sources_grouped(
-    TARGET xrEngine
     NAME "General"
     FILES
     defines.cpp
@@ -399,6 +391,8 @@ target_sources_grouped(
     IInputReceiver.h
     xr_gamepad.cpp
     xr_gamepad.h
+    AttachedDevices.cpp
+    AttachedDevices.h
     xr_input.cpp
     xr_input.h
 )
@@ -494,7 +488,6 @@ target_sources_grouped(
     Text/FontFaces.h
     Text/TrueType.cpp
     Text/TrueType.h
-    TextSigns.h
 )
 
 target_sources_grouped(
@@ -550,7 +543,9 @@ target_link_libraries(xrEngine
     PRIVATE
     xrCDB
     xrCrowd
+    xrDevices
     xrEffects
+    xrLocalization
     xrMaterialSystem
     xrCore
     xrSound

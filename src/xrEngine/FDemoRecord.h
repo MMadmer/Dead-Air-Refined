@@ -75,6 +75,7 @@ public:
 
     void IR_OnControllerPress(int key, const ControllerAxisState& state) override;
     void IR_OnControllerHold(int key, const ControllerAxisState& state) override;
+    void IR_OnControllerStick(int key, const ControllerAxisState& state, float seconds) override;
     void IR_OnControllerRelease(int key, const ControllerAxisState& state) override;
 
     void IR_OnControllerAttitudeChange(Fvector change) override;

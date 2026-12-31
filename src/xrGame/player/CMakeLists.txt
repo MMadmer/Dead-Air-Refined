@@ -77,6 +77,7 @@ xray_game_module(xrGamePlayer
     ObstacleSearch.h
     KnifeKills.cpp
     KnifeKills.h
+    KnifePrey.h
     Parkour.cpp
     Parkour.h
     ParkourAct.h
