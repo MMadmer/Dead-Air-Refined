@@ -12,12 +12,92 @@
 #include "object/Screen.h"
 #include "player/Actor.h"
 #include "xrEngine/IGame_Level.h"
+#include "xrEngine/XR_IOConsole.h"
 #include "xrInterface/Model/Options.h"
 
 namespace
 {
+// A set of colours: the commands of the console with their numbers.
+using ColorSet = xr_vector<std::pair<xr_string, float>>;
+
+struct ColorSets
+{
+    xr_vector<shared_str> names;
+    xr_vector<ColorSet> sets;
+};
+
+// The sets of the options of the video (its [color_presets]), those of the modules included.
+ColorSets read_color_sets()
+{
+    ColorSets read;
+    string_path path;
+    FS.update_path(path, "$game_config$", "dead_air_x64_video_options.ltx");
+    if (!FS.exist(path))
+        return read;
+    const CInifile ini(path, TRUE);
+    if (!ini.line_exist("color_presets", "order"))
+        return read;
+
+    const pcstr order = ini.r_string("color_presets", "order");
+    for (int i = 0, count = _GetItemCount(order); i < count; ++i)
+    {
+        string128 id, section, command;
+        strconcat(section, "color_preset_", _GetItem(order, i, id));
+        if (!ini.section_exist(section))
+            continue;
+        ColorSet set;
+        for (const CInifile::Item& number : ini.r_section(section).Data)
+        {
+            if (!ini.line_exist("rows", number.first))
+                continue;
+            _GetItem(ini.r_string("rows", number.first.c_str()), 1, command);
+            if (Console->GetCommand(command))
+                set.emplace_back(command, float(atof(number.second.c_str())));
+        }
+        strconcat(section, "ui_mm_color_preset_", id);
+        read.names.emplace_back(section);
+        read.sets.push_back(std::move(set));
+    }
+    return read;
+}
+
+const ColorSets& color_sets()
+{
+    static const ColorSets read = read_color_sets();
+    return read;
+}
+
+ui::PictureColors picture_colors()
+{
+    const auto& [names, sets] = color_sets();
+    const auto stands = [](const ColorSet& set) {
+        return std::ranges::all_of(set, [](const auto& number) {
+            const pcstr now = Console->GetString(number.first.c_str());
+            return now && _abs(float(atof(now)) - number.second) <= 0.006f;
+        });
+    };
+    const auto it = std::ranges::find_if(sets, stands);
+    return { names, it != sets.end() ? int(it - sets.begin()) : -1 };
+}
+
+pcstr choose_colors(const int which)
+{
+    const auto& sets = color_sets().sets;
+    if (which < 0 || size_t(which) >= sets.size())
+        return nullptr;
+    for (const auto& [command, number] : sets[which])
+    {
+        string256 line;
+        xr_sprintf(line, "%s %g", command.c_str(), number);
+        Console->Execute(line);
+    }
+    ui::options().Expire();
+    return nullptr;
+}
+
 void read_options(ui::Options& options)
 {
+    options.colors = picture_colors();
     options.playing = g_pGameLevel && Actor();
     if (!options.playing.Get())
         return;
@@ -62,6 +142,7 @@ void sources::attach_options()
     ui::Options& options = ui::options();
     options.SetSource([] { read_options(ui::options()); });
     options.show_marks.Set(&show_option_marks);
+    options.choose_colors.Set(&choose_colors);
     options.rebuild.Set(&rebuild_windows);
     options.sample.Set(&sample_item);
 }
@@ -71,6 +152,7 @@ void sources::detach_options()
     ui::Options& options = ui::options();
     options.SetSource({});
     options.show_marks.Set({});
+    options.choose_colors.Set({});
     options.rebuild.Set({});
     options.sample.Set({});
 }

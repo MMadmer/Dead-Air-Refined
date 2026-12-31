@@ -861,6 +861,9 @@
     <string id="st_first_choices">
         <text>Перед началом игры</text>
     </string>
+    <string id="st_first_choices_colors">
+        <text>Цвета всего изображения, меняются сразу. Набор «Dead Air» повторяет оригинальную игру.</text>
+    </string>
     <string id="st_first_choices_later">
         <text>Эти параметры доступны в настройках.</text>
     </string>

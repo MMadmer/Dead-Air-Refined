@@ -18,12 +18,24 @@ struct MapMarks
     bool operator==(const MapMarks&) const = default;
 };
 
+// The ready sets of colours for the picture: the strings of their names and the one whose numbers stand now, if any.
+struct PictureColors
+{
+    xr_vector<shared_str> names;
+    int chosen{-1};
+
+    bool operator==(const PictureColors&) const = default;
+};
+
 // The options: what of the game they show and change besides the commands of the console.
 struct Options final : Model
 {
     Field<bool> playing{*this}; // there is a game, with things of its own to set
     Field<MapMarks> marks{*this};
     Command<const MapMarks&> show_marks;
+
+    Field<PictureColors> colors{*this};
+    Command<int> choose_colors;
 
     // The windows of the game are made anew in the colours chosen now.
     Command<> rebuild;

@@ -5788,7 +5788,7 @@ replace `message_box.xml` whole; where neither is there, the window falls back t
 
 Before the first game the main menu asks for the few settings that cannot wait (`ui_first_choices.xml`, `CUIFirstChoicesWnd`):
 `choice_0`, `choice_1` and so on are checks with an `options_item` of the group `first_choices`, and one works as soon as it is
-clicked. `ui_first_choices` of the console keeps the edition the player has seen, so the window comes again only when there is
+clicked. `colors` is the list of the sets of `[color_presets]`, those of modules included. `ui_first_choices` of the console keeps the edition the player has seen, so the window comes again only when there is
 something new to choose.
 
 The windows' strings are in `text\rus` and `text\eng` (`dead_air_x64.xml`). For working on them,

@@ -2,7 +2,7 @@
 -- fit, nodes off the screen, controls over one another.
 --
 --   tools\qa\stand\Invoke-Stand.ps1 -Name interface -Scenario interface -Save <any> -WindowShots -Seconds 240
---       -Globals 'qa_part = "items"'         (hud, scratch, effects, items, talk, workshop, pda, services, menu, options, colors, walk, monkey;
+--       -Globals 'qa_part = "items"'         (hud, scratch, effects, items, talk, workshop, pda, services, first, menu, options, colors, walk, monkey;
 --       several by a space; all without it but menu, walk and monkey)
 --
 -- qa_pad = "xbox" plays the same with a gamepad in the hands: the frame of the choice, the hints of its buttons.
@@ -355,6 +355,39 @@ if part("services") then
 		step(0, function() cmd("dar_ui_key kESCAPE") end)
 		step(500, function() end)
 	end
+end
+
+-- What is asked before the first game: the colours are walked to, turned by the left and the right, then the list is opened.
+if part("first") then
+	local function pad(button, wait)
+		step(wait or 250, function() cmd("dar_pad " .. button .. " 1") end)
+		step(80, function() cmd("dar_pad " .. button .. " 0") end)
+	end
+	local function colors(name)
+		step(300, function()
+			local now = {}
+			for _, of in ipairs({ "r__color_base_r", "r__color_base_g", "r__color_base_b", "r2_vibrance_val", "rs_c_gamma" }) do
+				now[#now + 1] = get_console():get_string(of)
+			end
+			printf("[qa] colours %s: %s", name, table.concat(now, " "))
+		end)
+	end
+	step(0, function() cmd("dar_ui_dialog first_choices") end)
+	colors("own")
+	shot("first_own")
+	pad("dpdown", 0)
+	pad("dpdown")
+	pad("dpright")
+	colors("next")
+	shot("first_next")
+	pad("dpright", 0)
+	colors("one more")
+	shot("first_one_more")
+	pad("a", 0)
+	shot("first_list")
+	pad("b", 0)
+	pad("b", 500)
+	step(500, function() end)
 end
 
 if part("services") or part("colors") then

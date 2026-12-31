@@ -867,8 +867,11 @@
     <string id="st_first_choices">
         <text>Before you begin</text>
     </string>
+    <string id="st_first_choices_colors">
+        <text>The colours of the whole picture, changed at once. The set "Dead Air" repeats the original game.</text>
+    </string>
     <string id="st_first_choices_later">
-        <text>Both are also found in the options.</text>
+        <text>All of these are also found in the options.</text>
     </string>
     <string id="st_first_choices_done">
         <text>Continue</text>

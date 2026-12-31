@@ -166,10 +166,10 @@ FIRST_CHOICES = (('g_gore', 'ui_mm_da_gore', 'ui_mm_gore_hint'),
 
 
 def first_choices(p):
-    """What is asked before the first game: a check, its name and what it does, a row for each."""
+    """What is asked before the first game, a row for each: a check, its name and what it does; then the colours of the picture."""
     each, w = 118, 860
-    h = 2 * POST + HEAD + BAR + 18 + each * len(FIRST_CHOICES) + BAR + 16 + BIG + 16
-    with p.window('main', w, h, 'st_first_choices', hints=False, shade='sys_shade') as inside:
+    h = 2 * POST + HEAD + BAR + 18 + each * (len(FIRST_CHOICES) + 1) + BAR + 16 + BIG + 16
+    with p.window('main', w, h, 'st_first_choices', hints=False) as inside:
         for i, (variable, words, about) in enumerate(FIRST_CHOICES):
             x, y = inside.x + 26, inside.y + 18 + i * each
             with p.node('choice_%d' % i, x, y, inside.w - 52, CHECK):
@@ -177,6 +177,11 @@ def first_choices(p):
                 p.leaf('shape', style='check')
                 p.leaf('text', text=words, **p.font(26, True), align='l', vert_align='c', color='$text')
             p.text('auto_static', x + CHECK + 14, y + CHECK + 8, inside.w - 52 - CHECK - 14, 60, about, 20, 'text_dim', wrap=True)
+        x, y, wide = inside.x + 26 + CHECK + 14, inside.y + 18 + len(FIRST_CHOICES) * each, 300
+        p.text('auto_static', x, y, inside.right - 26 - wide - x, FIELD, 'ui_mm_da_color_preset', 26, stencil=True)
+        with p.node('colors', inside.right - 26 - wide, y, wide, FIELD, list_length=8):
+            p.leaf('list_font', **p.font(21, False), color='$text')
+        p.text('auto_static', x, y + FIELD + 8, inside.right - 26 - x, 60, 'st_first_choices_colors', 20, 'text_dim', wrap=True)
         foot = inside.bottom - BIG - 16
         p.bar(inside.x, foot - 16 - BAR, inside.w)
         p.text('auto_static', inside.x + 26, foot, inside.w - 52 - 280, BIG, 'st_first_choices_later', 20, 'text_muted')
@@ -455,7 +460,7 @@ if __name__ == '__main__':
     layout.write('ui_content.xml', content, keeps=under('main', 'caption size progress error action exit'))
     layout.write('ui_bug_report.xml', report, keeps=under(
         'main', 'caption title description title_label description_label attach_dump attach_label submit cancel status progress'))
-    layout.write('ui_first_choices.xml', first_choices, keeps=under('main', 'caption done'))
+    layout.write('ui_first_choices.xml', first_choices, keeps=under('main', 'caption done colors'))
     for kind, buttons in (('yes_no', 'button_yes button_no'), ('ok', 'button_ok')):
         layout.write('message_box_sys_%s.xml' % kind, message, kind=kind, keeps=under('message_box_sys_' + kind, 'message_text ' + buttons))
     layout.write('ui_mods.xml', windows, keeps=under(
