@@ -140,8 +140,13 @@ full one, not from the last, to a half, a quarter and an eighth of its triangles
 the last ends the chain) by the reducer's weights - a normal 16, the tangent and binormal 0.1, the texture set 0.5 over
 its range - in centimetres, the border lines 512 times their length, the degree penalty 100 past 24, the bones' regions
 kept apart (a triangle's seam id its first corner's strongest bone); every level the mesh's own vertices, bones and
-weights. The levels' indices become the chain's index buffer over the mesh's vertex buffer; the chain is kept in the store
+weights. The levels' indices, in the order that lets a card take again the vertices it has already worked out
+(`VertexCacheOrder.h`), become the chain's index buffer over the mesh's vertex buffer; the chain is kept in the store
 of cooked data (ASSETS.md) and shared by every copy of the model.
+
+A model an effect draws many times (EFFECTS.md, "Meshes") has a chain of its own, of any part of 48 triangles or more and
+up to eight levels, each half of the last, down to 24 triangles: past the fourth level the bones' regions are no longer
+kept apart, as such a level is for a model of a few pixels. The effect chooses the level itself (`da_autolod_levels`).
 
 **Screen sizes.** The full level's is 2; a level's is where its deviation covers `r__autolod_px` pixels of a 1920 x 1080
 view of 90 degrees: 1.7778 R / max(0.01 m, 960 deviation / pixels + R), R the bounding sphere's radius, never over half

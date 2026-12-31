@@ -6,6 +6,7 @@
 #include "MeshPoses.h"
 
 #include "FHierrarhyVisual.h"
+#include "FSkinned.h"
 #include "SkeletonAnimated.h"
 
 namespace xray::render
@@ -14,7 +15,7 @@ namespace
 {
 constexpr float longest = 30; // seconds of a motion
 
-void parts_of(CRenderVisual* const visual, std::vector<CRenderVisual*>& parts)
+void parts_of(CRenderVisual* const visual, std::vector<MeshPoses::Part>& parts)
 {
     switch (visual->Type)
     {
@@ -26,10 +27,55 @@ void parts_of(CRenderVisual* const visual, std::vector<CRenderVisual*>& parts)
         return;
     default:
         if (visual->shader)
-            parts.push_back(visual);
+        {
+            CSkeletonX* const skin = skeleton_part(visual);
+            parts.push_back({visual, skin ? skin->chain_of_many() : nullptr});
+        }
     }
 }
+
+// The coarsest level that will do: from its size on.
+u32 level_of(const float size, const std::span<const float> sizes)
+{
+    u32 level = u32(sizes.size()) - 1;
+    while (level && size > sizes[level])
+        --level;
+    return level;
+}
 } // namespace
+
+VisualDraw MeshPoses::Part::window(const float size) const
+{
+    const auto of = [&](const Fvisual& mesh, const FSlideWindowItem* const windows) -> VisualDraw {
+        if (const DaAutoLodLevels levels = chain ? da_autolod_levels(*chain) : DaAutoLodLevels{}; levels.count)
+        {
+            const u32 level = level_of(size, {levels.size, levels.count});
+            return {levels.geom->_get(), mesh.vBase, mesh.vCount, levels.first[level], levels.tris[level]};
+        }
+        if (!windows)
+            return {mesh.rm_geom._get(), mesh.vBase, mesh.vCount, mesh.iBase, mesh.dwPrimitives};
+        // How far these stray nobody knows.
+        constexpr float sizes[]{2, 0.2f, 0.1f};
+        const FSlideWindow& window = windows->sw[(windows->count - 1) * level_of(size, sizes) / (std::size(sizes) - 1)];
+        return {mesh.rm_geom._get(), mesh.vBase, window.num_verts, mesh.iBase + window.offset, window.num_tris};
+    };
+    switch (visual->Type)
+    {
+    case MT_NORMAL: return of(static_cast<Fvisual&>(*visual), nullptr);
+    case MT_PROGRESSIVE: return of(static_cast<FProgressive&>(*visual), &static_cast<FProgressive&>(*visual).windows());
+    case MT_SKELETON_GEOMDEF_ST: return of(static_cast<CSkeletonX_ST&>(*visual), nullptr);
+    case MT_SKELETON_GEOMDEF_PM: return of(static_cast<CSkeletonX_PM&>(*visual), &static_cast<CSkeletonX_PM&>(*visual).windows());
+    default: return {};
+    }
+}
+
+SkinPlace MeshPoses::Part::stand(const u32 pose) const
+{
+    SkinPlace place;
+    if (const CSkeletonX* const skin = skeleton_part(visual); skin && !skin->rigid())
+        skinning_place(pose, skin->skin(), skin->skin().vertices, place);
+    return place;
+}
 
 MeshPoses::MeshPoses(CRenderVisual* const whole, const std::string_view name, std::string_view motions) : m_whole(whole)
 {
@@ -67,6 +113,8 @@ MeshPoses::MeshPoses(CRenderVisual* const whole, const std::string_view name, st
 
 MeshPoses::~MeshPoses()
 {
+    for (const Part& part : m_parts)
+        da_autolod_release(part.chain);
     IRenderVisual* visual = m_whole;
     RImplementation.model_Delete(visual, false);
 }

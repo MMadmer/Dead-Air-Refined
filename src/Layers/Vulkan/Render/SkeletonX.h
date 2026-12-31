@@ -13,6 +13,8 @@ struct SEnumVerticesCallback;
 
 namespace xray::render
 {
+struct DaAutoLod;
+
 class CKinematics;
 class Fvisual;
 class SkinCut;
@@ -111,6 +113,9 @@ public:
     void EnumBoneVertices(SEnumVerticesCallback& C, u16 bone_id);
     // The corners of all its triangles, three for each.
     void TakeFaces(xr_vector<SkinVertex>& corners);
+    // Its levels of detail for many who are drawn at once (da_autolod.h), the caller's; none for a part that is small.
+    // The game thread.
+    DaAutoLod* chain_of_many();
     BOOL PickBone(IKinematics::pick_result& r, float dist, const Fvector& start, const Fvector& dir, u16 bone_id);
 
     // A face of the skin a ray met.

@@ -57,6 +57,12 @@ inline void skin_pack_frame(const Fvector (&frame)[3], u32 (&out)[3])
     }
 }
 
+inline Fvector skin_unpack_direction(const u32 packed)
+{
+    const auto axis = [&](const u32 at) { return float(packed >> at & 1023) * (2.f / 1023.f) - 1.f; };
+    return {axis(20), axis(10), axis(0)};
+}
+
 // The first `links` weights as sixteen bits each, exactly one in sum: the last of them takes what the rounding left.
 inline void skin_set_links(SkinVertex& v, const u16* bones, const float* weights, u32 links)
 {

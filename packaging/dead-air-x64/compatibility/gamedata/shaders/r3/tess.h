@@ -30,14 +30,26 @@ struct HS_CONSTANT_DATA_OUTPUT
 #endif
 };
 
-float triLOD;
+float triLOD; // the most an edge may be split into, by the size of the model on the screen
 
-void ComputeTessFactor(out float Edges[3] : SV_TessFactor, out float Inside : SV_InsideTessFactor)
+// An edge shorter than this on the screen stays whole: what lies between its ends is not seen.
+static const float tess_edge_pixels = 8;
+
+// By its length on the screen as if it lay across the view, so both triangles that share it split it alike.
+float TessEdge(float3 a, float3 b)
 {
-	//float factor = clamp(triLOD, 1, 1);//factor = (Output.N.z>0)?-1:10;//max(factor*10, 1);
-	
-    Edges[0] = Edges[1] = Edges[2] = /*63;//*/triLOD;//factor;
-    Inside = /*63;//*/triLOD;//factor;
+	const float depth = max(0.5f * (a.z + b.z), 0.1f);
+	const float pixels = distance(a, b) / depth * m_P._m11 * 0.5f * da_frame.screen_res.y;
+	return clamp(pixels / tess_edge_pixels, 1, triLOD);
+}
+
+// P: the corners in the view's space. A factor belongs to the edge across from its corner.
+void ComputeTessFactor(float3 P[3], out float Edges[3] : SV_TessFactor, out float Inside : SV_InsideTessFactor)
+{
+	Edges[0] = TessEdge(P[1], P[2]);
+	Edges[1] = TessEdge(P[2], P[0]);
+	Edges[2] = TessEdge(P[0], P[1]);
+	Inside = max(Edges[0], max(Edges[1], Edges[2]));
 }
 
 void ComputePNPatch(float3 P[3], float3 N[3], out PNPatch patch)

@@ -1036,6 +1036,11 @@ passage from level to level uses the same dither. A model that goes back to the 
   to every pass whose shader reads it: a blender or a `.s` script names nothing. `da_depth_project` inverts the scene's
   projection for it.
 
+**Tessellation** (`r4_enable_tessellation`; `tess.h`, `tess.hs`, `tess.ds`) splits the triangles of the models whose material
+asks for it. The most an edge may be split into is the model's (`triLOD`, up to 7, by its size on the screen); each edge is
+split by its own length there, one part for every eight pixels, so both triangles that share it split it alike and no
+crack opens. A triangle of a few pixels stays whole.
+
 ## 20. Marks
 
 Bullet holes, blood and scorch are boxes that project a picture onto what the G-buffer holds inside them

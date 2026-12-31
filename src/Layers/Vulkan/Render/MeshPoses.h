@@ -6,6 +6,7 @@
 #pragma once
 
 #include "FBasicVisual.h"
+#include "Skinning.h"
 
 #include "Include/xrRender/animation_motion.h"
 
@@ -13,9 +14,23 @@ namespace xray::render
 {
 class CKinematics;
 class CKinematicsAnimated;
+struct DaAutoLod;
 
 class MeshPoses : private Noncopyable
 {
+public:
+    struct Part
+    {
+        CRenderVisual* visual;
+        DaAutoLod* chain; // its levels, null for one that has none or is no part of a skeleton
+
+        // The coarsest of them that will do for a model this great on the screen (da_autolod_size).
+        VisualDraw window(float size) const;
+        // Its vertices in a pose (skinning_pose): one place for all of its levels. None for a part that rides one bone.
+        SkinPlace stand(u32 pose) const;
+    };
+
+private:
     static constexpr float a_second = 60; // of the poses of a motion
 
     struct Motion
@@ -27,7 +42,7 @@ class MeshPoses : private Noncopyable
     };
 
     CRenderVisual* m_whole;
-    std::vector<CRenderVisual*> m_parts;
+    std::vector<Part> m_parts;
     CKinematics* m_skeleton = nullptr;
     CKinematicsAnimated* m_animated = nullptr;
     std::vector<Motion> m_motions;
@@ -42,7 +57,7 @@ public:
     ~MeshPoses();
 
     CRenderVisual* whole() const { return m_whole; }
-    std::span<CRenderVisual* const> parts() const { return m_parts; }
+    std::span<const Part> parts() const { return m_parts; }
     float reach() const { return m_whole->vis.sphere.P.magnitude() + m_whole->vis.sphere.R; }
     // How many poses there are, 1 for a model that does not move.
     u32 count() const { return std::max(u32(m_poses.size()), 1u); }

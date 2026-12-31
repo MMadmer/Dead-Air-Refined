@@ -5,6 +5,7 @@
 #include "stdafx.h"
 #include "da_autolod.h"
 #include "da_mesh_simplify.h"
+#include "VertexCacheOrder.h"
 #include "xrAssets/Cooked.h"
 #include "xrAssets/Lane.h"
 
@@ -15,8 +16,9 @@
 namespace xray::render
 {
 // Raise when the reducer's output or what is kept of it changes.
-constexpr u32 kAutoLodVersion = 1;
-constexpr u32 kMaxLods = 4;
+constexpr u32 kAutoLodVersion = 2;
+constexpr u32 kMaxLods = 8;
+constexpr u32 kLods = DaAutoLodSource{}.levels; // of a model drawn by itself
 
 struct DaAutoLod
 {
@@ -26,7 +28,7 @@ struct DaAutoLod
     // The source.
     xr_vector<float> pos, attr;
     xr_vector<u16> bones, idx;
-    u32 verts{};
+    u32 verts{}, levels{};
     xr_vector<VertexElement> decl;
     gvk::Buffer* vb{};
     float radius{};
@@ -55,7 +57,7 @@ constexpr float kNormalWeight = 16.f, kTangentWeight = 0.1f, kUvWeight = 0.5f;
 constexpr float kEdgeWeight = 512.f, kDegreePenalty = 100.f, kPositionScale = 100.f;
 // The levels: a half of the full one each step, the reducer's floor of 64 triangles; the size of the reference view's
 // half width that a level's deviation may cover, and the crossfade's time.
-constexpr u32 kFloorTris = 64;
+constexpr u32 kFloorTris = 64, kFloorTrisOfMany = 24;
 constexpr float kFadeTime = 0.5f;
 
 struct State
@@ -65,12 +67,11 @@ struct State
 };
 State g;
 
-// What the store keeps of a chain (docs/dead-air/ASSETS.md, "Cooked data"): this, then the coarser levels' indices.
-struct CookedChain
+// What the store keeps of a chain (docs/dead-air/ASSETS.md, "Cooked data"): these, then the indices of all.
+struct CookedLevel
 {
-    u32 lods;
-    u32 first[kMaxLods], tris[kMaxLods];
-    float deviation[kMaxLods];
+    u32 first, tris;
+    float deviation;
 };
 
 Assets::Recipe recipe_of(const DaAutoLod& L)
@@ -80,52 +81,53 @@ Assets::Recipe recipe_of(const DaAutoLod& L)
     recipe.add_bytes(L.attr.data(), L.attr.size() * sizeof(float));
     recipe.add_bytes(L.bones.data(), L.bones.size() * sizeof(u16));
     recipe.add_bytes(L.idx.data(), L.idx.size() * sizeof(u16));
+    recipe.add_bytes(&L.levels, sizeof(L.levels));
     return recipe;
 }
 
 bool take_cooked(DaAutoLod& L, const Assets::Recipe& recipe)
 {
     const Assets::Cooked piece = Assets::cooked().find(recipe);
-    const CookedChain* const chain = piece.one<CookedChain>(0);
-    if (!chain || !chain->lods || chain->lods > kMaxLods)
+    const std::span<const CookedLevel> chain = piece.all<CookedLevel>(0);
+    if (chain.empty() || chain.size() > kMaxLods)
         return false;
-    const std::span<const u16> coarser = piece.all<u16>(1);
-    const size_t whole = L.indices.size() + coarser.size();
-    for (u32 i = 0; i < chain->lods; ++i)
-        if (size_t(chain->first[i]) + size_t(chain->tris[i]) * 3 > whole)
-            return false;
-    L.indices.insert(L.indices.end(), coarser.begin(), coarser.end());
-    L.lods = chain->lods;
-    std::ranges::copy(chain->first, L.first);
-    std::ranges::copy(chain->tris, L.tris);
-    std::ranges::copy(chain->deviation, L.deviation);
+    const std::span<const u16> indices = piece.all<u16>(1);
+    if (std::ranges::any_of(chain, [&](const CookedLevel& level) { return size_t(level.first) + size_t(level.tris) * 3 > indices.size(); }))
+        return false;
+    L.indices.assign(indices.begin(), indices.end());
+    L.lods = u32(chain.size());
+    for (u32 i = 0; i < L.lods; ++i)
+        std::tie(L.first[i], L.tris[i], L.deviation[i]) = std::tie(chain[i].first, chain[i].tris, chain[i].deviation);
     return true;
 }
 
 void keep_cooked(const DaAutoLod& L, const Assets::Recipe& recipe)
 {
-    CookedChain chain{.lods = L.lods};
-    std::ranges::copy(L.first, chain.first);
-    std::ranges::copy(L.tris, chain.tris);
-    std::ranges::copy(L.deviation, chain.deviation);
-    const Platform::Bytes parts[] = {Platform::bytes_of(&chain, sizeof(chain)),
-        Platform::bytes_of(std::span(L.indices).subspan(L.idx.size()))};
+    CookedLevel chain[kMaxLods];
+    for (u32 i = 0; i < L.lods; ++i)
+        chain[i] = {L.first[i], L.tris[i], L.deviation[i]};
+    const Platform::Bytes parts[] = {Platform::bytes_of(std::span<const CookedLevel>(chain, L.lods)),
+        Platform::bytes_of(L.indices)};
     Assets::cooked().keep(recipe, parts);
 }
 
-// The full level alone.
-void begin_chain(DaAutoLod& L)
+// The next level: its triangles in the order that lets the vertices already worked out be taken again.
+void add_level(DaAutoLod& L, const auto& triangles)
 {
-    L.indices.assign(L.idx.begin(), L.idx.end());
-    L.first[0] = 0;
-    L.tris[0] = u32(L.idx.size() / 3);
-    L.lods = 1;
+    constexpr u32 kCache = 24;
+    xr_vector<u16> level(triangles.begin(), triangles.end());
+    const xr_vector<u32> former = vertex_cache_order(level, L.verts, kCache);
+    L.first[L.lods] = u32(L.indices.size());
+    L.tris[L.lods++] = u32(level.size() / 3);
+    std::ranges::transform(level, std::back_inserter(L.indices), [&](const u16 index) { return u16(former[index]); });
 }
 
 // The chain: each level from the full one at half the last one's target, until a level stops gaining.
 void build(DaAutoLod& L)
 {
-    const u32 tris0 = L.tris[0];
+    const u32 tris0 = u32(L.idx.size() / 3);
+    L.lods = 0;
+    add_level(L, L.idx);
     // The weights: the texture set's by its range (0.5 over the larger of its extents and 1).
     constexpr u32 na = 11;
     float lo[2] = {3.4e38f, 3.4e38f}, hi[2] = {-3.4e38f, -3.4e38f};
@@ -149,30 +151,27 @@ void build(DaAutoLod& L)
     in.vertex_count = L.verts;
     in.attr_count = na;
     in.attr_weights = weights;
-    in.tri_ids = tri_ids.data();
     da_mesh::SimplifyOptions opt;
     opt.edge_weight = kEdgeWeight;
     opt.degree_penalty = kDegreePenalty;
     opt.limit_error_to_area = false;
     opt.position_scale = kPositionScale;
     u32 last = tris0;
-    for (u32 level = 1; level < kMaxLods; ++level)
+    const u32 floor = L.levels > kLods ? kFloorTrisOfMany : kFloorTris;
+    for (u32 level = 1; level < L.levels; ++level)
     {
-        const u32 target = std::max(kFloorTris, tris0 >> level);
+        const u32 target = std::max(floor, tris0 >> level);
         if (target >= last)
             break;
         std::vector<u32> idx(L.idx.begin(), L.idx.end());
         opt.target_tris = target;
+        in.tri_ids = level < kLods ? tri_ids.data() : nullptr;
         const da_mesh::SimplifyResult r = da_mesh::simplify(in, idx, opt);
         // A level that saves little more than the last is not worth a switch.
         if (!r.tris || r.tris * 10 > last * 9)
             break;
-        L.first[level] = u32(L.indices.size());
-        L.tris[level] = r.tris;
+        add_level(L, idx);
         L.deviation[level] = r.deviation;
-        for (u32 i : idx)
-            L.indices.push_back(u16(i));
-        L.lods = level + 1;
         last = r.tris;
     }
 }
@@ -200,12 +199,11 @@ public:
         }
         else
         {
-            begin_chain(L);
             const Assets::Recipe recipe = recipe_of(L);
             if (!take_cooked(L, recipe))
             {
                 Assets::lane().add(
-                    std::make_unique<Building>(m_lod, recipe), {Assets::Priority::Derived, -float(L.tris[0])});
+                    std::make_unique<Building>(m_lod, recipe), {Assets::Priority::Derived, -float(L.idx.size())});
                 return;
             }
             ++g.found;
@@ -267,7 +265,7 @@ private:
 DaAutoLod* da_autolod_request(const DaAutoLodSource& s)
 {
     if (!ps_r__autolod || !s.positions || !s.attributes || !s.bones || !s.indices ||
-        s.index_count / 3 < u32(ps_r__autolod_min_tris) || s.vertex_count == 0)
+        s.index_count / 3 < (s.levels > kLods ? kFloorTrisOfMany * 2 : u32(ps_r__autolod_min_tris)) || s.vertex_count == 0)
     {
         ++g.skipped;
         return nullptr;
@@ -279,6 +277,7 @@ DaAutoLod* da_autolod_request(const DaAutoLodSource& s)
     L->bones.assign(s.bones, s.bones + s.vertex_count);
     L->idx.assign(s.indices, s.indices + s.index_count);
     L->radius = s.radius;
+    L->levels = std::min(s.levels, kMaxLods);
     return L;
 }
 
@@ -320,10 +319,7 @@ bool da_autolod_choose(DaAutoLod* L, CBackend& cmd, const Fsphere& sphere, DaAut
         Fvector c;
         W.transform_tiny(c, sphere.P);
         const float scale = std::sqrt(std::max({W.i.square_magnitude(), W.j.square_magnitude(), W.k.square_magnitude()}));
-        const float r = sphere.R * scale;
-        const float multiple = std::max(0.5f * Device.mProject.i.x, 0.5f * Device.mProject.j.y);
-        const float size =
-            2.f * multiple * r / std::max(0.01f, Device.vCameraPosition.distance_to(c)) * std::max(ps_r__autolod_scale, 0.01f);
+        const float size = da_autolod_size(sphere.R * scale, Device.vCameraPosition.distance_to(c));
         // The coarsest level whose size the model's still reaches; a coarser one only a twentieth under its size (the
         // value filter's dead band against a model standing on a threshold).
         u32 want = 0;
@@ -375,6 +371,19 @@ bool da_autolod_coarsest(const DaAutoLod& L, DaAutoLodDraw& out)
     out.tris[0] = L.tris[L.lods - 1];
     out.count = 1;
     return true;
+}
+
+DaAutoLodLevels da_autolod_levels(const DaAutoLod& L)
+{
+    if (!L.ready || !ps_r__autolod)
+        return {};
+    return {&L.geom, L.lods, L.first, L.tris, L.size};
+}
+
+float da_autolod_size(const float radius, const float distance)
+{
+    const float multiple = std::max(Device.mProject.i.x, Device.mProject.j.y);
+    return multiple * radius / std::max(0.01f, distance) * std::max(ps_r__autolod_scale, 0.01f);
 }
 
 void da_autolod_stats()

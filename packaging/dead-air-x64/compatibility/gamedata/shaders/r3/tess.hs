@@ -8,7 +8,13 @@ HS_CONSTANT_DATA_OUTPUT PatchConstantsHS(
 {	
     HS_CONSTANT_DATA_OUTPUT Output;
 
-	ComputeTessFactor(Output.Edges, Output.Inside);
+	float3 P[3] = 
+	{
+		ip[0].position.xyz,
+		ip[1].position.xyz,
+		ip[2].position.xyz
+	};
+	ComputeTessFactor(P, Output.Edges, Output.Inside);
 	
 #ifdef TESS_PN
 	float3 N[3] =
@@ -16,13 +22,6 @@ HS_CONSTANT_DATA_OUTPUT PatchConstantsHS(
 		normalize(float3(ip[0].M1.z, ip[0].M2.z, ip[0].M3.z)),
 		normalize(float3(ip[1].M1.z, ip[1].M2.z, ip[1].M3.z)),
 		normalize(float3(ip[2].M1.z, ip[2].M2.z, ip[2].M3.z))
-	};
-	
-	float3 P[3] = 
-	{
-		ip[0].position.xyz,
-		ip[1].position.xyz,
-		ip[2].position.xyz
 	};
 	
 	ComputePNPatch(P, N, Output.patch);

@@ -70,6 +70,8 @@ public:
     // A static caster whose sun shadow ray tracing takes over (set by the RT scene, never on a
     // swaying visual): the near and middle cascades skip it (render-features/raytracing.md 3.5).
     bool rt_static{};
+    // The shader of far things does for it, however near it is.
+    bool plain{};
     // The level shader it was compiled with (the index into the level's shader table, 0 = none): the procedural
     // plants key the stock models by their shader strings (da_veg.cpp).
     u16 level_shader{};

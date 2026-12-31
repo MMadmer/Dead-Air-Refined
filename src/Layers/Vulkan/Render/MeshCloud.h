@@ -37,9 +37,9 @@ public:
     std::function<Fmatrix(u32)> place;
 
     MeshCloud() { Type = MT_PARTICLE_EFFECT; }
-    // For this frame, with a share of its detail. A part of a skeleton stands in a pose (skinning_pose) with these bones.
-    // False for one this does not know how to draw.
-    bool show(CRenderVisual& part, float detail, const xr_vector<Fmatrix>* bones, u32 pose);
+    // For this frame, these triangles of it. A part of a skeleton stands with these bones, and its vertices lie there.
+    // False when it cannot be drawn.
+    bool show(CRenderVisual& part, const VisualDraw& window, const xr_vector<Fmatrix>* bones, const SkinPlace& skin);
     CRenderVisual* part() const { return m_part; }
     // The triangles, for the arguments of the video card.
     const VisualDraw& window() const { return m_draw; }

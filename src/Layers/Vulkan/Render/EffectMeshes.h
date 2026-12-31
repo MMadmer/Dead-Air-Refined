@@ -34,11 +34,15 @@ class EffectMeshes
         std::vector<std::unique_ptr<MeshPoses>> all;
         float reach = 0; // of the largest from its middle
     };
-    // Those who are drawn in one call: of one model, in one pose, with the same detail.
+    // Those who are drawn in one call: of one model, in one pose, with the same detail, all in the main view or all past it.
     struct Group
     {
+        u32 key; // the model, the pose, the view and the size
         u32 count, first; // of the order
         float largest;    // of the scales
+        float size;       // of the greatest on the screen
+        Fsphere greatest;
+        Fbox places;
     };
     // Where the light of the sky is measured for the meshes of one renderer.
     class Body;
@@ -52,6 +56,7 @@ class EffectMeshes
         std::unique_ptr<MeshCloud> cloud;
         Body* body;
         bool in_hand;
+        bool in_main, in_others; // the views it is drawn in
     };
 
     std::unordered_map<const effects::Renderer*, Models> m_models;
@@ -60,8 +65,11 @@ class EffectMeshes
     u32 m_shown = 0;
     std::vector<Draw> m_draws;
     std::vector<u32> m_order;
-    std::vector<Group> m_groups; // of one renderer
+    // Of one renderer: the groups somebody is in, those by their keys, and by every key there may be the number of its group, 0 for none.
+    std::vector<Group> m_groups;
+    std::vector<u32> m_by_key, m_numbers;
     std::vector<u32> m_group_of; // of each of its records
+    std::vector<SkinPlace> m_stands; // of the parts of a model in one pose
     std::vector<EffectCard::MeshDrawing> m_card_drawings;
     std::vector<EffectCard::MeshPart> m_card_parts;
     u32 m_instances = 0; // of the processor's, those of the card follow
@@ -74,7 +82,7 @@ class EffectMeshes
 
     const Models& models_of(const effects::Drawn& drawn);
     // The next cloud: a part of a model. None when it cannot be drawn.
-    MeshCloud* next(CRenderVisual& part, float detail, const xr_vector<Fmatrix>* bones, u32 pose, const effects::Drawn& of, const Fbox& box, Body* body);
+    MeshCloud* next(const MeshPoses::Part& part, float size, const xr_vector<Fmatrix>* bones, const SkinPlace& skin, const effects::Drawn& of, const Fbox& box, const Fsphere& greatest, Body* body);
     void take(const effects::Drawn& of, const Models& models, u32& may, Body* body);
 
 public:

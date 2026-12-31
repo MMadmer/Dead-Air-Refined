@@ -54,6 +54,19 @@ TEST(render, skin_weights_are_one_in_sum)
     }
 }
 
+TEST(render, skin_frame_comes_back_from_its_bits)
+{
+    using namespace xray::render;
+    const Fvector frame[3]{{1.f, 0.f, 0.f}, {0.f, -0.6f, 0.8f}, {-0.48f, 0.6f, 0.64f}};
+    u32 packed[3];
+    skin_pack_frame(frame, packed);
+    for (u32 i = 0; i < 3; ++i)
+    {
+        const Fvector back = skin_unpack_direction(packed[i]);
+        CHECK(back.distance_to(frame[i]) < 0.003f, "%u: %.3f %.3f %.3f", i, back.x, back.y, back.z);
+    }
+}
+
 TEST(render, skin_position_blends_the_bones)
 {
     using namespace xray::render;

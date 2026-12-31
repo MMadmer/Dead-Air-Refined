@@ -5,6 +5,7 @@
 
 #include "EffectMeshes.h"
 #include "LightTrack.h"
+#include "da_autolod.h"
 
 #include "Layers/Vulkan/Core/gvk_commands.h"
 #include "Layers/Vulkan/Core/gvk_memory.h"
@@ -14,6 +15,7 @@
 #include "xrEngine/IRenderable.h"
 
 #include <bit>
+#include <numeric>
 
 namespace xray::render
 {
@@ -22,14 +24,21 @@ namespace
 constexpr u32 words_of_instance = sizeof(MeshInstance) / sizeof(u32);
 constexpr u32 most_models = 16; // of a renderer
 
-// How much of the detail those of a group are drawn with, and how many poses of a second they leave out: far away nobody
-// sees them, and fewer groups are drawn faster.
+// Those of a size on the screen are drawn together, with the detail that will do for the greatest of them. How many poses
+// of a second they leave out: far away nobody sees them, and fewer groups are drawn faster.
 constexpr struct
 {
-    float share;
+    float size; // up to this
     u32 apart; // poses
-} details[]{{1, 1}, {0.5f, 2}, {0, 6}};
-constexpr u32 most_details = u32(std::size(details));
+} sizes[]{{std::numeric_limits<float>::max(), 1}, {0.2f, 1}, {0.13f, 2}, {0.085f, 3}, {0.055f, 4}, {0.035f, 6}, {0.022f, 8}, {0.012f, 12}};
+constexpr u32 count_of_sizes = u32(std::size(sizes));
+// A pose has the groups of its sizes twice: those in the main view, then the others, who are only shadows.
+constexpr u32 groups_of_pose = count_of_sizes * 2;
+constexpr float whole_detail = sizes[0].size;
+// Nobody looks at one of a crowd alone: it does with the detail of a model this much smaller, its shadow with even less.
+constexpr float share_of_detail = 0.67f;
+constexpr float share_of_shadow = 0.2f;
+constexpr float plain_below = 0.13f; // on the screen: smaller ones need no shader of near things
 constexpr u32 poses_a_frame = 16; // to work out
 } // namespace
 
@@ -123,24 +132,27 @@ Fmatrix EffectMeshes::place_of(const effects::Record& record, const float fade)
     return place;
 }
 
-MeshCloud* EffectMeshes::next(CRenderVisual& part, const float detail, const xr_vector<Fmatrix>* const bones, const u32 pose,
-    const effects::Drawn& of, const Fbox& box, Body* const body)
+MeshCloud* EffectMeshes::next(const MeshPoses::Part& part, const float size, const xr_vector<Fmatrix>* const bones, const SkinPlace& skin,
+    const effects::Drawn& of, const Fbox& box, const Fsphere& greatest, Body* const body)
 {
     if (m_shown == m_clouds.size())
         m_clouds.push_back({std::make_unique<MeshCloud>()});
     Shown& shown = m_clouds[m_shown];
     MeshCloud& cloud = *shown.cloud;
-    if (!cloud.show(part, detail, bones, pose))
+    if (!cloud.show(*part.visual, part.window(size), bones, skin))
         return nullptr;
     ++m_shown;
     shown.body = body;
     shown.in_hand = of.in_hand;
+    shown.in_main = shown.in_others = true;
+    cloud.plain = size < plain_below;
     cloud.count = 0;
     cloud.args = nullptr;
     cloud.place = nullptr;
     cloud.vis.fade = {}; // it was another's in the last frame
     cloud.vis.box = box;
-    cloud.vis.box.getsphere(cloud.vis.sphere.P, cloud.vis.sphere.R);
+    // The shader, its tessellation and the textures are chosen for one of them, not for a thing as great as all together.
+    cloud.vis.sphere = greatest;
     return &cloud;
 }
 
@@ -150,15 +162,16 @@ void EffectMeshes::take(const effects::Drawn& of, const Models& models, u32& may
     const auto scale_of = [&](const effects::Record& record) {
         return of.fade * std::max({_abs(record.half(6, 0)), _abs(record.half(6, 1)), _abs(record.half(7, 0))});
     };
-    // The groups of a model lie behind those of the one before it: by its poses, then by the detail.
+    // The keys of a model lie behind those of the one before it, by its poses.
     std::array<u32, most_models> begins;
     u32 count = 0;
     for (u32 model = 0; model < models.all.size(); ++model)
     {
         begins[model] = count;
-        count += models.all[model]->count() * most_details;
+        count += models.all[model]->count() * groups_of_pose;
     }
-    m_groups.assign(count, {});
+    m_numbers.assign(count, 0);
+    m_groups.clear();
     m_group_of.resize(records.size());
     for (u32 i = 0; i < records.size(); ++i)
     {
@@ -166,11 +179,29 @@ void EffectMeshes::take(const effects::Drawn& of, const Models& models, u32& may
         const u32 model = u32(std::clamp(s32(record.cells[14]), 0, s32(models.all.size()) - 1));
         const MeshPoses& poses = *models.all[model];
         const float scale = scale_of(record);
-        const float lod = of.in_hand ? 1.f : calcLOD(poses.reach() * scale / (Device.vCameraPosition.distance_to_sqr(record.place()) + EPS));
-        const u32 detail = std::min(u32((1 - lod) * float(most_details)), most_details - 1);
-        Group& group = m_groups[m_group_of[i] = begins[model] + poses.at(record.half(13, 1), record.number(15), details[detail].apart) * most_details + detail];
+        const Fvector place = record.place();
+        const float reach = poses.reach() * scale;
+        const bool in_view = of.in_hand || RImplementation.ViewBase.testSphere_dirty(place, reach);
+        const float size = of.in_hand ? whole_detail : da_autolod_size(reach, Device.vCameraPosition.distance_to(place));
+        u32 step = count_of_sizes - 1;
+        while (size > sizes[step].size)
+            --step;
+        const u32 key = begins[model] + poses.at(record.half(13, 1), record.number(15), sizes[step].apart) * groups_of_pose + step + (in_view ? 0 : count_of_sizes);
+        u32& number = m_numbers[key];
+        if (!number)
+        {
+            m_groups.push_back({.key = key, .places = Fbox().invalidate()});
+            number = u32(m_groups.size());
+        }
+        Group& group = m_groups[m_group_of[i] = number - 1];
         ++group.count;
         group.largest = std::max(group.largest, scale);
+        if (size > group.size)
+        {
+            group.size = size;
+            group.greatest = {place, reach};
+        }
+        group.places.modify(place);
     }
     u32 first = u32(m_order.size());
     m_order.resize(first + records.size());
@@ -185,31 +216,46 @@ void EffectMeshes::take(const effects::Drawn& of, const Models& models, u32& may
         m_order[group.first + group.count++] = of.first + i;
     }
 
-    for (u32 model = 0; model < models.all.size(); ++model)
+    m_by_key.resize(m_groups.size());
+    std::iota(m_by_key.begin(), m_by_key.end(), 0);
+    std::ranges::sort(m_by_key, {}, [&](const u32 group) { return m_groups[group].key; });
+    u32 model = 0, stood = u32(-1);
+    const xr_vector<Fmatrix>* bones = nullptr;
+    for (const u32 number : m_by_key)
     {
+        const Group& group = m_groups[number];
+        while (model + 1 < models.all.size() && group.key >= begins[model + 1])
+            ++model;
         MeshPoses& poses = *models.all[model];
-        for (u32 i = 0; i < poses.count() * most_details; ++i)
+        const std::span<const MeshPoses::Part> parts = poses.parts();
+        if (const u32 stands = group.key / groups_of_pose; stands != std::exchange(stood, stands))
         {
-            const Group& group = m_groups[begins[model] + i];
-            if (!group.count)
-                continue;
-            Fbox around;
-            around.set(of.bounds.least, of.bounds.greatest);
-            around.grow(models.reach * group.largest);
-            const xr_vector<Fmatrix>* const bones = poses.bones(i / most_details, may);
-            const u32 pose = bones ? skinning_pose(*bones) : 0;
-            for (CRenderVisual* const part : poses.parts())
+            bones = poses.bones((group.key - begins[model]) / groups_of_pose, may);
+            m_stands.assign(parts.size(), {});
+            if (bones)
+                std::ranges::transform(parts, m_stands.begin(), [pose = skinning_pose(*bones)](const MeshPoses::Part& part) { return part.stand(pose); });
+        }
+        Fbox around = group.places;
+        around.grow(models.reach * group.largest);
+        const auto show = [&](const float size, const bool in_main, const bool in_others) {
+            for (size_t part = 0; part < parts.size(); ++part)
             {
-                MeshCloud* const cloud = next(*part, details[i % most_details].share, bones, pose, of, around, body);
+                MeshCloud* const cloud = next(parts[part], size, bones, m_stands[part], of, around, group.greatest, body);
                 if (!cloud)
                     continue;
+                m_clouds[m_shown - 1].in_main = in_main;
+                m_clouds[m_shown - 1].in_others = in_others;
                 cloud->count = group.count;
                 cloud->instances.address = u64(group.first) * sizeof(MeshInstance); // the buffer's comes to it
                 cloud->place = [this, from = group.first, fade = of.fade](const u32 one) {
                     return place_of(m_show->records(effects::Shown::Mesh)[m_order[from + one]], fade);
                 };
             }
-        }
+        };
+        if (group.key % groups_of_pose < count_of_sizes)
+            show(of.in_hand ? whole_detail : group.size * share_of_detail, true, false);
+        if (!of.in_hand)
+            show(group.size * share_of_shadow, false, true);
     }
 }
 
@@ -253,16 +299,18 @@ void EffectMeshes::Take(const effects::Show& show, EffectCard* const card, const
         // Nobody knows here how many there are, nor what they do: one pose for all of them.
         Fbox box;
         box.set(of.bounds.least, of.bounds.greatest);
-        box.grow(models.reach * of.renderer->settings.number("largest", 1));
+        const float reach = models.reach * of.renderer->settings.number("largest", 1);
+        const Fsphere nearest{Fvector(Device.vCameraPosition).max(box.vMin).min(box.vMax), reach};
+        box.grow(reach);
         const u32 room = show.sight().drawings[of.drawing].room, number = u32(m_card_drawings.size());
         m_card_drawings.push_back({of.drawing, u32(models.all.size()), on_card});
         for (u32 model = 0; model < models.all.size(); ++model, on_card += room)
         {
             const xr_vector<Fmatrix>* const bones = models.all[model]->bones(0, may);
             const u32 pose = bones ? skinning_pose(*bones) : 0;
-            for (CRenderVisual* const part : models.all[model]->parts())
+            for (const MeshPoses::Part& part : models.all[model]->parts())
             {
-                MeshCloud* const cloud = next(*part, 1, bones, pose, of, box, lit.body.get());
+                MeshCloud* const cloud = next(part, whole_detail, bones, bones ? part.stand(pose) : SkinPlace{}, of, box, nearest, lit.body.get());
                 if (!cloud)
                     continue;
                 cloud->instances.address = u64(on_card) * sizeof(MeshInstance);
@@ -332,16 +380,16 @@ void EffectMeshes::List(R_dsgraph_structure& graph) const
 {
     for (u32 i = 0; i < m_shown; ++i)
     {
-        const auto& [cloud, body, in_hand] = m_clouds[i];
+        const auto& [cloud, body, in_hand, in_main, in_others] = m_clouds[i];
         if (graph.o.is_main_pass)
         {
-            if (!in_hand && !RImplementation.HOM.visible(cloud->vis.box))
+            if (!in_main || (!in_hand && !RImplementation.HOM.visible(cloud->vis.box)))
                 continue;
         }
         else
         {
             u32 planes = graph.o.view_frustum.getMask();
-            if (in_hand || graph.o.view_frustum.testSphere(cloud->vis.sphere.P, cloud->vis.sphere.R, planes) == fcvNone)
+            if (!in_others || in_hand || graph.o.view_frustum.testAABB(cloud->vis.box.data(), planes) == fcvNone)
                 continue;
         }
         graph.add_part({cloud.get(), nullptr, Fidentity, in_hand ? u32(ScenePart::Hands) : 0u}, body);

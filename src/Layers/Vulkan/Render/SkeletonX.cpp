@@ -9,6 +9,7 @@
 #include "FVisual.h"
 #include "Layers/Vulkan/Backend/BufferUtils.h"
 #include "ModelRest.h"
+#include "da_autolod.h"
 #include "xrCore/FMesh.hpp"
 #include "xrCDB/Intersect.hpp"
 #include "xrEngine/EnnumerateVertices.h"
@@ -380,6 +381,42 @@ void CSkeletonX::TakeFaces(xr_vector<SkinVertex>& corners)
     for (u32 i = 0; i < faces.index_count; ++i)
         corners.push_back(Vertices[indices[i]]);
     faces.mesh.p_rm_Indices->Unmap();
+}
+
+DaAutoLod* CSkeletonX::chain_of_many()
+{
+    const Faces faces = _Faces();
+    const u16* const indices =
+        static_cast<const u16*>(faces.mesh.p_rm_Indices->Map(0, faces.mesh.dwPrimitives * 3, true)) + faces.first_index;
+    const u32 count = Vertices.size();
+    xr_vector<Fvector> places(count);
+    xr_vector<float> attributes;
+    xr_vector<u16> bones(count);
+    attributes.reserve(size_t(count) * 11);
+    for (u32 i = 0; i < count; ++i)
+    {
+        const SkinVertex& v = Vertices[i];
+        places[i] = v.P;
+        for (const u32 packed : v.frame)
+        {
+            const Fvector direction = skin_unpack_direction(packed);
+            attributes.insert(attributes.end(), {direction.x, direction.y, direction.z});
+        }
+        attributes.insert(attributes.end(), {v.tc.x, v.tc.y});
+        bones[i] = v.bone[std::max_element(v.weight, v.weight + kSkinLinks) - v.weight];
+    }
+    DaAutoLod* const chain = count ? da_autolod_request({.positions = &places.data()->x,
+        .attributes = attributes.data(),
+        .bones = bones.data(),
+        .vertex_count = count,
+        .indices = indices,
+        .index_count = faces.index_count,
+        .radius = faces.mesh.vis.sphere.R,
+        .levels = 8}) : nullptr;
+    faces.mesh.p_rm_Indices->Unmap();
+    if (chain)
+        da_autolod_start(chain, *faces.mesh.rm_geom);
+    return chain;
 }
 
 bool CSkeletonX::PickFace(PickedFace& nearest, const Fvector& start, const Fvector& dir, u16 bone_id)

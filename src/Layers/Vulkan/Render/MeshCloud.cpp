@@ -5,38 +5,15 @@
 
 #include "MeshCloud.h"
 #include "FSkinned.h"
-#include "FVisual.h"
 #include "SkinVertex.h"
 
 namespace xray::render
 {
-namespace
-{
-// What a part of a model draws with a share of its detail.
-VisualDraw window_of(CRenderVisual& part, const float detail)
-{
-    const auto whole = [](const Fvisual& of) { return VisualDraw{of.rm_geom._get(), of.vBase, of.vCount, of.iBase, of.dwPrimitives}; };
-    const auto one = [&](const FProgressive& of) {
-        const FSlideWindowItem& all = of.windows();
-        const FSlideWindow& window = all.sw[u32((1 - std::clamp(detail, 0.f, 1.f)) * float(all.count - 1) + 0.5f)];
-        return VisualDraw{of.rm_geom._get(), of.vBase, window.num_verts, of.iBase + window.offset, window.num_tris};
-    };
-    switch (part.Type)
-    {
-    case MT_NORMAL: return whole(static_cast<Fvisual&>(part));
-    case MT_PROGRESSIVE: return one(static_cast<FProgressive&>(part));
-    case MT_SKELETON_GEOMDEF_ST: return whole(static_cast<CSkeletonX_ST&>(part));
-    case MT_SKELETON_GEOMDEF_PM: return one(static_cast<CSkeletonX_PM&>(part));
-    default: return {};
-    }
-}
-} // namespace
-
-bool MeshCloud::show(CRenderVisual& part, const float detail, const xr_vector<Fmatrix>* const bones, const u32 pose)
+bool MeshCloud::show(CRenderVisual& part, const VisualDraw& window, const xr_vector<Fmatrix>* const bones, const SkinPlace& place_of_skin)
 {
     m_part = &part;
     shader = part.shader;
-    m_draw = window_of(part, detail);
+    m_draw = window;
     m_skin = {};
     m_about.identity();
     const CSkeletonX* const skin = skeleton_part(&part);
@@ -47,8 +24,9 @@ bool MeshCloud::show(CRenderVisual& part, const float detail, const xr_vector<Fm
         m_about = (*bones)[skin->rigid_bone()];
         return true;
     }
-    if (!skinning_place(pose, skin->skin(), m_draw.vertex_count, m_skin))
+    if (!place_of_skin.vertices)
         return false;
+    m_skin = place_of_skin;
     m_draw.base_vertex = m_skin.base;
     return true;
 }
