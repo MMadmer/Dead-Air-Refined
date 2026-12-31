@@ -1360,7 +1360,7 @@ sprung (`spring_factor`, `damping_factor`), how far it goes up and down and, for
 
 | Key | What it says |
 |---|---|
-| `driving_wheels`, `steering_wheels`, `breaking_wheels` | The bones the engine turns, the steering wheel turns and the brakes hold. A wheel may stand in all three; one that stands in none is in `wheels`. |
+| `driving_wheels`, `steering_wheels`, `breaking_wheels` | The bones the engine turns, the steering wheel turns and the brakes hold. A wheel steers as far as the limits of its joint let it: one named among the steering ones whose joint does not turn, as the last pair of a BTR, only rolls. A wheel may stand in all three; one that stands in none is in `wheels`. |
 | `track_left`, `track_right` | The wheels of a track, from the first one to the last: they turn together. The track goes slower on the side the vehicle is steered to, and one that stands turns on the spot. `track_torque` is what it is turned with, in newton metres; left out, the most the engine gives a wheel. |
 | `steer` | The bone of the steering wheel, which turns with the wheels. `steering_speed` is how fast they turn, in radians a second. |
 | `engine_power` | In kilowatts. Without it there is no engine: the object rolls, is pushed and towed, and nobody drives it. The keys below are needed with it. |

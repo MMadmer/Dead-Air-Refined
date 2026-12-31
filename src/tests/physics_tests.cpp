@@ -198,15 +198,16 @@ struct TestCar : CarBody
     float steered{};
 };
 
-// The back wheels are driven and the front ones steer, or all of them are driven as two tracks.
-ChassisDef chassis_of(CarBody& car, bool tracks)
+// The back wheels are driven and the front ones steer, or all of them are driven as two tracks. The configs of some vehicles
+// name every wheel as one that steers, though the joints of the back ones do not turn.
+ChassisDef chassis_of(CarBody& car, bool tracks, bool all_named)
 {
     constexpr float a_turn_a_minute = PI_MUL_2 / 60.f;
     ChassisDef def;
     for (u16 i = 0; i < 4; ++i)
     {
         def.wheels.push_back({.bone = car.body.skeleton.LL_BoneID(CarBody::names[i]), .drives = tracks || i >= 2,
-            .steers = !tracks && i < 2, .brakes = true, .side = s8(!tracks ? 0 : i % 2 ? 1 : -1), .brake = 2000.f, .hand_brake = 3000.f});
+            .steers = !tracks && (all_named || i < 2), .brakes = true, .side = s8(!tracks ? 0 : i % 2 ? 1 : -1), .brake = 2000.f, .hand_brake = 3000.f});
     }
     def.friction = 5.f;
     def.steers_by = 1.5f;
@@ -230,8 +231,8 @@ ChassisDef chassis_of(CarBody& car, bool tracks)
 // The car as the game drives one: by its pedals.
 struct DrivenCar : CarBody, private CPHUpdateObject
 {
-    explicit DrivenCar(const Fvector& at, bool tracks = false)
-        : CarBody(at), def(chassis_of(*this, tracks)), train(*def.train), mover(def, &train, *body.shell, place())
+    explicit DrivenCar(const Fvector& at, bool tracks = false, bool all_named = false)
+        : CarBody(at), def(chassis_of(*this, tracks, all_named)), train(*def.train), mover(def, &train, *body.shell, place())
     {
         Activate();
     }
@@ -1242,6 +1243,25 @@ TEST(physics, car_on_tracks)
     const Fvector went = Fvector().sub(car.position(), started);
     CHECK(went.dotproduct(Fvector().crossproduct(ahead, vec(0.f, 1.f, 0.f))) > 0.5f, "it does not go round to the left");
     CHECK(car.lean() < 10.f);
+}
+
+// A vehicle whose configs name all its wheels as steering ones, a BTR, is driven along a road as any other.
+TEST(physics, wheels_steer_as_far_as_they_turn)
+{
+    Stage stage("all_named", plain(mConcrete, 60.f));
+    DrivenCar car(vec(0.f, 0.6f, 0.f), false, true);
+    stage.run(1.f);
+    Fbox form;
+    form.set(vec(-0.85f, -0.43f, -1.9f), vec(0.85f, 0.8f, 1.9f));
+    const std::optional<Nav::Vehicle> vehicle = car.mover.on_road(form, physics_world()->Gravity());
+    CHECK(vehicle.has_value());
+    if (!vehicle)
+        return;
+    CHECK_NEAR(vehicle->base, 2.5f, 0.05f);
+    CHECK_NEAR(vehicle->turn, 2.5f / tanf(deg2rad(35.f)), 0.2f);
+    car.drive(0.f, 0.f, 1.f);
+    stage.run(2.f);
+    CHECK_NEAR(car.mover.steered(), 1.f, 0.05f);
 }
 
 // Who drives by a line drives a car of wheels along it: straight, round a corner to the left and one to the right.

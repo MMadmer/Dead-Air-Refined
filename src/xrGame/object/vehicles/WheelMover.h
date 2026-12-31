@@ -67,8 +67,9 @@ private:
     Fmatrix m_object; // in the frame of the first element
     xr_vector<float> m_sizes; // of the wheels, in shares of the radius the numbers are for
     float m_radius{};
-    Fvector m_place{}; // as place(), of the wheels that hang free, in the frame of the object
-    float m_base{}; // from there to the axle that steers, or the length of the tracks
+    Fvector m_place{}; // as place(), of the axle it turns about, in the frame of the object
+    float m_base{}; // from there to where it steers, or the length of the tracks
+    float m_lock{}; // the most its first steering wheel turns to a side
     float m_turn{}; // the radius of its tightest arc; none: nobody can drive it along a road
     float m_half_gauge{}; // half of the way between the tracks; none: it has no tracks
 

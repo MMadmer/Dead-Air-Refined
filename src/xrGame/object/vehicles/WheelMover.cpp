@@ -56,14 +56,18 @@ WheelMover::WheelMover(const ChassisDef& def, DriveTrain* const train, CPhysicsS
     measure(object);
 }
 
-// Where its axles are, and what they make of a turn of the steering wheel.
+// Where its axles are, and what they make of a turn of the steering wheel. An axle steers as far as its joints let it, and
+// not because the configs name it: all eight wheels of a BTR are named, and its last pair does not turn at all. On an arc of
+// the radius R about a point abreast of `z0` a wheel at `z` stands at the angle whose tangent is (z - z0) / R, so that both
+// follow from the straight line that lies nearest to the wheels at full lock.
 void WheelMover::measure(const Fmatrix& object)
 {
     const CPHVehicle& vehicle = *m_shell.vehicle();
     const Fmatrix to_object = Fmatrix().invert(object);
-    float steering_at = 0.f, following_at = 0.f, most = PI_DIV_2;
+    constexpr float farthest = deg2rad(80.f);
+    float at = 0.f, at_squared = 0.f, tangents = 0.f, tangents_at = 0.f;
     float first = -flt_max, last = flt_max, lowest = flt_max, gauge = 0.f;
-    u32 steering = 0, following = 0, tracked = 0;
+    u32 rolling = 0, tracked = 0;
     for (u32 i = 0; i < m_sizes.size(); ++i)
     {
         if (!vehicle.has(i))
@@ -81,16 +85,18 @@ void WheelMover::measure(const Fmatrix& object)
             gauge += std::abs(hub.x);
             ++tracked;
         }
-        else if (wheel.steers)
-        {
-            steering_at += hub.z;
-            most = std::min({most, vehicle.most_steered(i, true), vehicle.most_steered(i, false)});
-            ++steering;
-        }
         else
         {
-            following_at += hub.z;
-            ++following;
+            const float lock =
+                wheel.steers ? std::min({vehicle.most_steered(i, true), vehicle.most_steered(i, false), farthest}) : 0.f;
+            if (wheel.steers && m_lock <= 0.f)
+                m_lock = lock;
+            const float tangent = std::tan(lock);
+            at += hub.z;
+            at_squared += hub.z * hub.z;
+            tangents += tangent;
+            tangents_at += tangent * hub.z;
+            ++rolling;
         }
     }
 
@@ -101,12 +107,19 @@ void WheelMover::measure(const Fmatrix& object)
         m_place.set(0.f, lowest, 0.5f * (first + last));
         return;
     }
-    if (!following)
+    if (!rolling)
         return;
-    m_place.set(0.f, lowest, following_at / float(following));
-    m_base = steering ? steering_at / float(steering) - m_place.z : 0.f;
-    if (m_base > m_radius && most > deg2rad(1.f))
-        m_turn = m_base / std::tan(most);
+    const float middle = at / float(rolling), spread = at_squared - at * middle;
+    m_place.set(0.f, lowest, middle);
+    if (spread < EPS_L || tangents <= 0.f)
+        return;
+    const float bends = (tangents_at - tangents * middle) / spread; // 1 / R
+    if (m_lock < deg2rad(1.f) || bends <= 0.f)
+        return;
+    m_place.z = middle - tangents / float(rolling) / bends;
+    m_base = tangents_at / tangents - m_place.z;
+    if (m_base > m_radius)
+        m_turn = 1.f / bends;
 }
 
 Fmatrix WheelMover::stands_at() const
@@ -144,7 +157,7 @@ float WheelMover::steer_angle() const
     const CPHVehicle* const vehicle = m_shell.vehicle();
     for (u32 i = 0; vehicle && i < m_sizes.size(); ++i)
     {
-        if (m_def.wheels[i].steers && vehicle->has(i))
+        if (m_def.wheels[i].steers && vehicle->has(i) && std::min(vehicle->most_steered(i, true), vehicle->most_steered(i, false)) > 0.f)
             return vehicle->state(i).steered;
     }
     return 0.f;
@@ -154,7 +167,7 @@ float WheelMover::steered() const
 {
     if (m_half_gauge > 0.f)
         return m_wheel;
-    return m_turn > 0.f ? std::clamp(steer_angle() / std::atan(m_base / m_turn), -1.f, 1.f) : 0.f;
+    return m_turn > 0.f ? std::clamp(steer_angle() / m_lock, -1.f, 1.f) : 0.f;
 }
 
 float WheelMover::mean_turns(const s8 side) const
@@ -296,7 +309,7 @@ std::optional<Nav::Vehicle> WheelMover::on_road(const Fbox& form, const float we
     vehicle.behind = m_place.z - form.vMin.z;
     vehicle.base = m_base;
     vehicle.turn = m_turn;
-    vehicle.wheels = m_half_gauge > 0.f ? road_track_pace : 2.f * std::atan(m_base / m_turn) / std::max(m_def.steers_by, EPS_L);
+    vehicle.wheels = m_half_gauge > 0.f ? road_track_pace : 2.f * m_lock / std::max(m_def.steers_by, EPS_L);
     vehicle.fastest = m_train->fastest(u32(m_train->def().gears.size()) - 1) * m_radius;
     vehicle.backwards = std::abs(m_train->fastest(0)) * m_radius;
     vehicle.speeds_up = std::min(float(driven) * m_train->strongest() * pushes, held * float(driven) / float(count));

@@ -1,3 +1,3 @@
 contact_speed                        3.7761 +- 0.1888
 pushed_at                            0.9014 +- 0.0901
-trace cd7502ae03322b7f
+trace 68317eac2b80409a
