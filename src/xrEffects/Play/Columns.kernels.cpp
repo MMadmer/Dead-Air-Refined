@@ -52,21 +52,22 @@ void widen(const float* const x, const float* const y, const float* const z, con
     }
 }
 
-std::uint64_t within(const float* const x, const float* const y, const float* const z, const std::size_t lanes, const float* const box)
+void reached(const float* const* const from, const std::size_t points, const float* const* const columns, const std::size_t lanes, const float distance,
+    std::uint64_t* const found)
 {
-    const float* const columns[]{x, y, z};
-    std::uint64_t all_of_them = 0;
-    for (std::size_t i = 0; i < lanes; i += LANES)
+    const F most = all(distance * distance);
+    for (std::size_t point = 0; point < points; ++point)
     {
-        M in = used(i, lanes);
-        for (int axis = 0; axis < 3; ++axis)
+        const F x = all(from[0][point]), y = all(from[1][point]), z = all(from[2][point]);
+        std::uint64_t those = 0;
+        for (std::size_t i = 0; i < lanes; i += LANES)
         {
-            const F v = load(columns[axis] + i);
-            in = m_and(in, m_and(less_equal(all(box[axis]), v), less_equal(v, all(box[axis + 3]))));
+            const F to_x = load(columns[0] + i) - x, to_y = load(columns[1] + i) - y, to_z = load(columns[2] + i) - z;
+            const F far = fused(to_x, to_x, fused(to_y, to_y, to_z * to_z));
+            those |= std::uint64_t(bits(m_and(used(i, lanes), less_equal(far, most)))) << i;
         }
-        all_of_them |= std::uint64_t(bits(in)) << i;
+        found[point] = those;
     }
-    return all_of_them;
 }
 
 float greatest(const float* const column, const std::size_t lanes, const float than)
@@ -155,5 +156,5 @@ void depths(const float* const x, const float* const y, const float* const z, co
 }
 } // namespace
 
-const effects::ColumnKernels effects_columns{widen, within, greatest, ramp, pack, depths};
+const effects::ColumnKernels effects_columns{widen, reached, greatest, ramp, pack, depths};
 } // namespace simd::XR_LEVEL

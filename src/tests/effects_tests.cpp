@@ -124,8 +124,10 @@ TEST(effects, machine_code_is_the_interpreter)
         std::vector<Node> floats, ints, truths;
         for (u32 i = 0; i < 6; ++i)
             floats.push_back(g.attribute(i, Kind::Float));
+        // Every third program is one of pairs: some numbers of its instance are of the one a lane meets.
+        const bool meets = round % 3 == 0;
         for (u32 i = 0; i < 4; ++i)
-            floats.push_back(g.input(i, Kind::Float));
+            floats.push_back(meets && i % 2 ? g.told(i, Kind::Float) : g.input(i, Kind::Float));
         for (const float v : {0.3f, -1.7f, 5.f})
             floats.push_back(g.number(v));
         ints.push_back(g.lane());
@@ -171,7 +173,7 @@ TEST(effects, machine_code_is_the_interpreter)
             outputs.push_back({slot, below(4) ? any(floats) : below(3) ? any(ints) : floats[below(6)]});
         const Program program = assemble(g, outputs, any(truths));
         Bench one, other;
-        const u32 lanes = 1 + below(page_lanes);
+        const u32 lanes = 1 + below(meets ? instance_lanes : page_lanes);
         const u64 lives = one.run(program, false, lanes), lives_too = other.run(program, true, lanes);
         CHECK(lives == lives_too, "round %u", round);
         for (u32 slot = 0; slot < 16; ++slot)
@@ -767,6 +769,67 @@ TEST(effects, columns_are_the_same_at_every_level)
             CHECK_NEAR(half_of(made[0][lane].cells[4] & 0xffff), std::clamp(color, -65504.f, 65504.f), std::max(std::abs(color) * 0.0005f, 3e-8f));
         }
     }
+}
+
+TEST(effects, who_is_near_is_found)
+{
+    std::mt19937 dice(11);
+    std::uniform_real_distribution<float> metres(-3, 3);
+    alignas(64) float theirs[3][page_lanes], mine[3][instance_lanes];
+    for (auto& column : theirs)
+        std::ranges::generate(column, [&] { return metres(dice); });
+    for (auto& column : mine)
+        std::ranges::generate(column, [&] { return metres(dice); });
+    const float* const from[]{mine[0], mine[1], mine[2]};
+    const float* const columns[]{theirs[0], theirs[1], theirs[2]};
+    for (const simd::Level level : {simd::Level::Base, simd::Level::Avx2, simd::Level::Avx512})
+        for (const u32 lanes : {1u, 7u, 16u, 33u, 64u})
+        {
+            if (level > simd::level())
+                continue;
+            u64 found[instance_lanes]{};
+            simd::effects_columns.at(level).reached(from, instance_lanes, columns, lanes, 2, found);
+            for (u32 point = 0; point < instance_lanes; ++point)
+                for (u32 lane = 0; lane < 64; ++lane)
+                {
+                    const Fvector here{mine[0][point], mine[1][point], mine[2][point]}, there{theirs[0][lane], theirs[1][lane], theirs[2][lane]};
+                    CHECK((found[point] >> lane & 1) == (lane < lanes && here.distance_to(there) <= 2), "point %u, lane %u of %u", point, lane, lanes);
+                }
+        }
+}
+
+// Hundreds in no order at all: everyone meets exactly those who are near, and none of them twice.
+TEST(effects, everyone_in_a_crowd_meets_who_is_near)
+{
+    Stage_of stage(std::string(uses) + R"(
+effect crowd {
+    emitter e {
+        ages = false motion = none
+        emitter.update { spawn(count = emitter.age <= engine.dt * 1.5 ? int(700) : int(0)) }
+        particle.spawn { particle.position = (random(20), random(2), random(20)) particle.velocity = (0, 0, 0) particle.met = 0 }
+        particle.update { particle.met = 0 }
+        stage near (pairs = 1.5) { particle.met += 1 }
+        sprites { by = show_met }
+    }
+}
+module show_met { code { record.position = particle.position record.along = (1, 0, 0) record.across = (0, 1, 0) record.color = (particle.met, 1, 1, 1) } }
+)");
+    stage.player.play("crowd", {});
+    for (u32 i = 0; i < 6; ++i)
+        stage.run(1 / 60.f);
+    Show show;
+    show.make(stage.player, {});
+    const auto records = show.records(Shown::Sprites).first(700);
+    const auto place = [&](const Record& record) { return Fvector{std::bit_cast<float>(record.cells[0]), std::bit_cast<float>(record.cells[1]), std::bit_cast<float>(record.cells[2])}; };
+    u32 wrong = 0;
+    for (const Record& record : records)
+    {
+        u32 met = 0;
+        for (const Record& other : records)
+            met += &other != &record && place(record).distance_to(place(other)) < 1.5f;
+        wrong += half_of(record.cells[4] & 0xffff) != float(met);
+    }
+    CHECK(!wrong, "%u of the crowd have met others than those who are near", wrong);
 }
 
 TEST(effects, what_is_drawn)

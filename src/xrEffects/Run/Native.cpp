@@ -45,7 +45,7 @@ constexpr u32 register_bytes = 32;
 constexpr u32 never = ~0u;
 
 bool is_leaf(const Op op) { return op == Op::Constant || op == Op::Input || op == Op::Attribute || op == Op::Lane; }
-bool is_scalar(const Op op) { return op == Op::Constant || op == Op::Input; }
+bool is_scalar(const Step& step) { return step.op == Op::Constant || (step.op == Op::Input && !step.b); }
 
 class Writer
 {
@@ -160,7 +160,7 @@ class Writer
 
     void bring(const u32 step, const u8 ymm)
     {
-        if (is_scalar(m_program->steps[step].op))
+        if (is_scalar(m_program->steps[step]))
             m_code.op(Form::Int0F38, 0x18, ymm, 0, memory_of(step)); // vbroadcastss
         else
             m_code.op(Form::Ps0F, 0x10, ymm, 0, memory_of(step)); // vmovups
@@ -182,8 +182,7 @@ class Writer
     // Whether an instruction reads the value from memory itself: it is there in whole registers and not needed again soon.
     bool is_read_in_place(const u32 step) const
     {
-        const Op op = m_program->steps[step].op;
-        return m_values[step].ymm == 0xff && !is_scalar(op) && is_in_memory(step) && is_last_use(step);
+        return m_values[step].ymm == 0xff && !is_scalar(m_program->steps[step]) && is_in_memory(step) && is_last_use(step);
     }
     bool is_last_use(const u32 step) const { return m_readers[step].size() == 1; }
 
@@ -555,7 +554,7 @@ class Writer
             const u32 need = greatest_need(piece, registers) + 3;
             std::vector<u32> same;
             for (u32 i = 0; i < count; ++i)
-                if (is_scalar(steps[i].op) && !m_readers[i].empty())
+                if (is_scalar(steps[i]) && !m_readers[i].empty())
                     same.push_back(i);
             std::ranges::stable_sort(same, std::greater{}, [&](const u32 i) { return m_readers[i].size(); });
             const u32 room = need < registers ? registers - need : 0;

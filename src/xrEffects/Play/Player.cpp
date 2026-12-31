@@ -17,6 +17,7 @@ namespace effects
 {
 namespace
 {
+constexpr float beyond = 1e18f;       // metres: farther than any reach, and its square is still a number
 constexpr float longest_tick = 0.1f; // seconds: a longer wait is lived through in several
 constexpr u32 most_instances = 16384;
 constexpr u32 job_cost = 4096;       // lanes times steps of work that is worth a task of its own
@@ -1464,12 +1465,12 @@ void Player::meet(Troupe& troupe, const u32 instance, const u32 number, const u3
         Box box;
         u32 page;
     };
-    constexpr u32 block = 8; // of the lanes of a page
+    constexpr u32 block = instance_lanes; // of the lanes of a page
     struct Others
     {
         Box box;
         const float* numbers;
-        u32 lanes;
+        u32 lanes, page;
     };
     const u32 count = crowd.pages.size(), count_of_others = theirs.pages.size(), lanes_of_others = part_of_others.lanes;
     const bool by_place = stage.within > 0 && emitter.place[0].slot != no_slot && their_place[0].slot != no_slot;
@@ -1515,13 +1516,19 @@ void Player::meet(Troupe& troupe, const u32 instance, const u32 number, const u3
             from[row] = told.from + i;
             to[row] = (told.to + i) * instance_lanes;
         }
+    u32 told_place[3]{};
     for (u32 axis = 0; axis < 3; ++axis)
+    {
         place[axis] = their_place[axis].slot;
+        for (u32 k = 0; k < width; ++k)
+            if (from[k] == place[axis])
+                told_place[axis] = to[k];
+    }
 
     ScratchVector<Others> others(scratch, count_of_others);
     for (u32 i = 0; i < count_of_others; ++i)
         if (!by_place || boxes[i].touches(everywhere))
-            others.push_back({boxes[i], theirs.pages[i].numbers.get(), theirs.pages[i].lanes});
+            others.push_back({boxes[i], theirs.pages[i].numbers.get(), theirs.pages[i].lanes, i});
     if (others.empty())
         return;
     // What the stage changes itself is read from a copy.
@@ -1554,9 +1561,11 @@ void Player::meet(Troupe& troupe, const u32 instance, const u32 number, const u3
     const size_t of_instance = size_t(troupe.effect->instance.slots) * instance_lanes;
     xr_parallel_for("Effects: pairs", TaskRange<size_t>(0, sides.size(), std::max<size_t>(64 / others.size(), 1)), [&](const TaskRange<size_t>& range) {
         const ScratchScope own_scratch;
+        // Every lane is told of one of its own: what is the instance's stands in the first.
         float* const numbers = static_cast<float*>(own_scratch.take(of_instance * sizeof(float), 64));
-        std::memcpy(numbers, troupe.folds[instance / instance_lanes].numbers.get(), of_instance * sizeof(float));
-        float* const mine = numbers + instance % instance_lanes;
+        const float* const mine = troupe.numbers(instance);
+        for (size_t row = 0; row < of_instance; row += instance_lanes)
+            numbers[row] = mine[row];
         ScratchVector<u32> near(own_scratch, others.size());
         for (size_t at = range.begin(); at < range.end(); ++at)
         {
@@ -1569,34 +1578,61 @@ void Player::meet(Troupe& troupe, const u32 instance, const u32 number, const u3
                     for (size_t i = group * together; i < std::min(others.size(), (group + 1) * together); ++i)
                         if (!by_place || others[i].box.touches(side.box))
                             near.push_back(u32(i));
-            // Eight that are near one another have fewer near them than a whole page has.
+            // Each of eight goes from one that is near it to the next, all of them at once.
+            const ScratchScope of_side;
+            const size_t room = near.size() * lanes_of_others;
+            const float** const met = static_cast<const float**>(of_side.take(room * block * sizeof(float*), 64));
             for (u32 first = 0; first < page.lanes; first += block)
             {
-                const Turn turn{.attributes = page.numbers.get() + first, .instance = mine, .constants = act.constants, .tables = tables::begin(),
+                const Turn turn{.attributes = page.numbers.get() + first, .instance = numbers, .constants = act.constants, .tables = tables::begin(),
                     .world = m_world, .lanes = std::min(block, page.lanes - first)};
+                const auto column = [&](const u32 axis) { return turn.attributes + emitter.place[axis].slot * part.lanes; };
                 Box box;
                 if (by_place)
                 {
-                    const auto column = [&](const u32 axis) { return turn.attributes + emitter.place[axis].slot * part.lanes; };
                     simd::effects_columns->widen(column(0), column(1), column(2), turn.lanes, &box.least.x);
                     box.least.sub(around);
                     box.greatest.add(around);
                 }
+                u32 counts[block]{};
                 for (const u32 which : near)
                 {
                     const Others& other = others[which];
                     if (by_place && !other.box.touches(box))
                         continue;
-                    const auto column = [&](const u32 axis) { return other.numbers + place[axis] * lanes_of_others; };
-                    u64 those = by_place ? simd::effects_columns->within(column(0), column(1), column(2), other.lanes, &box.least.x)
-                                         : ~0ull >> (64 - other.lanes);
-                    for (; those; those &= those - 1)
+                    u64 found[block];
+                    if (by_place)
                     {
-                        const float* const its = other.numbers + std::countr_zero(those);
-                        for (u32 k = 0; k < width; ++k)
-                            mine[to[k]] = its[from[k] * lanes_of_others];
-                        act.runner->run(turn);
+                        const float* const here[]{column(0), column(1), column(2)};
+                        const float* const there[]{other.numbers + place[0] * lanes_of_others, other.numbers + place[1] * lanes_of_others,
+                            other.numbers + place[2] * lanes_of_others};
+                        simd::effects_columns->reached(here, turn.lanes, there, other.lanes, stage.within * 1.0001f, found);
                     }
+                    else
+                        std::fill_n(found, turn.lanes, ~0ull >> (64 - other.lanes));
+                    for (u32 lane = 0; lane < turn.lanes; ++lane)
+                    {
+                        u64 those = found[lane];
+                        if (is_own && other.page == side.page)
+                            those &= ~(1ull << (first + lane));
+                        for (; those; those &= those - 1)
+                            met[lane * room + counts[lane]++] = other.numbers + std::countr_zero(those);
+                    }
+                }
+                const u32 most = *std::ranges::max_element(counts);
+                for (u32 turn_of_them = 0; turn_of_them < most; ++turn_of_them)
+                {
+                    for (u32 lane = 0; lane < block; ++lane)
+                        if (turn_of_them < counts[lane])
+                        {
+                            const float* const its = met[lane * room + turn_of_them];
+                            for (u32 k = 0; k < width; ++k)
+                                numbers[to[k] + lane] = its[from[k] * lanes_of_others];
+                        }
+                        else if (turn_of_them == counts[lane] && by_place)
+                            for (const u32 row : told_place) // who has met all of his meets nobody more
+                                numbers[row + lane] = beyond;
+                    act.runner->run(turn);
                 }
             }
         }
@@ -1709,7 +1745,8 @@ void Player::gather(const Troupe::Part& part, Crowd& crowd, const Instance& it, 
 {
     Herd& herd = *crowd.herd;
     herd.fresh += born;
-    const bool is_mixed = it.ticks % 32 == 0 && herd.spread > herd.spread_sorted * 1.1f;
+    // Pages that go on at different times are mixed seldom: whoever changes his page lives through another time.
+    const bool is_mixed = it.ticks % (part.emitter->levels.count < 2 ? 4 : 32) == 0 && herd.spread > herd.spread_sorted * 1.1f;
     if (crowd.pages.size() < 2 || !(is_mixed || herd.fresh * 8 > crowd.living))
         return;
     Herd::sort(crowd, part.emitter->particle, part.emitter->place, part.lanes, part.numbers);

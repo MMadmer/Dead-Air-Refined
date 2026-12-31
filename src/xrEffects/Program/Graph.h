@@ -74,6 +74,8 @@ public:
     Node whole(s32 value);
     Node truth(bool value);
     Node input(u32 slot, Kind kind);
+    // A number of the one that is met: every lane meets one of its own.
+    Node told(u32 slot, Kind kind);
     Node attribute(u32 slot, Kind kind);
     Node lane();
 

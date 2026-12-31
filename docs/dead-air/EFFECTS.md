@@ -619,9 +619,16 @@ input `along`. Along a ribbon the picture repeats, whatever the shader says of i
 **Meshes**: `models = "a, b, c"` names up to 16 models without a skeleton or with one, `mesh` chooses.
 `motions = "run_0, idle_0"` names motions of their skeletons, `motion` chooses one and `phase` is the time in it, in
 seconds; on the video card models stand still. All who are in the same motion at the same sixtieth of a second share
-one set of skinned vertices, so a crowd costs what its different poses cost. Models have three details by their size
-in the picture, cast shadows and are lit by the sky at the middle of the instance. `largest` (1) is the greatest
-`scale` that occurs, for the box on the video card.
+one set of skinned vertices, so a crowd costs what its different poses cost. Models cast shadows and are lit by the sky
+at the middle of the instance. `largest` (1) is the greatest `scale` that occurs, for the box on the video card.
+
+Every part of a model has a chain of up to eight levels of detail, each of half the triangles of the one before it
+(CLUSTERS.md, "Automatic levels of detail"), made the first time an effect names the model and kept with the cooked data.
+The particles of the processor are drawn in groups of one pose and of one step of size on the screen, with the coarsest
+level whose deviation is not seen at that size; the smaller they are, the fewer poses of a second they show. Those past
+the main view are drawn into the shadow maps alone, and a shadow takes a coarser level than its caster. Only those who
+are great on the screen have the shader of near things with its tessellation. Particles of the video card, whose sizes
+the processor does not know, are drawn whole.
 
 **Lights** are lamps of the scene: at most 512 are kept, of many near ones those of alike reach are joined, and the
 weakest for the eye fade out first. `volumetric` gives the light a glow in the air. **Decals** are boxes that lay
@@ -665,8 +672,10 @@ the tests print it:
 |---|---|
 | a thousand effects with 60 441 particles together, on the processor (`effects.many_play_at_once`) | 0.19 ms a frame |
 | gas of 64 x 64 x 64 cells with its coarse grid (`effects_card.the_speed_of_gas`) | 21 ms a tick on the processor, 0.48 ms on the video card |
-| a crowd of 100 000 at four levels that wanders and gives way (`crowds.speed`) | 6.7 ms a frame |
+| a crowd of 100 000 at four levels that wanders and gives way (`crowds.speed`) | 1.1 ms a frame |
 | 5000 of a crowd on their ways over 948 771 nodes (`crowd_world.speed`) | 2.9 ms a frame while the ways grow, 0.29 ms after |
+| a herd of 33 000 animated beasts of seventeen models that heed one another, seen from above, release build, 2560 x 1440, preset Extreme with ray tracing and DLAA | 24 ms the whole frame |
+| 13 000 of them running past an eye that stands among them, the same settings | 24 ms the whole frame |
 
 What makes an effect cheap:
 
@@ -1526,8 +1535,9 @@ for eight at once.
 (`ENGINE_ARCHITECTURE.md`, section 3), on all threads. What was told on channels in the last frame is given out; each
 fold weighs its instances (too far, out of sight, small), updates systems and emitters, then page after page the older
 particles, the births of the spawners, those of the events, and the stages. A stage of pairs compares the boxes of
-the pages with its reach before it looks at particles; pages hold what lies side by side, for the particles are sorted
-along a curve through space now and then. In an effect with grids all emitters are updated and born before the
+the pages with its reach before it looks at particles, finds who is near each particle, and then runs for eight at once,
+each of which goes from one of its own neighbours to the next; pages hold what lies side by side, for the particles are
+sorted along a curve through space as soon as they have mixed. In an effect with grids all emitters are updated and born before the
 stages of all of them run, and the events of those stages are answered after them. An emitter that tells events goes
 before those that hear them, wherever they are written; of two that hear one another the first one written begins. What was told, played and asked for stands in order at the end, whatever thread was faster.
 `Show` then writes the records of what is seen: 64 bytes for a sprite, mostly in 16-bit numbers.

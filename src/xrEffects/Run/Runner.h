@@ -20,7 +20,9 @@ namespace effects
 struct Turn
 {
     float* attributes;     // column after column, each `lanes of a page` numbers
-    const float* instance; // of a particle's page: the effect's own numbers, `instance_lanes` apart
+    // Of a particle's page: the effect's own numbers, `instance_lanes` apart. Those of the ones that are met are a number for each
+    // lane; a program that reads them runs for so many lanes at the most.
+    const float* instance;
     const float* constants;
     const float* tables;
     float* results = nullptr; // of a program whose results stand apart
@@ -59,7 +61,7 @@ private:
         u16 column;
         u32 place; // of a constant its number, of an input its slot
     };
-    std::vector<Leaf> m_constants, m_inputs, m_lanes;
+    std::vector<Leaf> m_constants, m_inputs, m_told, m_lanes;
     std::vector<Program::Write> m_writes; // slots and columns
     std::vector<Part> m_parts;
     std::vector<Call> m_calls;

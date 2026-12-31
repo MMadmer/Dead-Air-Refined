@@ -28,7 +28,7 @@ struct Step
     Kind kind;
     u16 by; // of a shift, or which answer of a call
     // Steps before this one; of an Input and an Attribute `a` is the slot, of a Constant its place among the constants,
-    // of a Call the first of its arguments.
+    // of a Call the first of its arguments. An Input with `b` has a number for each lane and not one for all.
     u32 a, b, c;
 
     bool operator==(const Step&) const = default;

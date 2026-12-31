@@ -91,7 +91,7 @@ void Runner::plan(const Program& program)
             if (!m_native)
                 column[i] = m_columns++;
             if (column[i] != no_node)
-                (step.op == Op::Constant ? m_constants : step.op == Op::Input ? m_inputs : m_lanes).push_back({u16(column[i]), step.a});
+                (step.op == Op::Constant ? m_constants : step.op == Op::Lane ? m_lanes : step.b ? m_told : m_inputs).push_back({u16(column[i]), step.a});
             continue;
         }
         if (step.op == Op::Call)
@@ -177,17 +177,24 @@ u64 Runner::run(const Turn& turn) const
     const u32 rounded = (turn.lanes + 7) & ~7u;
     const size_t spilled = m_native ? m_native->spilled * size_t(8) : 0;
     float* const room = static_cast<float*>(scratch.take((m_columns * size_t(page_lanes) + spilled + 8) * sizeof(float), 64));
-    ScratchVector<float*> columns(scratch, m_columns + m_attributes);
-    for (u32 i = 0; i < m_columns; ++i)
-        columns.push_back(room + i * page_lanes);
-    for (u32 i = 0; i < m_attributes; ++i)
-        columns.push_back(turn.attributes + i * m_page_lanes);
+    // Machine code finds most numbers itself: the columns are for the interpreter, the questions and what is laid out beforehand.
+    const bool needs_columns = !m_native || !m_calls.empty() || !m_constants.empty() || !m_inputs.empty() || !m_told.empty() || !m_lanes.empty();
+    ScratchVector<float*> columns(scratch, needs_columns ? m_columns + m_attributes : 0);
+    if (needs_columns)
+    {
+        for (u32 i = 0; i < m_columns; ++i)
+            columns.push_back(room + i * page_lanes);
+        for (u32 i = 0; i < m_attributes; ++i)
+            columns.push_back(turn.attributes + i * m_page_lanes);
+    }
 
     const auto bits_of = [](const float* at) { return *reinterpret_cast<const u32*>(at); };
     for (const Leaf& leaf : m_constants)
         simd::effects_interpreter->fill(columns[leaf.column], bits_of(turn.constants + leaf.place), rounded);
     for (const Leaf& leaf : m_inputs)
         simd::effects_interpreter->fill(columns[leaf.column], bits_of(turn.instance + leaf.place * instance_lanes), rounded);
+    for (const Leaf& leaf : m_told)
+        std::memcpy(columns[leaf.column], turn.instance + leaf.place * instance_lanes, rounded * sizeof(float));
     for (const Leaf& leaf : m_lanes)
         for (u32 i = 0; i < rounded; ++i)
             reinterpret_cast<u32*>(columns[leaf.column])[i] = i;
@@ -202,7 +209,7 @@ u64 Runner::run(const Turn& turn) const
     frame.bytes = rounded * sizeof(float);
     frame.alive = 0;
 
-    ScratchVector<float*> asked(scratch, 32);
+    ScratchVector<float*> asked(scratch, m_calls.empty() ? 0 : 32);
     for (size_t i = 0; i < m_parts.size(); ++i)
     {
         const Part& part = m_parts[i];

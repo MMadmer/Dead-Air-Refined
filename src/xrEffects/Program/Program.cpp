@@ -134,7 +134,7 @@ class Assembler
         {
         case Op::Constant: return put({code.op, code.kind, 0, constant(code), 0, 0});
         case Op::Input:
-        case Op::Attribute: return put({code.op, code.kind, 0, code.a, 0, 0});
+        case Op::Attribute: return put({code.op, code.kind, 0, code.a, code.b, 0});
         case Op::Lane: return put({code.op, code.kind, 0, 0, 0, 0});
         case Op::Call:
         {

@@ -1590,7 +1590,7 @@ class Compiler
             if (linked)
                 return behind(name, there.type);
             const Store::Entry told = m_instance.declare(of_others(e, stage) + std::string(after_point(name)), there.type);
-            return kept(g, told, [&](const u32 slot, const Kind kind) { return g.input(slot, kind); });
+            return kept(g, told, [&](const u32 slot, const Kind kind) { return g.told(slot, kind); });
         };
         Node met = linked ? behind("met", {Kind::Truth, 1}).parts[0] : g.truth(true);
         for (const std::string& link : pass.links)

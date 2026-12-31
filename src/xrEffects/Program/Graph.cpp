@@ -153,6 +153,7 @@ Node Graph::number(const float value) { return put({Op::Constant, Kind::Float, R
 Node Graph::whole(const s32 value) { return put({Op::Constant, Kind::Int, Rate::Constant, false, u32(value), 0, 0}); }
 Node Graph::truth(const bool value) { return put({Op::Constant, Kind::Truth, Rate::Constant, false, value ? ~0u : 0u, 0, 0}); }
 Node Graph::input(const u32 slot, const Kind kind) { return put({Op::Input, kind, Rate::Instance, false, slot, 0, 0}); }
+Node Graph::told(const u32 slot, const Kind kind) { return put({Op::Input, kind, Rate::Lane, false, slot, 1, 0}); }
 Node Graph::attribute(const u32 slot, const Kind kind) { return put({Op::Attribute, kind, Rate::Lane, false, slot, 0, 0}); }
 Node Graph::lane() { return put({Op::Lane, Kind::Int, Rate::Lane, false, 0, 0, 0}); }
 
