@@ -4,7 +4,9 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Inventory/InventoryScreens.h"
 
+#include "xrInterface/Model/Container.h"
 #include "xrInterface/Views/Inventory/UIActorMenu.h"
+#include "xrInterface/Views/Inventory/UIContainerWnd.h"
 
 namespace
 {
@@ -110,7 +112,31 @@ void lay_trade(bool barter)
     inventory.sell = ui::DealView{.sum = 1700, .weight = 1.4f, .affordable = barter};
     inventory.buy = ui::DealView{.sum = 2400, .weight = 1.9f, .affordable = !barter};
 }
+
+CUIWindow* open_container(const u32 most)
+{
+    ui::Container& model = ui::container();
+    xr_vector<ui::ItemView> inside{made_up_item(71, "bandage", {1, 1}, u8(EItemCategory::Medicine))};
+    if (most > 1)
+        inside.push_back(made_up_item(72, "medkit", {1, 1}, u8(EItemCategory::Medicine)));
+    ui::ItemView look = made_up_item(70, "container", {2, 2}, u8(EItemCategory::Medicine));
+    look.inside = u32(inside.size());
+    ui::ItemView refused = made_up_item(74, "drug_booster", {1, 1}, u8(EItemCategory::Medicine));
+    refused.refused = true;
+    model.look = look;
+    model.most = most;
+    model.inside.Set(std::move(inside));
+    model.fits.Set({made_up_item(73, "antirad", {1, 1}, u8(EItemCategory::Medicine)), refused});
+
+    auto* const window = xr_new<CUIContainerWnd>();
+    if (window->Init())
+        window->Show(true);
+    return window;
+}
 } // namespace
+
+CUIWindow* make_container() { return open_container(5); }
+CUIWindow* make_container_one() { return open_container(1); }
 
 CUIWindow* make_inventory()
 {

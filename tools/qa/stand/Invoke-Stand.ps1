@@ -34,6 +34,8 @@ param(
     [switch]$Tga,
     # Further module base names to deploy with the renderer, e.g. xrGame.
     [string[]]$ExtraModules = @(),
+    # A mod the scenario comes with, a folder of tools\qa\water\modules: it lies on the rig for this run alone.
+    [string]$Module = '',
     [switch]$ClearShaderCache,
     # Grab the window on the scenario's "[qa] SHOT <n>" lines into <run>\window (UI scenarios).
     [switch]$WindowShots,
@@ -133,6 +135,11 @@ try {
         (Test-Path -LiteralPath (Join-Path $rigData "scripts\$($_.Name)")) -or $_.Name -like 'ui_mm_opt*.script' -or $_.Name -like 'dead_air_x64_option_*.script' -or $_.Name -eq 'atmosfear_options.script'
     } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $rigData 'scripts\') -Force }
 
+    if ($Module) {
+        New-Item -ItemType Directory -Force -Path (Join-Path $Rig 'modules') | Out-Null
+        Copy-Item (Join-Path $repo "tools\qa\water\modules\$Module") (Join-Path $Rig 'modules\') -Recurse -Force
+    }
+
     # The report of a crash of an earlier run is kept beside the runs: in the rig the game would ask about it over its menu.
     $reports = Get-ChildItem (Join-Path $Rig 'appdata\session_reports') -Filter '*.zip' -File -ErrorAction SilentlyContinue
     if ($reports) {
@@ -159,12 +166,13 @@ try {
         Remove-Job $watch -Force
     }
     @("run: $Name", "started: $(Get-Date $started -Format s)", "seconds: $([int]((Get-Date) - $started).TotalSeconds)",
-        "scenario: $Scenario", "save: $Save", "weather: $Weather", "args: $ExtraArgs",
+        "scenario: $Scenario", "module: $Module", "save: $Save", "weather: $Weather", "args: $ExtraArgs",
         "pre: $($PreCommands -join ' | ')", "globals: $($Globals -replace "`n", ' ; ')",
         "bin: $(if ($Bin) { $Bin } else { 'bin\x64\Release (staged)' })", "overlay: $overlayDir", '') + $hashes |
         Set-Content -LiteralPath (Join-Path $dest 'run.txt') -Encoding UTF8
 } finally {
     Remove-Item -LiteralPath (Join-Path $Rig 'gamedata\scripts\qa_water.script') -Force -ErrorAction SilentlyContinue
+    if ($Module) { Remove-Item -LiteralPath (Join-Path $Rig "modules\$Module") -Recurse -Force -ErrorAction SilentlyContinue }
     Exit-Lock $stand
     if ($staging) { Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue }
 }

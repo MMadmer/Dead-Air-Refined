@@ -9,4 +9,13 @@
     <string id="st_pad_store_all">
         <text>Put all</text>
     </string>
+    <string id="st_da_container_open">
+        <text>Open</text>
+    </string>
+    <string id="st_da_container_put">
+        <text>Put into the container</text>
+    </string>
+    <string id="st_da_container_put_into">
+        <text>Put into:</text>
+    </string>
 </string_table>

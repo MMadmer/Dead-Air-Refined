@@ -97,15 +97,15 @@ local function sell(npc, seller, se_obj)
 	end
 
 	local has, free = {}, {}
-	npc:iterate_inventory(function(_, item)
+	dead_air_x64_af_container.each_item(npc, function(item)
 		local section, id = item:section(), item:id()
-		if not row_of[section] then return end
+		if not row_of[section] or item:contents_count() > 0 then return end
 		has[section] = (has[section] or 0) + 1
 		if not worn[id] and not life_engine.goods_is_kept(id) then
 			free[section] = free[section] or {}
 			table.insert(free[section], item)
 		end
-	end, npc)
+	end)
 
 	local sold, paid = 0, 0
 	for _, row in ipairs(rows) do

@@ -1,344 +1,429 @@
--- An artefact inside a container, for the code that COUNTS them and the code that TAKES them.
+-- Containers for the scripts of the game (docs/dead-air/CONTAINERS.md).
 --
--- Putting an artefact into a container destroys both objects and creates one new object whose
--- section is the two names joined: af_medusa in a lead_box is a single item of section
--- "af_medusa_lead_box". That is the whole mechanic - there is no box with something inside it -
--- and it is why a quest asking for "af_medusa" came up empty while the artefact was plainly in
--- the rucksack, so the only way to hand one in was to unpack it by hand and stand in its
--- radiation until the dialogue was over.
---
--- The engine answers the question (da_artefact_container.h): db.actor:object("af_medusa") now
--- finds the container standing in for it, which covers every `:object(section)` test in the
--- game, the addons and any mod we have never seen. Two things it cannot cover, and they are
--- what this file is for:
---
---   * THE COUNTERS. actor_has_item_count and the like walk the inventory and compare section
---     strings themselves, so they see "af_medusa_lead_box" and move on. Wrapped below.
---   * THE TAKING. A quest that takes "af_medusa" must not walk off with the container: it has
---     to be emptied and handed back. That cannot happen in the engine - a container is emptied
---     by destroying the filled object and creating two, which is game-side work.
---
--- LOOSE FIRST, ALWAYS. A container is opened only when there is no bare artefact left to give:
--- the player who is carrying one of each hands over the one in their hand, not the one they
--- packed away. Every path below counts the loose ones first and only then reaches into a bag.
---
--- THE RUCKSACK ONLY. A container on the belt is being worn and its artefact is working there.
---
--- No container's name is written here either. The sections come from the same data the engine
--- reads, which says where the installed container mod keeps its own list - see
--- dead_air_x64_af_container.ltx. Table fields are assigned directly and need no _G.: the
--- namespace rule is about bare globals, and xr_conditions/dialogs/xr_effects are tables.
+-- What lies in a container is an item whose parent is the container, and the engine finds it: db.actor:object(section)
+-- looks in the rucksack, in the containers there, on the belt and in the slots, in the containers on the belt. This file
+-- is for the scripts that do more than ask for one item:
+--   * those that walk what is carried and compare sections themselves, or take several items at once;
+--   * the window and the menu of a container (itms_manager.container_*);
+--   * those that saw an artefact in a container because the two were one artefact: its radiation, its wear on the belt,
+--     and the battery a container on the belt runs on.
 
-local CFG = "dead_air_x64_af_container.ltx"
-local SECTION = "artefact_containers"
+local rules = ini_file("dead_air_x64_af_container.ltx")
 local COUNTERS = "counters"
+local LAST_SLOT = 28
+
+-- Whether an item asked for by its section is looked for in the containers.
+local LOOKS_INSIDE = rules:r_bool_ex("artefact_containers", "quest_visible", true)
+
+-- By CLocatorAPI:file_checksum: the window of the game, which the engine's own stands for.
+local WINDOW_OF_THE_GAME = 0xC1755F7D
 
 -- ---------------------------------------------------------------------------------------------
--- which sections are containers
+-- What somebody has
 -- ---------------------------------------------------------------------------------------------
-local containers = nil
 
-local function read_keys(ini, section, into)
-	if not (ini and ini:section_exist(section)) then
-		return
-	end
-	for i = 0, ini:line_count(section) - 1 do
-		local ok, key = ini:r_line(section, i, "", "")
-		if (ok and key ~= "") then
-			into[#into + 1] = key
-		end
-	end
-end
+local BAG, WORN = 1, 3 -- the containers in each are the step after it
 
-local function container_sections()
-	if containers then
-		return containers
-	end
-	containers = {}
-	local ok, err = pcall(function()
-		local ini = ini_file(CFG)
-		if not (ini and ini:section_exist(SECTION)) then
-			return
-		end
-		if not ini:r_bool_ex(SECTION, "quest_visible", false) then
-			return
-		end
-		local file = ini:r_string_ex(SECTION, "source_file")
-		local from = ini:r_string_ex(SECTION, "source_section")
-		if (file and from) then
-			read_keys(ini_file(file), from, containers)
-		end
-		read_keys(ini, "artefact_containers_extra", containers)
+local function inside_of(container, step, visit)
+	local ended = false
+	if container:contents_count() == 0 then return ended end
+	container:iterate_contents(function(item)
+		ended = visit(item, step) == true or inside_of(item, step, visit)
+		return ended
 	end)
-	if not (ok) then
-		printf("! dead_air_x64: artefact container list unreadable: %s", tostring(err))
-		containers = {}
-	end
-	return containers
+	return ended
 end
 
--- public: a mod whose containers are registered nowhere readable can add its own
-function register(section)
-	if (type(section) == "string" and section ~= "") then
-		local list = container_sections()
-		for _, have in ipairs(list) do
-			if (have == section) then return end
-		end
-		list[#list + 1] = section
+-- Goes over everything somebody has in the order in which an item is looked for; `visit` gets the item and the step of
+-- that order, and ends it with true. Whoever moves or releases what he finds collects it first. In one step an empty
+-- container comes before a filled one: who asks for a container is given an empty one while there is one.
+function each_item(owner, visit)
+	local in_slot = {}
+	for slot = 1, LAST_SLOT do
+		local item = owner:item_in_slot(slot)
+		if item then in_slot[item:id()] = true end
 	end
-end
+	local bag, worn = {}, {}
+	owner:iterate_inventory(function(_, item)
+		local place = (in_slot[item:id()] or owner:is_on_belt(item)) and worn or bag
+		place[#place + 1] = item
+	end, owner)
 
--- The artefact a filled container holds, and the empty container it would leave behind, or nil.
-function split(section)
-	if not (section) then return nil end
-	for _, container in ipairs(container_sections()) do
-		local tail = "_" .. container
-		if (section:sub(-#tail) == tail) then
-			local base = section:sub(1, #section - #tail)
-			if (base ~= "" and system_ini():section_exist(base)) then
-				return base, container
+	for number, place in ipairs({ bag, worn }) do
+		local step, filled = number == 1 and BAG or WORN, {}
+		for _, item in ipairs(place) do
+			if item:contents_count() > 0 then
+				filled[#filled + 1] = item
+			elseif visit(item, step) then
+				return
 			end
 		end
+		for _, item in ipairs(filled) do
+			if visit(item, step) then return end
+		end
+		for _, item in ipairs(filled) do
+			if inside_of(item, step + 1, visit) then return end
+		end
 	end
-	return nil
+end
+
+-- The items of a section somebody has, in that order, and how many of them lie loose in the rucksack.
+function items_of(owner, section)
+	local found, loose = {}, 0
+	each_item(owner, function(item, step)
+		local lies_inside = step ~= BAG and step ~= WORN
+		if item:section() ~= section or lies_inside and not LOOKS_INSIDE then return end
+		found[#found + 1] = item
+		if step == BAG then loose = loose + 1 end
+	end)
+	return found, loose
+end
+
+-- How many items of a section the player has.
+function count(section)
+	return section and db.actor and #items_of(db.actor, section) or 0
+end
+
+-- For a mod whose containers are in no list the game reads: from now on the section holds one artefact, as those in
+-- [artefact_containers_extra] do.
+function register(section)
+	if type(section) == "string" and section ~= "" then item_container.register(section) end
 end
 
 -- ---------------------------------------------------------------------------------------------
--- what the actor is carrying
+-- The window and the menu
 -- ---------------------------------------------------------------------------------------------
-local function each_item(fn)
-	local a = db.actor
-	if not (a) then return end
-	pcall(function()
-		a:iterate_inventory(function(_, item)
-			if (item) then fn(item) end
-			return false
-		end, a)
-	end)
+
+local function is_carried(item)
+	local parent = item:parent()
+	return parent and parent:id() == db.actor:id()
 end
 
-function count_loose(section)
-	local n = 0
-	each_item(function(item)
-		if (item:section() == section) then n = n + 1 end
-	end)
-	return n
+local function handle(name)
+	if actor_effects then actor_effects.use_item(name) end
 end
 
--- Filled containers holding `section`, rucksack only, as game objects. Asked the other way
--- round - what would this artefact's section look like in each container - because that is a
--- handful of string compares against an inventory that is read every time a task title redraws,
--- where taking every item apart would not be.
-function containers_holding(section)
-	local found = {}
-	if not (section and db.actor) then return found end
-	local ini = system_ini()
-	local wanted = {}
-	for _, container in ipairs(container_sections()) do
-		local composed = section .. "_" .. container
-		if (ini:section_exist(composed)) then wanted[composed] = true end
+-- By the engine too, when the player has moved things by the window, by the menu or by dragging.
+function filled(container)
+	handle(container:section())
+end
+
+function emptied()
+	handle("container_tool")
+end
+
+local function window_of_a_mod()
+	local sum = getFS():file_checksum("$game_scripts$", "ui_itm_container.script", "class \"")
+	return sum ~= WINDOW_OF_THE_GAME and ui_itm_container and ui_itm_container.arty_ui
+end
+
+local menu = {}
+
+function menu.container_add(item, container)
+	if container:put_inside(item) then filled(container) end
+end
+
+function menu.container_remove(container)
+	if not is_carried(container) then return end
+	local inside = {}
+	container:iterate_contents(function(item) inside[#inside + 1] = item end)
+	for _, item in ipairs(inside) do container:take_out(item) end
+	if #inside > 0 then emptied() end
+end
+
+function menu.container_remove_menu(container)
+	if is_carried(container) and container:contents_count() > 0 then
+		return game.translate_string("st_ui_container_remove")
 	end
-	if not (next(wanted)) then return found end
-	each_item(function(item)
-		if (wanted[item:section()] and not db.actor:is_on_belt(item)) then
-			found[#found + 1] = item
+end
+
+-- The menu of a container has Open; a window a mod made in place of the game's has the line it was opened by.
+function menu.container_fill_menu(container)
+	if is_carried(container) and container:is_container() and window_of_a_mod() then
+		return game.translate_string("st_ui_container_place")
+	end
+end
+
+function menu.container_fill(container)
+	if not is_carried(container) then return end
+	local window = window_of_a_mod()
+	if not window then
+		ActorMenu.get_actor_menu():open_container(container)
+		return
+	end
+	local hud = get_hud()
+	local shown = window(hud, container)
+	hud:HideActorMenu()
+	shown:ShowDialog(true)
+	shown:FillPartsList()
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- The artefacts inside, and those worn in a container on the belt
+-- ---------------------------------------------------------------------------------------------
+
+local function shield_of(container)
+	local section = container:section()
+	return system_ini():r_float_ex(section, "antirad") or rules:r_float_ex(section, "antirad") or 0
+end
+
+-- A second, what comes through the walls of the containers from all the artefacts in them, as inventory_radiation.script
+-- has it for those that lie loose.
+function radiation_inside()
+	local rate = 0
+	each_item(db.actor, function(item)
+		local container = IsArtefact(item) and item:container()
+		if not container then return end
+		local radiation = item:get_artefact_radiation()
+		while container do
+			radiation = utils.clamp(radiation + shield_of(container), 0, 1)
+			container = container:container()
+		end
+		rate = rate + radiation
+	end)
+	return has_alife_info("perk_lead_backpack") and rate * 0.3 or rate
+end
+
+local RADIATION_STEP = 10 -- seconds of the game
+local radiated
+local radiates = false -- the game does it for the loose ones; a mod that took inventory_radiation.script away wants none
+
+local function radiate()
+	local now = game.get_game_time()
+	radiated = radiated or now
+	local passed = now:diffSec(radiated)
+	if passed < RADIATION_STEP then return end
+	radiated = now
+	db.actor.radiation = radiation_inside() * passed
+end
+
+local function each_worn(visit)
+	db.actor:iterate_belt(function(_, container)
+		if container:contents_count() == 0 then return end
+		container:iterate_contents(function(item)
+			if IsArtefact(item) then visit(item, container) end
+		end)
+	end, nil)
+end
+
+-- An artefact wears in a container as the pair did, where the game names one (af_medusa_lead_box).
+local function wear(artefact, container, loss)
+	if loss <= 0 then return end
+	local settings = system_ini()
+	local pair = artefact:section() .. "_" .. container:section()
+	local rate = settings:r_float_ex(settings:section_exist(pair) and pair or artefact:section(), "degrade_rate", 1)
+	if rate > 0 then artefact:set_condition(math.max(artefact:condition() - loss * rate, 0.01)) end
+end
+
+-- As artefact_degradation.script has it for what hangs on the belt by itself.
+local WEAR_STEP = 2000
+local OF_WORK, OF_WEIGHT, OF_HIT = 0.2, 0.0001, 0.012
+local worn_at = 0
+
+local function wear_by_work()
+	if time_global() < worn_at then return end
+	worn_at = time_global() + WEAR_STEP
+	local actor = db.actor
+	each_worn(function(artefact, container)
+		local work = 0
+		local function works(needed, gives)
+			if needed and gives > 0 then work = work + gives end
+		end
+		works(actor.health < 1, artefact:get_artefact_health())
+		works(actor.satiety < 1, artefact:get_artefact_satiety())
+		works(actor.power < 1, artefact:get_artefact_power())
+		works(actor.bleeding > 0, artefact:get_artefact_bleeding())
+		local loss = work * OF_WORK
+		local lifts = artefact:get_artefact_additional_weight()
+		if lifts > 0 then
+			local suit = actor:item_in_slot(7)
+			local over = actor:get_total_weight() - actor:get_actor_max_walk_weight()
+				- (suit and suit:get_additional_max_weight() or 0)
+			if over > 0 then loss = loss + over * OF_WEIGHT / lifts end
+		end
+		wear(artefact, container, loss)
+	end)
+end
+
+local IMMUNITY = {
+	[hit.light_burn] = "light_burn_immunity",
+	[hit.burn] = "burn_immunity",
+	[hit.strike] = "strike_immunity",
+	[hit.shock] = "shock_immunity",
+	[hit.wound] = "wound_immunity",
+	[hit.radiation] = "radiation_immunity",
+	[hit.telepatic] = "telepatic_immunity",
+	[hit.chemical_burn] = "chemical_burn_immunity",
+	[hit.explosion] = "explosion_immunity",
+	[hit.fire_wound] = "fire_wound_immunity",
+}
+
+local function wear_by_hit(shit)
+	local kind = IMMUNITY[shit.type]
+	if shit.power <= 0 or not (kind and artefact_degradation and artefact_degradation.feature_is_active) then return end
+	each_worn(function(artefact, container)
+		if artefact_degradation.get_artefact_adsorbation(artefact, kind) > 0 then
+			wear(artefact, container, shit.power * OF_HIT)
 		end
 	end)
-	return found
 end
 
-function count_all(section)
-	return count_loose(section) + #containers_holding(section)
-end
-
--- ---------------------------------------------------------------------------------------------
--- emptying one
--- ---------------------------------------------------------------------------------------------
--- The artefact goes to `receiver_id` - or nowhere at all, when the quest destroys it rather than
--- taking it - and the container comes back to the player, empty. Mirrors the mod's own
--- itms_manager.container_remove: same stat carry-over, same weight correction, minus its
--- animation, because this runs inside a dialogue and not from the player's own menu click.
-local function empty_one(con, receiver_id)
-	local se_con = alife_object(con:id())
-	if not (se_con) then return false end
-
-	local base, empty = split(con:section())
-	if not (base and empty) then return false end
-
-	local ini = system_ini()
-	local antirad = ini:r_float_ex(con:section(), "antirad") or 0
-	local weight = ini:r_float_ex(con:section(), "inv_weight") or 0
-	-- The mod's own rule: a container that does not shield does not weigh anything of its own.
-	if (antirad == 0) then weight = 0 end
-
-	local a = db.actor
-	local sim = alife()
-	local ok = pcall(function()
-		if (receiver_id) then
-			local art = sim:create(base, a:position(), a:level_vertex_id(), a:game_vertex_id(), receiver_id)
-			-- generate=false or se_artefact re-rolls every stat on write and the artefact that
-			-- comes out of the bag is not the one that went in.
-			art.generate = false
-			art.condition = con:condition()
-			art.offline_condition = con:condition()
-			art.weight = (se_con.weight or 0) - weight
-			art.health_restore_speed = se_con.health_restore_speed
-			art.radiation_restore_speed = se_con.radiation_restore_speed
-			art.satiety_restore_speed = se_con.satiety_restore_speed
-			art.power_restore_speed = se_con.power_restore_speed
-			art.bleeding_restore_speed = se_con.bleeding_restore_speed
-			art.additional_inventory_weight = se_con.additional_inventory_weight
-			art.burn_immunity = se_con.burn_immunity
-			art.strike_immunity = se_con.strike_immunity
-			art.shock_immunity = se_con.shock_immunity
-			art.wound_immunity = se_con.wound_immunity
-			art.radiation_immunity = se_con.radiation_immunity
-			art.telepatic_immunity = se_con.telepatic_immunity
-			art.chemical_burn_immunity = se_con.chemical_burn_immunity
-			art.explosion_immunity = se_con.explosion_immunity
-			art.fire_wound_immunity = se_con.fire_wound_immunity
+-- The containers on the belt take their share of the charge (plugins\axr_battery.ltx, iam_drain_speed and its like, by
+-- the name of the container); without a charge one that needs it goes to the rucksack.
+local function drain(battery)
+	local settings = ini_file("plugins\\axr_battery.ltx")
+	if not settings:r_bool_ex("config", "af_drain", false) then return end
+	local taken, powered = 0, {}
+	db.actor:iterate_belt(function(_, container)
+		if container:contents_count() == 0 then return end
+		local name = string.gsub(container:section(), "^af_", "")
+		local speed = settings:r_float_ex("main", name .. "_drain_speed") or 0
+		if speed > 0 then
+			taken = taken + speed
+			powered[#powered + 1] = container
 		end
-		-- The container itself is never the payment: it goes back to the player, empty.
-		sim:create(empty, a:position(), a:level_vertex_id(), a:game_vertex_id(), a:id())
-		sim:release(se_con)
-	end)
-	return ok
-end
-
--- Empty up to `want` containers of `section`; returns how many were emptied.
-function take_from_containers(section, want, receiver_id)
-	if not (want and want > 0) then return 0 end
-	local found = containers_holding(section)
-	local taken = 0
-	for _, con in ipairs(found) do
-		if (taken >= want) then break end
-		if (empty_one(con, receiver_id)) then taken = taken + 1 end
+	end, nil)
+	if #powered == 0 then return end
+	if battery and battery:condition() > 0.05 then
+		battery:set_condition(battery:condition() - taken)
+		return
 	end
-	return taken
+	for _, container in ipairs(powered) do db.actor:move_to_ruck(container) end
+	axr_battery.show_message(battery and "st_upd_low" or "st_upd_disconnected", 25)
+end
+
+local function update()
+	if radiates then radiate() end
+	if artefact_degradation and artefact_degradation.feature_is_active then wear_by_work() end
 end
 
 -- ---------------------------------------------------------------------------------------------
--- the wrappers
+-- The scripts that walk by themselves
 -- ---------------------------------------------------------------------------------------------
--- What has already been wrapped. Per function and not one flag for the lot, because install()
--- runs more than once on purpose: the mod's framework calls on_game_start for every script it
--- finds, in the order the filesystem lists them, and the engine calls it again for the scripts
--- named in script.ltx - so the first call can land before the module we mean to wrap has been
--- loaded at all, and a single "done" flag would make that silence permanent. Whatever was not
--- there yet is picked up on the next call, and the last one is after the actor exists, by which
--- time everything is.
+
+-- Per function, not one flag for the lot: on_game_start comes for every script in the order of the files, and again from
+-- script.ltx, so a script to be wrapped may not be there yet. Whatever was not is found by the first update of the actor.
 local wrapped = {}
 
--- Another mod's namespace, or nil when it is not installed. Through _G and behind a pcall: a
--- bare mention of a script that is not there is a global read, and this engine's globals are not
--- guaranteed to answer one quietly.
+-- Through _G and behind a pcall: a bare mention of a script that is not installed is a global read.
 local function module(name)
-	local ok, m = pcall(function() return _G[name] end)
-	return (ok and type(m) == "table") and m or nil
+	local ok, found = pcall(function() return _G[name] end)
+	return ok and type(found) == "table" and found or nil
 end
 
--- How many a caller is asking for, in the shapes these functions accept.
-local function wanted_count(amount, section)
-	if (amount == "all") then return count_all(section), true end
-	local n = tonumber(amount)
-	return (n and n > 0) and n or 1, false
-end
-
--- Replace one function of another module, once.
-local function wrap(module_name, fn_name, make)
-	local key = module_name .. "." .. fn_name
-	if (wrapped[key]) then return end
-	local m = module(module_name)
-	if not (m and type(m[fn_name]) == "function") then return end
+local function wrap(script, name, make)
+	local key = script .. "." .. name
+	local owner = not wrapped[key] and module(script)
+	if not (owner and type(owner[name]) == "function") then return end
 	wrapped[key] = true
-	m[fn_name] = make(m[fn_name], m)
+	owner[name] = make(owner[name], owner)
+end
+
+local function wanted(amount, items)
+	return amount == "all" and #items or math.min(tonumber(amount) or 1, #items)
+end
+
+local function release(items, number)
+	local released = 0
+	for i = 1, number do
+		local se_item = alife_object(items[i]:id())
+		if se_item then
+			alife():release(se_item, true)
+			released = released + 1
+		end
+	end
+	return released
+end
+
+local function named_counters()
+	local names = {}
+	for i = 0, rules:section_exist(COUNTERS) and rules:line_count(COUNTERS) - 1 or -1 do
+		local _, name = rules:r_line(COUNTERS, i, "", "")
+		names[#names + 1] = name
+	end
+	return names
 end
 
 local function install()
-	-- COUNTERS. Each keeps its original as the first word: whatever the base mod, the addon or
-	-- another compat layer already answers yes to still answers yes, and the containers are only
-	-- ever an addition.
-	wrap("xr_conditions", "actor_has_item_count", function(original)
-		return function(actor, npc, p, ...)
-			if (original(actor, npc, p, ...)) then return true end
-			local section, need = p and p[1], tonumber(p and p[2])
-			if not (section and need) then return false end
-			return count_all(section) >= need
+	local radiation = module("inventory_radiation")
+	radiates = radiation ~= nil and type(radiation.actor_on_update) == "function"
+
+	for name, own in pairs(menu) do
+		wrap("itms_manager", name, function() return own end)
+	end
+
+	wrap("axr_battery", "updateContainers", function(original)
+		return function(battery, ...)
+			original(battery, ...)
+			drain(battery)
 		end
 	end)
 
-	-- The counters of other mods that take a section and a number, named in the data.
-	local named = {}
-	read_keys(ini_file(CFG), COUNTERS, named)
-	for _, name in ipairs(named) do
+	-- Whatever a counter answers yes to by itself stays a yes.
+	wrap("xr_conditions", "actor_has_item_count", function(original)
+		return function(actor, npc, p, ...)
+			if original(actor, npc, p, ...) then return true end
+			local needed = tonumber(p and p[2])
+			return needed ~= nil and count(p[1]) >= needed
+		end
+	end)
+	for _, name in ipairs(named_counters()) do
 		local script, func = string.match(name, "^([%w_]+)%.([%w_]+)$")
 		if script then
 			wrap(script, func, function(original)
 				return function(section, needed, ...)
-					if (original(section, needed, ...)) then return true end
-					return count_all(section) >= (tonumber(needed) or 1)
+					return original(section, needed, ...) or count(section) >= (tonumber(needed) or 1)
 				end
 			end)
 		end
 	end
-
-	wrap("xms_nq_util", "count_items", function(original)
-		return function(section, ...)
-			return original(section, ...) + #containers_holding(section)
+	wrap("task_status_functor", "actor_has_fetch_item", function(original)
+		return function(task, task_id, ...)
+			local result = original(task, task_id, ...)
+			local section = db.actor and task.stage == 0 and utils.load_var(db.actor, task_id .. "_fetch")
+			if section then
+				local needed = utils.load_var(db.actor, task_id .. "_fetch_count") or 1
+				if count(section) >= needed then task.stage = 1 end
+			end
+			return result
 		end
 	end)
+	wrap("xms_nq_util", "count_items", function() return count end)
 
-	-- TAKING. The loose ones go first and go through the original function untouched - which is
-	-- also what keeps its every side effect (news, asserts, the trade events) exactly as it was.
-	-- Only what the loose ones could not cover is taken out of a bag.
-	wrap("dialogs", "relocate_item_section_from_actor", function(original, dlg)
+	-- The original does it alone while all there is lies loose in the rucksack, and when it asks the engine for one.
+	wrap("dialogs", "relocate_item_section_from_actor", function(original, dialogs)
 		return function(first_speaker, second_speaker, section, amount, ...)
-			local need, all = wanted_count(amount, section)
-			local loose = count_loose(section)
-			if (loose >= need and not all) then
+			local items, loose = items_of(db.actor, section)
+			if loose == #items or amount == nil or amount == 1 then
 				return original(first_speaker, second_speaker, section, amount, ...)
 			end
-			-- The original only ever with a count it can meet: its own amount==1 branch asks the
-			-- engine for the section, and the engine answers with a container when nothing loose
-			-- is left - which would hand the container over. Never let it reach that branch
-			-- empty-handed.
-			if (loose > 0) then
-				original(first_speaker, second_speaker, section, loose, ...)
-			end
-			local npc = dlg.who_is_npc and dlg.who_is_npc(first_speaker, second_speaker)
-			take_from_containers(section, need - loose, npc and npc:id())
+			local npc, number = dialogs.who_is_npc(first_speaker, second_speaker), wanted(amount, items)
+			for i = 1, number do db.actor:transfer_item(items[i], npc) end
+			local rounds = utils.is_ammo(section) and system_ini():r_s32(section, "box_size") or 1
+			if number > 0 then news_manager.relocate_item(db.actor, "out", section, number * rounds) end
 		end
 	end)
-
 	wrap("xr_effects", "remove_item", function(original)
 		return function(actor, npc, p, ...)
-			local section = p and p[1]
-			if not (section) then return original(actor, npc, p, ...) end
-			local need = tonumber(p[2]) or 1
-			local loose = count_loose(section)
-			if (loose > 0) then
-				original(actor, npc, {section, math.min(loose, need)}, ...)
-			end
-			local taken = take_from_containers(section, need - loose, nil)
-			local news = module("news_manager")
-			if (taken > 0 and news and news.relocate_item) then
-				news.relocate_item(db.actor, "out", section, taken)
-			end
+			local items, loose = {}, 0
+			if p and p[1] then items, loose = items_of(db.actor, p[1]) end
+			if loose == #items then return original(actor, npc, p, ...) end
+			local released = release(items, wanted(tonumber(p[2]), items))
+			if released > 0 then news_manager.relocate_item(db.actor, "out", p[1], released) end
 		end
 	end)
-
-	wrap("xms_nq_util", "remove_items", function(original)
-		return function(section, count, ...)
-			local need, all = wanted_count(count, section)
-			local removed = original(section, count, ...)
-			if (removed >= need and not all) then return removed end
-			return removed + take_from_containers(section, need - removed, nil)
+	wrap("xms_nq_util", "remove_items", function()
+		return function(section, number)
+			if not db.actor then return 0 end
+			local items = items_of(db.actor, section)
+			return release(items, wanted(number or "all", items))
 		end
 	end)
 end
 
 function on_game_start()
 	install()
-	-- And again once the game is actually running: see the note on `wrapped`.
 	RegisterScriptCallback("actor_on_first_update", install)
+	RegisterScriptCallback("actor_on_update", update)
+	RegisterScriptCallback("actor_on_before_hit", wear_by_hit)
 end

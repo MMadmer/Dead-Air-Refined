@@ -81,8 +81,7 @@ void CSE_ALifeDynamicObject::add_online(const bool& update_registries)
     alife().graph().remove(this, m_tGraphID, false);
 }
 
-void CSE_ALifeDynamicObject::add_offline(
-    const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries)
+void CSE_ALifeDynamicObject::add_offline(const bool& update_registries)
 {
     if (!update_registries)
         return;
@@ -192,75 +191,6 @@ void CSE_ALifeDynamicObject::try_switch_offline()
 }
 
 bool CSE_ALifeDynamicObject::redundant() const { return (false); }
-/// ---------------------------- CSE_ALifeInventoryBox ---------------------------------------------
-
-void CSE_ALifeInventoryBox::add_online(const bool& update_registries)
-{
-    CSE_ALifeDynamicObjectVisual* object = (this);
-
-    ALife::OBJECT_IT I = object->children.begin();
-    ALife::OBJECT_IT E = object->children.end();
-    for (; I != E; ++I)
-    {
-        CSE_ALifeDynamicObject* l_tpALifeDynamicObject = ai().alife().objects().object(*I);
-        CSE_ALifeInventoryItem* l_tpALifeInventoryItem = smart_cast<CSE_ALifeInventoryItem*>(l_tpALifeDynamicObject);
-        R_ASSERT2(l_tpALifeInventoryItem, "Non inventory item object has parent?!");
-
-        l_tpALifeDynamicObject->o_Position = object->o_Position;
-        l_tpALifeDynamicObject->m_tNodeID = object->m_tNodeID;
-        object->alife().server().BringOnline(*l_tpALifeDynamicObject);
-        l_tpALifeDynamicObject->m_bOnline = true;
-    }
-
-    CSE_ALifeDynamicObjectVisual::add_online(update_registries);
-}
-
-void CSE_ALifeInventoryBox::add_offline(
-    const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries)
-{
-    CSE_ALifeDynamicObjectVisual* object = (this);
-
-    for (size_t i = 0, n = saved_children.size(); i < n; ++i)
-    {
-        CSE_ALifeDynamicObject* child =
-            smart_cast<CSE_ALifeDynamicObject*>(ai().alife().objects().object(saved_children[i], true));
-        // a stale id in the saved list was a live R_ASSERT fatal; skipping the entry is
-        // exactly what the release path below does for non-savable items
-        if (!child)
-        {
-            Msg("! [ALife] box [%d] contents: item [%d] is no longer in the registry, skipped", ID,
-                saved_children[i]);
-            continue;
-        }
-        child->m_bOnline = false;
-
-        CSE_ALifeInventoryItem* inventory_item = smart_cast<CSE_ALifeInventoryItem*>(child);
-        if (!inventory_item)
-        {
-            Msg("! [ALife] box [%d] contents: [%s] is not an inventory item, skipped", ID,
-                child->name_replace());
-            continue;
-        }
-
-        ALife::_OBJECT_ID item_id = inventory_item->base()->ID;
-        inventory_item->base()->ID = object->alife().server().PerformIDgen(item_id);
-
-        if (!child->can_save())
-        {
-            // the old `--i; --n;` re-visited the released id: `saved_children` is a
-            // const ref, nothing is erased from it - one non-savable item killed the game
-            object->alife().release(child);
-            continue;
-        }
-        child->clear_client_data();
-        object->alife().graph().add(child, child->m_tGraphID, false);
-        alife().graph().remove(child, child->m_tGraphID);
-        children.push_back(child->ID);
-        child->ID_Parent = ID;
-    }
-
-    CSE_ALifeDynamicObjectVisual::add_offline(saved_children, update_registries);
-}
 
 void CSE_ALifeDynamicObject::clear_client_data()
 {

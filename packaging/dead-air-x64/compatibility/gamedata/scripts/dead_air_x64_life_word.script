@@ -317,7 +317,8 @@ end
 -- ============================================================================ things the player carries
 -- How many loads of a kind of goods a thing makes; what is worn out or belongs to a story makes none.
 local function loads_of(item, kind)
-	if (life_engine.goods_kind(item:section()) ~= kind or life_engine.goods_is_kept(item:id())) then return 0 end
+	if (item:contents_count() > 0 or life_engine.goods_kind(item:section()) ~= kind
+		or life_engine.goods_is_kept(item:id())) then return 0 end
 	if (item:is_ammo()) then return item:ammo_get_count() / ROUNDS_OF_LOAD end
 	return item:condition() >= WORN_OUT and 1 or 0
 end
@@ -330,14 +331,15 @@ function things_for(kind, amount)
 		if (item) then worn[item:id()] = true end
 	end
 	local things, loads = {}, 0
-	db.actor:iterate_inventory(function(_, item)
-		if (loads >= amount or worn[item:id()]) then return end
+	dead_air_x64_af_container.each_item(db.actor, function(item)
+		if (loads >= amount) then return true end
+		if (worn[item:id()]) then return end
 		local more = loads_of(item, kind)
 		if (more > 0) then
 			things[#things + 1] = item
 			loads = loads + more
 		end
-	end, nil)
+	end)
 	return loads >= amount and things or nil
 end
 

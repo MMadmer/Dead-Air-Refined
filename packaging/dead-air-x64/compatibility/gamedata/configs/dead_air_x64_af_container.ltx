@@ -1,34 +1,47 @@
-; An artefact inside a container, for the code that asks whether you HAVE one.
-;
-; Putting an artefact into a container does not park it inside anything: both objects are
-; destroyed and one new object is created whose section is the two names joined - af_medusa in a
-; lead_box is a single item of section "af_medusa_lead_box". So a quest that asks for "af_medusa"
-; comes up empty while the artefact is plainly in the rucksack, and the player has to unpack it
-; by hand and stand in its radiation to hand it in. With this on, the composed section answers
-; for the artefact it holds: mechanism in code (da_artefact_container.h,
-; dead_air_x64_af_container.script), names here.
-;
-; The rucksack only. A container on the belt is being worn and its artefact is doing its work
-; there; a quest reaches into the bag, not onto the belt.
+; Items that hold items (docs/dead-air/CONTAINERS.md). A container says what it takes, in its own section or, when the
+; section belongs to somebody else, here, in a section with the name of the item. Its own section is asked first, key by
+; key:
+;   holds          what may lie inside: all, a kind (artefact, weapon, food, medicine, ammo ...), a section, or a word items
+;                  give themselves with stored_as; by commas
+;   holds_not      what may not, stronger than holds
+;   holds_count    how many items at once, 1 without it
+;   holds_weight   the weight of all that lies inside, kg
+;   holds_size     the largest item, cells of the grid: 2, 3
+;   holds_worn     on the belt what lies inside works as if it hung there itself
+;   holds_look     the section whose icon and model the container has while something lies inside
+;   antirad        added to the radiation of everything inside: a negative one shields
 
 [artefact_containers]
-; Does a containerised artefact answer a quest's "do you have one" at all.
+; Whether an item asked for by its section, by a quest or by a counter, is looked for in the containers.
 quest_visible   = true
 
-; WHERE THE INSTALLED CONTAINER MOD KEEPS ITS OWN LIST of container sections - one section per
-; line, which is how these registries are written. Both names are data because both belong to
-; somebody else's mod: nothing of it is written in our code. A mod that adds a container type
-; has to register it here to work at all, so it is covered by existing.
+; The registry of artefact containers, a section per line, where mods have always added theirs. What stands there and has
+; no holds anywhere holds one artefact and works on the belt.
 source_file     = plugins\itms_manager.ltx
 source_section  = art_containers
 
-; Containers that registry does not cover, one section per line. This is the escape hatch for a
-; mod that keeps its list somewhere else entirely; the section named must be the EMPTY container,
-; the one whose name the filled section ends with.
+; The same for a container no registry has, a section per line.
 [artefact_containers_extra]
 
-; COUNTERS OF OTHER MODS: functions that walk the rucksack and compare sections themselves, one per line as
-; <script>.<function>, called with a section and a number and answering whether there are so many. What lies in
-; the containers is added to their answer. One that is not installed is skipped.
+[lead_box]
+holds           = artefact
+holds_worn      = true
+holds_look      = lead_box_closed
+
+[af_iam]
+holds           = artefact
+holds_worn      = true
+
+[af_aac]
+holds           = artefact
+holds_worn      = true
+
+[af_aam]
+holds           = artefact
+holds_worn      = true
+
+; Counters of other mods: functions that walk the rucksack and compare sections themselves, one per line as
+; <script>.<function>, called with a section and a number and answering whether there are so many. What lies in the
+; containers is added to their answer. One that is not installed is skipped.
 [counters]
 dar2_general.dar2_have_item

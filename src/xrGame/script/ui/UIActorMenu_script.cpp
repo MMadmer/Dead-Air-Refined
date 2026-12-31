@@ -149,6 +149,12 @@ void CUIActorMenu::script_register(lua_State* luaState)
             .def("picked_count", +[](CUIActorMenu* self) { return self->PickedCount(); })
             .def("clear_picks", +[](CUIActorMenu* self) { self->ClearComparison(); })
             .def("open_comparison", +[](CUIActorMenu* self) { self->OpenComparison(); })
+            .def("open_container",
+                +[](CUIActorMenu* self, CScriptGameObject* container)
+                {
+                    if (container)
+                        self->OpenContainer(container->ID());
+                })
             .def("show_hotkeys", +[](CUIActorMenu* self, bool show) { self->ShowHotkeysPanel(show); }),
 
         class_<CUIPdaWnd, CUIDialogWnd>("CUIPdaWnd")

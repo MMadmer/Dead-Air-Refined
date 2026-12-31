@@ -141,7 +141,7 @@ like = bolt
 help = The bolt, rockets and the projectiles of grenade launchers, and the multiplayer bag.
 
 [groups]
-order = general, icon, inventory, economy, use, protection, weapon, recoil, aim, addons, ammo, condition, explosive, throw, artefact, parts, detector, light, sound, effects, hud, motion, upgrades, tools, ai, other
+order = general, icon, inventory, economy, use, container, protection, weapon, recoil, aim, addons, ammo, condition, explosive, throw, artefact, parts, detector, light, sound, effects, hud, motion, upgrades, tools, ai, other
 
 [group.general]
 title = General
@@ -161,7 +161,11 @@ match = cost, can_trade, box_cost, life_fixed
 
 [group.use]
 title = Use
-match = eat_*, boost_*, max_uses, remove_after_use, use_sound, use<N>_*, default_use_text, apply_time_sec, wounds_heal_perc, next_use_item, placeable_section, antirad, health_value, food_value, play_function
+match = eat_*, boost_*, max_uses, remove_after_use, use_sound, use<N>_*, default_use_text, apply_time_sec, wounds_heal_perc, next_use_item, placeable_section, health_value, food_value, play_function
+
+[group.container]
+title = Container
+match = holds*, stored_as, antirad
 
 [group.protection]
 title = Protection and Effects
@@ -628,6 +632,44 @@ help = The section the item becomes once used, for items whose portions are sect
 [item.placeable_section]
 title = Placed Section
 help = The section a placeable item becomes when it is put down in the world (Dead Air).
+
+; ---- a container of other items (docs/dead-air/CONTAINERS.md)
+[item.holds]
+title = Holds
+help = What may lie inside, by commas: all, a kind (artefact, weapon, knife, ammo, grenade, addon, outfit, helmet, backpack, food, medicine, detector, container, misc), a section or a word of stored_as. An item with this key is a container.
+
+[item.holds_not]
+title = Does Not Hold
+help = What may not lie inside, by the same words. Stronger than what the container holds.
+
+[item.holds_count]
+title = Items Inside
+help = How many items lie inside at once.
+
+[item.holds_weight]
+title = Weight Limit
+unit = kg
+help = The most all that lies inside may weigh. No limit without it.
+
+[item.holds_size]
+title = Largest Item
+help = The largest item that goes in, in cells of the inventory: width, height. No limit without it.
+
+[item.holds_worn]
+title = Works on the Belt
+help = The container goes on the belt while something lies inside that works there, and gives its effects.
+
+[item.holds_look]
+title = Look When Filled
+help = The section whose icon and model the container has while something lies inside.
+
+[item.antirad]
+title = Shielding
+help = Added to the radiation of every item inside: below zero it shields.
+
+[item.stored_as]
+title = Stored As
+help = Words of the item's own, by commas, that containers name in what they hold: sample, jar.
 
 ; ---- protection and effects on the wearer
 [item.burn_protection]

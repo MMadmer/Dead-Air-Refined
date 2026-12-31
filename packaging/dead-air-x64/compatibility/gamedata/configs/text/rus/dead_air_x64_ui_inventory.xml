@@ -9,4 +9,13 @@
     <string id="st_pad_store_all">
         <text>Сложить всё</text>
     </string>
+    <string id="st_da_container_open">
+        <text>Открыть</text>
+    </string>
+    <string id="st_da_container_put">
+        <text>Положить в контейнер</text>
+    </string>
+    <string id="st_da_container_put_into">
+        <text>Положить в:</text>
+    </string>
 </string_table>

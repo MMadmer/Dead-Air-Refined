@@ -69,7 +69,7 @@ float CArtefact::Value(const ArtefactValue place) const
 {
     switch (place)
     {
-    case ArtefactValue::Weight: return Weight();
+    case ArtefactValue::Weight: return OwnWeight();
     case ArtefactValue::Health: return m_powers.health;
     case ArtefactValue::Radiation: return m_powers.radiation;
     case ArtefactValue::Satiety: return m_powers.satiety;
@@ -250,7 +250,7 @@ void CArtefact::shedule_Update(u32 dt)
     inherited::shedule_Update(dt);
 
     Fvector velocity{};
-    IGameObject* const holder = H_Parent();
+    IGameObject* const holder = H_Parent() ? H_Root() : nullptr;
     if (holder)
     {
         if (CPhysicsShellHolder* const body = holder->cast_physics_shell_holder())
@@ -260,8 +260,9 @@ void CArtefact::shedule_Update(u32 dt)
     }
     CParticlesPlayer::SetParentVel(velocity);
 
-    m_lively = holder || m_activation;
-    if (!m_lively)
+    // What lies in a container sleeps.
+    m_lively = m_activation || (holder && !Container());
+    if (!m_lively && !holder)
     {
         Fvector center;
         Center(center);

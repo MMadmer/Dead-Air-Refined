@@ -25,6 +25,7 @@
 #include "item/WeaponKnife.h"
 #include "item/eatable_item.h"
 #include "item/inventory_item.h"
+#include "item/item_container.h"
 #include "level/map_manager.h"
 #include "object/GameObject.h"
 #include "object/Level.h"
@@ -117,24 +118,35 @@ u64 mixed(const u64 key, const u64 value) { return key ^ (value + 0x9E3779B97F4A
 
 u32 stack_number(const u64 key) { return g_stacks.try_emplace(key, u32(g_stacks.size()) + 1).first->second; }
 
-// Two things of one number lie in one cell: of one section, equally worn, with the same upgrades and attachments.
+u64 hashed(const shared_str& words) { return std::hash<std::string_view>{}(words.c_str()); }
+
+u64 worn_step(const CInventoryItem& item) { return u64(iFloor(item.GetCondition() * 100.f + 0.5f)); }
+
+// Two things of one number lie in one cell: of one section, equally worn, with the same upgrades and attachments, and
+// with the same things in them.
 u32 stack_of(CInventoryItem& item, const ui::ItemView& view)
 {
     if (!item.CanStack() || item.m_ItemCurrPlace.type == eItemPlaceSlot)
         return 0;
 
-    u64 key = std::hash<std::string_view>{}(view.section.c_str());
+    u64 key = hashed(view.section);
     const auto mix = [&key](const u64 value) { key = mixed(key, value); };
-    mix(u64(iFloor(item.GetCondition() * 100.f + 0.5f)));
+    mix(worn_step(item));
     if (!view.rounds)
         mix(u64(view.uses + 1));
+    item_container::for_each_inside(item, [&mix](const CInventoryItem& inside)
+    {
+        mix(hashed(inside.m_section_id));
+        mix(worn_step(inside));
+        return false;
+    });
     for (const shared_str& upgrade : item.upgardes())
-        mix(std::hash<std::string_view>{}(upgrade.c_str()));
+        mix(hashed(upgrade));
     if (CWeapon* weapon = item.cast_weapon())
     {
         mix(weapon->GetAddonsState());
         if (weapon->ScopeAttachable() && weapon->IsScopeAttached() && weapon->GetScopeName().size())
-            mix(std::hash<std::string_view>{}(weapon->GetScopeName().c_str()));
+            mix(hashed(weapon->GetScopeName()));
     }
     return stack_number(key);
 }
@@ -154,6 +166,67 @@ ui::ItemView of_section(const shared_str& section, const SectionLook& look)
     view.quest = def.quest_item;
     view.select_mode = look.select_mode;
     return view;
+}
+
+// The name of a container with things of one kind in it is that of both; where the game names the pair as one item
+// (af_medusa_lead_box), it is that name.
+void name_with_inside(ui::ItemView& view, const ui::ItemView& first)
+{
+    string256 pair;
+    strconcat(pair, first.section.c_str(), "_", view.section.c_str());
+    if (pSettings->section_exist(pair) && pSettings->line_exist(pair, "inv_name"))
+    {
+        const ItemDef& def = item_defs()[pair];
+        view.name = def.name();
+        view.name_short = def.name_short();
+        return;
+    }
+    const auto both = [](const shared_str& container, const shared_str& item) -> shared_str
+    {
+        if (container.empty() || item.empty())
+            return container;
+        return (xr_string(container.c_str()) + ": " + item.c_str()).c_str();
+    };
+    view.name = both(view.name, first.name);
+    view.name_short = both(view.name_short, first.name_short);
+}
+
+// A container with something in it: its other look, the picture of the first thing over it, its name with that thing's.
+void show_inside(CInventoryItem& container, const item_container::Rules& rules, ui::ItemView& view)
+{
+    const TIItemContainer& inside = item_container::contents(container);
+    if (inside.empty())
+        return;
+    const ui::ItemView first = item_view(*inside.front());
+    view.inside = u32(inside.size());
+    if (rules.look.size())
+    {
+        view.icon = to_view(item_icon(rules.look));
+        view.size = {std::max(view.icon.size.x, 1), std::max(view.icon.size.y, 1)};
+        view.layers = look_of(rules.look).layers;
+    }
+
+    ui::ItemView::Layer& layer = view.layers.emplace_back();
+    layer.icon = first.icon;
+    layer.offset = {rules.layer.x, rules.layer.y};
+    layer.scale = rules.layer.scale;
+    if (fis_zero(layer.offset.x) && fis_zero(layer.offset.y) && fsimilar(layer.scale, 1.f))
+    {
+        // the container names no place: the lower right quarter
+        const Fvector2 whole{float(view.icon.size.x), float(view.icon.size.y)};
+        const Fvector2 part{float(std::max(first.icon.size.x, 1)), float(std::max(first.icon.size.y, 1))};
+        layer.scale = 0.5f * std::min(whole.x / part.x, whole.y / part.y);
+        // the offset is in the measure of the smaller picture
+        layer.offset = {(whole.x / layer.scale - part.x) * ::ItemIcon::cell,
+            (whole.y / layer.scale - part.y) * ::ItemIcon::cell};
+    }
+
+    if (inside.size() == 1)
+        view.condition = first.condition;
+    if (&told_by(container) != &container)
+        name_with_inside(view, first);
+    view.quest = view.quest ||
+        item_container::for_each_inside(container, [](const CInventoryItem& item) { return item.IsQuestItem(); });
 }
 
 std::optional<ui::ItemView> find_item(u16 id)
@@ -328,9 +401,19 @@ ui::ItemView item_view(CInventoryItem& item)
     }
     if (CWeapon* weapon = item.cast_weapon())
         items_source::add_attachments(*weapon, view.layers);
+    if (const item_container::Rules* const rules = item_container::rules(item.m_section_id))
+        items_source::show_inside(item, *rules, view);
 
     view.stack = items_source::stack_of(item, view);
     return view;
+}
+
+CInventoryItem& told_by(CInventoryItem& item)
+{
+    const TIItemContainer& inside = item_container::contents(item);
+    const bool of_one_kind = !inside.empty() && std::ranges::all_of(inside,
+        [&inside](const CInventoryItem* thing) { return thing->m_section_id == inside.front()->m_section_id; });
+    return of_one_kind ? told_by(*inside.front()) : item;
 }
 
 ui::PersonView person_view(u16 id) { return items_source::make_person(id).value_or(ui::PersonView{}); }

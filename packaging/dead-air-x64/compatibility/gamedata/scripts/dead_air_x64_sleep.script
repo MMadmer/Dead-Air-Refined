@@ -12,7 +12,8 @@
 --     satiety and hours*0.1 of psy - and the first step of the real jump takes both;
 --   * inventory_radiation.script sees the whole night go by in its first update after it and lands
 --     every carried artefact's dose for all of it at once, before the engine's own update of that
---     frame: from the jump's first step the body carries the night's full dose.
+--     frame: from the jump's first step the body carries the night's full dose. What comes through
+--     the walls of the containers lands in the same way (dead_air_x64_af_container.script).
 -- The fields around (radiation, psy) the engine measures itself from the hits of the last seconds.
 --
 -- Only a sleep the player asks for is refused. sleep_forced() - fainting from thirst, a story knockout -
@@ -42,7 +43,7 @@ local function carried_dose(seconds)
 	if has_alife_info("perk_lead_backpack") then
 		rate = rate * 0.3
 	end
-	return rate * seconds
+	return (rate + dead_air_x64_af_container.radiation_inside()) * seconds
 end
 
 -- The lowest health the night would leave and what took the most of it.

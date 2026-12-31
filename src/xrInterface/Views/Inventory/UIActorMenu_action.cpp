@@ -80,10 +80,14 @@ u16 CUIActorMenu::DroppedOnto(CUIDragDropListEx* old_owner, CUIDragDropListEx* n
     // A place of one thing is all of it.
     if (new_owner->ItemsCount() == 1 && (old_owner == new_owner || GetListType(new_owner) == iActorSlot))
         return new_owner->GetItemIdx(0)->id();
+    return ThingUnderHand(*old_owner);
+}
 
-    // The thing under the cursor; the corner of the picture in the hand counts when the cursor is over an empty cell.
-    CUICellContainer* const grid = old_owner->GetContainer();
-    for (const Fvector2& at : {GetUICursor().GetCursorPosition(), old_owner->GetDragItemPosition()})
+// The thing under the cursor; the corner of the picture in the hand counts when the cursor is over an empty cell.
+u16 CUIActorMenu::ThingUnderHand(CUIDragDropListEx& list)
+{
+    CUICellContainer* const grid = list.GetContainer();
+    for (const Fvector2& at : {GetUICursor().GetCursorPosition(), list.GetDragItemPosition()})
     {
         const Ivector2 place = grid->PickCell(at);
         if (!grid->ValidCell(place))
@@ -112,6 +116,12 @@ bool CUIActorMenu::OnItemDrop(CUICellItem* itm)
     // the quick slots empty and swap themselves
     if (from == iQuickSlot)
         return false;
+    if (const u16 under = ThingUnderHand(*new_owner);
+        under != ui::ItemView::NoObject && under != itm->id() && inventory.put_into(itm->id(), under))
+    {
+        SetCurrentItem(nullptr);
+        return true;
+    }
     if (old_owner == new_owner)
     {
         if (const u16 onto = DroppedOnto(old_owner, new_owner); onto != ui::ItemView::NoObject)

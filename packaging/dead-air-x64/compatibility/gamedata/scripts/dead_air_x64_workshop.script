@@ -1,5 +1,5 @@
--- The windows of the workshop: what a kit makes, what it repairs, what a stove cooks, an artefact for a container, the
--- name of a backpack left as a stash.
+-- The windows of the workshop: what a kit makes, what it repairs, what a stove cooks, the name of a backpack left as a
+-- stash.
 --
 -- What the windows do is the installed script's (ui_itm_*.script, one of the versions named below), with its recipes and
 -- its rules. This file replaces only what is seen of them: pictures of things in place of rows of words, drawn by
@@ -11,7 +11,6 @@ local SCRIPTS = {
 	ui_itm_craft = { [0x727EEAE6] = true, [0x7DB7C67C] = true },
 	ui_itm_repair = { [0x7061577E] = true, [0xF44D1C36] = true, [0x5F721FEB] = true },
 	ui_itm_cooking = { [0x4AB4E5D9] = true, [0x892153E8] = true },
-	ui_itm_container = { [0xC1755F7D] = true },
 	ui_itm_backpack = { [0xF8329F7C] = true },
 }
 
@@ -180,16 +179,24 @@ local function craft(cls)
 		end
 	end
 
-	-- The recipes are the script's own and nobody else sees them: the parts are what it asks the names of.
+	-- The recipes are the script's own and nobody else sees them: the parts are what it asks the names of. It is shown no
+	-- container that has something in it, for the parts it finds are what goes into the thing.
 	local count_parts = cls.OnPartsListItemClicked
 	function cls:OnPartsListItemClicked(...)
-		local read, asked = alun_utils.read_from_ini, {}
+		local read, asked, actor = alun_utils.read_from_ini, {}, db.actor
 		alun_utils.read_from_ini = function(ini, section, key, ...)
 			if key == "inv_name" then asked[#asked + 1] = section end
 			return read(ini, section, key, ...)
 		end
+		db.actor = {
+			iterate_inventory = function(_, visit, with)
+				actor:iterate_inventory(function(given, item)
+					return item:contents_count() == 0 and visit(given, item) or false
+				end, with)
+			end,
+		}
 		local done, why = pcall(count_parts, self, ...)
-		alun_utils.read_from_ini = read
+		alun_utils.read_from_ini, db.actor = read, actor
 		if not done then error(why, 0) end
 		self:ShowMaterials(asked)
 	end
@@ -204,7 +211,7 @@ local function craft(cls)
 		db.actor:iterate_inventory(function(_, item)
 			local section = item:section()
 			for _, part in ipairs(wanted) do
-				if not part.there and part.section == section then
+				if not part.there and part.section == section and item:contents_count() == 0 then
 					part.there, taken[item:id()] = true, true
 					return
 				end
@@ -510,50 +517,6 @@ local function cooking(cls)
 end
 
 -------------------------------------------------------------------------------------------------
--- An artefact for a container
-
-local function container(cls)
-	function cls:InitControls()
-		open(self, "container")
-		thing(self, "container"):ShowSection(self.section)
-		self.list_box_parts = list(self, "list", "list_window_parts")
-		self.picture, self.name = thing(self, "thing"), still(self, "name")
-		self.btn_ok = button(self, "btn_ok", "button_ok")
-		self.btn_ok:Enable(false)
-		self:AddCallback("list_window_parts", ui_events.LIST_ITEM_SELECT, self.OnPartsListItemClicked, self)
-	end
-
-	function cls:AddItemToList(object, to)
-		add(self, to, "cell", object:section(), object:id())
-	end
-
-	local fill = cls.FillPartsList
-	function cls:FillPartsList(...)
-		fill(self, ...)
-		local item = choose_first(self.list_box_parts)
-		if item then
-			self:SetPadEntry(item)
-			self:OnPartsListItemClicked()
-		end
-	end
-
-	function cls:OnPartsListItemClicked()
-		local item = chosen(self.list_box_parts)
-		self.btn_ok:Enable(item ~= nil)
-		say(self.name, item and name_of(item.section) or "")
-		if item then
-			self.picture:ShowObject(item.item_id)
-		else
-			self.picture:Clear()
-		end
-	end
-
-	function cls:OnKeyboard(dik, event)
-		return keys(self, dik, event, self.OnButton_back_clicked, self.OnButton_ok)
-	end
-end
-
--------------------------------------------------------------------------------------------------
 -- The name of a backpack left as a stash
 
 local function stash(cls)
@@ -616,7 +579,6 @@ function on_game_start()
 		{ "ui_itm_craft", "craft_ui", craft },
 		{ "ui_itm_repair", "repair_ui", repair },
 		{ "ui_itm_cooking", "cooking_ui", cooking },
-		{ "ui_itm_container", "arty_ui", container },
 		{ "ui_itm_backpack", "backpack_ui", stash },
 	}
 	for _, window in ipairs(shown) do

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\container_layout.py: change it there. -->
+<w under_mods="whole">
+    <container_window x="0" y="0" width="1024" height="768">
+        <auto_static x="0" y="0" width="1024" height="768" shape="sys_shade"/>
+        <board x="216.53" y="132.27" width="590.93" height="503.47">
+            <auto_static x="1.6" y="4.27" width="587.73" height="465.07" shape="shadow"/>
+            <auto_static x="7.47" y="9.96" width="576" height="449.42" shape="case"/>
+            <auto_static x="7.47" y="9.96" width="576" height="41.24" shape="net"/>
+            <caption x="19.2" y="9.96" width="552.53" height="41.24">
+                <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text"></text>
+            </caption>
+            <auto_static x="7.47" y="51.2" width="576" height="5.69" shape="bar"/>
+            <hint_strip x="7.47" y="465.07" width="576" height="28.44"/>
+            <auto_static x="320" y="56.89" width="7.47" height="402.49" shape="post"/>
+            <fits x="24.23" y="72.53" width="288.6" height="369" cell_width="31" cell_height="41" rows_num="9" cols_num="9" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
+                <cells style="cell_grid">
+                    <item style="cell_item"/>
+                    <selected style="cell_selected"/>
+                    <marked style="cell_marked"/>
+                    <related style="cell_related"/>
+                    <blocked style="cell_blocked"/>
+                    <drop style="cell_drop"/>
+                    <picked style="cell_picked"/>
+                    <dim style="cell_dim"/>
+                </cells>
+            </fits>
+            <picture x="340.27" y="68.27" width="230.4" height="129.42"/>
+            <count x="485.33" y="177.78" width="85.33" height="24.18">
+                <text font="letterica18" font_size="17.07" align="r" vert_align="c" color="$text"></text>
+            </count>
+            <auto_static x="327.47" y="209.07" width="256" height="5.69" shape="bar"/>
+            <inside x="346.97" y="230.4" width="226.6" height="205" cell_width="31" cell_height="41" rows_num="5" cols_num="7" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
+                <cells style="cell_grid">
+                    <item style="cell_item"/>
+                    <selected style="cell_selected"/>
+                    <marked style="cell_marked"/>
+                    <related style="cell_related"/>
+                    <blocked style="cell_blocked"/>
+                    <drop style="cell_drop"/>
+                    <picked style="cell_picked"/>
+                    <dim style="cell_dim"/>
+                </cells>
+            </inside>
+            <!-- In place of the grid when the container holds one thing. A cell is as large as here, or as the thing leaves room for. -->
+            <inside_one x="340.27" y="230.4" width="230.4" height="213.33" cell_width="62" cell_height="82" rows_num="1" cols_num="1" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c">
+                <cells>
+                    <item style="cell_item"/>
+                    <selected style="cell_selected"/>
+                    <marked style="cell_marked"/>
+                    <related style="cell_related"/>
+                    <blocked style="cell_blocked"/>
+                    <drop style="cell_drop"/>
+                    <picked style="cell_picked"/>
+                    <dim style="cell_dim"/>
+                </cells>
+            </inside_one>
+        </board>
+    </container_window>
+</w>

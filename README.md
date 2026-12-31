@@ -1,16 +1,16 @@
 # Dead Air: Refined
 
 Dead Air: Refined is a comprehensive technical update for Dead Air 0.98b. The
-project provides a native 64-bit Windows runtime, improves stability and
+project provides a native 64-bit runtime for Windows and Linux, improves stability and
 performance, modernizes the engine dependency stack, and adds integrated
 installation, diagnostics, bug reporting, and automatic updates.
 
-Current release: **1.6.8**
+Current release: **1.7.0**
 
 Game: **Dead Air 0.98b or Dead Air Revolution II**; without one the installer
 downloads Dead Air 0.98b itself
 
-Supported platform: **Windows x64**
+Supported platforms: **Windows 10 or later, x64**, and **Linux, x86-64** (see [`LINUX.md`](docs/dead-air/LINUX.md))
 
 Graphics: **a GPU with Vulkan 1.3 and a current driver** (see
 [System requirements](#system-requirements))
@@ -81,7 +81,17 @@ upstream, and where the untouched code that actually runs is.
   you, and passes news by voice, radio and hand signals with a delay and a
   rough position. Factions and ranks fight by their lore and their weapons,
   fall back, scatter or surrender when losing, and search for you when they
-  lose contact. Mutants are unchanged.
+  lose contact.
+- A Zone that lives without the player: people have work, a home, a day and an
+  aim, factions hold places and fight for them, beasts hunt by their own hours,
+  and the shelves of traders, the news and the calls for help follow what really
+  happened.
+- One interface in every window and the HUD, drawn by a shader, sharp at any
+  resolution and scale and usable from a gamepad throughout.
+- Trees and shrubs of the Zone's real species as SpeedTree models, with their
+  year from bud to bare branch.
+- Items that hold items, for the game's containers and for those of any mod, and
+  a language added by one folder of texts.
 - Engine-native anonymous diagnostic reports and a bug-report form available in
   both the main menu and the in-game menu.
 - Automatic update checks against GitHub releases, verified update archives,
@@ -99,7 +109,8 @@ in [`docs/dead-air`](docs/dead-air).
 
 ## System requirements
 
-- Windows x64.
+- Windows 10 or later, x64. What the package for Linux needs is in
+  [`LINUX.md`](docs/dead-air/LINUX.md).
 - A graphics card with Vulkan 1.3 and a current driver: NVIDIA GeForce GTX 750
   and newer, AMD Radeon RX 400 and newer, or Intel HD Graphics 500
   (6th-generation Core) and newer. The renderer needs dynamic rendering,
@@ -124,8 +135,10 @@ not the content itself, so it can upgrade an installation that already has its
 bundles; extracted into a folder Refined was never installed into, it produces a
 game that knows what content it is missing and offers to fetch it, not one that
 is ready to play.
-The built-in updater downloads the patch archive on its own. You do not need
-more than one file.
+The built-in updater downloads on its own what the new version changed. You do
+not need more than one file. The package for Linux is
+`Dead-Air-Refined-<version>-Linux.tar.gz`
+([`LINUX.md`](docs/dead-air/LINUX.md), "Installation").
 
 1. Close the game and any tools that may keep its files open.
 2. Download `Dead-Air-Refined-<version>-Setup.exe` from the latest release.
@@ -171,13 +184,12 @@ to replace, replaces the runtime files, updates the maintenance utility, removes
 its cache, and starts the updated game. The snapshot exists only to undo a
 failed update and is deleted as soon as one succeeds.
 
-Update archives never carry content bundles. The update payload is deliberately
-capped far below what a content set weighs, and content is versioned and
-verified on its own, so an update replaces the runtime and leaves the content
-where it is.
+Update archives never carry content bundles: content is versioned and verified
+on its own. The integrated updater fetches the content the new version adds
+beside the archive's files, and only what differs of either.
 
 The installer remains the recommended option. The `Update.zip` asset can
-also be extracted manually; the integrated updater uses the patch archive.
+also be extracted manually.
 
 ## Removal
 
@@ -277,16 +289,19 @@ be built without a content manifest:
 ```powershell
 tools\package\dead_air_x64_content_bundles.ps1 -SourceRoot <authored gamedata> `
     -BundleCache <bundle cache> -OutputManifest <manifest> `
-    -PortVersion 1.5.0 -ReleaseTag <content tag>
+    -PortVersion <version> -ReleaseTag <content tag> `
+    -PreviousManifest <manifest of the last release>
 tools\package\build_dead_air_x64_installer.ps1 `
-    -ContentManifest <manifest>
+    -ContentManifest <manifest> -PreviousReleases <folder of published Update.zip files>
 ```
 
 The first script packs the authored content into bundles, reuses every bundle
 whose files did not change, and writes the manifest that pins this version to
-exactly those bundles. The second builds the compatibility archive, the
-installer and the manual archive against that manifest, plus the patch archive
-when it is given the previous release to diff against. Generated release files
+exactly those bundles; a bundle the last release published keeps its tag. The
+second builds the compatibility archive, the installer, the manual archive and
+the update pack against that manifest; the pack holds patches from the releases
+of the folder it is given. The package for Linux is made of the same files after
+it ([`LINUX.md`](docs/dead-air/LINUX.md)). Generated release files
 are written to `artifacts` and are not tracked by Git.
 
 The content release is published before the game release, and a published
@@ -308,6 +323,9 @@ checks, [`TEST_RECORD.md`](docs/dead-air/TEST_RECORD.md) by which runs a person 
 - [`MODDING.md`](docs/dead-air/MODDING.md) — the compatibility contract for addons: XMS modules, content bundles and
   load order, loose files.
 - [`XMS_ARCHITECTURE.md`](docs/dead-air/XMS_ARCHITECTURE.md) — the module system: layers, overlays, formats.
+- [`CONTAINERS.md`](docs/dead-air/CONTAINERS.md) — items that hold items: what a container says of itself, who finds what
+  lies inside, the calls for scripts.
+- [`LOCALIZATION.md`](docs/dead-air/LOCALIZATION.md) — the languages of the game and of modules, their texts and rules.
 - [`NQ_RUNTIME.md`](docs/dead-air/NQ_RUNTIME.md) — the quest graph runtime and its formats.
 - [`RADIO.md`](docs/dead-air/RADIO.md) — the radios' music and the streamer mode.
 - [`STORIES.md`](docs/dead-air/STORIES.md) — the stories people of the Zone write to each other, one file each.
@@ -330,6 +348,8 @@ checks, [`TEST_RECORD.md`](docs/dead-air/TEST_RECORD.md) by which runs a person 
 - [`ENGINE_ARCHITECTURE.md`](docs/dead-air/ENGINE_ARCHITECTURE.md) — the architecture every change follows.
 - [`ASSETS.md`](docs/dead-air/ASSETS.md) — how the game's data is read beside the picture: the lane of loaders, the stores of models and
   motions.
+- [`DEVICES.md`](docs/dead-air/DEVICES.md) — the keyboard, the mouse, the gamepads and the outputs of sound: their threads,
+  events and lags.
 - [`ENGINE_SURFACE.md`](docs/dead-air/ENGINE_SURFACE.md) — what of the engine is this project's own and what is stock.
 - [`LUA_RUNTIME.md`](docs/dead-air/LUA_RUNTIME.md) — the collector, the JIT and the bindings.
 - [`OPTIMIZATION_PLAN.md`](docs/dead-air/OPTIMIZATION_PLAN.md) — what was made faster, how it was measured and what

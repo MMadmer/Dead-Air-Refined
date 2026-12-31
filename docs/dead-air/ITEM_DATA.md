@@ -88,7 +88,8 @@ The fields of a key, all but `families`, `type` and `group` optional:
 Families follow the engine class (`class =`) of the item. Dead Air's medkits and drugs are of the
 food class, so they are `eatable`; its backpacks, plates and pouches are of the artefact class;
 its artefact containers have no class of their own. There is no family of containers for that
-reason.
+reason: a container is any item with `holds` ([CONTAINERS.md](CONTAINERS.md)), and its keys are the
+group `container` of every family.
 
 ### Regenerating
 

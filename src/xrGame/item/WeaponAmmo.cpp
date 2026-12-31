@@ -104,21 +104,21 @@ CInventoryItem* CWeaponAmmo::can_make_killing(const CInventory* inventory) const
     return (nullptr);
 }
 
-float CWeaponAmmo::Weight() const
+float CWeaponAmmo::OwnWeight() const
 {
     if (m_ammo_def->weighs_by_round)
-        return m_ammo_def->empty_weight + inherited::Weight() * m_boxCurr;
+        return m_ammo_def->empty_weight + inherited::OwnWeight() * m_boxCurr;
 
-    return m_boxSize ? inherited::Weight() * static_cast<float>(m_boxCurr) / m_boxSize : 0.f;
+    return m_boxSize ? inherited::OwnWeight() * static_cast<float>(m_boxCurr) / m_boxSize : 0.f;
 }
 
-u32 CWeaponAmmo::Cost() const
+u32 CWeaponAmmo::OwnCost() const
 {
     if (m_ammo_def->costs_by_round)
     {
-        const u64 total = static_cast<u64>(m_ammo_def->empty_cost) + static_cast<u64>(inherited::Cost()) * m_boxCurr;
+        const u64 total = static_cast<u64>(m_ammo_def->empty_cost) + static_cast<u64>(inherited::OwnCost()) * m_boxCurr;
         return static_cast<u32>(std::min<u64>(total, std::numeric_limits<u32>::max()));
     }
 
-    return m_boxSize ? iFloor(inherited::Cost() * static_cast<float>(m_boxCurr) / m_boxSize + 0.5f) : 0;
+    return m_boxSize ? iFloor(inherited::OwnCost() * static_cast<float>(m_boxCurr) / m_boxSize + 0.5f) : 0;
 }

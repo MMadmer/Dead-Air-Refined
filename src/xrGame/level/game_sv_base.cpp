@@ -5,6 +5,8 @@
 #include "alife/alife_object_registry.h"
 #include "alife/alife_simulator.h"
 #include "alife/alife_time_manager.h"
+#include "alife/container_rules.h"
+#include "alife/held_things.h"
 #include "Common/object_broker.h"
 #include "object/Level.h"
 #include "xrScriptEngine/script_engine.hpp"
@@ -102,9 +104,11 @@ void game_sv_GameState::OnCreate(u16 eid_who)
     object->m_bOnline = true;
     if (object->ID_Parent != 0xffff)
     {
-        // The simulation knows a child only of whom it knows, and only a trader's or a box's.
+        // The simulation knows a child only of whom it knows, and only a trader's, a box's or a container's.
         CSE_ALifeDynamicObject* parent = ai().alife().objects().object(object->ID_Parent, true);
-        if (!parent || !(smart_cast<CSE_ALifeTraderAbstract*>(parent) || smart_cast<CSE_ALifeInventoryBox*>(parent)))
+        if (!parent ||
+            !(smart_cast<CSE_ALifeTraderAbstract*>(parent) || smart_cast<CSE_ALifeInventoryBox*>(parent) ||
+                item_container::rules(parent->s_name)))
         {
             object->m_bALifeControl = false;
             return;
@@ -147,7 +151,8 @@ void game_sv_GameState::OnDetach(u16 eid_who, u16 eid_what)
         !ai().alife().graph().level().object(item->base()->ID, true) &&
         ai().alife().objects().object(e_what->ID, true))
     {
-        alife().graph().detach(*e_who, item, holder->m_tGraphID, false, false);
+        const CSE_ALifeDynamicObject& place = outermost_holder(ai().alife().objects(), *holder);
+        alife().graph().detach(*e_who, item, place.m_tGraphID, false, false);
         return;
     }
 
@@ -159,8 +164,9 @@ void game_sv_GameState::OnDetach(u16 eid_who, u16 eid_what)
 
         CSE_ALifeDynamicObject* object = smart_cast<CSE_ALifeDynamicObject*>(e_what);
         VERIFY(object);
-        object->m_tNodeID = holder->m_tNodeID;
-        object->m_tGraphID = holder->m_tGraphID;
+        const CSE_ALifeDynamicObject& place = outermost_holder(ai().alife().objects(), *holder);
+        object->m_tNodeID = place.m_tNodeID;
+        object->m_tGraphID = place.m_tGraphID;
         object->m_bALifeControl = true;
         object->m_bOnline = true;
         alife().create(object);

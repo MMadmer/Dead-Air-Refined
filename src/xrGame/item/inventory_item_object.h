@@ -45,6 +45,7 @@ public:
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Destroy() override;
     void net_Export(NET_Packet& P) override;
+    LPCSTR visual_name(CSE_Abstract* server_entity) override;
     bool net_SaveRelevant() override { return true; }
     void save(NET_Packet& output_packet) override;
     void load(IReader& input_packet) override;

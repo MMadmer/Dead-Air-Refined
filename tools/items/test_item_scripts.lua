@@ -233,7 +233,8 @@ local function make_actor(inventory)
 	function a:iterate_inventory(fn, obj)
 		for _, it in ipairs(self.inv) do
 			if (SIM.objects[it.sid]) then
-				fn(obj, { section = function() return it.sec end, id = function() return it.sid end })
+				fn(obj, { section = function() return it.sec end, id = function() return it.sid end,
+					contents_count = function() return 0 end })
 			end
 		end
 	end

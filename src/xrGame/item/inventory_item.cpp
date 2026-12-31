@@ -10,6 +10,8 @@
 #include "item/inventory_item.h"
 #include "item/inventory_item_impl.h"
 #include "item/Inventory.h"
+#include "item/item_container.h"
+#include "item/item_contents.h"
 
 #include "object/PhysicsShellHolder.h"
 #include "object/entity_alive.h"
@@ -35,6 +37,8 @@
 #include "alife/xrServer_Objects.h"
 #include "alife/xrServer_Objects_ALife.h"
 #include "base/xrServer_Space.h"
+
+#include <utility>
 
 #define ITEM_REMOVE_TIME 30000
 
@@ -68,6 +72,8 @@ void CInventoryItem::Load(LPCSTR section)
     m_section_id._set(section);
     m_def = &item_defs()[m_section_id];
     m_def->require_item(*pSettings);
+    if (item_container::rules(m_section_id))
+        m_contents = xr_make_unique<ItemContents>(*this);
 
     ISpatial* self = smart_cast<ISpatial*>(this);
     if (self)
@@ -130,7 +136,12 @@ void CInventoryItem::OnH_A_Independent()
 }
 
 void CInventoryItem::OnH_B_Chield() {}
-void CInventoryItem::OnH_A_Chield() { inherited::OnH_A_Chield(); }
+void CInventoryItem::OnH_A_Chield()
+{
+    inherited::OnH_A_Chield();
+    if (m_contents)
+        m_contents->container_taken();
+}
 
 void CInventoryItem::UpdateCL()
 {
@@ -165,6 +176,9 @@ void CInventoryItem::OnEvent(const GameEvent& event)
     }
     break;
     }
+
+    if (m_contents)
+        m_contents->event(event);
 }
 
 //процесс отсоединения вещи заключается в спауне новой вещи
@@ -186,7 +200,7 @@ bool CInventoryItem::Detach(const char* item_section_name, bool b_spawn_item)
         D->set_name_replace("");
         D->s_RP = 0xff;
         D->ID = 0xffff;
-        D->ID_Parent = u16(object().H_Parent()->ID());
+        D->ID_Parent = parent_id();
         D->ID_Phantom = 0xffff;
         D->o_Position = object().Position();
         D->s_flags.assign(M_SPAWN_OBJECT_LOCAL);
@@ -220,6 +234,11 @@ bool CInventoryItem::net_Spawn(CSE_Abstract* DC)
 
     //!!!
     m_fCondition = pSE_InventoryItem->m_fCondition;
+    if (const u16 place = std::exchange(pSE_InventoryItem->m_inventory_place, u16(0)))
+    {
+        m_ItemCurrPlace = SInvItemPlace::of(place);
+        m_ItemCurrPlace.base_slot_id = m_def->base_slot;
+    }
 
     m_dwItemIndependencyTime = 0;
 
@@ -230,6 +249,10 @@ void CInventoryItem::net_Destroy()
 {
     if (m_pInventory)
         m_pInventory->Forget(this);
+    if (m_container)
+        m_container->m_contents->forget(*this);
+    if (m_contents)
+        m_contents->clear();
 }
 
 void CInventoryItem::save(NET_Packet& packet)
@@ -397,8 +420,9 @@ bool CInventoryItem::CanTrade() const
 
 Irect CInventoryItem::GetInvGridRect() const
 {
-    m_def->require_icon(*pSettings);
-    const ItemIcon& icon = m_def->icon;
+    const ItemDef& def = m_contents ? m_contents->look() : *m_def;
+    def.require_icon(*pSettings);
+    const ItemIcon& icon = def.icon;
     return Irect().set(int(icon.x), int(icon.y), int(icon.width), int(icon.height));
 }
 
@@ -409,20 +433,31 @@ u16 CInventoryItem::parent_id() const { return (object().H_Parent()) ? object().
 void CInventoryItem::SetDropManual(BOOL val)
 {
     m_flags.set(FdropManual, val);
-    if (val && m_pInventory)
-        m_pInventory->DropLater(this);
+    if (!val)
+        return;
+    if (CInventory* const carrier = item_container::carrier_of(*this))
+        carrier->DropLater(this);
+}
+
+u32 CInventoryItem::Cost() const { return OwnCost() + (m_contents ? m_contents->cost() : 0); }
+float CInventoryItem::Weight() const { return OwnWeight() + (m_contents ? m_contents->weight() : 0.f); }
+bool CInventoryItem::Belt() const { return m_def->belt || (m_contents && m_contents->works_on_belt()); }
+
+LPCSTR CInventoryItem::FirstModel(const CSE_Abstract& entity, const LPCSTR own)
+{
+    return m_contents ? m_contents->first_model(entity, own) : own;
 }
 
 void CInventoryItem::WeightChanged() const
 {
-    if (m_pInventory)
-        m_pInventory->InvalidateWeight();
+    if (CInventory* const carrier = item_container::carrier_of(*this))
+        carrier->InvalidateWeight();
 }
 
 void CInventoryItem::AmountChanged() const
 {
-    if (m_pInventory)
-        m_pInventory->InvalidateState();
+    if (CInventory* const carrier = item_container::carrier_of(*this))
+        carrier->InvalidateState();
 }
 
 bool CInventoryItem::has_network_synchronization() const { return false; }

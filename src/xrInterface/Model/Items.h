@@ -64,6 +64,8 @@ struct ItemView
 
     // `uses` are the rounds of a box: the number over a stack is their sum.
     bool rounds{};
+    // How many things lie in it; the first of them is a layer over its picture.
+    u32 inside{};
     // How its section wants its cell lit whatever happens (select_mode): 1 selected, 2 marked, 3 blocked.
     u8 select_mode{};
 

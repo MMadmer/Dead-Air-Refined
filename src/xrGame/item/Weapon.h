@@ -433,8 +433,8 @@ public:
     bool IsRotatingToZoom() const { return (m_zoom_params.m_fZoomRotationFactor < 1.f); }
     virtual u8 GetCurrentHudOffsetIdx() override;
 
-    virtual float Weight() const override;
-    virtual u32 Cost() const override;
+    virtual float OwnWeight() const override;
+    virtual u32 OwnCost() const override;
 
 public:
     virtual EHandDependence HandDependence() const override { return EHandDependence(m_weapon_def->hands); }

@@ -15,6 +15,7 @@
 #include "alife/alife_schedule_registry.h"
 #include "alife/alife_smart_terrain_registry.h"
 #include "alife/alife_group_registry.h"
+#include "alife/held_things.h"
 #include "alife/life_facts.h"
 #include "alife/save_extension_gameplay.h"
 #include "alife/alife_level_registry.h"
@@ -49,6 +50,9 @@ void CALifeSimulatorBase::register_object(CSE_ALifeDynamicObject* object, bool a
         II->attach(item, true, false);
     }
 
+    if (item)
+        m_unsettled.push_back(object->ID);
+
     if (can_register_objects())
     {
         object->on_register();
@@ -68,8 +72,10 @@ void CALifeSimulatorBase::unregister_object(CSE_ALifeDynamicObject* object, bool
 
     CSE_ALifeInventoryItem* item = smart_cast<CSE_ALifeInventoryItem*>(object);
     if (item && item->attached())
-        graph().detach(*objects().object(item->base()->ID_Parent), item,
-            objects().object(item->base()->ID_Parent)->m_tGraphID, alife_query);
+    {
+        CSE_ALifeDynamicObject& holder = *objects().object(item->base()->ID_Parent);
+        graph().detach(holder, item, outermost_holder(objects(), holder).m_tGraphID, alife_query);
+    }
 
     objects().remove(object->ID);
     story_objects().remove(object->m_story_id);

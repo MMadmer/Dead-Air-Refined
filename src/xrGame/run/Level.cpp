@@ -1,6 +1,7 @@
 #include "pch_script.h"
 #include "xrEngine/FDemoRecord.h"
 #include "alife/ai_trace.h"
+#include "alife/game_sv_base.h"
 #include "xrCore/Prof.h"
 #include "object/frame_systems.h"
 #include "level/xms_level_dress.h"
@@ -210,6 +211,9 @@ void CLevel::OnFrame()
         BulletManager().CommitEvents();
         stats.BulletManagerCommit.End();
     }
+    // What the scripts made since the last frame is in order before the level hears of it.
+    if (const game_sv_GameState* const world = Server ? Server->GetGameState() : nullptr; world && world->has_simulator())
+        world->alife().settle_items();
     {
         const Prof::Zone zone("server messages");
         stats.ClientRecv.Begin();

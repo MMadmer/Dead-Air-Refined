@@ -10,39 +10,22 @@
 #include "alife/alife_switch_manager.h"
 #include "alife/ai_trace.h"
 #include "alife/xrServer_Objects_ALife.h"
+#include "alife/alife_graph_registry.h"
+#include "alife/alife_level_registry.h"
 #include "alife/alife_object_registry.h"
+#include "alife/held_things.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "alife/xrServer.h"
 #include "base/ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "base/ai_debug.h"
 #include "alife/xrServer_Object_Base.h"
+#include "alife/xrServer_Objects_ALife_Items.h"
 #include "alife/xrServer_Objects_ALife_Monsters.h"
 
+#include <utility>
+
 using namespace ALife;
-
-struct remove_non_savable_predicate
-{
-    xrServer* m_server;
-
-    IC remove_non_savable_predicate(xrServer* server)
-    {
-        VERIFY(server);
-        m_server = server;
-    }
-
-    IC bool operator()(const ALife::_OBJECT_ID& id) const
-    {
-        CSE_Abstract* object = m_server->ID_to_entity(id);
-        VERIFY(object);
-        CSE_ALifeObject* alife_object = object ? smart_cast<CSE_ALifeObject*>(object) : nullptr;
-        VERIFY(alife_object);
-        // a missing or non-ALife entry equals what can_save() == false would do: remove
-        if (!alife_object)
-            return true;
-        return (!alife_object->can_save());
-    }
-};
 
 CALifeSwitchManager::~CALifeSwitchManager() {}
 void CALifeSwitchManager::add_online(CSE_ALifeDynamicObject* object, bool update_registries)
@@ -51,10 +34,14 @@ void CALifeSwitchManager::add_online(CSE_ALifeDynamicObject* object, bool update
 
     object->m_bOnline = true;
     server().BringOnline(*object);
-
-	//Alundaio: Workaround for crash with corpses that end up outside AI map
-    //R_ASSERT3(!object->used_ai_locations() || ai().level_graph().valid_vertex_id(object->m_tNodeID),
-    //          "Invalid vertex for object ", object->name_replace());
+    for (const auto& [thing, holder] : things_of(objects(), *object))
+    {
+        // What is carried is where the one who has it stands.
+        thing->o_Position = object->o_Position;
+        thing->m_tNodeID = object->m_tNodeID;
+        thing->m_bOnline = true;
+        server().BringOnline(*thing);
+    }
 
     if (psAI_Flags.test(aiALife))
         Msg("[LSS] Spawning object [%s][%s][%d]", object->name_replace(), object->s_name.c_str(), object->ID);
@@ -66,22 +53,33 @@ void CALifeSwitchManager::remove_online(CSE_ALifeDynamicObject* object, bool upd
 {
     object->m_bOnline = false;
 
-    m_saved_chidren = object->children;
-    CSE_ALifeTraderAbstract* inventory_owner = smart_cast<CSE_ALifeTraderAbstract*>(object);
-    if (inventory_owner)
-    {
-        m_saved_chidren.erase(
-            std::remove_if(m_saved_chidren.begin(), m_saved_chidren.end(), remove_non_savable_predicate(&server())),
-            m_saved_chidren.end());
-    }
-
+    // The server takes the holder and everything he has apart as they leave the level: each is given back what it held.
+    const xr_vector<HeldThing> things = things_of(objects(), *object);
     server().Destroy(*object, false);
     VERIFY(object->children.empty());
+    object->ID = server().PerformIDgen(object->ID);
 
-    _OBJECT_ID object_id = object->ID;
-    object->ID = server().PerformIDgen(object_id);
+    OBJECT_VECTOR unsaved;
+    for (const auto& [thing, holder] : things)
+    {
+        // The identifier of one that never came to the level is still its own.
+        if (std::exchange(thing->m_bOnline, false))
+            thing->ID = server().PerformIDgen(thing->ID);
+        thing->clear_client_data();
+        graph().add(thing, thing->m_tGraphID, false);
+        graph().attach(*holder, smart_cast<CSE_ALifeInventoryItem*>(thing), thing->m_tGraphID);
+        if (!thing->can_save())
+            unsaved.push_back(thing->ID);
+    }
 
-    object->add_offline(m_saved_chidren, update_registries);
+    // One that no game keeps ends with the level; what it held may have gone with it by its turn.
+    for (const _OBJECT_ID id : unsaved)
+    {
+        if (CSE_ALifeDynamicObject* const thing = objects().object(id, true))
+            release(thing);
+    }
+
+    object->add_offline(update_registries);
 }
 
 void CALifeSwitchManager::switch_online(CSE_ALifeDynamicObject* object)

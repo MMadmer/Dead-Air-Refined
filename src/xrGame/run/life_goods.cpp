@@ -11,6 +11,7 @@
 
 #include "alife/alife_object_registry.h"
 #include "alife/alife_simulator.h"
+#include "alife/held_things.h"
 #include "alife/life_facts.h"
 #include "alife/life_view.h"
 #include "alife/xrServer_Objects_ALife_Items.h"
@@ -124,7 +125,8 @@ constexpr life::Load load_of(const u8 kind)
     }
 }
 
-xr_vector<Thing> things_of(const CSE_ALifeDynamicObject& owner)
+// What somebody has, and what lies in the containers among it.
+xr_vector<Thing> goods_of(CSE_ALifeDynamicObject& owner)
 {
     xr_vector<Thing> things;
     const TradeGoods* const goods = trade_goods();
@@ -132,9 +134,8 @@ xr_vector<Thing> things_of(const CSE_ALifeDynamicObject& owner)
         return things;
 
     xr_map<s32, size_t> best; // of a slot
-    for (const u16 id : owner.children)
+    for (const auto& [object, holder] : things_of(ai().get_alife()->objects(), owner))
     {
-        CSE_ALifeDynamicObject* const object = thing_of(id);
         const auto* const item = smart_cast<CSE_ALifeInventoryItem*>(object);
         const u8 kind = item ? goods->kind_of(object->s_name) : TradeGoods::no_kind;
         if (kind == TradeGoods::no_kind || READ_IF_EXISTS(pSettings, r_bool, object->s_name, "quest_item", false) ||
@@ -149,7 +150,7 @@ xr_vector<Thing> things_of(const CSE_ALifeDynamicObject& owner)
         things.push_back(thing);
 
         const s32 slot = READ_IF_EXISTS(pSettings, r_s32, object->s_name, "slot", -1);
-        if (slot < 0 || (kind != life::Goods::Arms && kind != life::Goods::Kit))
+        if (slot < 0 || (kind != life::Goods::Arms && kind != life::Goods::Kit) || holder != &owner)
             continue;
         const auto [known, first] = best.try_emplace(slot, things.size() - 1);
         if (!first && things[known->second].count < thing.count)
@@ -233,14 +234,14 @@ void take_away(CSE_ALifeDynamicObject& thing)
 {
     if (!thing.m_bOnline)
         simulator()->release(&thing, true);
-    else if (IGameObject* const object = Level().Objects.net_Find(thing.ID); object && !object->getDestroy())
-        Level().Post({ GE_DESTROY, thing.ID });
+    else if (IGameObject* const object = Level().Objects.net_Find(thing.ID))
+        object->DestroyObject();
 }
 
 // Makes and takes away things until they are as many as wanted; the bag remembers what no thing stands for.
-void settle(const CSE_ALifeDynamicObject& owner, const Counts& wanted, Bag& bag)
+void settle(CSE_ALifeDynamicObject& owner, const Counts& wanted, Bag& bag)
 {
-    xr_vector<Thing> things = things_of(owner);
+    xr_vector<Thing> things = goods_of(owner);
     std::ranges::stable_sort(things, std::ranges::greater{}, &Thing::count);
     const Counts there = counted(things);
     for (u32 load = 0; load < wanted.size(); ++load)
@@ -258,7 +259,8 @@ void settle(const CSE_ALifeDynamicObject& owner, const Counts& wanted, Bag& bag)
         {
             if (lacks >= 0)
                 break;
-            if (thing.own || u32(thing.load) != load || thing.count > -lacks)
+            // What lies in a container would go with it.
+            if (thing.own || u32(thing.load) != load || thing.count > -lacks || !thing.object->children.empty())
                 continue;
             lacks += thing.count;
             take_away(*thing.object);
@@ -302,7 +304,7 @@ void look_at_far(CSE_ALifeHumanAbstract& human, const Counts& of_the_life, const
     }
 
     // His things held until he left. Who has never been near the player keeps what the life gave him where he has none.
-    Counts counts = sum(counted(things_of(human)), bag.rest);
+    Counts counts = sum(counted(goods_of(human)), bag.rest);
     if (human.client_data.empty())
         for (u32 load = 0; load < counts.size(); ++load)
             counts[load] = counts[load] > 0 ? counts[load] : of_the_life[load];
@@ -335,7 +337,7 @@ bool look_at_near(CSE_ALifeHumanAbstract& human, const Counts& of_the_life, cons
         if (clock < bag.count_at)
             return false;
         bag.count_at = 0;
-        tell(human.ID, sum(counted(things_of(human)), bag.rest), bag);
+        tell(human.ID, sum(counted(goods_of(human)), bag.rest), bag);
         LifeFacts::Tell(life::fact::Body{
             .object = human.ID,
             .health = u8(std::clamp(body->GetfHealth() * 100.f, 0.f, 100.f)),
@@ -346,7 +348,7 @@ bool look_at_near(CSE_ALifeHumanAbstract& human, const Counts& of_the_life, cons
     else if (bag.counts != of_the_life)
     {
         // Somebody gave him something, or he dressed a wound: his things follow by the difference.
-        Counts wanted = sum(counted(things_of(human)), bag.rest);
+        Counts wanted = sum(counted(goods_of(human)), bag.rest);
         for (u32 load = 0; load < wanted.size(); ++load)
             wanted[load] = std::max(wanted[load] + of_the_life[load] - bag.counts[load], 0);
         settle(human, wanted, bag);
@@ -384,7 +386,7 @@ void look_at_person(const LifeView::World& world)
         // One the player has near him already: his things hold, and what he has none of the life says.
         if (human->m_bOnline && human->m_flags.test(CSE_ALifeObject::flThingsHold))
         {
-            const Counts there = counted(things_of(*human));
+            const Counts there = counted(goods_of(*human));
             for (const life::Load load : {life::Load::Meals, life::Load::Dressings, life::Load::Rounds})
                 bag.counts[u32(load)] = there[u32(load)] ? counts[u32(load)] : 0;
         }
@@ -553,8 +555,8 @@ void goods_recount(const u16 person)
 // The rounds he has with him; -1 when the life does not count his things.
 int goods_rounds(const u16 person)
 {
-    const CSE_ALifeDynamicObject* const owner = LifeView::Now() && s_bags.contains(person) ? thing_of(person) : nullptr;
-    return owner ? counted(things_of(*owner))[u32(life::Load::Rounds)] : -1;
+    CSE_ALifeDynamicObject* const owner = LifeView::Now() && s_bags.contains(person) ? thing_of(person) : nullptr;
+    return owner ? counted(goods_of(*owner))[u32(life::Load::Rounds)] : -1;
 }
 
 // The place whose artefacts lie here, 65535 none; -1 while there is no life.
@@ -595,12 +597,12 @@ void goods_found(const u16 object, const u16 place)
 shared_str DearestOf(const u16 owner, const u32 good)
 {
     const TradeGoods* const goods = trade_goods();
-    const CSE_ALifeDynamicObject* const object = owner == 0xffff ? nullptr : thing_of(owner);
+    CSE_ALifeDynamicObject* const object = owner == 0xffff ? nullptr : thing_of(owner);
     if (!goods || !object)
         return {};
     shared_str best;
     float worth = -1.f;
-    for (const Thing& thing : things_of(*object))
+    for (const Thing& thing : goods_of(*object))
     {
         const auto* const item = smart_cast<CSE_ALifeInventoryItem*>(thing.object);
         if (!item || thing.own || goods->kind_of(thing.object->s_name) != good)

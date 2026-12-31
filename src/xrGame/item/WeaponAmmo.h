@@ -26,8 +26,8 @@ public:
     CWeaponAmmo* cast_weapon_ammo() override { return this; }
 
     [[nodiscard]] bool  Useful() const override;
-    [[nodiscard]] float Weight() const override;
-    [[nodiscard]] u32   Cost()   const override;
+    [[nodiscard]] float OwnWeight() const override;
+    [[nodiscard]] u32   OwnCost()   const override;
 
     bool Get(CCartridge& cartridge);
 

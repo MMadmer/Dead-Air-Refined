@@ -15,10 +15,12 @@
 #include "item/attachable_item.h"
 #include "alife/xrServer_Objects_ALife_Items.h"
 #include "xrCommon/xr_deque.h"
+#include "xrCommon/xr_smart_pointers.h"
 #include "xrEngine/ObjectRef.h"
 #include "base/alife_space.h"
 
 class CInventory;
+class ItemContents;
 struct GameEvent;
 
 enum EHandDependence : u8
@@ -123,9 +125,12 @@ public:
     bool IgnoresSlotsBlocked() const { return m_def->ignores_slots_blocked; }
     bool CanShow() const { return !m_def->system_item; }
     bool CanStack() const { return !m_def->no_stack; }
-    virtual u32 Cost() const { return m_cost; }
-    //			u32					Cost				()	const	{ return m_cost; }
-    virtual float Weight() const { return m_weight; }
+    // Of the item and all that lies in it.
+    u32 Cost() const;
+    float Weight() const;
+    // Of the item alone.
+    virtual u32 OwnCost() const { return m_cost; }
+    virtual float OwnWeight() const { return m_weight; }
     void SetWeight(float w)
     {
         m_weight = w;
@@ -134,7 +139,7 @@ public:
 
     // Whatever makes Weight() answer another number says so.
     void WeightChanged() const;
-    // Less or more of the item is left: the rounds in a box, the uses.
+    // Less or more of the item is left: the rounds in a box, the uses, what lies inside.
     void AmountChanged() const;
 
 public:
@@ -145,6 +150,11 @@ public:
     u32 m_place_number{};
 
     SInvItemPlace m_ItemCurrPlace;
+
+    // Null for an item that is no container (item/item_container.h).
+    const ItemContents* Contents() const { return m_contents.get(); }
+    // The item it lies in, null when it lies in none; it is in no inventory itself then.
+    CInventoryItem* Container() const { return m_container; }
 
     virtual void OnMoveToSlot(const SInvItemPlace& prev){};
     virtual void OnMoveToBelt(const SInvItemPlace& prev){};
@@ -172,7 +182,7 @@ public:
     u16 BaseSlot() const { return m_ItemCurrPlace.base_slot_id; }
     u16 CurrSlot() const { return m_ItemCurrPlace.slot_id; }
     u16 CurrPlace() const { return m_ItemCurrPlace.type; }
-    bool Belt() const { return m_def->belt; }
+    bool Belt() const;
     bool RuckDefault() { return !!m_flags.test(FRuckDefault); }
     virtual bool CanTake() const { return !!m_flags.test(FCanTake); }
     // Whether the player's hands find it without his pointing at it.
@@ -233,11 +243,18 @@ public:
     virtual void modify_holder_params(float& range, float& fov) const;
 
 protected:
-    // The character who carries the item, null when nobody does.
+    // The character in whose inventory the item is, null when it is in nobody's.
     CInventoryOwner* inventory_owner() const;
 
+    // The model the object is made with.
+    LPCSTR FirstModel(const CSE_Abstract& entity, LPCSTR own);
+
 private:
+    friend class ItemContents;
+
     CPhysicsShellHolder* m_object;
+    xr_unique_ptr<ItemContents> m_contents;
+    CInventoryItem* m_container{};
 
 public:
     virtual CInventoryItem* cast_inventory_item() { return this; }

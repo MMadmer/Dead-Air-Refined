@@ -1,0 +1,9 @@
+-- A container of a second kind for tools\qa\water\af_container.lua.
+return {
+  item = 1,
+  id = "medicine_box",
+  section = "qa_medicine_box",
+  base = "lead_box",
+  name = { rus = "Ящик для медикаментов", eng = "Medicine Box" },
+  set = { holds = "medicine", holds_count = 3, holds_size = "2, 2", antirad = 0 },
+}

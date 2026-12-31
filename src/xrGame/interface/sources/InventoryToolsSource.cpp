@@ -21,9 +21,9 @@
 #include "item/Weapon.h"
 #include "item/WeaponAmmo.h"
 #include "item/WeaponBinoculars.h"
-#include "item/da_artefact_container.h"
 #include "item/eatable_item.h"
 #include "item/inventory_item.h"
+#include "item/item_container.h"
 #include "item/item_kinds.h"
 #include "object/GameObject.h"
 #include "object/Level.h"
@@ -46,7 +46,6 @@ bool g_tools_loaded = false;
 section_set g_stackable; // bases of numbered-section stacks
 section_set g_addons; // sections some weapon names as its scope, silencer or launcher
 xr_flat_hash_map<shared_str, u16> g_family_max;
-xr_flat_hash_map<shared_str, EItemCategory> g_eatables;
 
 void add_keys_of(const CInifile& ini, pcstr section, section_set& out)
 {
@@ -107,8 +106,6 @@ void ensure_loaded()
 }
 
 bool in_section_set(const section_set& set, const shared_str& section) { return set.find(section) != set.end(); }
-
-float tools_value(const shared_str& section, pcstr key) { return pSettings->read_if_exists<float>(section, key, 0.0f); }
 
 // "base_2" .. "base_N" as long as they exist without a gap.
 u16 family_max(const shared_str& base)
@@ -180,56 +177,34 @@ shared_str family_section(const shared_str& base, u32 amount)
     return shared_str(name);
 }
 
-EItemCategory classify_eatable(const shared_str& section)
+// What an item of a kind is for the filters (item_container::kind_of); none: they have it under the rest.
+EItemCategory category_of(const std::string_view kind)
 {
-    if (const auto it = g_eatables.find(section); it != g_eatables.end())
-        return it->second;
+    if (kind == "artefact")
+        return EItemCategory::Artefacts;
+    if (kind == "food")
+        return EItemCategory::Food;
+    if (kind == "medicine")
+        return EItemCategory::Medicine;
+    if (kind == "outfit" || kind == "helmet" || kind == "backpack")
+        return EItemCategory::Armour;
+    if (kind == "weapon" || kind == "knife" || kind == "ammo" || kind == "grenade" || kind == "addon")
+        return EItemCategory::Weapons;
+    return EItemCategory::Misc;
+}
 
-    const auto result = [&section](EItemCategory category)
+// A container is where the first of the things it is made for is.
+EItemCategory category_of(const item_container::Rules& container)
+{
+    for (const shared_str& word : container.holds)
     {
-        g_eatables.emplace(section, category);
-        return category;
-    };
-
-    // Heals, stops bleeding, protects, purges a real dose of radiation or dulls hunger the way
-    // drugs do: medicine, whatever food value it has on top.
-    constexpr pcstr protection[] = { "boost_radiation_protection", "boost_telepat_protection",
-        "boost_chemburn_protection", "boost_burn_immunity", "boost_shock_immunity", "boost_radiation_immunity",
-        "boost_telepat_immunity", "boost_chemburn_immunity", "boost_strike_immunity", "boost_wound_immunity",
-        "boost_explosion_immunity", "boost_fire_wound_immunity" };
-    bool medical = tools_value(section, "wounds_heal_perc") > 0.0f ||
-        tools_value(section, "boost_health_restore") > 0.0f || tools_value(section, "boost_bleeding_restore") > 0.0f ||
-        tools_value(section, "eat_health") >= 0.02f ||
-        tools_value(section, "boost_radiation_restore") >= 0.0002f || tools_value(section, "eat_radiation") <= -0.05f ||
-        tools_value(section, "eat_satiety") <= -0.03f;
-    for (pcstr key : protection)
-        medical = medical || tools_value(section, key) > 0.0f;
-    if (medical)
-        return result(EItemCategory::Medicine);
-
-    if (tools_value(section, "eat_satiety") > 0.0f || tools_value(section, "eat_thirst") > 0.0f)
-        return result(EItemCategory::Food);
-
-    // Water and canteens: a sip of health and nothing a medicine does.
-    if (tools_value(section, "eat_health") > 0.0f)
-        return result(EItemCategory::Food);
-
-    // Alcohol and nothing else a drug would do: a drink.
-    constexpr pcstr side_effects[] = { "eat_power", "eat_max_power", "eat_psy", "eat_sleepiness",
-        "wounds_heal_perc", "boost_max_weight", "boost_power_restore" };
-    bool side = false;
-    for (pcstr key : side_effects)
-        side = side || !fis_zero(tools_value(section, key));
-    if (tools_value(section, "eat_alcohol") > 0.0f && !side)
-        return result(EItemCategory::Food);
-
-    constexpr pcstr other_effects[] = { "eat_health", "eat_radiation", "eat_alcohol", "eat_satiety",
-        "boost_radiation_restore" };
-    for (pcstr key : other_effects)
-        side = side || !fis_zero(tools_value(section, key));
-
-    // An eatable with no effect at all is a tool some script does the work of.
-    return result(side ? EItemCategory::Medicine : EItemCategory::Misc);
+        const EItemCategory category = pSettings->section_exist(word) ?
+            category_of(item_container::kind_of(word)) :
+            category_of(word.c_str());
+        if (category != EItemCategory::Misc)
+            return category;
+    }
+    return EItemCategory::Misc;
 }
 
 struct SStack
@@ -275,8 +250,10 @@ EItemCategory inventory_tools::classify(CInventoryItem& item)
     ensure_loaded();
 
     const shared_str& section = item.object().cNameSect();
-    if (smart_cast<CArtefact*>(&item) || da_af_container::is_container(section.c_str()))
+    if (smart_cast<CArtefact*>(&item))
         return EItemCategory::Artefacts;
+    if (const item_container::Rules* const container = item_container::rules(section))
+        return category_of(*container);
 
     if (CWeapon* weapon = smart_cast<CWeapon*>(&item))
         return smart_cast<CWeaponBinoculars*>(weapon) ? EItemCategory::Misc : EItemCategory::Weapons;
@@ -292,10 +269,7 @@ EItemCategory inventory_tools::classify(CInventoryItem& item)
     if (in_section_set(g_addons, section) || pSettings->line_exist(section.c_str(), "scope_texture"))
         return EItemCategory::Weapons;
 
-    if (item.cast_eatable_item())
-        return classify_eatable(section);
-
-    return EItemCategory::Misc;
+    return item.cast_eatable_item() ? category_of(item_container::kind_of(section)) : EItemCategory::Misc;
 }
 
 inventory_tools::SSortPlan inventory_tools::consolidate(

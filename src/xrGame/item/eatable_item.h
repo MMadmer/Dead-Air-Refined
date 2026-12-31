@@ -49,5 +49,5 @@ public:
     }
     // The condition of a use_condition item is the share of uses left.
     void SyncUseCondition();
-    float Weight() const override;
+    float OwnWeight() const override;
 };

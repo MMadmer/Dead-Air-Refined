@@ -159,7 +159,7 @@ like = bolt
 help = The bolt, rockets and the projectiles of grenade launchers, and the multiplayer bag.
 
 [groups]
-order = general, icon, inventory, economy, use, protection, weapon, recoil, aim, addons, ammo, condition, explosive, throw, artefact, parts, detector, light, sound, effects, hud, motion, upgrades, tools, ai, other
+order = general, icon, inventory, economy, use, container, protection, weapon, recoil, aim, addons, ammo, condition, explosive, throw, artefact, parts, detector, light, sound, effects, hud, motion, upgrades, tools, ai, other
 
 [group.general]
 title = General
@@ -175,6 +175,9 @@ title = Economy
 
 [group.use]
 title = Use
+
+[group.container]
+title = Container
 
 [group.protection]
 title = Protection and Effects
@@ -442,9 +445,11 @@ help = Which set of body motions the item is held with, a number of the motion t
 
 [item.antirad]
 families = *
-type = string
-group = use
-title = Antirad
+type = float
+group = container
+title = Shielding
+default = 0
+help = Added to the radiation of every item inside: below zero it shields.
 
 [item.apply_time_sec]
 families = eatable, medicine
@@ -1955,6 +1960,58 @@ group = aim
 title = Scope Range
 unit = x
 help = How much farther its holder sees with the weapon in hand. Set on a scope, it counts while the scope is attached.
+
+[item.holds]
+families = *
+type = list
+group = container
+title = Holds
+help = What may lie inside, by commas: all, a kind (artefact, weapon, knife, ammo, grenade, addon, outfit, helmet, backpack, food, medicine, detector, container, misc), a section or a word of stored_as. An item with this key is a container.
+
+[item.holds_count]
+families = *
+type = int
+group = container
+title = Items Inside
+default = 1
+help = How many items lie inside at once.
+
+[item.holds_look]
+families = *
+type = section
+group = container
+title = Look When Filled
+help = The section whose icon and model the container has while something lies inside.
+
+[item.holds_not]
+families = *
+type = list
+group = container
+title = Does Not Hold
+help = What may not lie inside, by the same words. Stronger than what the container holds.
+
+[item.holds_size]
+families = *
+type = vec2
+group = container
+title = Largest Item
+help = The largest item that goes in, in cells of the inventory: width, height. No limit without it.
+
+[item.holds_weight]
+families = *
+type = float
+group = container
+title = Weight Limit
+unit = kg
+help = The most all that lies inside may weigh. No limit without it.
+
+[item.holds_worn]
+families = *
+type = bool
+group = container
+title = Works on the Belt
+default = false
+help = The container goes on the belt while something lies inside that works there, and gives its effects.
 
 [item.hud]
 families = artefact, detector, device, grenade, knife, launcher, other, pda, shotgun, weapon
@@ -3557,6 +3614,13 @@ group = inventory
 title = Sprint Allowed
 default = true
 help = The player can sprint with the item in hand.
+
+[item.stored_as]
+families = *
+type = list
+group = container
+title = Stored As
+help = Words of the item's own, by commas, that containers name in what they hold: sample, jar.
 
 [item.story_id]
 families = *

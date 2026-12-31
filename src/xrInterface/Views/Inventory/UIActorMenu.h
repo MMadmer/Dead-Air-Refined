@@ -22,6 +22,7 @@ class CUIDragDropListEx;
 class CUIDragDropReferenceList;
 class CUIDragItem;
 class CUI3tButton;
+class CUIContainerWnd;
 class CUIInventoryHotkeysPanel;
 class CUIInventoryToolbar;
 class CUIInventoryUpgradeWnd;
@@ -171,6 +172,7 @@ protected:
     // The hotkeys of the item grids, their panel, the comparison (UIActorMenuHotkeys.cpp)
     CUIInventoryHotkeysPanel* m_hotkeys_panel{};
     std::unique_ptr<CUIItemCompare> m_compare_wnd; // a window of its own over this one
+    std::unique_ptr<CUIContainerWnd> m_container_wnd; // another one
     // A hover hotkey fires again only once the cursor has moved: the grid closing up under a still
     // cursor would carry off the next item as well.
     Fvector2 m_hover_cursor{ -1.0f, -1.0f };
@@ -337,6 +339,7 @@ protected:
     bool OnItemDrop(CUICellItem* itm);
     // The thing a dropped one lies on: the only one of the new list, else the one under the cursor.
     u16 DroppedOnto(CUIDragDropListEx* old_owner, CUIDragDropListEx* new_owner);
+    static u16 ThingUnderHand(CUIDragDropListEx& list);
     bool OnItemStartDrag(CUICellItem* itm);
     bool OnItemDbClick(CUICellItem* itm);
     bool OnItemSelected(CUICellItem* itm);
@@ -426,6 +429,8 @@ public:
     u32 PickedCount() const { return u32(m_picks.size()); }
     void ClearComparison() { ClearPicks(); }
     void OpenComparison() { OpenCompare(); }
+    // the window of a container the player has
+    void OpenContainer(u16 id);
     // the centre of the first cell on screen holding an item of `section` (dar_ui_cursor_item)
     bool FindCellCenter(pcstr section, Fvector2& at);
 

@@ -65,6 +65,14 @@ protected:
     // temp
     ALife::SCHEDULE_P_VECTOR m_tpaCombatGroups[2];
 
+private:
+    // The items that have joined the world since settle_items.
+    ALife::OBJECT_VECTOR m_unsettled;
+
+    void take_apart(CSE_ALifeDynamicObject& pair, const shared_str& item, const shared_str& container);
+    CSE_ALifeDynamicObject* join(CSE_ALifeDynamicObject& made, bool online);
+    void put_out(CSE_ALifeDynamicObject& object, CSE_ALifeDynamicObject& container);
+
 protected:
     CALifeSimulatorHeader& header();
     CALifeTimeManager& time();
@@ -119,6 +127,10 @@ public:
     CSE_Abstract* create(CSE_ALifeGroupAbstract* object, CSE_ALifeDynamicObject* j);
     CSE_Abstract* spawn_item(LPCSTR section, const Fvector& position, u32 level_vertex_id,
         GameGraph::_GRAPH_ID game_vertex_id, u16 parent_id, bool registration = true);
+    // Looks at every item that has joined the world since the last call, before anybody sees it: a pair written as one
+    // item becomes a container and what lies in it (alife/fused_items.h), and what its container takes no more goes to
+    // whoever holds the container.
+    void settle_items();
     shared_str level_name() const;
     void on_death(CSE_Abstract* killed, CSE_Abstract* killer);
 };

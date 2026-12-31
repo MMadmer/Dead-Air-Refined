@@ -20,6 +20,7 @@ constexpr SSource all[] = {
     {attach_items, detach_items},
     {attach_item_details, detach_item_details},
     {attach_inventory, detach_inventory},
+    {attach_container, detach_container},
     {attach_inventory_tools, detach_inventory_tools},
     {attach_workshop, detach_workshop},
     {attach_map, detach_map},

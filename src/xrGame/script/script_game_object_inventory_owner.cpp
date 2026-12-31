@@ -43,6 +43,7 @@
 //Alundaio
 #include "item/upgrade_rules.h"
 #include "item/inventory_item.h"
+#include "item/item_container.h"
 #include "item/CustomOutfit.h"
 #include "item/ActorBackpack.h"
 #include "item/Artefact.h"
@@ -386,6 +387,7 @@ void CScriptGameObject::DropItem(CScriptGameObject* pItem)
         return;
     }
 
+    item_container::take_out(*item);
     Level().Post({ GE_OWNERSHIP_REJECT, object().ID(), GameEvent::Release{ pItem->object().ID() } });
 }
 
@@ -401,6 +403,7 @@ void CScriptGameObject::MakeItemActive(CScriptGameObject* pItem)
     CInventoryOwner* owner = smart_cast<CInventoryOwner*>(&object());
     CInventoryItem* item = smart_cast<CInventoryItem*>(&pItem->object());
     u16 slot = item->BaseSlot();
+    item_container::take_out(*item);
 
     CInventoryItem* item_in_slot = owner->inventory().ItemFromSlot(slot);
 
@@ -431,6 +434,7 @@ void CScriptGameObject::TransferItem(CScriptGameObject* pItem, CScriptGameObject
     }
 
     // выбросить у себя
+    item_container::take_out(*pIItem);
     Level().Post({ GE_TRADE_SELL, object().ID(), GameEvent::Release{ pIItem->object().ID() } });
 
     // отдать партнеру
@@ -2561,6 +2565,7 @@ void CScriptGameObject::MoveItemToRuck(CScriptGameObject* pItem)
     CInventoryItem* item = smart_cast<CInventoryItem*>(&pItem->object());
     if (!item || !owner->inventory().CanPutInRuck(item))
         return;
+    item_container::take_out(*item);
 
     Level().Post({ GEG_PLAYER_ITEM2RUCK, owner->object_id(), GameEvent::Object{ item->object().ID() } });
 }
@@ -2578,6 +2583,7 @@ void CScriptGameObject::MoveItemToSlot(CScriptGameObject* pItem, u16 slot_id)
     CInventoryItem* item = smart_cast<CInventoryItem*>(&pItem->object());
     if (!item)
         return;
+    item_container::take_out(*item);
 
     // An occupied slot is vacated first, or the item silently does not land.
     if (CInventoryItem* in_slot = owner->inventory().ItemFromSlot(slot_id))

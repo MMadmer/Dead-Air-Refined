@@ -24,7 +24,7 @@ bool ItemView::operator==(const ItemView& o) const
         uses == o.uses && uses_most == o.uses_most && fsimilar(weight, o.weight) && price == o.price &&
         stack == o.stack && category == o.category && quest == o.quest && upgraded == o.upgraded &&
         equipped == o.equipped && refused == o.refused && refusal == o.refusal && rounds == o.rounds &&
-        select_mode == o.select_mode;
+        inside == o.inside && select_mode == o.select_mode;
 }
 
 ItemQueries& items()

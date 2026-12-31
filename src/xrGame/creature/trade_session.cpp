@@ -17,6 +17,7 @@
 #include "xrScriptEngine/script_callback_ex.h"
 #include "xrScriptEngine/script_function.hpp"
 #include "item/attachment_owner.h"
+#include "item/item_container.h"
 #include "base/game_event.h"
 #include "object/GameObject.h"
 #include "item/inventory_item.h"
@@ -64,6 +65,19 @@ std::optional<float> TradeSession::discount(bool buying)
 
 u32 TradeSession::price(CInventoryItem& item, bool buying)
 {
+    u32 sum = price_alone(item, buying);
+    for (CInventoryItem* const inside : item_container::contents(item))
+    {
+        const u32 more = sum ? price(*inside, buying) : 0;
+        if (!more)
+            return 0;
+        sum += more;
+    }
+    return sum;
+}
+
+u32 TradeSession::price_alone(CInventoryItem& item, bool buying)
+{
     const TradeTerms& terms = m_trader.trade_terms();
     const TradeFactors* factors = terms.find(buying, item.object().cNameSect());
     if (!factors)
@@ -72,7 +86,7 @@ u32 TradeSession::price(CInventoryItem& item, bool buying)
     if (share == 0.0f)
         return 0;
 
-    const float cost = float(item.Cost());
+    const float cost = float(item.OwnCost());
     const float worn =
         item.GetDrainCondition() ? 1.0f : condition_share(item.GetCondition(), terms.exponent(buying, m_usual_exponent));
     const u32 asked = trade_price(cost, worn, share, extra_of(item, cost), discount(buying));
@@ -85,9 +99,20 @@ pcstr TradeSession::refusal(const CInventoryItem& item) const
 {
     const TradeTerms& terms = m_trader.trade_terms();
     const bool is_customers = item.m_pInventory && item.m_pInventory->GetOwner() == &m_customer;
-    if (!item.CanTrade() || (is_customers && !terms.find(true, item.object().cNameSect())))
-        return "st_no_trade_tip_1";
-    return item.GetCondition() < terms.least_condition ? "st_no_trade_tip_2" : nullptr;
+    const auto against = [&](const CInventoryItem& thing) -> pcstr
+    {
+        if (!thing.CanTrade() || (is_customers && !terms.find(true, thing.object().cNameSect())))
+            return "st_no_trade_tip_1";
+        return thing.GetCondition() < terms.least_condition ? "st_no_trade_tip_2" : nullptr;
+    };
+    pcstr reason = against(item);
+    if (!reason)
+    {
+        // What lies in a container goes with it.
+        item_container::for_each_inside(
+            item, [&](const CInventoryItem& inside) { return bool(reason = against(inside)); });
+    }
+    return reason;
 }
 
 void TradeSession::announce(u32 money_got, u32 money_given) const
@@ -114,8 +139,14 @@ void TradeSession::transfer(CInventoryItem& item, bool buying, bool free)
     CInventoryOwner::mark_sold(id, buying);
     if (const TradeGoods* const goods = trade_goods())
     {
-        const s64 worth = s64(float(item.Cost()) * item.GetCondition());
-        note_deal(m_trader.object_id(), goods->kind_of(item.object().cNameSect()), buying ? worth : -worth);
+        const auto note = [&](const CInventoryItem& thing)
+        {
+            const s64 worth = s64(float(thing.OwnCost()) * thing.GetCondition());
+            note_deal(m_trader.object_id(), goods->kind_of(thing.object().cNameSect()), buying ? worth : -worth);
+            return false;
+        };
+        note(item);
+        item_container::for_each_inside(item, note);
     }
 
     if (const auto& listener = Actor()->callback(GameObject::eTradeSellBuyItem))

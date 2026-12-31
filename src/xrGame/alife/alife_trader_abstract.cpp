@@ -12,9 +12,7 @@
 #include "base/character_definitions.h"
 #include "base/ai_space.h"
 #include "alife/alife_object_registry.h"
-#include "alife/alife_graph_registry.h"
-#include "alife/xrServer.h"
-#include "alife/alife_schedule_registry.h"
+#include "alife/held_things.h"
 #include "alife/alife_simulator_base.h"
 #include "base/alife_space.h"
 #include "base/character_info_defs.h"
@@ -86,10 +84,11 @@ void CSE_ALifeDynamicObject::detach(
 {
     CSE_ALifeDynamicObject* l_tpALifeDynamicObject1 = smart_cast<CSE_ALifeDynamicObject*>(tpALifeInventoryItem);
     R_ASSERT2(l_tpALifeDynamicObject1, "Invalid children objects");
-    l_tpALifeDynamicObject1->o_Position = o_Position;
-    l_tpALifeDynamicObject1->m_tNodeID = m_tNodeID;
-    l_tpALifeDynamicObject1->m_tGraphID = m_tGraphID;
-    l_tpALifeDynamicObject1->m_fDistance = m_fDistance;
+    const CSE_ALifeDynamicObject& place = outermost_holder(ai().alife().objects(), *this);
+    l_tpALifeDynamicObject1->o_Position = place.o_Position;
+    l_tpALifeDynamicObject1->m_tNodeID = place.m_tNodeID;
+    l_tpALifeDynamicObject1->m_tGraphID = place.m_tGraphID;
+    l_tpALifeDynamicObject1->m_fDistance = place.m_fDistance;
 
     if (!bALifeRequest)
         return;
@@ -108,101 +107,4 @@ void CSE_ALifeDynamicObject::detach(
     ALife::OBJECT_IT i = std::find(children.begin(), children.end(), tpALifeInventoryItem->base()->ID);
     R_ASSERT2(children.end() != i, "Can't detach an item which is not on my own");
     children.erase(i);
-}
-
-void add_online_impl(CSE_ALifeDynamicObject* object, const bool& update_registries)
-{
-    for (auto& it : object->children)
-    {
-        //Alundaio:
-        if (it == ai().alife().graph().actor()->ID)
-            continue;
-        //-Alundaio
-
-        CSE_ALifeDynamicObject* l_tpALifeDynamicObject = ai().alife().objects().object(it);
-        if (!l_tpALifeDynamicObject)
-            continue;
-
-        CSE_ALifeInventoryItem* l_tpALifeInventoryItem = smart_cast<CSE_ALifeInventoryItem*>(l_tpALifeDynamicObject);
-        if (!l_tpALifeInventoryItem)
-            continue;
-
-        //		R_ASSERT3
-        //(ai().level_graph().valid_vertex_id(l_tpALifeDynamicObject->m_tNodeID),"Invalid
-        // vertex for object ",l_tpALifeInventoryItem->name_replace());
-        l_tpALifeDynamicObject->o_Position = object->o_Position;
-        l_tpALifeDynamicObject->m_tNodeID = object->m_tNodeID;
-        object->alife().server().BringOnline(*l_tpALifeDynamicObject);
-        l_tpALifeDynamicObject->m_bOnline = true;
-    }
-
-    if (!update_registries)
-        return;
-
-    object->alife().scheduled().remove(object);
-    object->alife().graph().remove(object, object->m_tGraphID, false);
-}
-
-void CSE_ALifeTraderAbstract::add_online(const bool& update_registries)
-{
-    CSE_ALifeDynamicObject* object = smart_cast<CSE_ALifeDynamicObject*>(this);
-    VERIFY(object);
-
-    add_online_impl(object, update_registries);
-}
-
-void add_offline_impl(
-    CSE_ALifeDynamicObject* object, const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries)
-{
-    for (size_t i = 0, n = saved_children.size(); i < n; ++i)
-    {
-        CSE_ALifeDynamicObject* child =
-            smart_cast<CSE_ALifeDynamicObject*>(ai().alife().objects().object(saved_children[i], true));
-        // same trio as the inventory box: stale id was a live fatal, and the skip is what
-        // the non-savable branch below already does
-        if (!child)
-        {
-            Msg("! [ALife] inventory [%d]: item [%d] is no longer in the registry, skipped", object->ID,
-                saved_children[i]);
-            continue;
-        }
-        child->m_bOnline = false;
-
-        CSE_ALifeInventoryItem* inventory_item = smart_cast<CSE_ALifeInventoryItem*>(child);
-        if (!inventory_item)
-        {
-            Msg("! [ALife] inventory [%d]: [%s] is not an inventory item, skipped", object->ID,
-                child->name_replace());
-            continue;
-        }
-
-        ALife::_OBJECT_ID item_id = inventory_item->base()->ID;
-        inventory_item->base()->ID = object->alife().server().PerformIDgen(item_id);
-
-        if (!child->can_save())
-        {
-            // `--i; --n;` re-visited the released id - saved_children is const, nothing
-            // is ever erased from it
-            object->alife().release(child);
-            continue;
-        }
-
-        child->clear_client_data();
-        object->alife().graph().add(child, child->m_tGraphID, false);
-        object->alife().graph().attach(*object, inventory_item, child->m_tGraphID, true);
-    }
-
-    if (!update_registries)
-        return;
-
-    object->alife().scheduled().add(object);
-    object->alife().graph().add(object, object->m_tGraphID, false);
-}
-
-void CSE_ALifeTraderAbstract::add_offline(
-    const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries)
-{
-    CSE_ALifeDynamicObject* object = smart_cast<CSE_ALifeDynamicObject*>(this);
-    VERIFY(object);
-    add_offline_impl(object, saved_children, update_registries);
 }

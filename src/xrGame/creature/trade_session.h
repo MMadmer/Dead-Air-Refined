@@ -20,8 +20,8 @@ public:
 
     CInventoryOwner& trader() const { return m_trader; }
 
-    // What the trader gives for a thing of the customer (`buying`) or asks for one of his own. 0 for what he does not
-    // deal in.
+    // What the trader gives for a thing of the customer (`buying`) or asks for one of his own, all that lies in it
+    // counted by terms of its own. 0 for what he does not deal in, a container with such a thing among them.
     u32 price(CInventoryItem& item, bool buying);
     // Why the thing has no price: the name of a text, or null when it has one.
     pcstr refusal(const CInventoryItem& item) const;
@@ -41,6 +41,7 @@ private:
         float extra;
     };
 
+    u32 price_alone(CInventoryItem& item, bool buying);
     float extra_of(CInventoryItem& item, float cost);
     std::optional<float> discount(bool buying);
 

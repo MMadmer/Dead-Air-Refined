@@ -8,6 +8,7 @@
 
 #include "StdAfx.h"
 #include "item/eatable_item.h"
+#include "item/item_container.h"
 #include "item/physic_item.h"
 #include "object/entity_alive.h"
 #include "object/EntityCondition.h"
@@ -112,8 +113,7 @@ bool CEatableItem::UseBy(CEntityAlive* entity_alive)
 
     CInventoryOwner* IO = smart_cast<CInventoryOwner*>(entity_alive);
     R_ASSERT(IO);
-    R_ASSERT(m_pInventory == IO->m_inventory);
-    R_ASSERT(object().H_Parent()->ID() == entity_alive->ID());
+    R_ASSERT(item_container::carrier_of(*this) == IO->m_inventory);
 
     entity_alive->conditions().ApplyInfluence(V, m_physic_item->cNameSect());
 
@@ -147,9 +147,9 @@ void CEatableItem::SyncUseCondition()
         SetCondition(m_iMaxUses > 0 ? float(m_iRemainingUses) / float(m_iMaxUses) : 0.0f);
 }
 
-float CEatableItem::Weight() const
+float CEatableItem::OwnWeight() const
 {
-    float res = inherited::Weight();
+    float res = inherited::OwnWeight();
 
     if (IsUsingCondition())
     {

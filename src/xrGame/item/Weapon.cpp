@@ -1847,9 +1847,9 @@ float CWeapon::GetMagazineWeight(const decltype(CWeapon::m_magazine)& mag) const
     return res;
 }
 
-float CWeapon::Weight() const
+float CWeapon::OwnWeight() const
 {
-    float res = CInventoryItemObject::Weight();
+    float res = CInventoryItemObject::OwnWeight();
     if (IsGrenadeLauncherAttached() && GetGrenadeLauncherName().size())
     {
         res += item_defs()[GetGrenadeLauncherName()].weight;
@@ -1968,9 +1968,9 @@ void CWeapon::ZoomDec()
     clamp(f, m_zoom_params.m_fScopeZoomFactor, min_zoom_factor);
     SetZoomFactor(f);
 }
-u32 CWeapon::Cost() const
+u32 CWeapon::OwnCost() const
 {
-    u32 res = CInventoryItem::Cost();
+    u32 res = CInventoryItem::OwnCost();
     if (IsGrenadeLauncherAttached() && GetGrenadeLauncherName().size())
     {
         res += item_defs()[GetGrenadeLauncherName()].cost;

@@ -22,6 +22,9 @@ void detach_item_details();
 // the bag, the trade, the search, the hotkeys
 void attach_inventory();
 void detach_inventory();
+// the window of a container
+void attach_container();
+void detach_container();
 // the order of the grids, the merging and the cutting of things, the scripts' buttons over a grid
 void attach_inventory_tools();
 void detach_inventory_tools();

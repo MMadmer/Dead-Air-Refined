@@ -61,7 +61,7 @@ public:
     int GetAmmoMagSize() const override { return m_bGrenadeMode ? 1 : inherited::GetAmmoMagSize(); }
 
     bool IsNecessaryItem(const shared_str& item_sect) override;
-    float Weight() const override;
+    float OwnWeight() const override;
 
     //виртуальные функции для проигрывания анимации HUD
     void PlayAnimShow() override;

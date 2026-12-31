@@ -18,6 +18,9 @@ ui::ItemView item_view(const shared_str& section);
 // Of anybody by his number; of nobody when there is no such one.
 ui::PersonView person_view(u16 id);
 
+// The thing the details of an item tell of: what lies in a container, when it is of one kind; else the item itself.
+CInventoryItem& told_by(CInventoryItem& item);
+
 namespace sources
 {
 // What a medicine of the kind does with the value of the configs; none: the player is not told of the kind.

@@ -68,6 +68,12 @@ void ItemObject<Item>::net_Export(NET_Packet& P)
 }
 
 template <typename Item>
+LPCSTR ItemObject<Item>::visual_name(CSE_Abstract* server_entity)
+{
+    return Item::FirstModel(*server_entity, CPhysicItem::visual_name(server_entity));
+}
+
+template <typename Item>
 void ItemObject<Item>::save(NET_Packet& output_packet)
 {
     CPhysicItem::save(output_packet);

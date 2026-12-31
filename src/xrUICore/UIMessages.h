@@ -134,4 +134,8 @@ enum EUIMessages
     MAP_REMOVE_SPOT_ACT,
 
     MAIN_MENU_RELOADED,
+
+    // Scripts know the messages by their numbers too: a new one comes last.
+    INVENTORY_OPEN_ACTION,
+    INVENTORY_PUT_ACTION,
 };

@@ -680,9 +680,9 @@ void CWeaponMagazinedWGrenade::net_Export(NET_Packet& P)
     inherited::net_Export(P);
 }
 
-float CWeaponMagazinedWGrenade::Weight() const
+float CWeaponMagazinedWGrenade::OwnWeight() const
 {
-    float res = inherited::Weight();
+    float res = inherited::OwnWeight();
     res += GetMagazineWeight(m_magazine2);
 
     return res;

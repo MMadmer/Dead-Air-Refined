@@ -151,6 +151,9 @@ public:
     void InvalidateState() noexcept;
     void InvalidateWeight() noexcept { m_total_weight.reset(); }
 
+    // The containers something lies in, in the order of m_all.
+    [[nodiscard]] const TIItemContainer& Filled() const;
+
     // The rounds in the section's boxes: on the belt, and in the ruck too unless the belt alone is asked.
     int Rounds(const shared_str& section, bool belt_only) const;
     void Items_SetCurrentEntityHud(bool current_entity);
@@ -166,7 +169,7 @@ protected:
     float SumWeight() const;
     bool IsOfViewEntity() const;
 
-    // What a quick slot uses: the useful items of the section's kind on the belt and in the ruck, with the uses left.
+    // What a quick slot uses: the useful items of the section's kind, those in containers too, with the uses left.
     template <typename Visitor>
     void ForEachQuick(const shared_str& section, Visitor&& visitor) const;
 
@@ -203,6 +206,8 @@ protected:
     // What was asked since the items changed.
     mutable xr_vector<CountedRounds> m_rounds;
     mutable u32 m_rounds_revision{};
+    mutable TIItemContainer m_filled;
+    mutable u32 m_filled_revision{};
 
     xr_vector<ALife::_OBJECT_ID> m_drop_queue;
     bool m_drop_last_frame{};

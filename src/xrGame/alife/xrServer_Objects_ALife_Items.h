@@ -61,6 +61,9 @@ public:
     CSE_ALifeObject* m_self;
     u32 m_last_update_time;
     xr_vector<shared_str> m_upgrades;
+    // Where its object goes in the inventory of the one who holds it (SInvItemPlace::value) when it has no record of the
+    // object itself to say it, 0 for anywhere. No save keeps it.
+    u16 m_inventory_place{};
 
 public:
     CSE_ALifeInventoryItem(LPCSTR caSection);

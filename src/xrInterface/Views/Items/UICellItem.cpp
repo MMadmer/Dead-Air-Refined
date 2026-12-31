@@ -235,6 +235,8 @@ void CUICellItem::UpdateItemText()
     }
     else if (const int things = int(ChildsCount()) + (m_carried ? 0 : 1); things > 1)
         count = things;
+    else if (m_view.inside > 1)
+        count = int(m_view.inside);
     ShowCount(count);
 
     if (m_view.upgraded && !m_upgrade)

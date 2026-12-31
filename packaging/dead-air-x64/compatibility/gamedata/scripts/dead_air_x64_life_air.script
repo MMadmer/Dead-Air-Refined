@@ -171,12 +171,12 @@ local function wares_of(npc, kind)
 		local item = npc:item_in_slot(slot)
 		if (item) then worn[item:id()] = true end
 	end
-	npc:iterate_inventory(function(_, item)
-		if (not worn[item:id()] and life_engine.goods_kind(item:section()) == kind
+	dead_air_x64_af_container.each_item(npc, function(item)
+		if (not worn[item:id()] and item:contents_count() == 0 and life_engine.goods_kind(item:section()) == kind
 			and not life_engine.goods_is_kept(item:id())) then
 			wares[#wares + 1] = item
 		end
-	end, nil)
+	end)
 	for _ = 1, kind == ARTEFACTS and 0 or math.min(KEPT, #wares) do table.remove(wares) end
 	return wares
 end

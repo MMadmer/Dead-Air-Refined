@@ -863,7 +863,7 @@ local function capture()
 		local it = db.actor:item_in_slot(slot)
 		if it then slotted[it:id()] = true end
 	end
-	db.actor:iterate_inventory(function(_, it)
+	dead_air_x64_af_container.each_item(db.actor, function(it)
 		if slotted[it:id()] or kept(it) then return end
 		if knife_ammo(it:section()) then
 			return
@@ -873,7 +873,7 @@ local function capture()
 		else
 			add(it:section(), 1)
 		end
-	end, nil)
+	end)
 	local items = {}
 	for _, sec in ipairs(order) do
 		if rounds[sec] then

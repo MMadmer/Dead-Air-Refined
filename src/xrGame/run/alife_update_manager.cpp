@@ -152,6 +152,7 @@ float CALifeUpdateManager::shedule_Scale() const
 
 void CALifeUpdateManager::update_switch()
 {
+    settle_items();
     init_ef_storage();
 
     graph().level().update([this](CSE_ALifeDynamicObject* object) { switch_object(object); },

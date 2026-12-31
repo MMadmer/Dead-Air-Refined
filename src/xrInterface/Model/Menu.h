@@ -40,7 +40,7 @@ struct Menu final : Model
     // Of a save by its name; asked again while it says Reading.
     Query<SaveLine, pcstr> save;
 
-    // Plays the music of the layout, or what the modules play in its place.
+    // The music of the layout, or what the modules play in its place: it begins once the menu is seen.
     Command<const SoundMusicList&> music;
     Command<> mods, report;
 };

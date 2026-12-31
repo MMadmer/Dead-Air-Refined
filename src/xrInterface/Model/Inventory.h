@@ -93,7 +93,7 @@ struct ItemAct
 {
     int act{};       // EUIMessages, INVENTORY_...
     shared_str words; // ready to show
-    int with{};      // which of several: a script's row, the slot of the weapon an addon goes to
+    int with{};      // which of several: a script's row, the slot of the weapon an addon goes to, a container's number
     bool all{};      // the whole stack
 };
 
@@ -194,6 +194,8 @@ struct Inventory final : Model
     Query<std::optional<u32>, const xr_vector<u16>& /*a stack, what was chosen first*/> stack_price;
     // A thing was dropped on another; true: a script took it on itself and nothing more is done.
     Query<bool, u16 /*item*/, u16 /*onto*/, EDDListType /*from*/, EDDListType /*to*/> taken_over;
+    // The same of a container that has it now.
+    Query<bool, u16 /*item*/, u16 /*onto*/> put_into;
 };
 
 Inventory& inventory();

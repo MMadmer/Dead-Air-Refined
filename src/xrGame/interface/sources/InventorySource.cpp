@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 
 #include "StdAfx.h"
+#include "interface/sources/ContainerSource.h"
 #include "interface/sources/ItemsSource.h"
 #include "interface/sources/Sources.h"
 
@@ -32,6 +33,7 @@
 #include "item/eatable_item.h"
 #include "item/inventory_item.h"
 #include "item/inventory_item_object.h"
+#include "item/item_container.h"
 #include "item/item_kinds.h"
 #include "item/player_hud.h"
 #include "object/GameObject.h"
@@ -39,7 +41,7 @@
 #include "object/script_game_object.h"
 #include "player/Actor.h"
 #include "xrEngine/ObjectRef.h"
-#include "xrEngine/StringTable/StringTable.h"
+#include "xrLocalization/StringTable.h"
 #include "xrEngine/xr_object_list.h"
 #include "xrInterface/Model/Inventory.h"
 #include "xrInterface/Model/InventoryTools.h"
@@ -215,8 +217,7 @@ static bool partner_agrees(CInventoryItem& item, const float own_table, const fl
 
 static bool ask_trader(CInventoryItem& item)
 {
-    const TradeTerms& terms = s.partner->trade_terms();
-    if (!item.CanTrade() || !terms.find(true, item.object().cNameSect()) || item.GetCondition() < terms.least_condition)
+    if (!s.trade || s.trade->refusal(item))
         return false;
 
     const float own_table = weight_of(s.sells), their_table = weight_of(s.buys);
@@ -244,9 +245,16 @@ static bool may_store()
     return s.partner ? s.partner->deadbody_can_take_status() : s.box && s.box->can_take();
 }
 
+// A container is kept with what lies in it.
+static bool is_for_quest(const CInventoryItem& item)
+{
+    return item.IsQuestItem() ||
+        item_container::for_each_inside(item, [](const CInventoryItem& inside) { return inside.IsQuestItem(); });
+}
+
 static bool body_takes(CInventoryItem& item)
 {
-    if (!may_store() || item.IsQuestItem())
+    if (!may_store() || is_for_quest(item))
         return false;
     if (s.partner)
         return !s.partner->is_alive() || partner_agrees(item, 0.f, 0.f);
@@ -440,7 +448,7 @@ static bool use_up(const CInventoryItem& item)
 
 static bool drop_one(const CInventoryItem& item)
 {
-    if (item.IsQuestItem() || !is_mine(item))
+    if (is_for_quest(item) || !is_mine(item))
         return false;
     const u16 id = item.object_id();
     leave_tables(id);
@@ -567,6 +575,40 @@ static pcstr put_onto(const u16 id, const u16 onto)
     return addon && target ? answer(attach(*addon, *target)) : refused;
 }
 
+// Only what the player has, in a window where he handles his own things.
+static bool put_into(const u16 id, const u16 onto)
+{
+    if (!s.actor || (s.mode != mmInventory && s.mode != mmDeadBodySearch))
+        return false;
+    CInventoryItem* const item = item_of(id);
+    CInventoryItem* const container = item_of(onto);
+    if (!item || !container || !is_mine(*item) || !is_mine(*container) || !containers::put(*container, *item))
+        return false;
+    await(id, {});
+    done(ui::Deed::ToBag);
+    containers::show_filled(*container);
+    expire();
+    return true;
+}
+
+// The containers of the player the thing goes into now, one of those that look alike.
+static xr_vector<CInventoryItem*> containers_for(const CInventoryItem& item)
+{
+    xr_vector<CInventoryItem*> found;
+    xr_vector<shared_str> names;
+    for (CInventoryItem* const container : own().m_all)
+    {
+        if (!item_container::rules(container->m_section_id) || !item_container::can_hold(*container, item))
+            continue;
+        const shared_str name = item_view(*container).name;
+        if (std::ranges::contains(names, name))
+            continue;
+        names.push_back(name);
+        found.push_back(container);
+    }
+    return found;
+}
+
 static pcstr use(const u16 id)
 {
     const CInventoryItem* item = s.actor ? item_of(id) : nullptr;
@@ -591,7 +633,7 @@ static pcstr donate(const xr_vector<u16>& ids)
     for (const u16 id : ids)
     {
         CInventoryItem* item = trade && trade == s.trade ? item_of(id) : nullptr;
-        if (!item || item->IsQuestItem() || !is_mine(*item) || shown_in(*item).list != iActorBag)
+        if (!item || is_for_quest(*item) || !is_mine(*item) || shown_in(*item).list != iActorBag)
             continue;
         trade->transfer(*item, true, true);
         await(id, {iPartnerTradeBag});
@@ -621,7 +663,7 @@ static xr_vector<ui::ItemAct> acts(const xr_vector<u16>& stack)
     }
     if (s.mode == mmTrade)
     {
-        if (shown_in(*item).list == iActorBag && !item->IsQuestItem())
+        if (shown_in(*item).list == iActorBag && !is_for_quest(*item))
             add(INVENTORY_DONATE_ACTION, "st_donate");
         return rows;
     }
@@ -664,6 +706,9 @@ static xr_vector<ui::ItemAct> acts(const xr_vector<u16>& stack)
     }
 
     const shared_str& section = item->object().cNameSect();
+    if (is_mine(*item) && item_container::rules(section))
+        add(INVENTORY_OPEN_ACTION, "st_da_container_open");
+
     pcstr use_words = pSettings->read_if_exists<pcstr>(section, "default_use_text", nullptr);
     if (!use_words)
     {
@@ -695,7 +740,20 @@ static xr_vector<ui::ItemAct> acts(const xr_vector<u16>& stack)
     if (CPda* pda = smart_cast<CPda*>(item); pda && pda->CanPlayScriptFunction())
         add(INVENTORY_PLAY_ACTION, "st_play");
 
-    if (s.mode == mmInventory && !item->IsQuestItem())
+    if (is_mine(*item))
+    {
+        const xr_vector<CInventoryItem*> fitting = containers_for(*item);
+        for (CInventoryItem* const container : fitting)
+        {
+            shared_str text = StringTable().translate("st_da_container_put");
+            if (fitting.size() > 1)
+                xr_sprintf(text, "%s %s", StringTable().translate("st_da_container_put_into").c_str(),
+                    item_view(*container).name.c_str());
+            rows.push_back({INVENTORY_PUT_ACTION, text, container->object_id()});
+        }
+    }
+
+    if (s.mode == mmInventory && !is_for_quest(*item))
     {
         add(INVENTORY_DROP_ACTION, "st_drop");
         if (stack.size() > 1)
@@ -766,6 +824,7 @@ static pcstr act(const xr_vector<u16>& stack, const ui::ItemAct& row)
             if (CWeaponMagazined* weapon = smart_cast<CWeaponMagazined*>(item_of(id)))
                 weapon->UnloadMagazine();
         return answer(true);
+    case INVENTORY_PUT_ACTION: return put_into(stack.front(), u16(row.with)) ? nullptr : refused;
     case INVENTORY_PLAY_ACTION:
         if (CPda* pda = smart_cast<CPda*>(item))
             pda->PlayScriptFunction();
@@ -905,7 +964,7 @@ static bool may(const u16 id, const EDDListType to, const u16 asked)
     case iQuickSlot:
         return is_mine(*item) && smart_cast<CEatableItemObject*>(item) && item->GetInvGridRect().rb.x <= 1 &&
             item->GetInvGridRect().rb.y <= 1;
-    case iTrashSlot: return is_mine(*item) && !item->IsQuestItem();
+    case iTrashSlot: return is_mine(*item) && !is_for_quest(*item);
     default: return false;
     }
 }
@@ -1479,6 +1538,7 @@ static void write()
         return;
     ui::Inventory& model = ui::inventory();
     write_each_frame(model);
+    containers::settle();
 
     if (std::erase_if(s.moving, arrived))
         s.stale = true;
@@ -1510,6 +1570,8 @@ static void write()
 }
 } // namespace inventory_session
 
+void sources::tell_deed(const ui::Deed deed) { inventory_session::done(deed); }
+
 void sources::attach_inventory()
 {
     namespace session = inventory_session;
@@ -1531,6 +1593,7 @@ void sources::attach_inventory()
     model.wear.Set(session::wear);
     model.send.Set(session::send);
     model.put_onto.Set(session::put_onto);
+    model.put_into.Set(session::put_into);
     model.use.Set(session::use);
     model.drop.Set(session::drop);
     model.donate.Set(session::donate);
@@ -1567,6 +1630,7 @@ void sources::detach_inventory()
     forget(model.looked_at, model.looked_away);
     forget(model.may, model.way, model.acts, model.related, model.price, model.stack_price, model.worn_like);
     model.taken_over.Set({});
+    model.put_into.Set({});
     model.mode.Set(mmUndefined);
     for (auto* list : {&model.bag, &model.belt, &model.theirs, &model.sells, &model.buys})
         list->Clear();

@@ -267,8 +267,9 @@ public:
     virtual Fvector switch_position(const Fvector& actor) const { return o_Position; }
     virtual void switch_online();
     virtual void switch_offline();
+    // The object alone, once it and all it holds has come to the level or left it (CALifeSwitchManager).
     virtual void add_online(const bool& update_registries);
-    virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
+    virtual void add_offline(const bool& update_registries);
     virtual bool redundant() const;
     void attach(CSE_ALifeInventoryItem* tpALifeInventoryItem, bool bALifeRequest, bool bAddChildren = true);
     void detach(CSE_ALifeInventoryItem* tpALifeInventoryItem, ALife::OBJECT_IT* I = 0, bool bALifeRequest = true,
@@ -717,8 +718,6 @@ public:
 
     CSE_ALifeInventoryBox(LPCSTR caSection);
     virtual ~CSE_ALifeInventoryBox();
-    virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
-    virtual void add_online(const bool& update_registries);
     virtual void UPDATE_Read(NET_Packet& P);
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);

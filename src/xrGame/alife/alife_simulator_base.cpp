@@ -17,6 +17,7 @@
 #include "alife/alife_story_registry.h"
 #include "alife/alife_smart_terrain_registry.h"
 #include "alife/alife_group_registry.h"
+#include "alife/held_things.h"
 #include "alife/alife_registry_container.h"
 #include "alife/xrServer.h"
 #include "xrAICore/Navigation/level_graph.h"
@@ -75,6 +76,7 @@ void CALifeSimulatorBase::unload()
     xr_delete(m_smart_terrains);
     xr_delete(m_groups);
     xr_delete(m_registry_container);
+    m_unsettled.clear();
     m_initialized = false;
 
     if (IPlayedLevel* const level = played_level())
@@ -272,9 +274,10 @@ void CALifeSimulatorBase::create(CSE_ALifeObject* object)
         u16 id = dynamic_object->ID_Parent;
         CSE_ALifeDynamicObject* parent = objects().object(id);
         VERIFY(parent);
-        dynamic_object->m_tGraphID = parent->m_tGraphID;
-        dynamic_object->o_Position = parent->o_Position;
-        dynamic_object->m_tNodeID = parent->m_tNodeID;
+        const CSE_ALifeDynamicObject& place = outermost_holder(objects(), *parent);
+        dynamic_object->m_tGraphID = place.m_tGraphID;
+        dynamic_object->o_Position = place.o_Position;
+        dynamic_object->m_tNodeID = place.m_tNodeID;
         dynamic_object->ID_Parent = 0xffff;
         register_object(dynamic_object, true);
         dynamic_object->ID_Parent = id;

@@ -8,6 +8,7 @@
 #include "xrInterface/Views/Inventory/UIActorMenuHotkeys.h"
 #include "xrInterface/Views/Inventory/UIActorMenuOutfit.h"
 #include "xrInterface/Views/Inventory/UIActorMenuSearch.h"
+#include "xrInterface/Views/Inventory/UIContainerWnd.h"
 #include "xrInterface/Views/Inventory/UIInventoryUpgradeWnd.h"
 #include "xrInterface/Views/Items/UICellItem.h"
 #include "xrInterface/Views/Items/UIDragDropListEx.h"
@@ -97,6 +98,8 @@ void CUIActorMenu::SetMenuMode(EMenuMode mode)
         m_focus_next.clear();
         if (m_compare_wnd && m_compare_wnd->IsShown())
             m_compare_wnd->Close();
+        if (m_container_wnd && m_container_wnd->IsShown())
+            m_container_wnd->HideDialog();
         clear_highlight_lists();
 
         if (m_currMenuMode == mmUpgrade)
@@ -761,6 +764,11 @@ void CUIActorMenu::ProcessPropertiesBoxClicked(CUIWindow*, void*)
         return;
 
     const ui::ItemAct act = m_acts[index];
+    if (act.act == INVENTORY_OPEN_ACTION)
+    {
+        OpenContainer(CurrentId());
+        return;
+    }
     if (act.act == INVENTORY_REPAIR)
     {
         TryRepairItem(this, nullptr);

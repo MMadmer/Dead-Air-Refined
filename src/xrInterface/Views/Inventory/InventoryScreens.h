@@ -7,6 +7,8 @@
 
 class CUIWindow;
 
+CUIWindow* make_container();
+CUIWindow* make_container_one();
 CUIWindow* make_inventory();
 CUIWindow* make_inventory_empty();
 CUIWindow* make_inventory_search();

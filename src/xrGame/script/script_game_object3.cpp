@@ -20,7 +20,7 @@
 #include "creature/stalker_animation_manager.h"
 #include "item/Weapon.h"
 #include "item/Inventory.h"
-#include "item/da_artefact_container.h"
+#include "item/item_container.h"
 #include "place/CustomZone.h"
 #include "object/triggers/LevelTriggers.h"
 #include "creature/patrol_path_manager.h"
@@ -935,14 +935,7 @@ CScriptGameObject* CScriptGameObject::GetObjectByName(LPCSTR caObjectName) const
     CInventoryOwner* l_tpInventoryOwner = smart_cast<CInventoryOwner*>(&object());
     if (l_tpInventoryOwner)
     {
-        CInventoryItem* l_tpInventoryItem = l_tpInventoryOwner->inventory().GetItemFromInventory(caObjectName);
-        // Nothing of that name loose - so ask whether one is standing in a container in the
-        // rucksack. An artefact put into a container is not held by it, it IS it: the two
-        // objects become one whose section is the two names joined, which is why a quest could
-        // not see an artefact that was plainly in the bag. See da_artefact_container.h. The
-        // loose one always wins, because it is what the exact lookup above just tried.
-        if (!l_tpInventoryItem)
-            l_tpInventoryItem = da_af_container::find_in_ruck(l_tpInventoryOwner->inventory(), caObjectName);
+        CInventoryItem* l_tpInventoryItem = item_container::find(l_tpInventoryOwner->inventory(), caObjectName);
         CGameObject* l_tpGameObject = smart_cast<CGameObject*>(l_tpInventoryItem);
         if (!l_tpGameObject)
             return (nullptr);

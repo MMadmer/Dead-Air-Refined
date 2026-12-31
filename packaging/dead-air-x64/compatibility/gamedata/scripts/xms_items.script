@@ -147,7 +147,7 @@ function show_recipe(wnd, rec)
 		local sec = rec.parts[i]
 		local caption, icon = wnd["caption_part" .. i], wnd["icon_part" .. i]
 		db.actor:iterate_inventory(function(temp, item)
-			if (not found[i]) and (item:section() == sec) and (not wnd.xms_parts[item:id()]) then
+			if (not found[i]) and (item:section() == sec) and (not wnd.xms_parts[item:id()]) and item:contents_count() == 0 then
 				found[i] = true
 				wnd.xms_parts[item:id()] = true
 				caption:SetTextColor(GetARGB(200, 0, 255, 0))

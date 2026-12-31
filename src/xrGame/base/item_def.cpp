@@ -3,7 +3,7 @@
 
 #include "StdAfx.h"
 #include "base/item_def.h"
-#include "xrEngine/StringTable/StringTable.h"
+#include "xrLocalization/StringTable.h"
 
 namespace
 {

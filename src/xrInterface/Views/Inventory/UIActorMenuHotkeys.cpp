@@ -10,6 +10,7 @@
 #include "xrInterface/Views/Inventory/UIActorMenu.h"
 #include "xrInterface/Views/Inventory/UIActorMenuOutfit.h"
 #include "xrInterface/Views/Inventory/UIActorMenuTools.h"
+#include "xrInterface/Views/Inventory/UIContainerWnd.h"
 #include "xrInterface/Views/Items/UICellItem.h"
 #include "xrInterface/Views/Items/UIDragDropListEx.h"
 #include "xrInterface/Views/Items/UIItemCompare.h"
@@ -668,6 +669,9 @@ void CUIActorMenu::InitHotkeys(CUIXml& uiXml)
     m_compare_wnd = std::make_unique<CUIItemCompare>();
     if (!m_compare_wnd->Init(uiXml))
         m_compare_wnd.reset();
+    m_container_wnd = std::make_unique<CUIContainerWnd>();
+    if (!m_container_wnd->Init())
+        m_container_wnd.reset();
 }
 
 u8 CUIActorMenu::HotkeyWindow() const
@@ -686,6 +690,8 @@ void CUIActorMenu::SyncHotkeys()
 {
     if (m_compare_wnd && m_compare_wnd->IsShown() && m_currMenuMode == mmUndefined)
         m_compare_wnd->Close();
+    if (m_container_wnd && m_container_wnd->IsShown() && m_currMenuMode == mmUndefined)
+        m_container_wnd->HideDialog();
     const bool show = m_hotkeys_panel && g_inventory_hotkeys_panel && m_currMenuMode != mmUndefined;
     m_outfit->RoomForEffects(m_currMenuMode == mmInventory && !show);
     if (!m_hotkeys_panel)
@@ -755,7 +761,7 @@ bool CUIActorMenu::FindCellCenter(pcstr section, Fvector2& at)
 
 bool CUIActorMenu::GridsCovered() const
 {
-    return (m_compare_wnd && m_compare_wnd->IsShown()) ||
+    return (m_compare_wnd && m_compare_wnd->IsShown()) || (m_container_wnd && m_container_wnd->IsShown()) ||
         std::ranges::any_of(m_inventory_tools, &CUIInventoryToolbar::SortModesShown);
 }
 
@@ -1076,4 +1082,13 @@ void CUIActorMenu::OpenCompare()
     CloseSortModes();
     InfoCurItem(nullptr);
     m_compare_wnd->Open(m_picks);
+}
+
+void CUIActorMenu::OpenContainer(const u16 id)
+{
+    if (!m_container_wnd || m_currMenuMode == mmUndefined)
+        return;
+    SetCurrentItem(nullptr);
+    CloseSortModes();
+    m_container_wnd->Open(id);
 }

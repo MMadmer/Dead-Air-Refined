@@ -26,6 +26,7 @@
 #include "item/inventory_item.h"
 #include "item/InventoryOwner.h"
 #include "item/item_list.h"
+#include "item/worn_artefacts.h"
 #include "player/Gait.h"
 #include "item/HandsDirector.h"
 #include "item/HandsHold.h"
@@ -433,12 +434,9 @@ float CActor::get_additional_weight() const
         res += outfit->m_additional_weight * outfit->GetCondition();
     }
 
-    for (TIItemContainer::const_iterator it = inventory().m_belt.begin(); inventory().m_belt.end() != it; ++it)
-    {
-        CArtefact* artefact = smart_cast<CArtefact*>(*it);
-        if (artefact)
-            res += artefact->AdditionalInventoryWeight() * artefact->GetCondition();
-    }
+    for_each_worn_artefact(inventory(), [&res](const CArtefact& artefact) {
+        res += artefact.AdditionalInventoryWeight() * artefact.GetCondition();
+    });
 
     PIItem backpackItem = inventory().ItemFromSlot(BACKPACK_SLOT);
     CArtefact* backpackArtefact = smart_cast<CArtefact*>(backpackItem);

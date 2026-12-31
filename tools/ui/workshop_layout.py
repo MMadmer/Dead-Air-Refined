@@ -1,5 +1,5 @@
 # Writes the windows of the workshop for 4:3 and 16:9 (configs\ui\ui_workshop_*.xml): what a kit makes, what it repairs,
-# what a stove cooks, an artefact for a container, the name of a backpack left as a stash. dead_air_x64_workshop.script puts
+# what a stove cooks, the name of a backpack left as a stash. dead_air_x64_workshop.script puts
 # them in place of the windows of ui_itm_main.xml, whose nodes stay as they were for the scripts of mods.
 #
 #   python tools\ui\workshop_layout.py
@@ -149,19 +149,6 @@ def cooking(p):
     thing(p, 'part_only', 0, 0, 208, 208, 160, 12, count=True)
 
 
-def container(p):
-    w, h, left = 1100, 648, 540
-    with workbench(p, 'form', w, h, left) as room:
-        marks(p, room.x + 21, room.y + 4, 166, 3, 3)
-        things(p, 'list', room.x + 21, room.y + 4, 166, 166, 3, 3)
-        x, w = room.x + left + POST, room.w - left - POST
-        thing(p, 'container', x + 48, room.y + 38, 160, 280, 140)
-        thing(p, 'thing', x + 238, room.y + 88, 230, 180, 180)
-        name(p, 'name', x + 18, room.y + 346, w - 36, 72, 34)
-        act(p, 'btn_ok', room, x + 18, w - 36, 'st_ui_place_art', 'ui_accept')
-    thing(p, 'cell', 0, 0, 166, 166, 130, 9)
-
-
 def stash(p):
     w, high = 800, 220
     with p.window('form', w, high + 2 * POST + STRIP + BAR, shade='sys_shade'):
@@ -173,7 +160,7 @@ def stash(p):
 
 
 def main():
-    for file, describe in (('craft', craft), ('repair', repair), ('cooking', cooking), ('container', container), ('stash', stash)):
+    for file, describe in (('craft', craft), ('repair', repair), ('cooking', cooking), ('stash', stash)):
         layout.write('ui_workshop_%s.xml' % file, describe)
 
 

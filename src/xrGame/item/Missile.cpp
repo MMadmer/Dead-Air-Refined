@@ -442,6 +442,8 @@ void CMissile::OnEvent(const GameEvent& event)
     case GE_OWNERSHIP_TAKE:
     {
         CMissile* missile = smart_cast<CMissile*>(Level().Objects.net_Find(event.as<GameEvent::Object>().id));
+        if (!missile)
+            break;
         m_fake_missile = missile;
         missile->H_SetParent(this);
         missile->Position().set(Position());

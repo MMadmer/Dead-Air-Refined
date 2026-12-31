@@ -16,6 +16,7 @@
 #include "place/helicopter.h"
 #include "place/HangingLamp.h"
 #include "Common/world/ControlIntent.h"
+#include "script/ItemContainerScript.h"
 #include "script/seats/SeatScript.h"
 #include "script/script_zone.h"
 #include "object/relation_registry.h"
@@ -489,6 +490,13 @@ luabind::class_<CScriptGameObject>& script_register_game_object2(luabind::class_
         .def("iterate_inventory", &CScriptGameObject::IterateInventory)
         .def("iterate_belt", &CScriptGameObject::IterateBelt)
         .def("iterate_inventory_box", &CScriptGameObject::IterateInventoryBox)
+        .def("is_container", &ItemContainerScript::is_container)
+        .def("can_hold", &ItemContainerScript::can_hold)
+        .def("put_inside", &ItemContainerScript::put_inside)
+        .def("take_out", &ItemContainerScript::take_out)
+        .def("iterate_contents", &ItemContainerScript::iterate_contents)
+        .def("contents_count", &ItemContainerScript::contents_count)
+        .def("container", &ItemContainerScript::container_of)
         .def("get_actor_movement_state", &CScriptGameObject::GetActorMovementState)
         .def("move_to_ruck", &CScriptGameObject::MoveItemToRuck)
         .def("move_to_slot", &CScriptGameObject::MoveItemToSlot)

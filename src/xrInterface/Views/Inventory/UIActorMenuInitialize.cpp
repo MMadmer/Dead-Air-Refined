@@ -6,6 +6,7 @@
 #include "xrInterface/Views/Inventory/UIActorMenuBargain.h"
 #include "xrInterface/Views/Inventory/UIActorMenuOutfit.h"
 #include "xrInterface/Views/Inventory/UIActorMenuSearch.h"
+#include "xrInterface/Views/Inventory/UIContainerWnd.h"
 #include "xrInterface/Views/Inventory/UIInventoryUpgradeWnd.h"
 #include "xrInterface/Views/Items/UIDragDropListEx.h"
 #include "xrInterface/Views/Items/UIDragDropReferenceList.h"

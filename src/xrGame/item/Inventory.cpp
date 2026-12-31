@@ -6,6 +6,7 @@
 #include "item/WeaponAmmo.h"
 #include "item/Grenade.h"
 
+#include "item/item_container.h"
 #include "item/item_room.h"
 
 #include "item/eatable_item.h"
@@ -17,6 +18,7 @@
 #include "item/HandsHold.h"
 
 #include <atomic>
+#include <iterator>
 #include "object/Entity.h"
 #include "object/entity_alive.h"
 #include "base/game_event.h"
@@ -596,13 +598,16 @@ void CInventory::UpdateDropTasks()
     for (const ALife::_OBJECT_ID id : std::exchange(m_drop_queue, {}))
     {
         PIItem item = smart_cast<CInventoryItem*>(Level().Objects.net_Find(id));
-        if (!item || item->m_pInventory != this || !item->GetDropManual())
+        if (!item || item_container::carrier_of(*item) != this || !item->GetDropManual())
             continue;
 
         item->SetDropManual(FALSE);
         item->DenyTrade();
 
-        Level().Post({ GE_OWNERSHIP_REJECT, item->parent_id(), GameEvent::Release{ id } });
+        // One that lies in a container is dropped by the hands too, unless it is used up and ends where it lies.
+        const bool in_hands = item->Useful() && item_container::take_out(*item);
+        const u16 holder = in_hands ? m_holder.holder_object().ID() : item->parent_id();
+        Level().Post({ GE_OWNERSHIP_REJECT, holder, GameEvent::Release{ id } });
     }
 
     if (m_drop_last_frame)
@@ -655,12 +660,21 @@ template <typename Visitor>
 void CInventory::ForEachQuick(const shared_str& section, Visitor&& visitor) const
 {
     const shared_str& kind = item_defs()[section].quick_kind;
-    for (const auto* list : {&m_belt, &m_ruck})
+    const auto look_at = [&](CInventoryItem& it) {
+        if (it.Def().quick_kind == kind && it.Useful())
+            visitor(&it, it.Def().quick_uses);
+        return false;
+    };
+    // In the order of item_container::find.
+    const bool in_containers = item_container::looked_into();
+    for (const auto* list : {&m_ruck, &m_belt})
     {
-        for (PIItem it : *list)
+        for (const PIItem it : *list)
+            look_at(*it);
+        for (const PIItem it : Filled())
         {
-            if (it->Def().quick_kind == kind && it->Useful())
-                visitor(it, it->Def().quick_uses);
+            if (in_containers && list->contains(it))
+                item_container::for_each_inside(*it, look_at);
         }
     }
 }
@@ -739,12 +753,7 @@ bool CInventory::Eat(PIItem pIItem)
     if (!IO)
         return false;
 
-    CInventory* pInventory = pItemToEat->m_pInventory;
-    if (!pInventory || pInventory != this)
-        return false;
-    if (pInventory != IO->m_inventory)
-        return false;
-    if (pItemToEat->object().H_Parent()->ID() != entity_alive->ID())
+    if (this != IO->m_inventory || item_container::carrier_of(*pItemToEat) != this)
         return false;
 
     // The intent to use, BEFORE the use. CInventory__eat below runs after the item is already
@@ -754,8 +763,7 @@ bool CInventory::Eat(PIItem pIItem)
         luabind::functor<bool> before;
         if (GEnv.ScriptEngine->functor("_G.da_before_item_use", before))
         {
-            if (!before(smart_cast<CGameObject*>(pItemToEat->object().H_Parent())->lua_game_object(),
-                    smart_cast<CGameObject*>(pIItem)->lua_game_object()))
+            if (!before(entity_alive->lua_game_object(), smart_cast<CGameObject*>(pIItem)->lua_game_object()))
                 return false;
         }
     }
@@ -766,7 +774,7 @@ bool CInventory::Eat(PIItem pIItem)
     luabind::functor<bool> funct;
     if (GEnv.ScriptEngine->functor("_G.CInventory__eat", funct))
     {
-        if (!funct(smart_cast<CGameObject*>(pItemToEat->object().H_Parent())->lua_game_object(), smart_cast<CGameObject*>(pIItem)->lua_game_object()))
+        if (!funct(entity_alive->lua_game_object(), smart_cast<CGameObject*>(pIItem)->lua_game_object()))
             return false;
     }
 
@@ -919,6 +927,18 @@ void CInventory::InvalidateState() noexcept
         m_revision = last.fetch_add(1, std::memory_order_relaxed) + 1;
     while (!m_revision);
     InvalidateWeight();
+}
+
+const TIItemContainer& CInventory::Filled() const
+{
+    if (m_filled_revision != m_revision)
+    {
+        m_filled_revision = m_revision;
+        m_filled.clear();
+        std::ranges::copy_if(m_all, std::back_inserter(m_filled),
+            [](const PIItem item) { return !item_container::contents(*item).empty(); });
+    }
+    return m_filled;
 }
 
 int CInventory::Rounds(const shared_str& section, bool belt_only) const

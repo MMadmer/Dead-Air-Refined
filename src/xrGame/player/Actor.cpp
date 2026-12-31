@@ -69,7 +69,9 @@
 #include "base/hit_immunity.h"
 #include "item/inventory_item.h"
 #include "item/inventory_item_object.h"
+#include "item/item_container.h"
 #include "item/item_list.h"
+#include "item/worn_artefacts.h"
 #include "object/PhysicsShellHolder.h"
 #include "item/HandsDirector.h"
 #include "object/Screen.h"
@@ -1557,19 +1559,15 @@ void CActor::UpdateArtefactsOnBeltAndOutfit()
 void CActor::CollectWorn(xr_vector<vitals::Worn>& worn) const
 {
     worn.clear();
-    for (const auto& it : inventory().m_belt)
-    {
-        const auto artefact = smart_cast<CArtefact*>(it);
-        if (!artefact)
-            continue;
-        const float condition = artefact->GetCondition();
-        worn.push_back({.bleeding = artefact->GetBleedingPower() * condition,
-            .health = artefact->GetHealthPower() * condition,
-            .power = artefact->GetPowerPower() * condition,
-            .satiety = artefact->GetSatietyPower() * condition,
-            .radiation = artefact->GetRadiationPower() * condition,
+    for_each_worn_artefact(inventory(), [&worn](const CArtefact& artefact) {
+        const float condition = artefact.GetCondition();
+        worn.push_back({.bleeding = artefact.GetBleedingPower() * condition,
+            .health = artefact.GetHealthPower() * condition,
+            .power = artefact.GetPowerPower() * condition,
+            .satiety = artefact.GetSatietyPower() * condition,
+            .radiation = item_container::shielded_radiation(artefact) * condition,
             .held_off = true});
-    }
+    });
 
     const auto wear = [&](const auto* const cloth)
     {
@@ -1586,12 +1584,8 @@ void CActor::CollectWorn(xr_vector<vitals::Worn>& worn) const
 
 float CActor::HitArtefactsOnBelt(float hit_power, ALife::EHitType hit_type)
 {
-    for (auto& it : inventory().m_belt)
-    {
-        const auto artefact = smart_cast<CArtefact*>(it);
-        if (artefact)
-            hit_power -= artefact->ArtefactHitImmunity(hit_type);
-    }
+    for_each_worn_artefact(inventory(),
+        [&](const CArtefact& artefact) { hit_power -= artefact.ArtefactHitImmunity(hit_type); });
 
     const auto slot_artefact = smart_cast<CArtefact*>(inventory().ItemFromSlot(BACKPACK_SLOT));
     if (slot_artefact)
@@ -1605,12 +1599,9 @@ float CActor::HitArtefactsOnBelt(float hit_power, ALife::EHitType hit_type)
 float CActor::GetProtection_ArtefactsOnBelt(ALife::EHitType hit_type) const
 {
     float sum = 0.0f;
-    for (const auto& it : inventory().m_belt)
-    {
-        const auto artefact = smart_cast<CArtefact*>(it);
-        if (artefact)
-            sum += artefact->ArtefactHitImmunity(hit_type) * artefact->GetCondition();
-    }
+    for_each_worn_artefact(inventory(), [&](const CArtefact& artefact) {
+        sum += artefact.ArtefactHitImmunity(hit_type) * artefact.GetCondition();
+    });
 
     const auto slot_artefact = smart_cast<CArtefact*>(inventory().ItemFromSlot(BACKPACK_SLOT));
     if (slot_artefact)
@@ -1758,12 +1749,9 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
         res = conditions().rates().health;
         res += conditions().hunger().health * (conditions().GetSatiety() > 0.0f ? 1.0f : -1.0f);
 
-        for (auto& it : inventory().m_belt)
-        {
-            const auto artefact = smart_cast<CArtefact*>(it);
-            if (artefact)
-                res += artefact->GetHealthPower() * artefact->GetCondition();
-        }
+        for_each_worn_artefact(inventory(), [&res](const CArtefact& artefact) {
+            res += artefact.GetHealthPower() * artefact.GetCondition();
+        });
 
         const auto outfit = GetOutfit();
         const auto helmet = smart_cast<CHelmet*>(inventory().ItemFromSlot(HELMET_SLOT));
@@ -1777,12 +1765,9 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
     }
     case ALife::eRadiationRestoreSpeed:
     {
-        for (auto& it : inventory().m_belt)
-        {
-            const auto artefact = smart_cast<CArtefact*>(it);
-            if (artefact)
-                res += artefact->GetRadiationPower() * artefact->GetCondition();
-        }
+        for_each_worn_artefact(inventory(), [&res](const CArtefact& artefact) {
+            res += item_container::shielded_radiation(artefact) * artefact.GetCondition();
+        });
 
         const auto outfit = GetOutfit();
         const auto helmet = smart_cast<CHelmet*>(inventory().ItemFromSlot(HELMET_SLOT));
@@ -1798,12 +1783,9 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
     {
         res = conditions().hunger().satiety;
 
-        for (auto& it : inventory().m_belt)
-        {
-            const auto artefact = smart_cast<CArtefact*>(it);
-            if (artefact)
-                res += artefact->GetSatietyPower() * artefact->GetCondition();
-        }
+        for_each_worn_artefact(inventory(), [&res](const CArtefact& artefact) {
+            res += artefact.GetSatietyPower() * artefact.GetCondition();
+        });
 
         const auto outfit = GetOutfit();
         const auto helmet = smart_cast<CHelmet*>(inventory().ItemFromSlot(HELMET_SLOT));
@@ -1819,12 +1801,9 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
     {
         res = conditions().GetSatietyPower() * conditions().GetSatiety();
 
-        for (auto& it : inventory().m_belt)
-        {
-            const auto artefact = smart_cast<CArtefact*>(it);
-            if (artefact)
-                res += artefact->GetPowerPower() * artefact->GetCondition();
-        }
+        for_each_worn_artefact(inventory(), [&res](const CArtefact& artefact) {
+            res += artefact.GetPowerPower() * artefact.GetCondition();
+        });
         const auto helmet = smart_cast<CHelmet*>(inventory().ItemFromSlot(HELMET_SLOT));
         if (helmet)
         {
@@ -1848,12 +1827,9 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
     {
         res = conditions().rates().wounds;
 
-        for (auto& it : inventory().m_belt)
-        {
-            const auto artefact = smart_cast<CArtefact*>(it);
-            if (artefact)
-                res += artefact->GetBleedingPower() * artefact->GetCondition();
-        }
+        for_each_worn_artefact(inventory(), [&res](const CArtefact& artefact) {
+            res += artefact.GetBleedingPower() * artefact.GetCondition();
+        });
 
         const auto outfit = GetOutfit();
         const auto helmet = smart_cast<CHelmet*>(inventory().ItemFromSlot(HELMET_SLOT));

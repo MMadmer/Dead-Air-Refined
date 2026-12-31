@@ -163,9 +163,9 @@ bool CHudItem::ShownInWorld() const
 {
     if (!object().H_Parent() || !IsHidden())
         return true;
-    const CInventoryOwner* owner = smart_cast<const CInventoryOwner*>(object().H_Parent());
-    VERIFY(owner);
-    return owner->attached(m_item);
+    // In a box or in another item it is not seen at all.
+    const CInventoryOwner* const owner = smart_cast<const CInventoryOwner*>(object().H_Parent());
+    return owner && owner->attached(m_item);
 }
 
 void CHudItem::SwitchState(u32 S)

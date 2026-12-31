@@ -86,8 +86,6 @@ public:
     virtual CSE_ALifeTraderAbstract* cast_trader_abstract() { return this; };
     // end of the virtual inheritance dependant code
 
-    virtual void add_online(const bool& update_registries);
-    virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
     virtual void spawn_supplies();
     virtual void UPDATE_Read(NET_Packet& P);
     virtual void UPDATE_Write(NET_Packet& P);
@@ -113,8 +111,6 @@ public:
     virtual bool natural_weapon() const { return false; }
     virtual bool natural_detector() const { return false; }
     virtual void spawn_supplies();
-    virtual void add_online(const bool& update_registries);
-    virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
     virtual CSE_Abstract* cast_abstract() { return this; };
     virtual CSE_ALifeTraderAbstract* cast_trader_abstract() { return this; };
     virtual CSE_ALifeTrader* cast_trader() { return this; };
@@ -343,7 +339,7 @@ public:
     virtual void update();
     virtual bool bfActive();
     virtual void add_online(const bool& update_registries);
-    virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
+    virtual void add_offline(const bool& update_registries);
     virtual void on_register();
     virtual void on_unregister();
     virtual Fvector draw_level_position() const;
@@ -399,8 +395,6 @@ public:
     virtual bool natural_weapon() const { return false; }
     virtual bool natural_detector() const { return false; }
     virtual void spawn_supplies();
-    virtual void add_online(const bool& update_registries);
-    virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
     virtual CSE_Abstract* cast_abstract() { return this; };
     virtual CSE_ALifeTraderAbstract* cast_trader_abstract() { return this; };
 public:
@@ -540,8 +534,6 @@ public:
     virtual void spawn_supplies(LPCSTR) {}
     virtual void spawn_supplies() {}
     virtual void on_spawn();
-    virtual void add_online(const bool& update_registries);
-    virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
     virtual void UPDATE_Read(NET_Packet& P);
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
@@ -596,8 +588,6 @@ public:
     virtual void spawn_supplies();
     virtual void on_register();
     virtual void on_unregister();
-    virtual void add_online(const bool& update_registries);
-    virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
 
 private:
     CALifeHumanBrain* m_brain;

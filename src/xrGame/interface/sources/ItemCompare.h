@@ -75,7 +75,7 @@ struct SResult
 
 using price_function = std::function<u32(CInventoryItem&)>;
 
-EKind kind_of(CInventoryItem& item);
+EKind kind_of(CInventoryItem& thing);
 // the most items one comparison takes
 u32 max_items();
 SResult evaluate(const xr_vector<CInventoryItem*>& items, EProfile profile, const price_function& price);

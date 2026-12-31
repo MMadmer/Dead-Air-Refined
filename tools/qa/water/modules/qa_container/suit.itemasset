@@ -1,0 +1,8 @@
+-- A suit whose belt has room for the containers of tools\qa\water\af_container.lua.
+return {
+  item = 1,
+  id = "suit",
+  section = "qa_belt_outfit",
+  base = "novice_outfit",
+  set = { artefact_count = 4 },
+}
