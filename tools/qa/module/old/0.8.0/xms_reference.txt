@@ -1,0 +1,3 @@
+Built by Grizzly Editor 0.8.0 on 2026-12-31 from its own templates:
+one asset of every kind (quest, behaviour, character, pda, item, trader, loot, recipes, story, model, texture, sound, sound_event, sound_mix).
+Frozen: never rebuilt, never edited. Every later game loads it (Run-OldModulesQa.ps1).

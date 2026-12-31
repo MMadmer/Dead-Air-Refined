@@ -505,14 +505,14 @@ begin
     exit;
   end;
 
-  if not FileCopy(ExpandConstant('{tmp}\content-manifest.txt'),
+  if not CopyFile(ExpandConstant('{tmp}\content-manifest.txt'),
     AddBackslash(CacheDirectory) + 'pending-manifest.txt', False) then
   begin
     Result := 'Не удалось подготовить список контента.';
     exit;
   end;
   DeleteFile(AddBackslash(CacheDirectory) + 'pending-game.txt');
-  if WholeGame(GameDirectory) and not FileCopy(ExpandConstant('{tmp}\game-files.txt'),
+  if WholeGame(GameDirectory) and not CopyFile(ExpandConstant('{tmp}\game-files.txt'),
     AddBackslash(CacheDirectory) + 'pending-game.txt', False) then
   begin
     Result := 'Не удалось подготовить список файлов игры.';
@@ -1010,7 +1010,7 @@ begin
 
   // From here on the installation answers for the files of the game as well: the commit, a repair and the removal read them
   // out of this list.
-  if WholeGame(WizardDirValue) and not FileCopy(ExpandConstant('{tmp}\game-files.txt'),
+  if WholeGame(WizardDirValue) and not CopyFile(ExpandConstant('{tmp}\game-files.txt'),
     GameFilesList(WizardDirValue), False) then
   begin
     Result := 'Не удалось записать список файлов игры.';

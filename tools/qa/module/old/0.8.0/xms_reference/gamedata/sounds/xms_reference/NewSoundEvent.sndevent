@@ -1,0 +1,11 @@
+-- The sound of a thing that changes while it sounds: loops laid over one another by its numbers
+-- (a car's rpm, load, speed, slip, gear), and sounds of its moments (start, stop, gear).
+return {
+  sndevent = 1,
+  layers = {
+    { sound = "NewSoundEvent_loop", pitch = { by = "speed", { 0, 1 }, { 20, 1.5 } } },
+  },
+  moments = {
+    { when = "start", sound = "NewSoundEvent_start" },
+  },
+}

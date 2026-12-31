@@ -1,0 +1,14 @@
+-- The mix of all sounds: how loud its buses are, and the states the whole of it goes into. The Mixer tab
+-- sets the same keys. A script turns a state of the module's own on: level.set_sound_state("my_dream", 1).
+return {
+  sndmix = 1,
+  states = {
+    -- everything grows quiet and dull but what is in the player's head
+    my_dream = {
+      enter = 1.5, -- seconds
+      leave = 3,
+      others = { volume = 0.4, highs = 0.2 },
+      buses = { inner = { volume = 1, highs = 1 } },
+    },
+  },
+}

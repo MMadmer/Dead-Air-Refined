@@ -1,0 +1,58 @@
+-- What people of the game's world write to each other over their PDAs. Here somebody is attacked
+-- and calls, a friend answers, and whoever stands by him in the fight, the player too, is paid.
+-- `Grizzly-Cmd.exe reference story` lists every field and every name.
+return {
+  story = 1,
+  call = "attacked",
+  -- a fifth of the money he has with him
+  pay = 20,
+  loud = 60,
+  rest = "1d",
+
+  -- the first of the cast writes the first line; the friend is looked for when his line is due
+  cast = {
+    asker = {},
+    friend = { later = true, tie = { asker = 20 } },
+  },
+
+  -- a line puts a part in by `$plea`; people of a faction named here say it in their own words
+  parts = {
+    plea = {
+      rus = { "Кто рядом, выручайте.", "Помогите, кто слышит." },
+      eng = { "Anybody near, help me out.", "Help, whoever hears me." },
+      bandit = { rus = "Братва, подтягивайтесь.", eng = "Brothers, get over here." },
+    },
+  },
+
+  lines = {
+    -- a list of lines: the first that fits is said
+    {
+      {
+        when = { by = "beast" },
+        rus = "Зверьё прёт $place, патроны кончаются. $plea Заплачу $money.",
+        eng = "Beasts are coming at me $place, I am running out of rounds. $plea I will pay $money.",
+      },
+      {
+        rus = "Меня зажали $place, головы не поднять. $plea Заплачу $money.",
+        eng = "I am pinned down $place, cannot raise my head. $plea I will pay $money.",
+      },
+    },
+    {
+      who = "friend", to = "asker", after = { "1m", "5m" },
+      rus = "$asker.first, держись. Не высовывайся.",
+      eng = "$asker.first, hold on. Keep your head down.",
+      does = { { "tie", "asker", "friend", 4 } },
+    },
+  },
+
+  coming = { rus = "Слышу стрельбу. Иду к тебе.", eng = "I hear the shots. On my way to you." },
+  met = {
+    rus = "Отбились. $helper, я твой должник.",
+    eng = "We fought them off. $helper, I owe you.",
+    does = { { "bond", "asker", "helper", "debtor" } },
+  },
+  nobody = { rus = "Понятно. Каждый сам за себя.", eng = "I see. Every man for himself." },
+
+  face = { rus = "Ты вовремя. Ещё немного, и всё.", eng = "Just in time. A little more and I was done." },
+  thanks = { rus = "Держи, как обещал. Выручил.", eng = "Here, as I promised. You saved me." },
+}
