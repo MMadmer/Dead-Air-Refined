@@ -250,6 +250,12 @@ static bool fs_allowed(pcstr what, const xr_string& path, XMS::Protect::Access a
     return false;
 }
 
+static bool lies_in_saves(const std::string& path)
+{
+    const std::string saves = Platform::full_path(FS.get_path("$game_saves$")->m_Path);
+    return !xr_strnicmp(saves.c_str(), path.c_str(), saves.size());
+}
+
 // A save that is being written gives its files their names behind the game: they would come back after a script that
 // deletes or renames them, and a copy would be of the last save. So it ends before a script touches what lies there, or a
 // folder that holds it.
@@ -266,7 +272,14 @@ static void file_delete_script(CLocatorAPI* fs, const xr_string& path)
     if (!fs_allowed("file_delete", path, XMS::Protect::Access::Write))
         return;
     finish_saves_at(path);
-    fs->file_delete(path.c_str());
+    // The world of a save is the save: nobody has a use for what is left of its name.
+    const std::string file = Platform::full_path(path.c_str());
+    if (!(file.ends_with(SAVE_EXTENSION) || file.ends_with(SAVE_EXTENSION_LEGACY)) || !lies_in_saves(file))
+        return fs->file_delete(path.c_str());
+    if (const std::error_code error = SaveFiles::remove(SaveFiles::Names(file)))
+        Msg("! The save '%s' is not deleted whole (system error %d)", file.c_str(), error.value());
+    fs->get_path("$game_saves$")->m_Flags.set(FS_Path::flNeedRescan, TRUE);
+    fs->rescan_pathes();
 }
 
 static void dir_delete_script(CLocatorAPI* fs, const xr_string& path, int remove_files)

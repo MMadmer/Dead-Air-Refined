@@ -323,9 +323,10 @@ somebody is in it, and nothing holds them back, their own `rest` neither: when h
 his company can dress him, when the others are twice as strong. Whoever has called in vain does not call again for ten
 hours. Stories `on` something, offers and other calls are told as things happen, one in about three hours of the game;
 an `event` is told at once, but by nobody who has written within ten hours, unless it is `urgent`. What has happened is
-worth a line for fourteen hours. Stories that nothing caused begin once or twice a day all together, the steps of the long
-ones included. The paces are `air_pause`, `air_story`, `air_stories`, `air_talks`, `air_person` and `air_news` of `[life]`
-in `configs\dead_air_x64_life.ltx`.
+worth a line for fourteen hours, and not before ten minutes have passed: whoever has seen it comes to himself first, and
+whoever has seen nothing writes nothing. Stories that nothing caused begin once or twice a day all together, the steps of the long
+ones included. The paces are `air_pause`, `air_story`, `air_stories`, `air_talks`, `air_person`, `air_least`
+and `air_news` of `[life]` in `configs\dead_air_x64_life.ltx`.
 
 **Who is read.** The player reads the common net and that of his own faction. What his enemies write in the common net reaches him
 only when they call for help; `air_enemies = yes` of `[life]` lets him read all of it. The lines of a talk he is already

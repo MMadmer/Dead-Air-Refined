@@ -873,19 +873,19 @@ function searched(object)
 	local dead = body and alife():object(object)
 	if not (dead and body.name) then return end
 	bodies_read[object] = true
-	local notes = {}
+	-- One note, and none of what the player himself had a part in.
+	local note
 	for _, number in ipairs(body.entries) do
-		local entry = #notes < 2 and life_engine.word_entry(number)
-		local text = entry and story(entry, body.serial)
-		if (text) then notes[#notes + 1] = text end
+		local entry = life_engine.word_entry(number)
+		note = entry and entry.who ~= true and entry.whom ~= true and story(entry, body.serial)
+		if (note) then break end
 	end
-	if (body.place or body.purpose) then
+	if (not note and (body.place or body.purpose)) then
 		local words = { place = place_of(body.place) }
-		notes[#notes + 1] = say(body.purpose, words, body.serial) or own("body_way", words)
+		note = say(body.purpose, words, body.serial) or own("body_way", words)
 	end
-	if (#notes == 0) then return end
-	db.actor:give_game_news(own("body_title", { who = body.name }), table.concat(notes, " "), dead:character_icon(), 0,
-		12000)
+	if not (note) then return end
+	db.actor:give_game_news(own("body_title", { who = body.name }), note, dead:character_icon(), 0, 12000)
 end
 
 -- ============================================================================ a game begins, is saved and ends

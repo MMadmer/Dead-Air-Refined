@@ -72,6 +72,11 @@ struct Died                                           // `squad` is his, of a be
     Index vertex = none, place = none;
     bool seen = false;
 };
+struct Fell // a death on the level of the player: who saw whose hand it was, and who saw no more than that he fell
+{
+    Died death;
+    xr_vector<u16> deed, fall;
+};
 struct Pack { u16 squad = 0xffff; u8 count = 0; };                           // beasts living in it now
 struct Held { u16 squad = 0xffff; bool held = true; Index goal = none; bool foreign = false; };
 struct At { u16 squad = 0xffff; Index vertex = none; bool online = false; }; // of one the level moves or a script leads
@@ -133,7 +138,7 @@ struct Done { u32 intent = 0; Serial serial = nobody; u16 object = 0xffff; u32 s
 
 using Any = std::variant<PersonHere, SquadHere, Gone, Died, Pack, Held, At, Arrived, Cannot, Chose, Body, Seated,
     Member, Community, Keep, Lines, Owner, PlaceMark, Relations, Shot, Helped, Found, Traded, Paid, PlayerAt,
-    Emission, Speed, Ceiling, AddAge, Options, Offered, Answer, Happened, Told, Order, Bring, Void, Done, Carries>;
+    Emission, Speed, Ceiling, AddAge, Options, Offered, Answer, Happened, Told, Order, Bring, Void, Done, Carries, Fell>;
 } // namespace life::fact
 
 namespace life

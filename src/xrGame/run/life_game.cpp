@@ -722,7 +722,7 @@ bool begin()
     world.rules = LifeRules::Read();
     world.map = LifeMap::Build(*world.rules);
     LifeView::Show(world); // the ground is known before anybody lives on it
-    LifeFacts::Open();
+    LifeFacts::Open(&LifeBodies::WhoSaw);
     s_session.begun = true;
     s_session.modes = XMS::ActiveModesCsv();
     s_session.core = std::make_shared<life::World>(world.rules, world.map);

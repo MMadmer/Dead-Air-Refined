@@ -905,8 +905,8 @@ void hear(Life& life, const Index person, const Entry& entry, const Part by)
     const Spot spot = spot_of(life, p);
     const bool is_who = told.who == p.serial, is_whom = told.whom == p.serial;
     const bool now = since(s.now, told.time) < 10 * minute;
-    const bool there = now && ((told.place != none && told.place == spot.place) ||
-        (told.vertex != none && told.vertex == spot.vertex));
+    const bool there = by == Part::Saw || (by == Part::Heard && now && ((told.place != none && told.place == spot.place) ||
+        (told.vertex != none && told.vertex == spot.vertex)));
     const Part role = is_who ? (passive(told.kind) ? Part::Suffered : Part::Did) :
         is_whom ? (passive(told.kind) ? Part::Did : Part::Suffered) : there ? Part::Saw : by;
     const s32 of_who = read::tie(s, person, told.who), of_whom = read::tie(s, person, told.whom);
@@ -1027,7 +1027,7 @@ void wound(Life& life, const Index person, const Cause cause, const Serial by, c
 }
 
 bool die(Life& life, const Index person, const Cause cause, const Serial killer, const Index place, const Index vertex,
-    const bool seen, const bool told)
+    const bool seen, const bool told, const Eyes* const eyes)
 {
     State& s = life.s;
     if (person >= s.people.size() || !s.people[person].alive() || (told && spared(life, person, cause)))
@@ -1040,11 +1040,15 @@ bool die(Life& life, const Index person, const Cause cause, const Serial killer,
     const bool by_somebody =
         killer != nobody || cause == Cause::Person || cause == Cause::Beast || cause == Cause::Player;
 
+    // Of a hand nobody saw the body says no more than that it was a man's.
+    const bool nameless = eyes && killer == the_player && eyes->deed.empty();
+
     // Told while he is still one of them, so that it is known who stood beside him.
-    const u32 entry = journal::write(life, {.kind = by_somebody ? EntryKind::Killed : EntryKind::Lost, .cause = cause,
+    const u32 entry = journal::write(life, {.kind = by_somebody ? EntryKind::Killed : EntryKind::Lost,
+        .cause = nameless ? Cause::Person : cause,
         .weight = u8(std::min(20 + 15 * was.step + (role && was.freedom != Freedom::Free ? 30 : 0), 100)),
-        .place = where, .vertex = at, .who = was.serial, .whom = killer, .about = was.community,
-        .flags = u8(EntryFlags::Community | (seen ? EntryFlags::Seen : 0))});
+        .place = where, .vertex = at, .who = was.serial, .whom = nameless ? nobody : killer,
+        .about = was.community, .flags = u8(EntryFlags::Community | (seen ? EntryFlags::Seen : 0)), .eyes = eyes});
     departs(life, person, entry);
     // (The fear a far fight leaves is written by the fight, once for all who fell in it.)
     if (where != none && !(told && by_somebody))

@@ -269,6 +269,7 @@ record::Pending waiting()
     tell(fact::Told{.place = 1, .who = life::the_player, .weight = 40, .text = "st_example", .amount = -1});
     tell(fact::Order{.squad = 101, .place = 2, .until = begins + 9 * day, .hold = true, .owner = 5});
     tell(fact::Bring{.source = 1, .home = 0, .community = 0, .squad = "somebody_for_a_role"});
+    tell(fact::Fell{{.object = 204, .squad = 101, .killer = 0, .cause = Cause::Player, .place = 1}, {201, 202}, {203}});
     pending.facts.insert(pending.facts.end(),
         game.entered.end() - std::min<ptrdiff_t>(200, std::ssize(game.entered)), game.entered.end());
 

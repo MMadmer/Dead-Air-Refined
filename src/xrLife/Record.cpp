@@ -389,6 +389,12 @@ public:
         else
             number(at);
     }
+    void list(const xr_vector<u16>& all)
+    {
+        number(u32(all.size()));
+        for (const u16 one : all)
+            number(one);
+    }
     // What birth lines admit: communities, then families; only those that are admitted.
     void columns(const xr_vector<u8>& all)
     {
@@ -551,6 +557,16 @@ public:
         m_pool->insert(m_pool->end(), value.begin(), value.end());
         m_pool->push_back(0);
     }
+    void list(xr_vector<u16>& all)
+    {
+        u32 count = 0;
+        number(count);
+        if (count > left() / sizeof(u16))
+            return refuse();
+        all.resize(count);
+        for (u16& one : all)
+            number(one);
+    }
     // With names the three bytes of each stay as they are until Fit.
     void columns(xr_vector<u8>& all)
     {
@@ -646,6 +662,7 @@ public:
         m_lost = !find(kind, value) || m_lost;
     }
     void string(const xr_string&) {}
+    void list(const xr_vector<u16>&) {}
     void text(const u32 at) { m_good = m_good && (!at || at < m_pool); }
     void columns(xr_vector<u8>& all)
     {
@@ -1164,6 +1181,13 @@ void fields(A& a, fact::Died& f)
     a.choice(f.cause, Cause::Player);
     a.may(Of::Vertex, f.vertex), a.may(Of::Place, f.place);
     a.numbers(f.object, f.squad, f.killer, f.killers, f.seen);
+}
+
+template <class A>
+void fields(A& a, fact::Fell& f)
+{
+    fields(a, f.death);
+    a.list(f.deed), a.list(f.fall);
 }
 
 template <class A>

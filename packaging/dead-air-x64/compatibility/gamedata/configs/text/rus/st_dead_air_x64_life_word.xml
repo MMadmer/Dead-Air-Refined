@@ -5,16 +5,16 @@
 		<text>$who убит $place. Стрелял $whom.</text>
 	</string>
 	<string id="st_dead_air_x64_life_news_killed_2">
-		<text>Убит $who. Это произошло $place, убийца известен: $whom.</text>
+		<text>$who убит $place. Это сделал $whom.</text>
 	</string>
 	<string id="st_dead_air_x64_life_news_killed_3">
-		<text>$who погиб $place от руки человека. Его имя $whom.</text>
+		<text>$who погиб $place. Убийца: $whom.</text>
 	</string>
 	<string id="st_dead_air_x64_life_news_killed_4">
 		<text>$who убит $place. Кто стрелял, неизвестно.</text>
 	</string>
 	<string id="st_dead_air_x64_life_news_killed_5">
-		<text>Убит $who. Подробностей пока нет.</text>
+		<text>$who убит. Подробностей нет.</text>
 	</string>
 	<string id="st_dead_air_x64_life_news_killed_by_beast">
 		<text>$who погиб $place. На него напали мутанты.</text>
@@ -1893,7 +1893,7 @@
 		<text>КПК погибшего: $who</text>
 	</string>
 	<string id="st_dead_air_x64_life_word_body_way">
-		<text>Последняя отметка на карте: он собирался быть $place.</text>
+		<text>Последняя отметка на карте: $place.</text>
 	</string>
 	<!-- what the player says -->
 	<string id="st_dead_air_x64_life_word_ask">

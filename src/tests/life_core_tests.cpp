@@ -10,6 +10,7 @@
 
 #include <map>
 #include <optional>
+#include <set>
 
 namespace
 {
@@ -277,7 +278,8 @@ TEST(life_core, facts_of_nobody_change_nothing)
         fact::Emission{.hazard = 200, .hour = game.world.now()}, fact::Offered{.key = nobody_has, .done = true},
         fact::Answer{.talk = nobody_has, .met = true}, fact::Order{.squad = no_squad, .place = 0},
         fact::Void{nobody_has, nobody_has, nobody_has}, fact::Done{nobody_has, nobody_has, no_person, 1},
-        fact::Carries{.object = no_person}};
+        fact::Carries{.object = no_person},
+        fact::Fell{{.object = no_person, .squad = no_squad, .killer = 0, .cause = Cause::Player}, {no_person}, {}}};
     World silent(game.ground().rules, game.ground().map);
     silent.resume(State(*game.state), census, alone);
     pass(silent, hour, alone);
@@ -290,6 +292,83 @@ TEST(life_core, facts_of_nobody_change_nothing)
         pass(world, hour, alone, {&told, 1});
         CHECK(likeness(*world.publish()) == sum, "the fact number %zu", one.index());
     }
+}
+
+// Near the player a death is known to those whose eyes were on it and to their company, whoever else stands at that place;
+// and his hand has a name only when somebody saw it.
+TEST(life_core, a_death_is_known_to_who_saw_it)
+{
+    const Game& game = lived();
+    const State& before = *game.state;
+    const auto members = [&](const life::Company& company) {
+        xr_vector<Index> all;
+        for (Index i = company.first; i != none; i = before.people[i].next)
+            if (before.people[i].alive() && before.people[i].object != 0xffff)
+                all.push_back(i);
+        return all;
+    };
+    // Somebody with a mate, and a stranger at the same place.
+    xr_vector<Index> his, others;
+    for (size_t a = 0; a < before.companies.size() && others.empty(); ++a)
+        for (size_t b = 0; b < before.companies.size() && others.empty(); ++b)
+        {
+            const life::Company &one = before.companies[a], &two = before.companies[b];
+            if (a == b || one.place == none || one.place != two.place || one.family != none8 || two.family != none8)
+                continue;
+            his = members(one), others = members(two);
+            if (his.size() < 2 || others.empty())
+                his.clear(), others.clear();
+        }
+    CHECK(!others.empty(), "no two companies stand at one place");
+    if (others.empty())
+        return;
+    const life::Person &victim = before.people[his[0]], &mate = before.people[his[1]], &stranger = before.people[others[0]];
+
+    struct Known
+    {
+        const life::Entry* entry = nullptr;
+        std::set<life::Serial> to, seen_by;
+    };
+    std::shared_ptr<const State> state;
+    const auto after = [&](xr_vector<u16> deed, xr_vector<u16> fall) {
+        life::Alone alone;
+        World world(game.ground().rules, game.ground().map);
+        world.resume(State(before), census_of(before), alone);
+        const Fact told{world.now() + 1, fact::Fell{{.object = victim.object, .squad = before.companies[victim.company].object,
+            .killer = 0, .killers = 0, .cause = Cause::Player, .place = before.companies[victim.company].place},
+            std::move(deed), std::move(fall)}};
+        pass(world, 2, alone, {&told, 1});
+        state = world.publish();
+        Known known;
+        for (const life::Entry& entry : state->journal)
+            if (entry.number >= before.next_entry && entry.kind == EntryKind::Killed && entry.who == victim.serial)
+                known.entry = &entry;
+        for (size_t i = 0; known.entry && i < state->people.size(); ++i)
+            for (const life::Memory& memory : state->pasts[i].memories)
+                if (memory.entry == known.entry->number)
+                {
+                    known.to.insert(state->people[i].serial);
+                    if (life::Part(memory.part) == life::Part::Saw)
+                        known.seen_by.insert(state->people[i].serial);
+                }
+        CHECK(known.entry, "the death is not written down");
+        return known;
+    };
+
+    const Known nobody_saw = after({}, {});
+    if (nobody_saw.entry)
+        CHECK(nobody_saw.to.empty() && nobody_saw.entry->whom == life::nobody && nobody_saw.entry->cause == Cause::Person &&
+            !(nobody_saw.entry->flags & life::EntryFlags::Seen), "%zu know of it", nobody_saw.to.size());
+
+    const Known fall = after({}, {mate.object});
+    if (fall.entry)
+        CHECK(fall.seen_by == std::set{mate.serial} && !fall.to.contains(stranger.serial) &&
+            fall.entry->whom == life::nobody && fall.entry->cause == Cause::Person, "%zu know of it", fall.to.size());
+
+    const Known deed = after({stranger.object}, {});
+    if (deed.entry)
+        CHECK(deed.seen_by == std::set{stranger.serial} && !deed.to.contains(mate.serial) &&
+            deed.entry->whom == life::the_player && deed.entry->cause == Cause::Player, "%zu know of it", deed.to.size());
 }
 
 // Nobody can be brought where the core wants him: it asks again, and nothing is lost of what is due.

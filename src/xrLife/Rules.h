@@ -602,6 +602,7 @@ struct Limit
     bool manners = false;          // everybody talks to the player in his own way, where a text has one
     u32 air_stories = 3, air_talks = 24;
     Time air_person = 10 * hour;  // of one who has written, unless he is asked or in need
+    Time air_least = 10 * minute; // after an entry nobody has a hand free for his PDA yet, but to call for help
     Time air_news = 14 * hour;    // how long an entry is worth a line
     s32 answer_chance = 600;      // of a call by who is willing with all his heart
     s32 order_below = 500;         // of its intended store: a base sends for goods

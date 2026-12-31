@@ -480,7 +480,8 @@ back: it refuses the save as long as its `.scop` is away, and drops the marker w
 
 The game settles the whole folder once, as it starts, and a name before it loads or writes it. A missing main file is
 never resurrected from an unmarked stale `.bak`; this preserves deletions made
-by original 0.98b. If power is lost while the marker itself is being created,
+by original 0.98b. A script that deletes the world of a save (`getFS():file_delete` of a `.scop` or a `.sav`) deletes the
+save: the engine takes its other parts, their backups, the marker and the picture with it (`SaveFiles::remove`). If power is lost while the marker itself is being created,
 an incomplete marker is discarded only when the still-present main save passes
 the original validation; without a valid main save it remains a hard recovery
 failure. Drafts without a marker belong to a save that was cut off before step 2, and go an hour after they were written.

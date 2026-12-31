@@ -5,16 +5,16 @@
 		<text>$who was killed $place. The shooter was $whom.</text>
 	</string>
 	<string id="st_dead_air_x64_life_news_killed_2">
-		<text>$who has been killed. It happened $place, and the killer is known: $whom.</text>
+		<text>$who was killed $place. It was $whom.</text>
 	</string>
 	<string id="st_dead_air_x64_life_news_killed_3">
-		<text>$who died $place by another man's hand. The name is $whom.</text>
+		<text>$who died $place. The killer: $whom.</text>
 	</string>
 	<string id="st_dead_air_x64_life_news_killed_4">
 		<text>$who was killed $place. Nobody knows who fired.</text>
 	</string>
 	<string id="st_dead_air_x64_life_news_killed_5">
-		<text>$who has been killed. There are no details yet.</text>
+		<text>$who was killed. There are no details.</text>
 	</string>
 	<string id="st_dead_air_x64_life_news_killed_by_beast">
 		<text>$who died $place. He was attacked by mutants.</text>
@@ -1893,7 +1893,7 @@
 		<text>PDA of the dead: $who</text>
 	</string>
 	<string id="st_dead_air_x64_life_word_body_way">
-		<text>The last mark on the map: he meant to be $place.</text>
+		<text>The last mark on the map: $place.</text>
 	</string>
 	<!-- what the player says -->
 	<string id="st_dead_air_x64_life_word_ask">

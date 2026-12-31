@@ -151,12 +151,18 @@ seed comes out of the start of the game and the player's first vertex and lies i
 
 ### Facts and intents
 
-Facts are what is: who is there and what is known of him (`PersonHere`, `SquadHere`, `Gone`, `Died`, `Pack`), where
+Facts are what is: who is there and what is known of him (`PersonHere`, `SquadHere`, `Gone`, `Died`, `Fell`, `Pack`), where
 somebody is and what he does (`At`, `Arrived`, `Cannot`, `Chose`, `Seated`, `Body`, `Carries`), whose he is (`Held`,
 `Member`, `Community`, `Keep`), what places say (`Lines`, `Owner`, `PlaceMark`), what happened between people (`Shot`,
 `Helped`, `Found`, `Traded`, `Paid`, `Relations`), the Zone (`Emission`, `Speed`, `Ceiling`, `AddAge`, `Options`), the
 player and the scripts (`PlayerAt`, `Offered`, `Answer`, `Happened`, `Told`, `Order`, `Bring`), and what came of an
 intent (`Void`, `Done`).
+
+A death far from the player is a `Died`: his company and whoever stands at that place know of it. On the level of the player
+it is a `Fell`, and the game says who had the fallen in his sight at that moment (`LifeBodies::WhoSaw`): those who saw the
+hand as well, or were fighting it, and those who saw the fall alone. They remember it as seen, their companies as told,
+and nobody else at that place knows. The player's hand that nobody saw is not named to anybody: the entry says that a
+person did it and not who, and what is unknown is neither told in the air nor avenged.
 
 Intents are what the game is to do: a company's goal (`Go`, `Stand`, `Arrive`, `Ask`, `Leave`, `Merge`), a person's
 occupation (`Do`), his body (`Die`, `Hurt`, `Move`, `Turn`, `Join`, `Rise`, `Purse`, `Thin`), births and owners

@@ -1893,18 +1893,17 @@ bool matter(Life& life)
         const Entry* entry = nullptr;
     };
     xr_vector<Mind> minds;
+    const auto is_news = [&](const Entry& entry) {
+        const Time age = since(s.now, entry.time);
+        return age >= life.r.limit.air_least && age < life.r.limit.air_news && !(entry.flags & EntryFlags::Talked);
+    };
     for (const Index i : all)
         for (const Memory& memory : s.pasts[i].memories)
-        {
-            const Entry* const entry = memory.entry ? s.entry(memory.entry) : nullptr;
-            if (entry && since(s.now, entry->time) < life.r.limit.air_news &&
-                !(entry->flags & EntryFlags::Talked))
+            if (const Entry* const entry = memory.entry ? s.entry(memory.entry) : nullptr; entry && is_news(*entry))
                 minds.push_back({i, entry});
-        }
     // An emission or a storm nobody has to be told of.
     for (const Entry& entry : s.journal)
-        if ((entry.kind == EntryKind::Emission || entry.kind == EntryKind::Storm) &&
-            since(s.now, entry.time) < life.r.limit.air_news && !(entry.flags & EntryFlags::Talked))
+        if ((entry.kind == EntryKind::Emission || entry.kind == EntryKind::Storm) && is_news(entry))
             for (const Index i : all)
                 minds.push_back({i, &entry});
     std::ranges::stable_sort(minds, {}, [](const Mind& mind) { return mind.entry->kind; });

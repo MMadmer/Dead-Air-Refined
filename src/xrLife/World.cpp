@@ -125,13 +125,30 @@ struct World::Inside
             companies::end(life, company);
     }
 
-    void on(Life& life, const fact::Died& died)
+    void on(Life& life, const fact::Died& died) { ended(life, died, nullptr); }
+
+    void on(Life& life, const fact::Fell& fell)
+    {
+        const auto persons = [&](const xr_vector<u16>& objects) {
+            xr_vector<Index> all;
+            for (const u16 object : objects)
+                if (const Index person = state.person_of(object); person != none)
+                    all.push_back(person);
+            return all;
+        };
+        Eyes eyes{persons(fell.deed), persons(fell.fall)};
+        if (const Index killer = fell.death.killer ? state.person_of(fell.death.killer) : none; killer != none)
+            eyes.deed.push_back(killer);
+        ended(life, fell.death, &eyes);
+    }
+
+    void ended(Life& life, const fact::Died& died, const Eyes* const eyes)
     {
         const Index person = state.person_of(died.object);
         if (person == none)
         {
             if (const Index pack = state.company_of(died.squad); pack != none && state.companies[pack].family != none8)
-                beasts::died(life, pack, died);
+                beasts::died(life, pack, died, eyes);
             return;
         }
         Serial killer = nobody;
@@ -142,7 +159,7 @@ struct World::Inside
         // (A pack that killed has eaten.)
         if (const Index pack = state.company_of(died.killers); pack != none && state.companies[pack].family != none8)
             beasts::ate(life, pack);
-        people::die(life, person, died.cause, killer, died.place, died.vertex, died.seen, false);
+        people::die(life, person, died.cause, killer, died.place, died.vertex, died.seen, false, eyes);
     }
 
     void on(Life& life, const fact::Pack& pack)

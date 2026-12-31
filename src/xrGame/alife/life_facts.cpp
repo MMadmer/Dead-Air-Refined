@@ -31,6 +31,7 @@ constexpr u16 no_object = 0xffff;
 struct Ledger
 {
     bool open = false;
+    Eyes eyes = nullptr;
     // Whoever came is a fact with nothing but his number until the facts are asked for: at the registration a squad has
     // nobody in it and a person has no squad.
     xr_vector<life::Fact> waiting;
@@ -185,13 +186,6 @@ bool hazard_rages()
         return hazard.followed && hazard.phase == life::HazardPhase::Rages;
     });
 }
-
-bool player_is_near(const Fvector& position)
-{
-    constexpr float sees = 60.f; // metres
-    const CSE_ALifeCreatureActor* const player = ai().alife().graph().actor();
-    return player && player->o_Position.distance_to_sqr(position) < sees * sees;
-}
 } // namespace
 
 void Tell(life::fact::Any what)
@@ -294,8 +288,11 @@ void Died(CSE_ALifeDynamicObject& object, const u16 killer, const life::Cause ca
     if (map)
         died.place = LifeMap::PlaceAt(*map, died.vertex, creature->o_Position);
     died.cause = cause == life::Cause::Unknown && creature->m_bOnline && hazard_rages() ? life::Cause::Hazard : cause;
-    died.seen = !killer || (creature->m_bOnline && player_is_near(creature->o_Position));
-    Tell(died);
+    if (!creature->m_bOnline)
+        return Tell(died);
+    life::fact::Fell fell{ died };
+    s_ledger.eyes(fell);
+    Tell(std::move(fell));
 }
 
 void Switched(CSE_ALifeDynamicObject& object, const bool online)
@@ -352,9 +349,10 @@ const xr_vector<u16>& Answers() { return s_ledger.answers; }
 
 // ---- the host -------------------------------------------------------------------------------------------------------
 
-void Open()
+void Open(const Eyes eyes)
 {
     s_ledger = {};
+    s_ledger.eyes = eyes;
     s_ledger.released.assign(0x10000, 0);
     s_ledger.open = true;
 }

@@ -18,12 +18,33 @@ constexpr s32 friendship = 10;             // the least tie of one who asks afte
 struct Witnesses
 {
     xr_vector<Index> companies, persons;
+    xr_vector<Index> mates; // of those who saw it, told by them
 };
 
-Witnesses witnesses(const Life& life, const Entry& entry)
+Witnesses witnesses(const Life& life, const Entry& entry, const Eyes* const eyes)
 {
     const State& s = life.s;
     Witnesses there;
+    if (eyes)
+    {
+        const auto hears = [&](const Index i) {
+            return s.people[i].alive() && !(of_death(entry.kind) && s.people[i].serial == entry.who) &&
+                !std::ranges::contains(there.persons, i);
+        };
+        for (const xr_vector<Index>* const all : {&eyes->deed, &eyes->fall})
+            for (const Index i : *all)
+                if (hears(i))
+                    there.persons.push_back(i);
+        for (const Index i : there.persons)
+            if (const Index with = s.people[i].company;
+                with < s.companies.size() && !std::ranges::contains(there.companies, with))
+                there.companies.push_back(with);
+        for (const Index company : there.companies)
+            for (Index i = s.companies[company].first; i != none; i = s.people[i].next)
+                if (hears(i))
+                    there.mates.push_back(i);
+        return there;
+    }
     // What the player did where nobody saw it stays his own.
     if (of_death(entry.kind) && entry.cause == Cause::Player && !(entry.flags & EntryFlags::Seen))
         return there;
@@ -527,7 +548,7 @@ u32 write(Life& life, const Line& line)
     entry.about = line.about;
     entry.amount = line.amount;
 
-    Witnesses there = witnesses(life, entry);
+    const Witnesses there = witnesses(life, entry, line.eyes);
     if (!there.persons.empty())
         entry.flags |= EntryFlags::Seen;
     s.journal.push_back(entry);
@@ -540,8 +561,13 @@ u32 write(Life& life, const Line& line)
     // (What they do about it may be written too: from here on nothing of the tables is held.)
     for (const Index person : there.persons)
         if (s.people[person].alive())
-            people::hear(life, person, entry, Part::Heard);
-    if (entry.place < s.places.size() && !small_talk(entry.kind) && entry.kind != EntryKind::Missing)
+            people::hear(life, person, entry, line.eyes ? Part::Saw : Part::Heard);
+    for (const Index person : there.mates)
+        people::hear(life, person, entry, Part::Told);
+    const bool known_there = !line.eyes || std::ranges::any_of(there.companies, [&](const Index company) {
+        return s.companies[company].place == entry.place;
+    });
+    if (known_there && entry.place < s.places.size() && !small_talk(entry.kind) && entry.kind != EntryKind::Missing)
         places::know(life, entry.place, entry.number);
     return entry.number;
 }

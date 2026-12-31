@@ -723,7 +723,7 @@ void read_limits(Reader& reader)
         {"road_half", &limit.road_half}, {"round", &limit.round}, {"cleared_least", &limit.cleared_least},
         {"cleared_mean", &limit.cleared_mean},
         {"rank_class", &limit.rank_class}, {"air_pause", &limit.air_pause}, {"air_story", &limit.air_story},
-        {"air_person", &limit.air_person}, {"air_news", &limit.air_news},
+        {"air_person", &limit.air_person}, {"air_least", &limit.air_least}, {"air_news", &limit.air_news},
         {"paid", &limit.paid}, {"call_reach", &limit.call_reach}};
     for (const auto& [key, value] : times)
         row.time(key, *value);

@@ -33,7 +33,10 @@ void Answering(u32 intent);
 
 // ---- of src/xrGame/run/life_game.cpp alone --------------------------------------------------------------------------
 
-void Open();
+// Who of the people of the level saw that death: the creatures are of a higher layer, so the host says it.
+using Eyes = void (*)(life::fact::Fell& fell);
+
+void Open(Eyes eyes);
 void Close();
 [[nodiscard]] bool IsOpen();
 // What was told since the last call, in its order.

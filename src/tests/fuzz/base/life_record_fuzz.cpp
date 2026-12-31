@@ -223,6 +223,7 @@ record::Pending unfinished(const Rules& rules)
         .profile = "newcomer", .succession = "party"});
     tell(fact::Died{.object = 204, .squad = 102, .killer = 0, .cause = Cause::Player, .vertex = 1, .place = 1,
         .seen = true});
+    tell(fact::Fell{{.object = 204, .squad = 102, .killer = 0, .cause = Cause::Player, .place = 1}, {205}, {201, 202}});
     tell(fact::Lines{.place = 0, .admitted = xr_vector<u8>(rules.communities.size() + rules.families.size(), 1)});
     tell(fact::Told{.place = 1, .who = the_player, .weight = 40, .text = "st_example"});
     tell(fact::Order{.squad = 101, .place = 2, .until = begins + day, .hold = true, .owner = 5});

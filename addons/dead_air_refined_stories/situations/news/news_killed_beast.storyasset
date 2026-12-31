@@ -79,11 +79,11 @@ return {
             voices = {
                 { as = { tie = { victim = 30 } },
                     rus = {
-                        "Тут такое дело. $victim... $place, там $beasts. В общем, его не ждите. Всё, не могу писать.",
+                        "Тут такое дело. $victim... $place, там $beasts. В общем, его не ждите.",
                         "$victim, он... Подождите. Он $place на $beasts.whom напоролся. На ужин его не считайте.",
                     },
                     eng = {
-                        "Listen, the thing is. $victim... $place, there were $beasts. Anyway, don't wait for him. I can't write any more.",
+                        "Listen, the thing is. $victim... $place, there were $beasts. Anyway, don't wait for him.",
                         "$victim, he... Wait. He ran into $beasts $place. Don't count him in for supper.",
                     } },
                 { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
@@ -92,44 +92,44 @@ return {
                       "Пацаны, $victim... $beasts его, $place, мля, на куски. Налейте кто-нибудь. Чё вы молчите?",
                   },
                   eng = {
-                      "Damn it, $beasts $place, they tore him up. $victim's done. I saw it, damn it. I saw it all.",
-                      "Boys, $victim... $beasts got him $place, to bits, damn it. Someone pour me one. Why's nobody saying anything?",
+                      "Damn it, $beasts $place, they tore him up. $victim's done. I saw it, damn it.",
+                      "Boys, $victim... $beasts got him $place, to bits, damn it. Someone pour me one.",
                   } },
                 { as = { faction = {"bandit"} },
                   rus = {
-                      "$victim погиб, $beasts задрали, $place. Не дело, когда человек так уходит. Своим его скажите, где лежит.",
-                      "Нет больше человека. $victim лежит $place, $beasts его взяли. Кто у него из родни, знаете?",
+                      "$victim погиб, $beasts задрали, $place. Не дело, когда человек так уходит.",
+                      "Нет больше человека. $victim лежит $place, $beasts его взяли.",
                   },
                   eng = {
-                      "$victim's dead, $beasts got him $place. That's no way for a man to go. Tell his people where he's lying.",
-                      "That's it, he's gone. $victim is lying $place, $beasts got him. Has he got any family, does anyone know?",
+                      "$victim's dead, $beasts got him $place. That's no way for a man to go.",
+                      "That's it, he's gone. $victim is lying $place, $beasts got him.",
                   } },
                 { as = { faction = {"army"} },
                   rus = {
                       "$victim убит, $place. Это $beasts. Кому докладывать-то? Тащ капитан, вы на связи?",
-                      "Погиб $victim, $place, $beasts задрали. Я не знаю, как это в рапорте пишут. Подскажет кто?",
+                      "Погиб $victim, $place, $beasts задрали. Я не знаю, как это в рапорте пишут.",
                   },
                   eng = {
-                      "$victim's been killed, $place. It was $beasts. Who do I report to? Captain, are you on the net?",
-                      "$victim is dead, $place, $beasts got him. I don't know how you put that in a report. Can someone tell me?",
+                      "$victim's been killed, $place. It was $beasts. Who do I report to?",
+                      "$victim is dead, $place, $beasts got him. I don't know how you put that in a report.",
                   } },
                 { as = { faction = {"dolg"} },
                   rus = {
                       "$victim погиб $place, в бою. Это были $beasts. Подход там теперь открыт, нужен человек.",
-                      "Докладываю: $victim погиб, $place, $beasts. Место без прикрытия. Кто заступит? Жду до смены.",
+                      "Докладываю: $victim погиб, $place, $beasts. Место без прикрытия. Кто заступит?",
                   },
                   eng = {
-                      "$victim has fallen $place, in a fight. It was $beasts. The way is open there now, I need a man for it.",
-                      "Reporting: $victim killed, $place, $beasts. The spot has no cover now. Who takes it? I'll wait till the relief.",
+                      "$victim has fallen $place, in a fight. It was $beasts.",
+                      "Reporting: $victim killed, $place, $beasts. The spot has no cover now. Who takes it?",
                   } },
                 { as = { faction = {"freedom"} },
                   rus = {
-                      "$victim погиб. $place, $beasts. Мы с ним только что разговаривали, про ерунду какую-то. Я даже не помню, про что.",
-                      "Чуваки, всё. $victim... $beasts его, $place. Он мне как раз что-то рассказывал. Я не слушал.",
+                      "$victim погиб. $place, $beasts. Мы с ним только что разговаривали, про ерунду какую-то.",
+                      "Чуваки, всё. $victim... $beasts его, $place. Он мне как раз что-то рассказывал.",
                   },
                   eng = {
-                      "$victim's dead. $place, $beasts. We were just talking, some rubbish or other. I don't even remember what about.",
-                      "That's it, people. $victim... $beasts got him, $place. He was just telling me something. I wasn't listening.",
+                      "$victim's dead. $place, $beasts. We were just talking, some rubbish or other.",
+                      "That's it, people. $victim... $beasts got him, $place. He was just telling me something.",
                   } },
                 { as = { faction = {"killer"} },
                     rus = {
@@ -137,35 +137,35 @@ return {
                         "Погиб $victim, $place. Это $beasts. Одному там больше не работать, учтите при расчёте.",
                     },
                     eng = {
-                        "$victim, $place, $beasts. If you take a job there, take a second man. Put it in the price from the start.",
-                        "$victim is dead, $place. It was $beasts. That's no place for one man any more, allow for it when you quote.",
+                        "$victim, $place, $beasts. If you take a job there, take a second man.",
+                        "$victim is dead, $place. It was $beasts.",
                     } },
                 { as = { faction = {"ecolog"} },
                   rus = {
-                      "$victim погиб, $place. Это $beasts, подошли с двух сторон. Я стоял в сорока метрах. Пишу по порядку, извините.",
-                      "Сообщаю: $place $beasts напали на... $victim мёртв. Это было при мне. Опечатки потом исправлю.",
+                      "$victim погиб, $place. Это $beasts, подошли с двух сторон. Я стоял в сорока метрах.",
+                      "Сообщаю: $place $beasts напали на... $victim мёртв. Это было при мне.",
                   },
                   eng = {
-                      "$victim has been killed, $place. It was $beasts, they came from two sides. I stood forty metres away. I'm writing it in order, sorry.",
-                      "I have to report: $place, $beasts attacked... $victim is dead. I was present. I'll correct the typing later.",
+                      "$victim has been killed, $place. It was $beasts, they came from two sides.",
+                      "I have to report: $place, $beasts attacked... $victim is dead. I was present.",
                   } },
                 { as = { faction = {"csky"} },
                   rus = {
                       "$victim погиб $place, $beasts. Кто завтра в ту сторону, идите вдоль воды. И не по одному.",
-                      "Потеряли человека. $victim, $place, $beasts его взяли. Завтра туда не ходите. А кому надо, берите лодку.",
+                      "Потеряли человека. $victim, $place, $beasts его взяли. Завтра туда не ходите.",
                   },
                   eng = {
-                      "$victim's dead, $place, $beasts. If you're going that way tomorrow, keep along the water. And don't go alone.",
-                      "We've lost a man. $victim, $place, $beasts took him. Don't go there tomorrow. If you have to, take a boat.",
+                      "$victim's dead, $place, $beasts. If you're going that way tomorrow, keep along the water.",
+                      "We've lost a man. $victim, $place, $beasts took him. Don't go there tomorrow.",
                   } },
                 { as = { rank = "novice" },
                   rus = {
-                      "$victim... его $beasts, $place. Так быстро всё. Я не знаю, кому про такое пишут. Можно сюда?",
-                      "Там $beasts его, он $place лежит. $victim. Я даже понять не успел. Что теперь делать надо?",
+                      "$victim... его $beasts, $place. Так быстро всё. Я не знаю, кому про такое пишут.",
+                      "Там $beasts его, он $place лежит. $victim. Я даже понять не успел.",
                   },
                   eng = {
-                      "$victim... $beasts got him, $place. It was so quick. I don't know who you write to about this. Is here okay?",
-                      "$beasts got him, he's lying $place. $victim. I didn't even understand what was happening. What are we supposed to do now?",
+                      "$victim... $beasts got him, $place. It was so quick.",
+                      "$beasts got him, he's lying $place. $victim. I didn't even understand what was happening.",
                   } },
                 { as = { rank = {"veteran", "master"} },
                   rus = {
@@ -174,7 +174,7 @@ return {
                   },
                   eng = {
                       "$victim's dead, $place. $beasts. It needed three men there, and he was out in front alone.",
-                      "$victim's dead. There were $beasts $place, a lot of them. Three men could've held. He walked ahead, alone.",
+                      "$victim's dead. There were $beasts $place, a lot of them. Three men could've held.",
                   } },
             },
             tells = true,
@@ -250,7 +250,7 @@ return {
                         },
                         eng = {
                             "I was up high. I climbed up when they came. No use shooting from there, the wind, and my bolt sticks. I'd have hit him.",
-                            "I'd climbed up high by then. I thought I'd cover him from above. But there's the wind, you can't see a thing, and that bolt too. I didn't shoot.",
+                            "I'd climbed up high by then. I thought I'd cover him from above. But there's the wind, you can't see a thing, and that bolt too.",
                             "I was sitting up high. There were lots of them, and just me. I took aim twice, and the bolt sticks. That's all. I just sat there.",
                         },
                         voices = {

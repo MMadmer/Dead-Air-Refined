@@ -40,6 +40,7 @@ public:
     [[nodiscard]] std::string backup(Part part) const;
     [[nodiscard]] std::string draft(Part part, u64 id) const;
     [[nodiscard]] std::string marker() const;
+    [[nodiscard]] std::string picture() const; // as the console command that saves names it
 
 private:
     std::array<std::string, 3> m_names;
@@ -72,6 +73,9 @@ enum class Read
 [[nodiscard]] std::error_code write_draft(const std::string& path, std::span<const Platform::Bytes> parts);
 // Drafts nobody will put in place.
 void discard(const Names& names, u64 id);
+
+// The player deletes a save: with it goes everything that bears its name. Of several refusals the first is told.
+std::error_code remove(const Names& names);
 
 // How many steps a test lets a commit or its end make before the program is cut off.
 inline constexpr u32 kAllSteps = u32(-1);

@@ -14,9 +14,13 @@
 #include "alife/xrServer_Objects_ALife_Monsters.h"
 #include "base/ai_space.h"
 #include "base/character_definitions.h"
+#include "creature/ai/stalker/ai_stalker.h"
+#include "creature/enemy_manager.h"
+#include "creature/memory_manager.h"
 #include "item/InventoryOwner.h"
 #include "object/Entity.h"
 #include "object/Level.h"
+#include "object/visual_memory_manager.h"
 #include "run/life_decisions.h"
 #include "run/life_lua.h"
 
@@ -225,6 +229,27 @@ bool is_remembered(const u32 id)
     return creature && world && LifeDeath::Remembered(*creature, *world.state);
 }
 } // namespace
+
+// Whose hand it was is known to whoever has the killer in his sight as well, or was fighting him already.
+void WhoSaw(life::fact::Fell& fell)
+{
+    CObjectList& objects = Level().Objects;
+    const auto* const fallen = smart_cast<const CGameObject*>(objects.net_Find(fell.death.object));
+    if (!fallen)
+        return;
+    const auto* const killer = smart_cast<const CEntityAlive*>(objects.net_Find(fell.death.killer));
+    for (u32 i = 0, count = objects.o_count(); i < count; ++i)
+    {
+        const auto* const person = smart_cast<const CAI_Stalker*>(objects.o_get_by_iterator(i));
+        if (!person || person == fallen || person == killer || !person->g_Alive())
+            continue;
+        const CMemoryManager& mind = person->memory();
+        if (!mind.visual().visible_now(fallen))
+            continue;
+        const bool knows = killer && (mind.visual().visible_now(killer) || mind.enemy().selected() == killer);
+        (knows ? fell.deed : fell.fall).push_back(person->ID());
+    }
+}
 } // namespace LifeBodies
 
 namespace LifeCarry

@@ -196,6 +196,7 @@ void CUIItemCompare::InitFrom(CUIXml& xml)
         m_tabs = xr_new<CUITabControl>();
         m_tabs->SetAutoDelete(true);
         m_board->AttachChild(m_tabs);
+        m_tabs->SetMessageTarget(this); // the board they lie on passes nothing up
         CUIXmlInit::InitTabControl(xml, path, 0, m_tabs);
     }
     m_list = UIHelper::CreateShapeScrollView(xml, node("board:list"), m_board);

@@ -295,8 +295,30 @@ local function forget_squad(squad)
 	end
 end
 
+-- A zone of the Military Warehouses names a way of artefacts no spawn has, and patrol() of it is an error of the
+-- engine: such a way is left out, and a layer without any bears nothing.
+local function patch_artefact_ways()
+	local binder = bind_anomaly_zone and bind_anomaly_zone.anomaly_zone_binder
+	if not binder then
+		return
+	end
+	local spawn_artefact_randomly = binder.spawn_artefact_randomly
+	function binder:spawn_artefact_randomly()
+		local ways = self.path_table[self.cur_layer]
+		for i = #ways, 1, -1 do
+			if not level.patrol_path_exists(ways[i]) then
+				table.remove(ways, i)
+			end
+		end
+		if #ways > 0 then
+			spawn_artefact_randomly(self)
+		end
+	end
+end
+
 function on_game_start()
 	RegisterScriptCallback("squad_on_unregister", forget_squad)
+	patch_artefact_ways()
 	patch_logic_save()
 	seed_actor_first_update_time()
 	patch_se_obj_storage()

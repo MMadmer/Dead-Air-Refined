@@ -68,6 +68,12 @@ Carried Carry(const Order& order, const life::intent::OfferMade& what);
 Carried Carry(const Order& order, const life::intent::OfferOver& what);
 } // namespace LifeCarry
 
+// life_bodies.cpp
+namespace LifeBodies
+{
+void WhoSaw(life::fact::Fell& fell); // the people of the level who have the fallen in their sight
+} // namespace LifeBodies
+
 // life_goods.cpp
 namespace LifeGoods
 {

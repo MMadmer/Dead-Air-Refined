@@ -80,6 +80,12 @@ void restep(Life& life, Index company);                             // after a c
 using Faults = xr_vector<xr_string>;
 
 // ---- People.cpp -----------------------------------------------------------------------------------------------------
+// Who saw what happened, where the game itself has looked: whose hand it was, or no more than that somebody fell.
+struct Eyes
+{
+    xr_vector<Index> deed, fall;
+};
+
 namespace people
 {
 // The record of somebody the core has not met: serial, class of freedom by the evidence, traits, calling, past, dream,
@@ -98,8 +104,10 @@ void tie(Life& life, Index person, Serial other, TieKind kind, s32 change);
 void remember(Life& life, Index person, u32 entry, Part part, u8 weight);
 void wound(Life& life, Index person, Cause cause, Serial by, Index place, Index vertex);
 // The one way out of life. Protected people (Fixed, Tethered, Flags::Protected) die of a script or the player alone:
-// false then. `told` is false when the game has already done it (fact::Died): no intent goes out.
-bool die(Life& life, Index person, Cause cause, Serial killer, Index place, Index vertex, bool seen, bool told = true);
+// false then. `told` is false when the game has already done it (fact::Died, fact::Fell): no intent goes out. With `eyes`
+// nobody else knows of it, and a hand of the player's that nobody saw has no name.
+bool die(Life& life, Index person, Cause cause, Serial killer, Index place, Index vertex, bool seen, bool told = true,
+    const Eyes* eyes = nullptr);
 void leave(Life& life, Index person);   // the Zone, alive
 void drop(Life& life, Index person);    // the record alone: the object has gone without a word
 bool turn(Life& life, Index person);    // into one of those his community turns into; false when he cannot
@@ -112,7 +120,7 @@ void set_freedom(Life& life, Index person, Freedom freedom);
 void dream(Life& life, Index person);
 [[nodiscard]] bool homeward(const Life& life, Index person); // done with the Zone: the dream, or age and wounds
 // Follows from entries: ties hear of it, the heaviest are remembered.
-// `by`: how whoever has no part in it and did not see it came to know.
+// `by`: how whoever has no part in it came to know; who heard it from near by has seen it when he stands there.
 void hear(Life& life, Index person, const Entry& entry, Part by);
 void dream(Life& life, Index person, u8 row); // of something else from now on, when there is such a thing for him
 } // namespace people
@@ -315,7 +323,7 @@ void day(Life& life, Index region);                   // growth, births, nests, 
 void next(Life& life, Index pack);                    // lair, hunt, carrion, flight
 void ate(Life& life, Index pack);
 // One of a pack died: the account, the nest, the entry.
-void died(Life& life, Index pack, const fact::Died& died);
+void died(Life& life, Index pack, const fact::Died& died, const Eyes* eyes = nullptr);
 void wave(Life& life, Index level, u8 number);       // after a hazard
 void nest_destroyed(Life& life, Index place, u8 family, Serial by);
 void born(Life& life, Index pack);
@@ -370,6 +378,7 @@ struct Line
     u32 about = 0;
     u8 flags = 0;
     s32 amount = 0;
+    const Eyes* eyes = nullptr; // without it whoever stands there has seen it
 };
 // Of these kinds `who` is no more, whatever his record still says.
 [[nodiscard]] constexpr bool of_death(const EntryKind kind)

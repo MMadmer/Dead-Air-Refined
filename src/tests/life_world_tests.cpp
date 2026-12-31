@@ -28,7 +28,7 @@ enum class Of : size_t
     Sight, Rooted, SameAgain, HeldAfter, HeldSoonest, OnFoot, Contacts, InCombat, Silence, Acts, FarFound, MetAgain,
     MetChanged, Unserved, TakenByOthers, OffersSaid, FactionsGone, LargestShare, OwnerChanges, BackSoon, AtEntrance,
     BirthsOutside, BelowZero, PeopleOff, PacksOff, PeopleDrift, PacksDrift, PeopleByAge, PacksByAge, Grown,
-    Occupations, DayAgainstNight, MostCommon, NoReason, AirTrue, AirRepeated, AirMatters, AirStories, Unseen,
+    Occupations, DayAgainstNight, MostCommon, NoReason, AirTrue, AirRepeated, AirHasty, AirMatters, AirStories, Unseen,
     Thread, Arrival, OutsideFrame, NeutralBroken, Count
 };
 
@@ -79,6 +79,7 @@ constexpr Counter table[]{
     {Of::NoReason, 19, "journeys without a reason", 0, 0},
     {Of::AirTrue, 20, "lines of the air by somebody alive and of what has happened, %", 100, 100},
     {Of::AirRepeated, 20, "things that happened begun to be told twice", 0, 0},
+    {Of::AirHasty, 20, "things that happened told before the teller has come to himself", 0, 0},
     {Of::AirMatters, 20, "what goes on, begun over the air in a day, the most", 0, 12},
     {Of::AirStories, 20, "stories nothing caused, begun in a day, the most", 0, 10},
     {Of::Unseen, 21, "attacks on the player nobody saw, heard or reported", 0, 0},
@@ -288,6 +289,7 @@ public:
         all[Of::NoReason] = m_no_reason;
         all[Of::AirTrue] = m_lines ? percent(m_true, m_lines) : 100;
         all[Of::AirRepeated] = m_repeated;
+        all[Of::AirHasty] = m_hasty;
         all[Of::AirMatters] = m_most_matters;
         all[Of::AirStories] = m_most_stories;
         acts(all);
@@ -564,7 +566,12 @@ private:
             // The talk itself knows what brought it, while it goes on.
             const auto talk = std::ranges::find(s.talks, line->talk, &life::Talk::key);
             if (talk != s.talks.end() && talk->entry)
+            {
                 m_repeated += !m_told.insert(talk->entry).second;
+                // Whoever tells of something has first come to himself.
+                const life::Entry* const entry = s.entry(talk->entry);
+                m_hasty += !story.urgent && entry && line->time - entry->time < game.rules().limit.air_least;
+            }
         }
         else
             ++m_true;
@@ -833,7 +840,7 @@ private:
     u32 m_offers_gone = 0, m_offers_said = 0;
     Time m_soonest = life::never;
     u32 m_entrances = 0, m_crowded = 0, m_looks = 0, m_neutral_broken = 0;
-    u32 m_no_reason = 0, m_lines = 0, m_true = 0, m_repeated = 0,
+    u32 m_no_reason = 0, m_lines = 0, m_true = 0, m_repeated = 0, m_hasty = 0,
         m_most_matters = 0, m_most_stories = 0;
 };
 
@@ -1205,7 +1212,7 @@ TEST(life_world, nobody_leaves_his_frame)
 // What these runs can tell of the rest of the table; what is a matter of taste there is not judged by an invented land.
 TEST(life_world, what_is_never_wrong)
 {
-    hold({Of::SameAgain, Of::TakenByOthers, Of::OffersSaid, Of::NoReason, Of::AirTrue, Of::AirRepeated, Of::AirMatters,
+    hold({Of::SameAgain, Of::TakenByOthers, Of::OffersSaid, Of::NoReason, Of::AirTrue, Of::AirRepeated, Of::AirHasty, Of::AirMatters,
         Of::AirStories});
 }
 

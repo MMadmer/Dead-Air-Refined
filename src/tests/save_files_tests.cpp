@@ -382,6 +382,28 @@ TEST(save_files, a_folder_is_settled_whole)
 }
 
 // Whatever ends the program, what it leaves has a name `settle_folder` knows: nothing is written beside a draft first.
+TEST(save_files, a_deleted_save_leaves_nothing)
+{
+    const Names names = new_folder();
+    const std::string others = names[World].substr(0, names[World].rfind('.')) + "2.scop";
+    const xr_vector<u8> contents = bytes("of a save");
+    xr_vector<std::string> files{names.marker(), names.picture()};
+    for (const Part part : kParts)
+        files.insert(files.end(), {names[part], names.backup(part)});
+    for (const std::string& path : files)
+        put(path, contents);
+    put(others, contents);
+    std::filesystem::permissions(Platform::native_path(names.backup(World).c_str()),
+        std::filesystem::perms::owner_write, std::filesystem::perm_options::remove);
+
+    const u64 before = changes();
+    CHECK(!SaveFiles::remove(names));
+    for (const std::string& path : files)
+        CHECK(!is_there(path), "%s stays", path.c_str());
+    CHECK(is_there(others) && changes() != before);
+    CHECK(!SaveFiles::remove(names), "a save that is not there is no error");
+}
+
 TEST(save_files, a_draft_is_written_under_its_own_name)
 {
     constexpr u64 kId = 7;

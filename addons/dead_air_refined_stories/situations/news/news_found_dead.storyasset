@@ -82,17 +82,17 @@ return {
                       "$victim нашёлся, $place. Мёртвый он. Я с ним весной колодец чистил, он сам вызвался.",
                   },
                   eng = {
-                      "They found him. $victim, $place. Dead. He helped me clean out a well in spring, he offered himself.",
-                      "$victim's been found, $place. He's dead. We cleaned out a well together in spring, it was his own idea.",
+                      "They found him. $victim, $place. Dead.",
+                      "$victim's been found, $place. He's dead.",
                   } },
                 { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
                   rus = {
-                      "Слышьте, пацаны, $victim нашёлся, $place. Холодный уже. Кто старшим скажет? Я в прошлый раз ходил.",
+                      "Слышьте, пацаны, $victim нашёлся, $place. Холодный уже. Кто старшим скажет?",
                       "Короче, нашли. $victim лежит $place, мёртвый. Кто к старшим пойдёт? Я не пойду, я уже ходил.",
                   },
                   eng = {
-                      "Listen, boys, they found $victim, $place. Cold already. Who's telling the elders? I went last time.",
-                      "So, they found him. $victim's lying $place, dead. Who's going to the elders? Not me, I've been already.",
+                      "Listen, boys, they found $victim, $place. Cold already. Who's telling the elders?",
+                      "So, they found him. $victim's lying $place, dead. Who's going to the elders?",
                   } },
                 { as = { faction = {"bandit"} },
                   rus = {
@@ -118,8 +118,8 @@ return {
                       "Докладываю: $victim найден, $place. Мёртв. Больше не ищем. Кто его знал, отзовитесь.",
                   },
                   eng = {
-                      "$victim has been found dead, $place. The search is over. If you served or walked with him, come forward.",
-                      "Reporting: $victim found, $place. Dead. We're not searching any more. If you knew him, come forward.",
+                      "$victim has been found dead, $place. The search is over.",
+                      "Reporting: $victim found, $place. Dead. We're not searching any more.",
                   } },
                 { as = { faction = {"freedom"} },
                   rus = {
@@ -141,12 +141,12 @@ return {
                     } },
                 { as = { faction = {"ecolog"} },
                   rus = {
-                      "Вынужден сообщить: $victim найден, $place. К сожалению, мёртвым. Кого, простите, полагается извещать?",
+                      "Вынужден сообщить: $victim найден, $place. К сожалению, мёртвым.",
                       "Коллеги, $victim найден, $place. Он мёртв. Простите, я не знаю, кому об этом пишут.",
                   },
                   eng = {
-                      "I must inform you that $victim has been found, $place. Dead, I'm sorry to say. Whom does one notify?",
-                      "Colleagues, $victim has been found, $place. He's dead. Forgive me, I don't know whom one writes to.",
+                      "I must inform you that $victim has been found, $place. Dead, I'm sorry to say.",
+                      "Colleagues, $victim has been found, $place. He's dead.",
                   } },
                 { as = { faction = {"csky"} },
                     rus = {
@@ -154,17 +154,17 @@ return {
                         "$victim нашёлся, $place. Мёртвый. А я его каждый вечер вызывал, думал, просто не отвечает.",
                     },
                     eng = {
-                        "They found him. $victim, $place. Not alive. I was calling him last night too, thought he had no signal.",
-                        "$victim's been found, $place. Dead. And I called him every evening, thought he just wasn't answering.",
+                        "They found him. $victim, $place. Not alive.",
+                        "$victim's been found, $place. Dead.",
                     } },
                 { as = { rank = "novice" },
                   rus = {
                       "Мужики, там $victim... его нашли $place, мёртвого. Я же с ним на днях разговаривал. Ни о чём.",
-                      "Тут... $victim мёртвый, $place нашли. Я с ним недавно говорил, про ерунду какую-то. Как же так?",
+                      "Тут... $victim мёртвый, $place нашли. Я с ним недавно говорил, про ерунду какую-то.",
                   },
                   eng = {
-                      "Guys, it's $victim... they found him $place, dead. I talked to him just the other day. About nothing.",
-                      "It's... $victim's dead, they found him $place. I was talking to him not long ago, about some nonsense. How can that be?",
+                      "Guys, it's $victim... they found him $place, dead. I talked to him just the other day.",
+                      "It's... $victim's dead, they found him $place.",
                   } },
                 { as = { rank = {"veteran", "master"} },
                   rus = {
@@ -278,7 +278,7 @@ return {
                               },
                               eng = {
                                   "I didn't look in the pack, honest. There was a compass hanging on the side, cracked glass. Should I keep it for you?",
-                                  "I don't know, I didn't open the pack. There was a compass dangling on the side, the glass was cracked. Shall I put it aside for you?",
+                                  "I don't know, I didn't open the pack. There was a compass dangling on the side, the glass was cracked.",
                               } },
                         },
                         lines = {

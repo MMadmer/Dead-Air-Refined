@@ -892,7 +892,7 @@ void born(Life& life, const Index pack)
         .vertex = c.vertex, .about = c.family, .flags = EntryFlags::Beasts, .amount = c.count});
 }
 
-void died(Life& life, const Index pack, const fact::Died& what)
+void died(Life& life, const Index pack, const fact::Died& what, const Eyes* const eyes)
 {
     State& s = life.s;
     if (pack >= s.companies.size() || s.companies[pack].way == Way::Gone || s.companies[pack].family >= life.families())
@@ -918,7 +918,8 @@ void died(Life& life, const Index pack, const fact::Died& what)
     if (by != nobody)
         journal::write(life, {.kind = EntryKind::Hunted, .cause = by == the_player ? Cause::Player : Cause::Person,
             .weight = 30, .place = what.place, .vertex = what.vertex == none ? was.vertex : what.vertex, .who = by,
-            .about = was.family, .flags = u8(EntryFlags::Beasts | (what.seen ? EntryFlags::Seen : 0)), .amount = 1});
+            .about = was.family, .flags = u8(EntryFlags::Beasts | (what.seen ? EntryFlags::Seen : 0)), .amount = 1,
+            .eyes = eyes});
     if (ours)
         nest_destroyed(life, was.home, was.family, by);
 }

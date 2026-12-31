@@ -330,6 +330,7 @@ Names::Names(const std::string_view world)
 std::string Names::backup(const Part part) const { return m_names[part] + kBackup; }
 std::string Names::draft(const Part part, const u64 id) const { return numbered(m_names[part], id, kDraft); }
 std::string Names::marker() const { return m_names[World] + Marker::suffix; }
+std::string Names::picture() const { return m_names[World].substr(0, m_names[World].rfind('.')) + ".dds"; }
 
 Read read(const std::string& path, xr_vector<u8>& out)
 {
@@ -359,6 +360,26 @@ void discard(const Names& names, const u64 id)
 {
     for (const Part part : kParts)
         delete_file(names.draft(part, id));
+}
+
+std::error_code remove(const Names& names)
+{
+    const std::lock_guard changing(s_changing);
+    const Renaming renaming;
+    std::error_code first;
+    const auto remove_one = [&](const std::string& path) {
+        if (const std::error_code error = delete_file(path); error && !first)
+            first = error;
+    };
+    // The marker goes before the backups: nothing is taken back out of them any more.
+    remove_one(names.marker());
+    for (const Part part : kParts)
+    {
+        remove_one(names[part]);
+        remove_one(names.backup(part));
+    }
+    remove_one(names.picture());
+    return first;
 }
 
 std::error_code commit(const Names& names, const NewSet& set, const u32 count)

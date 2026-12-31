@@ -137,22 +137,9 @@ function file_exist(fname)
 	end
 end
 
+-- With the world the engine deletes every file of the save.
 function delete_save_game(filename)
-
-	local save_file		= filename .. saved_game_extension
-	local dds_file		= filename .. ".dds"
-
-	local f = getFS()
-
-	f:file_delete("$game_saves$",save_file)
-
-	if file_exist(dds_file) then
-		f:file_delete("$game_saves$", dds_file)
-	end
-
-	if (file_exist(filename..".scoc")) then
-		f:file_delete("$game_saves$",filename..".scoc")
-	end
+	getFS():file_delete("$game_saves$", filename .. saved_game_extension)
 end
 
 function AddTimeDigit(str, dig)
