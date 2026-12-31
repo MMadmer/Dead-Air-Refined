@@ -157,7 +157,7 @@ def debug_of(identity):
 
 def keep_debug(program):
     symbols, identity = program.with_name(program.name + ".debug"), elf.build_id(program)
-    if not symbols.is_file() or elf.build_id(symbols) != identity:
+    if not identity or not symbols.is_file() or elf.build_id(symbols) != identity:
         raise SystemExit(f"{symbols} does not hold the symbols of {program.name}")
     if not (target := debug_of(identity)).is_file():
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -186,10 +186,10 @@ def linux(options):
     laid = sorted(name.removeprefix("files/") for name in (*held, listed) if name.startswith("files/") or name == "dead-air-setup")
     held[listed] = "".join(f"{name}\n" for name in laid).encode()
     for path in programs.values():
-        if not elf.build_id(path):
+        if not elf.is_program(path):
             raise SystemExit(f"{path} is no program of Linux")
-        # (The compiler of the shaders comes built.)
-        if path.name != "libdxcompiler.so":
+        # (The compiler of the shaders and DLSS come built.)
+        if path.name not in ("libdxcompiler.so", dlss.name):
             keep_debug(path)
 
     part = options.archive.with_name(options.archive.name + ".part")

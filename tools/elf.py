@@ -3,15 +3,22 @@
 """What a 64-bit program of Linux says of itself: the identity of its build."""
 import struct
 
+MAGIC = b"\x7fELF\x02"
 NOTE_SEGMENT = 4
 BUILD_ID = 3
+
+
+def is_program(path):
+    """Whether it is a program or a library of 64-bit Linux at all."""
+    with open(path, "rb") as file:
+        return file.read(5) == MAGIC
 
 
 def build_id(path):
     """In hexadecimal, or None for what is no program of Linux or names no build. A file of its symbols has the same one."""
     with open(path, "rb") as file:
         head = file.read(64)
-        if head[:5] != b"\x7fELF\x02":
+        if head[:5] != MAGIC:
             return None
         segments, = struct.unpack_from("<Q", head, 32)
         size, count = struct.unpack_from("<2H", head, 54)
