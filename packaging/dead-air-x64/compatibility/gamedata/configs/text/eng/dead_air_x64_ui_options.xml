@@ -268,19 +268,19 @@
         <text>Neutral</text>
     </string>
     <string id="ui_mm_color_preset_dead_air">
-        <text>Dead Air</text>
+        <text>Dead Air 0.98b</text>
     </string>
     <string id="ui_mm_color_preset_dead_air_098a">
         <text>Dead Air 0.98a</text>
     </string>
-    <string id="ui_mm_color_preset_vivid">
-        <text>Vivid</text>
+    <string id="ui_mm_color_preset_revolution">
+        <text>Dead Air Revolution II</text>
     </string>
-    <string id="ui_mm_color_preset_dull">
-        <text>Dull</text>
+    <string id="ui_mm_color_preset_book_of_the_dead">
+        <text>Book of the Dead</text>
     </string>
-    <string id="ui_mm_color_preset_cold">
-        <text>Cold</text>
+    <string id="ui_mm_color_preset_rebalance">
+        <text>Dead Air Rebalance</text>
     </string>
     <string id="st_opt_hdr_system">
         <text>As in Windows</text>
@@ -868,7 +868,7 @@
         <text>Before you begin</text>
     </string>
     <string id="st_first_choices_colors">
-        <text>The colours of the whole picture, changed at once. The set "Dead Air" repeats the original game.</text>
+        <text>The colours of the whole picture, changed at once. The set "Dead Air 0.98b" repeats the original game.</text>
     </string>
     <string id="st_first_choices_later">
         <text>All of these are also found in the options.</text>

@@ -11,6 +11,7 @@
 #include "xrInterface/Stage/UIDialogHolder.h"
 #include "xrInterface/Stage/UIDialogWnd.h"
 #include "xrUICore/Buttons/UIButton.h"
+#include "xrUICore/ComboBox/UIComboBox.h"
 #include "xrUICore/Cursor/UICursor.h"
 #include "xrUICore/Options/UIOptionsItem.h"
 #include "xrUICore/ScrollView/UIScrollView.h"
@@ -324,4 +325,47 @@ TEST(interface_pad, shift_applies_and_enter_chooses)
     stage.IR_UIOnKeyboardPress(SDL_SCANCODE_RSHIFT);
     CHECK(applied == 2, "%d", applied);
     stage.StopDialog(&window);
+}
+
+// The list of a drop-down at the lower edge of a window opens over what lies under the window.
+TEST(interface_pad, an_open_list_has_the_mouse_past_the_edge_of_its_window)
+{
+    tests::start_console();
+    const tests::Screen stage(1080, true);
+    constexpr float field = 20.f;
+    CUIWindow window("window");
+    window.SetWndRect(Frect().set(100.f, 100.f, 400.f, 140.f));
+    auto* const list = xr_new<CUIComboBox>();
+    list->SetAutoDelete(true);
+    window.AttachChild(list);
+    list->SetWndSize({200.f, field});
+    list->InitComboBox({10.f, 10.f}, 200.f);
+    for (int i = 0; i < 6; ++i)
+        list->AddItem_("row", i + 1);
+
+    const auto mouse = [&window](const Fvector2 at, const EUIMessages action) {
+        GetUICursor().SetUICursorPosition(at);
+        return window.OnMouseAction(at.x, at.y, action);
+    };
+    const auto click = [&mouse](const Fvector2 at) {
+        mouse(at, WINDOW_MOUSE_MOVE);
+        mouse(at, WINDOW_LBUTTON_DOWN);
+        mouse(at, WINDOW_LBUTTON_UP);
+    };
+    const Fvector2 in_field{150.f, 120.f};
+    const auto row = [](const int i) { return Fvector2{150.f, 130.f + 5.f + field * (i + 0.5f)}; };
+
+    click(in_field);
+    CHECK(list->IsOpen());
+    click(row(5));
+    CHECK(!list->IsOpen() && list->GetSelectedIDX() == 5, "row %d", list->GetSelectedIDX());
+    click(in_field);
+    click(row(4));
+    CHECK(list->GetSelectedIDX() == 4, "row %d", list->GetSelectedIDX());
+
+    click(in_field);
+    CHECK(list->IsOpen());
+    click({700.f, 600.f});
+    CHECK(!list->IsOpen() && list->GetSelectedIDX() == 4);
+    CHECK(!mouse({700.f, 600.f}, WINDOW_MOUSE_MOVE));
 }

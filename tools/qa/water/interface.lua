@@ -357,7 +357,7 @@ if part("services") then
 	end
 end
 
--- What is asked before the first game: the colours are walked to, turned by the left and the right, then the list is opened.
+-- What is asked before the first game: the colours by the gamepad (qa_pad), or by the mouse.
 if part("first") then
 	local function pad(button, wait)
 		step(wait or 250, function() cmd("dar_pad " .. button .. " 1") end)
@@ -375,18 +375,31 @@ if part("first") then
 	step(0, function() cmd("dar_ui_dialog first_choices") end)
 	colors("own")
 	shot("first_own")
-	pad("dpdown", 0)
-	pad("dpdown")
-	pad("dpright")
-	colors("next")
-	shot("first_next")
-	pad("dpright", 0)
-	colors("one more")
-	shot("first_one_more")
-	pad("a", 0)
-	shot("first_list")
-	pad("b", 0)
-	pad("b", 500)
+	if qa_pad then
+		pad("dpdown", 0)
+		pad("dpdown")
+		pad("dpright")
+		colors("next")
+		shot("first_next")
+		pad("dpright", 0)
+		colors("one more")
+		pad("a", 0)
+		shot("first_list")
+		pad("b", 0)
+	else
+		-- The last rows of the list lie under the lower edge of the window.
+		local field, last, before_last = "640 439", { 640, 623 }, { 640, 593 }
+		step(500, function() cmd("dar_ui_click left " .. field) end)
+		step(300, function() cmd("dar_ui_cursor " .. table.concat(last, " ")) end)
+		shot("first_list")
+		step(0, function() cmd("dar_ui_click left " .. table.concat(last, " ")) end)
+		colors("the last")
+		step(300, function() cmd("dar_ui_click left " .. field) end)
+		step(300, function() cmd("dar_ui_click left " .. table.concat(before_last, " ")) end)
+		colors("the one before it")
+		shot("first_chosen")
+	end
+	step(500, function() cmd("dar_ui_key kESCAPE") end)
 	step(500, function() end)
 end
 

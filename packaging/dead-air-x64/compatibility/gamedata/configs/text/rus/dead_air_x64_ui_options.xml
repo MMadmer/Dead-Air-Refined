@@ -268,19 +268,19 @@
         <text>Нейтральный</text>
     </string>
     <string id="ui_mm_color_preset_dead_air">
-        <text>Dead Air</text>
+        <text>Dead Air 0.98b</text>
     </string>
     <string id="ui_mm_color_preset_dead_air_098a">
         <text>Dead Air 0.98a</text>
     </string>
-    <string id="ui_mm_color_preset_vivid">
-        <text>Насыщенный</text>
+    <string id="ui_mm_color_preset_revolution">
+        <text>Dead Air Revolution II</text>
     </string>
-    <string id="ui_mm_color_preset_dull">
-        <text>Тусклый</text>
+    <string id="ui_mm_color_preset_book_of_the_dead">
+        <text>Книга Мёртвых</text>
     </string>
-    <string id="ui_mm_color_preset_cold">
-        <text>Холодный</text>
+    <string id="ui_mm_color_preset_rebalance">
+        <text>Dead Air Rebalance</text>
     </string>
     <string id="st_opt_hdr_system">
         <text>Как в Windows</text>
@@ -862,7 +862,7 @@
         <text>Перед началом игры</text>
     </string>
     <string id="st_first_choices_colors">
-        <text>Цвета всего изображения, меняются сразу. Набор «Dead Air» повторяет оригинальную игру.</text>
+        <text>Цвета всего изображения, меняются сразу. Набор «Dead Air 0.98b» повторяет оригинальную игру.</text>
     </string>
     <string id="st_first_choices_later">
         <text>Эти параметры доступны в настройках.</text>

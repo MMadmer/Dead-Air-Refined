@@ -356,7 +356,8 @@ bool CUIWindow::OnMouseAction(float x, float y, EUIMessages mouse_action)
     if (!GetParent())
     {
         const Frect& wndRect = GetWndRect();
-        if (!wndRect.in(cursor_pos))
+        // What holds the mouse, an open list or a dragged slider, has it past the edge of the window too.
+        if (!m_pMouseCapturer && !wndRect.in(cursor_pos))
             return false;
         //получить координаты относительно окна
         cursor_pos.x -= wndRect.lt.x;
@@ -432,7 +433,7 @@ bool CUIWindow::ScrollAt(const Fvector2& at, const float by)
     Fvector2 inside = at;
     if (!GetParent())
     {
-        if (!GetWndRect().in(at))
+        if (!m_pMouseCapturer && !GetWndRect().in(at))
             return false;
         inside.sub(GetWndRect().lt);
     }

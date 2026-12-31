@@ -87,7 +87,8 @@ void CUIFirstChoicesWnd::SendMessage(CUIWindow* window, s16 message, void* data)
 
 bool CUIFirstChoicesWnd::OnKeyboardAction(int dik, EUIMessages keyboardAction)
 {
-    if (keyboardAction == WINDOW_KEY_PRESSED && (IsBinded(kQUIT, dik) || IsBinded(kUI_BACK, dik, EKeyContext::UI)))
+    if (keyboardAction == WINDOW_KEY_PRESSED && !CUIComboBox::AnyOpen() &&
+        (IsBinded(kQUIT, dik) || IsBinded(kUI_BACK, dik, EKeyContext::UI)))
     {
         OnDone(nullptr, nullptr);
         return true;
