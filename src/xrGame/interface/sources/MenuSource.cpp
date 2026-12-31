@@ -14,7 +14,7 @@
 #include "xrCore/Platform/File.h"
 #include "xrCore/Platform/System.h"
 #include "xrEngine/IGame_Level.h"
-#include "xrEngine/StringTable/StringTable.h"
+#include "xrLocalization/StringTable.h"
 #include "xrInterface/Model/Menu.h"
 #include "xrServices/ContentService.h"
 #include "xrServices/ModOptOut.h"
@@ -130,13 +130,13 @@ ui::SaveLine save_line(pcstr name)
     return shown;
 }
 
-pcstr play_menu_music(const SoundMusicList& own)
+pcstr ask_menu_music(const SoundMusicList& own)
 {
     const XmsScreens::Choice& choice = XmsScreens::CurrentMenu();
     SoundMusicList music = choice.music;
     if (choice.game_music)
         music.tracks.insert(music.tracks.end(), own.tracks.begin(), own.tracks.end());
-    GEnv.Sound->play_music(MainMenu(), music);
+    MainMenu()->AskMusic(music);
     return nullptr;
 }
 } // namespace
@@ -161,7 +161,7 @@ void sources::attach_menu()
     menu.page.Set(menu_page);
     menu.difficulty.Set(menu_difficulty);
     menu.save.Set(save_line);
-    menu.music.Set(play_menu_music);
+    menu.music.Set(ask_menu_music);
     menu.mods.Set([]() -> pcstr { MainMenu()->ShowModsDialog(); return nullptr; });
     menu.report.Set([]() -> pcstr { MainMenu()->ShowBugReportDialog(); return nullptr; });
 }

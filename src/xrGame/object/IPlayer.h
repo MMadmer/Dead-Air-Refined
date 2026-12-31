@@ -12,6 +12,7 @@ class CDaScriptCamEffector;
 class CEntityAlive;
 class CInventoryOwner;
 class CLocationManager;
+class CWeaponKnife;
 class IGameObject;
 
 class IPlayer
@@ -52,6 +53,9 @@ public:
     [[nodiscard]] virtual s32 GetShotRndSeed() const = 0;
 
     [[nodiscard]] virtual bool AreHandsBusy() const = 0;
+    // Takes the man before him by the knife; false: there is none, or no room, or no knife. A blow of the knife in his hands
+    // says which one it is.
+    virtual bool KillByKnife(const CWeaponKnife* struck_with) = 0;
     virtual void OnPrevWeaponSlot() = 0;
 
 protected:

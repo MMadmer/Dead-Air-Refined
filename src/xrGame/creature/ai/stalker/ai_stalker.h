@@ -12,6 +12,7 @@
 #include "item/HandsMount.h"
 #include "object/dangling_parts.h"
 #include "creature/AI_PhraseDialogManager.h"
+#include "player/KnifePrey.h"
 #include "player/step_manager.h"
 #include "xrEngine/ObjectRef.h"
 #include "creature/action_base.h"
@@ -116,7 +117,11 @@ struct SBoneProtections;
 class CDangerLocation;
 class CRestrictedObject;
 
-class CAI_Stalker : public CCustomMonster, public CObjectHandler, public CAI_PhraseDialogManager, public CStepManager
+class CAI_Stalker : public CCustomMonster,
+                    public CObjectHandler,
+                    public CAI_PhraseDialogManager,
+                    public CStepManager,
+                    public KnifePrey
 {
 protected:
     using inherited = CCustomMonster;
@@ -683,28 +688,17 @@ private:
     MotionID seat_motion(bool& moves_body);
 
 public:
-    // How he is held by who kills him with a knife.
-    struct Grip
-    {
-        const KnifeKill* kill{};
-        u16 by{};
-        u32 began{}; // of the clock of the game
-        Fmatrix place{Fidentity}; // his pose is told from it
-        bool mirrored{};
-        bool low{}; // he sits or squats
-        bool cries{}; // as the blade goes in: he was ready for a fight and saw who comes
-        bool doomed{};
-        bool dies{}; // of the blow that is dealt to him now
-    };
+    // Held by who kills him with a knife.
+    [[nodiscard]] CEntityAlive& body() override { return *this; }
     [[nodiscard]] bool held() const override;
-    [[nodiscard]] bool can_be_held() const;
+    [[nodiscard]] bool can_be_held() const override;
+    [[nodiscard]] bool is_alert() override;
     [[nodiscard]] bool doomed() const; // the blade is in him
     [[nodiscard]] float weight_of_hold() const; // against his own motions
-    void hold(const Grip& grip);
-    void doom();
-    // The blow he dies of. Nobody is told of the blade before it: neither the scripts nor the brain nor his squad.
-    void finish(SHit& blow);
-    void let_go();
+    void hold(const Grip& grip) override;
+    void doom() override;
+    void finish(SHit& blow) override;
+    void let_go() override;
 
 private:
     struct HeldBody;

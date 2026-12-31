@@ -451,6 +451,127 @@ TEST(player, a_slide_is_low_and_gives_the_sprint_back)
     CHECK(walker.movement.Posture() == Stance::Upright && walker.movement.Bits() == (mcFwd | mcSprint));
 }
 
+// The jump key in a slide is the word to get up: nothing else comes out of that press, and neither a crouch that is held nor
+// one that is switched on keeps him down.
+TEST(player, a_jump_key_in_a_slide_stands_him_up_and_no_more)
+{
+    for (const bool switched : {false, true})
+        for (const u32 presses_for : {1u, 60u})
+        {
+            Walker walker;
+            const u32 crouch = switched ? 0 : u32(mcCrouch);
+            walker.movement.ToggleSprint();
+            walker.Updates(mcFwd, 3);
+            CHECK(walker.movement.AskSlide());
+            walker.Updates(mcFwd | crouch, 10);
+            if (switched)
+                walker.movement.ToggleCrouch();
+            walker.Update(mcFwd | crouch);
+            CHECK(walker.movement.Mode() == MoveMode::Slide && walker.movement.Posture() == Stance::Low);
+            for (u32 i = 0; i < presses_for; ++i)
+            {
+                walker.Update(mcFwd | crouch | mcJump);
+                CHECK(walker.movement.Mode() == MoveMode::Ground && walker.movement.Posture() == Stance::Upright);
+                CHECK(!walker.request.jumps && walker.movement.JumpKeySpent() && !walker.movement.JumpKeyGrips());
+            }
+            // He runs on, and the crouch key that is still down begins no other slide.
+            walker.Updates(mcFwd | crouch, 3);
+            CHECK(walker.movement.Bits() == (mcFwd | mcSprint) && walker.movement.CrouchSpent() == !switched);
+            CHECK(!walker.movement.JumpKeySpent() && walker.movement.JumpKeyGrips());
+            walker.Update(mcFwd | crouch | mcJump);
+            CHECK(walker.request.jumps);
+        }
+}
+
+TEST(player, a_crouch_is_heard_again_when_it_is_asked_for_anew)
+{
+    const auto get_up = [](Walker& walker)
+    {
+        walker.Updates(mcFwd, 3);
+        CHECK(walker.movement.AskSlide());
+        walker.Updates(mcFwd | mcCrouch, 3);
+        walker.Update(mcFwd | mcCrouch | mcJump);
+        CHECK(walker.movement.Posture() == Stance::Upright && walker.movement.CrouchSpent());
+    };
+    Walker let_go;
+    get_up(let_go);
+    let_go.Update(mcFwd);
+    let_go.Update(mcFwd | mcCrouch);
+    CHECK(let_go.movement.Posture() == Stance::Crouched);
+    // Let go of and pressed again between two updates.
+    Walker pressed;
+    get_up(pressed);
+    pressed.movement.HoldCrouch();
+    pressed.Update(mcFwd | mcCrouch);
+    CHECK(pressed.movement.Posture() == Stance::Crouched);
+    Walker switched;
+    get_up(switched);
+    switched.movement.ToggleCrouch();
+    switched.Update(mcFwd);
+    CHECK(switched.movement.Posture() == Stance::Crouched);
+}
+
+// Under a pipe the slide is over all the same, and he stands up behind it, the crouch key still down.
+TEST(player, who_gets_up_under_a_pipe_goes_on_low_until_there_is_room)
+{
+    Walker walker;
+    walker.Updates(mcFwd, 3);
+    CHECK(walker.movement.AskSlide());
+    walker.Updates(mcFwd | mcCrouch, 3);
+    walker.body.low_ceiling = true;
+    walker.Updates(mcFwd | mcCrouch | mcJump, 5);
+    CHECK(walker.movement.Mode() == MoveMode::Ground && walker.movement.Posture() == Stance::Crouched);
+    CHECK(walker.request.paced && !walker.request.jumps);
+    walker.Updates(mcFwd | mcCrouch, 5);
+    CHECK(walker.movement.Posture() == Stance::Crouched);
+    walker.body.low_ceiling = false;
+    walker.Update(mcFwd | mcCrouch);
+    CHECK(walker.movement.Posture() == Stance::Upright && !walker.request.jumps);
+}
+
+// A key that was down before the slide says nothing in it, and nothing after it until it is let go of; so with a slide that
+// goes over an edge.
+TEST(player, a_jump_key_held_over_a_slide_is_spent)
+{
+    Walker walker;
+    walker.Updates(mcFwd, 3);
+    CHECK(walker.movement.AskSlide());
+    walker.Updates(mcFwd | mcCrouch | mcJump, 5);
+    CHECK(walker.movement.Mode() == MoveMode::Slide);
+    walker.movement.EndSlide();
+    walker.sense.support = SupportKind::None;
+    walker.Updates(mcFwd | mcJump, 3);
+    CHECK(walker.movement.Mode() == MoveMode::Air && !walker.request.jumps && !walker.movement.JumpKeyGrips());
+    walker.Land(3.f, false, mcFwd | mcJump);
+    walker.Updates(mcFwd | mcJump, 30);
+    CHECK(walker.movement.JumpKeySpent() && walker.movement.Posture() == Stance::Upright && !(walker.movement.Bits() & mcJump));
+    walker.Update(mcFwd);
+    walker.Update(mcFwd | mcJump);
+    CHECK(walker.request.jumps && walker.movement.JumpKeyGrips());
+    // Pressed in the very update the slide ends by itself.
+    Walker late;
+    CHECK(late.movement.AskSlide());
+    late.Updates(mcFwd | mcCrouch, 3);
+    late.movement.EndSlide();
+    late.Updates(mcFwd | mcCrouch | mcJump, 30);
+    CHECK(late.movement.Posture() == Stance::Upright && !(late.movement.Bits() & mcJump) && late.movement.JumpKeySpent());
+}
+
+// The key that made a roll of a landing is not a jump at the end of it.
+TEST(player, a_jump_key_held_over_a_roll_is_spent)
+{
+    Walker walker;
+    walker.sense.support = SupportKind::None;
+    walker.Updates(mcJump, 15);
+    CHECK(walker.movement.AskRoll(0.2f));
+    walker.Land(12.f, true, mcJump);
+    walker.Updates(mcJump, 60);
+    CHECK(walker.movement.Mode() == MoveMode::Ground && walker.movement.JumpKeySpent() && !(walker.movement.Bits() & mcJump));
+    walker.Update(0);
+    walker.Update(mcJump);
+    CHECK(walker.request.jumps);
+}
+
 TEST(player, a_jump_ends_in_a_fall_and_a_landing)
 {
     Walker walker;

@@ -155,7 +155,14 @@ void CMainMenu::Activate(bool bActivate)
 
         m_Flags.set(flRestoreCursor, GetUICursor().IsVisible());
 
+        m_Flags.set(flSeen, FALSE);
         ChooseScreen();
+        // The world is loaded first, under a loading screen.
+        if (XmsMenuWorld::Wanted() && !XmsMenuWorld::Shown())
+        {
+            m_quiet = true;
+            GEnv.Sound->set_master_volume(0.f);
+        }
         if (!ReloadUI())
             return;
 
@@ -201,6 +208,8 @@ void CMainMenu::Activate(bool bActivate)
 
         Device.overlays.Remove(this);
         ForgetScreen();
+        m_music.reset();
+        EndQuiet();
 
         const bool show = Console->bVisible;
         if (show)
@@ -515,6 +524,21 @@ void CMainMenu::ForgetScreen()
         GEnv.Sound->stop_music(this);
 }
 
+void CMainMenu::AskMusic(const SoundMusicList& music) { m_music = std::make_unique<SoundMusicList>(music); }
+
+void CMainMenu::BeHeard()
+{
+    EndQuiet();
+    if (const auto music = std::exchange(m_music, nullptr))
+        GEnv.Sound->play_music(this, *music);
+}
+
+void CMainMenu::EndQuiet()
+{
+    if (std::exchange(m_quiet, false))
+        GEnv.Sound->set_master_volume(1.f);
+}
+
 void CMainMenu::DrawScreen()
 {
     if (!m_screenLayers || !m_screenLayers->Built())
@@ -538,6 +562,7 @@ void CMainMenu::OnRender()
     // Over a world the menu draws straight onto the frame the world was drawn into.
     if (!ShowsWorld())
         GEnv.Render->RenderMenu();
+    m_Flags.set(flSeen, TRUE);
     StartupProfileMenuRendered();
     if (!OnRenderPPUI_query())
     {
@@ -602,6 +627,10 @@ void CMainMenu::OnFrame()
     // let go once a world is there and no game is: the world would stand still, its camera where the last one was.
     if (IsActive() && !g_pGameLevel && XmsMenuWorld::Shown() && Device.Paused())
         Device.Pause(FALSE, TRUE, FALSE, "menu world");
+    if (!IsActive())
+        EndQuiet();
+    else if (m_Flags.test(flSeen))
+        BeHeard();
     CDialogHolder::OnFrame();
     // Any window over the main menu (the options, a new game, the mods, ...) has the world under it blurred. Over a game
     // the menu stands on a frame of it that is blurred already.

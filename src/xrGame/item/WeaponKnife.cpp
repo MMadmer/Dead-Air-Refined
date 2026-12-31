@@ -20,7 +20,6 @@
 #include "object/item_brief.h"
 #include "base/section_defs.h"
 #include "object/ShootingObject.h"
-#include "player/Actor.h"
 #include "xrCDB/xr_area.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/IGame_Persistent.h"
@@ -284,7 +283,7 @@ bool CWeaponKnife::Action(u16 cmd, u32 flags)
     switch (cmd)
     {
     case kWPN_ZOOM:
-        if (flags & CMD_START && !IsPending() && !(ParentIsActor() && Actor()->KillByKnife(this)))
+        if (flags & CMD_START && !IsPending() && !(ParentIsActor() && the_player()->KillByKnife(this)))
             Fire2Start();
         return true;
     }

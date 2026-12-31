@@ -75,6 +75,7 @@ void CPatrolPathStorage::load(IReader& stream)
     // keeps ownership consistent with the destructor should load() ever run twice.
     destroy_registry();
 
+    xr_string repeated;
     chunk = stream.open_chunk(1);
     R_ASSERT2(chunk, "The ways are not in the file");
     for (u32 i = 0; i < size; ++i)
@@ -106,7 +107,7 @@ void CPatrolPathStorage::load(IReader& stream)
         const_iterator I = m_registry.find(pair.first);
         if (I != m_registry.end())
         {
-            Log("~ Duplicated patrol path found ", pair.first.c_str());
+            repeated.append(repeated.empty() ? "" : ", ").append(pair.first.c_str());
             displaced = I->second;
         }
 
@@ -117,6 +118,8 @@ void CPatrolPathStorage::load(IReader& stream)
     }
 
     chunk->close();
+    if (!repeated.empty())
+        Msg("* patrol paths given twice under one name, the later one is taken: %s", repeated.c_str());
 }
 
 void CPatrolPathStorage::save(IWriter& stream)

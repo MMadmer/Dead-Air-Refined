@@ -223,7 +223,6 @@ bool CActor::BeginParkour(const Parkour::Choice& choice, const MoveSense& sense)
     m_act.eye_left = eye_settles_in;
 
     m_movement.SpendJumpKey();
-    m_parkour_key = true;
     if (!GodMode())
         conditions().PowerHit(choice.stamina, true);
     if (has_hands)
@@ -318,6 +317,8 @@ void CActor::EndParkour(u32 wish)
 // The body, the view and the hands are his own again, by and by.
 void CActor::LeaveAct()
 {
+    // What he does next is not the jump he was about to do either.
+    m_parkour_waits = 0.f;
     if (!m_act.GoesOn())
         return;
     LetPreyGo();
@@ -354,7 +355,6 @@ void CActor::DropAct()
 {
     LeaveAct();
     m_act.left = m_act.eye_left = 0.f;
-    m_parkour_waits = 0.f;
     m_posed_body.Leave(smart_cast<IKinematics*>(Visual()), character_ik_controller());
 }
 
@@ -380,7 +380,7 @@ bool CActor::MaySlide()
 
 bool CActor::BeginSlide(u32 wish, const MoveSense& sense)
 {
-    if (!(wish & mcCrouch) || sense.aims || sense.wades || !MaySlide() || !m_movement.AskSlide())
+    if (!(wish & mcCrouch) || m_movement.CrouchSpent() || sense.aims || sense.wades || !MaySlide() || !m_movement.AskSlide())
         return false;
     const Parkour::Slide& slide = m_parkour.Sliding();
     const CPHMovementControl& control = *character_physics_support()->movement();
@@ -418,7 +418,8 @@ bool CActor::BeginSlide(u32 wish, const MoveSense& sense)
     return true;
 }
 
-void CActor::GoOnSliding(u32 wish, const MoveSense& sense, float dt)
+// The jump key ends it too, and that is for the movement to say.
+void CActor::GoOnSliding(const MoveSense& sense, float dt)
 {
     const Parkour::Slide& slide = m_parkour.Sliding();
     const BodyFrame& ground = character_physics_support()->movement()->Frame();
@@ -427,16 +428,9 @@ void CActor::GoOnSliding(u32 wish, const MoveSense& sense, float dt)
     m_act.speed = _min(m_act.speed + (gravity * ground.support_normal.dotproduct(way) - slide.friction) * dt, fastest_slide);
     const float goes = character_physics_support()->movement()->GetVelocity().dotproduct(way);
     const bool stopped = m_act.time > steady_after && goes < slide.ends;
-    const bool jumps = (wish & mcJump) && !m_movement.JumpKeySpent() && sense.may_jump &&
-        CharacterBoxes(*character_physics_support()->movement()).Fits(Stance::Upright);
-    if (stopped || jumps || m_act.speed < slide.ends || m_act.time > slide.longest || sense.wades ||
+    if (stopped || m_act.speed < slide.ends || m_act.time > slide.longest || sense.wades ||
         (sense.support == SupportKind::None && m_act.time > steady_after))
-    {
-        LeaveAct();
         m_movement.EndSlide();
-        AnswerMovement(m_movement.Follow(sense));
-        return;
-    }
     m_slide_sound.set_volume(clampr(goes / slide.from, 0.f, 1.f));
 }
 
@@ -449,9 +443,11 @@ u32 CActor::PlanParkour(u32 wish, const MoveSense& sense, float dt)
     }
     if (!m_parkour || !sense.alive)
         return wish;
-    m_parkour_key &= (wish & mcJump) != 0;
     if (m_act.kind == ParkourAct::Kind::Slide)
-        GoOnSliding(wish, sense, dt);
+    {
+        GoOnSliding(sense, dt);
+        return wish;
+    }
     if (m_act.kind == ParkourAct::Kind::Obstacle)
     {
         m_act.time = float(Device.dwTimeGlobal - m_act.began) * 0.001f;
@@ -477,7 +473,7 @@ u32 CActor::PlanParkour(u32 wish, const MoveSense& sense, float dt)
         m_act.from.transform_tiny(Position(), feet);
         return wish & ~mcJump;
     }
-    if (m_act.kind == ParkourAct::Kind::Slide || BeginSlide(wish, sense))
+    if (BeginSlide(wish, sense))
         return wish;
 
     const float waited = m_parkour_waits;
@@ -495,7 +491,8 @@ u32 CActor::PlanParkour(u32 wish, const MoveSense& sense, float dt)
     }
     if (m_movement.Mode() == MoveMode::Air && waited <= 0.f)
     {
-        if (!jumps || m_parkour_key || m_parkour_due > 0.f || character_physics_support()->movement()->GetVelocity().y < -falls_too_fast)
+        if (!jumps || !m_movement.JumpKeyGrips() || m_parkour_due > 0.f ||
+            character_physics_support()->movement()->GetVelocity().y < -falls_too_fast)
             return wish;
         m_parkour_due = looks_for_edge_every;
         const auto choice = LookForObstacle(false, m_parkour.holds_on_from, false);

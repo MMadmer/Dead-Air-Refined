@@ -127,7 +127,8 @@ public:
     // With `strides` it is but a step up, and he goes on as he went.
     bool AskClimb(bool strides = false);
     bool MayClimb() const;
-    // It lasts until it is ended; the body is the lowest there is.
+    // It lasts until it is ended, or until the jump key is pressed in it: that is the word to get up and nothing more, whatever
+    // the crouch says. The body is the lowest there is.
     bool AskSlide();
     void EndSlide() { m_slides = false; }
     void EndClimb() { m_climbs = false; }
@@ -148,7 +149,7 @@ public:
     void ToggleCrouch();
     void ToggleLowCrouch() { m_low_on = !m_low_on; }
     // The crouch is up to its key again.
-    void HoldCrouch() { m_crouch_on = m_low_on = false; }
+    void HoldCrouch() { m_crouch_on = m_low_on = m_crouch_spent = false; }
     bool CrouchStays() const { return m_crouch_on; }
     void SwitchOff() { m_sprint_on = m_crouch_on = m_low_on = false; }
     u32 Switched() const;
@@ -168,8 +169,12 @@ public:
     float RollShare() const;
     float Slowdown() const { return m_slowdown; }
     bool JumpKeySpent() const { return m_jump_spent; }
+    // The key of a jump takes hold of an edge on the way for as long as it is held.
+    bool JumpKeyGrips() const { return !m_grip_spent; }
     // It has done something else than a jump.
-    void SpendJumpKey() { m_jump_spent = true; }
+    void SpendJumpKey() { m_jump_spent = m_grip_spent = true; }
+    // The crouch that was asked for as he got up out of a slide is not heard until it is asked for anew.
+    bool CrouchSpent() const { return m_crouch_spent; }
 
     static std::span<const MoveTransition> Transitions();
 
@@ -190,6 +195,9 @@ private:
 
     u32 Change(MoveMode to);
     void Rest();
+    void GetUp();
+    // What is not asked for any more may be asked for again.
+    void RenewKeys(u32 wish);
     void Step(u32 wish, const MoveSense& sense, StanceBody& body, float dt, Request& request);
     bool Crouches() const { return m_stance != Stance::Upright; }
 
@@ -216,6 +224,8 @@ private:
     float m_air_time{};
     float m_jump_rest{}; // until the next jump, counted on the feet
     bool m_jump_spent{}; // the key has to be let go of before it jumps again
+    bool m_grip_spent{}; // or takes hold of an edge
+    bool m_crouch_spent{};
 
     bool m_sprint_on{};
     bool m_crouch_on{};

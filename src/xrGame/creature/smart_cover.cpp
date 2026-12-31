@@ -47,9 +47,9 @@ cover::cover(smart_cover::object const& object, DescriptionPtr description, bool
         u32 level_vertex_id = graph.valid_vertex_position(position) ? graph.vertex_id(position) : u32(-1);
         if (!graph.valid_vertex_id(level_vertex_id))
         {
-            Msg("! smart cover [%s], loophole [%s] stands off the AI map, the nearest node is taken", m_id.c_str(),
-                current->id().c_str());
             level_vertex_id = graph.vertex(u32(-1), position);
+            Msg("* smart cover [%s], loophole [%s]: no AI node lies under it, the nearest one is taken, %.1f m away",
+                m_id.c_str(), current->id().c_str(), graph.vertex_position(level_vertex_id).distance_to_xz(position));
         }
         m_vertices.emplace_back(current, level_vertex_id);
     }

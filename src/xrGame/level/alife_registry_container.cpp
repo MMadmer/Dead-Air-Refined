@@ -130,10 +130,7 @@ void CALifeRegistryContainer::load(IReader& file_stream)
     R_ASSERT2(file_stream.find_chunk(REGISTRY_CHUNK_DATA), "Can't find chunk REGISTRY_CHUNK_DATA!");
     AnyOf([&]<typename Registry>(Registry& registry) {
         if constexpr (IsSaved<Registry>)
-        {
-            Msg("~ Registry load %s at %zu", typeid(Registry).name(), size_t(file_stream.tell()));
             registry.Registry::load(file_stream);
-        }
         return false;
     });
 }

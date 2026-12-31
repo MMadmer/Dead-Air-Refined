@@ -171,7 +171,18 @@ bool PlayerMovement::MayClimb() const
 
 bool PlayerMovement::AskSlide()
 {
-    return m_slides = m_mode == MoveMode::Ground && !m_rolls && !m_climbs;
+    m_slides = m_mode == MoveMode::Ground && !m_rolls && !m_climbs;
+    // A key that is down already was not pressed in the slide.
+    if (m_slides)
+        SpendJumpKey();
+    return m_slides;
+}
+
+void PlayerMovement::GetUp()
+{
+    m_slides = false;
+    HoldCrouch();
+    m_crouch_spent = true;
 }
 
 bool PlayerMovement::AskClimb(bool strides)
@@ -191,7 +202,15 @@ float PlayerMovement::RollShare() const
 void PlayerMovement::ToggleCrouch()
 {
     m_crouch_on = !m_crouch_on;
-    m_low_on = false;
+    m_low_on = m_crouch_spent = false;
+}
+
+void PlayerMovement::RenewKeys(u32 wish)
+{
+    if (!(wish & mcJump))
+        m_jump_spent = m_grip_spent = false;
+    if (!(wish & mcCrouch))
+        m_crouch_spent = false;
 }
 
 u32 PlayerMovement::Switched() const
@@ -236,12 +255,21 @@ PlayerMovement::Request PlayerMovement::Plan(
     m_slowdown = _max(m_slowdown - dt, 0.f);
     if (m_mode == MoveMode::Roll && m_time >= m_roll_time)
         m_rolls = false;
+    if (m_mode == MoveMode::Slide && (wish & mcJump))
+    {
+        if (!m_jump_spent)
+            GetUp();
+        // Held on over the end of the slide it does nothing either.
+        SpendJumpKey();
+    }
 
     Request request;
     request.news = Follow(sense);
     if (!(in_mode(m_mode) & walking_modes))
         return request;
 
+    if (m_crouch_spent)
+        wish &= ~mcCrouch;
     const bool rolls = m_mode == MoveMode::Roll, slides = m_mode == MoveMode::Slide;
     if (rolls)
         wish = mcCrouch | mcFwd;
@@ -340,11 +368,15 @@ u32 PlayerMovement::Settle(
     {
         if (m_mode == MoveMode::Climb && Crouches() && body.Take(Stance::Upright))
             m_stance = Stance::Upright;
-        if (!(wish & mcJump))
-            m_jump_spent = false;
+        RenewKeys(wish);
         return news;
     }
 
+    if (contact.landed)
+        m_jump_spent = true;
+    RenewKeys(wish);
+    if (m_crouch_spent)
+        wish &= ~mcCrouch;
     const bool rolls = m_mode == MoveMode::Roll;
     if (rolls)
         wish = (wish & ~(mcJump | mcSprint | mcLookout)) | mcCrouch;
@@ -363,14 +395,11 @@ u32 PlayerMovement::Settle(
         }
         m_leap = Leap::None;
         m_air_time = 0.f; // the touch comes a step of the physics before the ground does
-        m_jump_spent = true;
         m_jump_rest = jump_rest_time;
     }
     // Set down on the ground, he has come to it without a touch.
     else if (sense.support != SupportKind::None && m_leap == Leap::Fall)
         m_leap = Leap::None;
-    if (!(wish & mcJump))
-        m_jump_spent = false;
     if (sense.support != SupportKind::None && m_leap == Leap::Jump && jump_rest_time - m_jump_rest > jump_takeoff_time)
     {
         m_leap = Leap::None;

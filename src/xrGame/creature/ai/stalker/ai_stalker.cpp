@@ -502,7 +502,7 @@ void CAI_Stalker::Die(IGameObject* who)
                 weapon->m_ammoTypes.end())
                 continue;
 
-            Level().Post({ GE_DESTROY, (*I)->object().ID() });
+            (*I)->object().DestroyObject();
         }
     }
 }

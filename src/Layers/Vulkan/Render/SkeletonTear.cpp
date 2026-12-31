@@ -148,7 +148,7 @@ void CKinematics::LL_Tear(const BoneSet& gone, const std::span<const std::pair<u
         const SkinStrands& mesh = *fingers_of(bone).mesh;
         auto known = std::ranges::find(on, bone);
         if (number >= mesh.count() ||
-            known == on.end() && skeleton.size() + mesh.count() * mesh.branch().size() > BoneSet::capacity)
+            (known == on.end() && skeleton.size() + mesh.count() * mesh.branch().size() > BoneSet::capacity))
             continue;
         if (known == on.end())
         {
@@ -169,7 +169,7 @@ void CKinematics::LL_Tear(const BoneSet& gone, const std::span<const std::pair<u
         for (CRenderVisual*& part : *parts)
         {
             CSkeletonX* const skin = skeleton_part(part);
-            if (!skin || !skin->partly_on(gone) && !skin->on_any(parted))
+            if (!skin || (!skin->partly_on(gone) && !skin->on_any(parted)))
                 continue;
             const SkinMesh left = skin->cut_by(cut, own_bones);
             m_whole_parts.push_back(part);

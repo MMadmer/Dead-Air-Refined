@@ -61,7 +61,7 @@ u32 weapon_rank(const shared_str& section)
     static xr_flat_hash_set<shared_str> missing;
     std::lock_guard guard(lock);
     if (missing.insert(section).second)
-        Msg("~ Weapon [%s] is in no rank_N list of mp_ranks.ltx, rank 0 assumed", section.c_str());
+        Msg("* Weapon [%s] is in no rank_N list of mp_ranks.ltx: NPCs count it among the lowest", section.c_str());
     return 0;
 }
 } // namespace
@@ -421,7 +421,7 @@ void CAI_Stalker::remove_personal_only_ammo(const CInventoryItem* item)
             if (xr_strcmp(*I, (*i)->object().cNameSect()))
                 continue;
 
-            Level().Post({ GE_DESTROY, (*i)->object().ID() });
+            (*i)->object().DestroyObject();
         }
     }
 }

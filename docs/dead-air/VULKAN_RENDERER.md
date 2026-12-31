@@ -30,8 +30,8 @@ renderers are removed. The documents of its features are in `render-features/`.
 - **One render code.** The target `xrRender` compiles `src/Layers/Vulkan/sources.cmake` over the core `gvk`
   (`Core/`), the renderer's own interface on a Vulkan 1.3 device; it names no DirectX type, includes no DirectX header
   and links no DirectX library (the gates of `vulkan-native/ARCHITECTURE.md` section 10).
-- **Anti-aliasing is not part of the quality presets.** `r__aa` (Off / FXAA / SMAA / TAA) is saved and never written by
-  `_preset`; an upscaler replaces it while active.
+- **Anti-aliasing is the player's.** `r__aa` (Off / FXAA / SMAA / TAA) is saved; choosing another `_preset` brings that
+  preset's (section 22), which the player may change after; an upscaler replaces it while active.
 - **Upscalers**: NVIDIA DLSS / DLAA through Streamline's Vulkan path, AMD FSR through the signed Vulkan DLLs of the AMD
   FSR SDK 2.4.0 (`Externals/fidelityfx-sdk`: FSR 4.1 on RX 6000 and newer, FSR 3.1.6 elsewhere), Intel XeSS Super
   Resolution through `libxess.dll` (any GPU with Shader Model 6.4 and DP4a; the device is made with the extensions
@@ -485,7 +485,7 @@ that leaves it room, the rendered rate stays.
 `r__framegen st_fg_dlss` (2x) to `st_fg_dlss_x6`, `da_framegen_dlss_vk.cpp`, through Streamline's `sl.dlss_g`:
 - **The plugin is in the process's swap chains only while it is used.** `slSetFeatureLoaded` loads it before the
   chain is made and unloads it with the last one; at the start it is loaded once to learn how many frames it can
-  generate (`numFramesToGenerateMax`) and put away.
+  generate (`numFramesToGenerateMax`) and put away. A GeForce RTX 20 or 30 it is not unlocked for never loads it.
 - **The swap chain** is Streamline's, through `SwapChainProvider`. The present is made under the layer's queue lock
   (`PresentsUnderQueueLock`): the plugin submits to the presenting queue inside it. It takes queues of its own from
   the device, native optical flow among them (`VK_NV_optical_flow`). The semaphores a present waits for are
@@ -734,7 +734,8 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
 - **Texture streaming** (`Render/da_texture_stream.cpp`, `.h`): a world texture loads its tail - the mips whose larger
   side is at most 128 texels, a few kilobytes - and a pass that binds it asks for the chain its nearest draw needs. As
   the scene is gathered, every object drawn tells its textures its size on the screen (its bounding sphere over its
-  distance) and they want the mip that gives it four texels a pixel (the room an atlas or a stretched mapping needs);
+  distance) and they want the mip that gives it the preset's texels a pixel (`kTexelsPerPixel`: four from Default on, the room an
+  atlas or a stretched mapping needs, three on Low, two on Minimum);
   while the camera moves the distance is the least on the way it goes until a level asked for now has come
   (`CameraApproach`: one speed and one mean time of a load for all), so what a driver comes to is sharp when he is there -
   not while the memory is short, not after a jump of the camera, and nothing for whoever stands;
@@ -1121,3 +1122,93 @@ the copy of its depth, before the wet and the snow passes.
   where a view is a few hundred of them, their lists decide what the passes set, and their order is what the depth test
   lives on. Such trees are drawn instanced from the lists (`render_tree_batches`).
 - `stat_memory` lists the pages of both pools: their size, what is held, and the free parts.
+
+## 22. Quality presets
+
+`_preset` (Minimum, Low, Default, High, Extreme) is one ladder: a step up is seen and paid for with the GPU's time and
+its memory, a step down gives both back. Minimum is a whole picture: the sun and its shadows, ambient occlusion, trees and
+grass, the effects, the rain and the marks are in all five. Outside the ladder are the upscalers, frame generation, ray
+tracing and everything of taste on the options page. The distance of the grass and the anti-aliasing (`r__aa`: FXAA on
+Minimum and Low, SMAA on Default and High, TAA on Extreme) have rows of their own there, which a new preset sets and the
+player may move after it; both are saved.
+
+**Where the numbers are.** `xrRender_apply_preset` runs them in this order, when a preset is chosen and whenever the
+renderer comes up:
+1. `kEveryPreset` (`Deferred/xrRender_console.cpp`): what all presets have alike. A line of an older user.ltx does not
+   stay - the three lower presets once switched the sun off;
+2. `rspec_minimum|low|default|high|extreme.ltx`: the settings a preset differs in and mods know. A file of a mod may name
+   any command, what the first step set too;
+3. `kPresetLadder` in the same source, a row a setting with its five values, and the columns that lie with their modules:
+   the blades (`da_grass_blades.cpp`, GRASS.md), the trees and bushes (`da_trees.cpp`, TREES.md), the snow
+   (`da_snow.cpp`, `da_ground.cpp`, SNOW.md), the prints (`da_prints.cpp`), the texture streaming
+   (`da_texture_stream.cpp`). These are never saved: a line of the console lasts until the next start.
+
+`r__preset_kept` says whether what the file set still stands; the options page shows "own settings" when it does not.
+`gvk_shader_options.inl` names what each preset compiles its shaders with and changes with the ladder.
+
+| Setting | Minimum | Low | Default | High | Extreme |
+| --- | --- | --- | --- | --- | --- |
+| **Textures**: `texture_lod` | 3 | 2 | 1 | 0 | 0 |
+| texels a pixel the streaming asks for | 2 | 3 | 4 | 4 | 4 |
+| `r__tf_aniso` | 4 | 8 | 8 | 16 | 16 |
+| **Relief**: `r2_detail_bump` | off | on | on | on | on |
+| `r2_steep_parallax`, `r4_enable_tessellation` | off | off | off | on | on |
+| **Scene**: `rs_vis_distance` | 0.6 | 0.8 | 1 | 1.25 | 1.5 |
+| `r__geometry_lod` | 0.3 | 0.5 | 0.75 | 1 | 1.5 |
+| `r__optimize_static_geom` | medium | low | off | off | off |
+| `r__voxel_detail` | 1 | 1 | 1.25 | 1.5 | 2 |
+| `r__aref_quality` | 180 | 160 | 128 | 110 | 100 |
+| spent cases / pieces of broken things | 32 / 48 | 64 / 96 | 128 / 160 | 192 / 256 | 256 / 384 |
+| `r__wallmark_ttl` | 20 | 30 | 40 | 50 | 60 |
+| **Trees**: the share of their leaves drawn and held | 0.4 | 0.55 | 0.7 | 0.85 | 1 |
+| height of a tree that becomes a billboard (px) | 130 | 105 | 90 | 80 | 72 |
+| sun cascades the trees cast into | 2 | 3 | 3 | 3 | 3 |
+| **Grass**: radius (m), its own row | 60 | 90 | 105 | 133 | 200 |
+| blade records | 192 k | 256 k | 400 k | 640 k | 1152 k |
+| **Sun**: map | 1024 | 1024 | 1536 | 2048 | 3072 |
+| cascades (m): grass and middle / far | 40 / 160 | 50 / 200 | 60 / 240 | 75 / 300 | 95 / 360 |
+| the middle and the far map are kept (ms) | 50 | 33 | - | - | - |
+| `r2_sun_quality` | low | medium | high | ultra | extreme |
+| contact shadows `r__sss` / steps | - | - | - | 0.6 / 8 | 0.7 / 16 |
+| the hands' own map / the player's shadow | - / - | - / yes | - / yes | - / yes | yes / yes |
+| **Lights**: shadowed faces a frame | 4 | 16 | 32 | 48 | all |
+| `r2_ls_squality` / `r2_slight_fade` | 0.5 / 0.2 | 0.65 / 0.4 | 0.8 / 0.6 | 0.9 / 0.8 | 1 / 1 |
+| grass in their maps, `r__light_details` | off | off | off | on | on |
+| **Ambient occlusion**: slices | 2, half size | 1 | 2 | 2 | 3 |
+| **Reflections**: `r__ssr` | off | off | off | Low | High |
+| water: distance (m) / rows of waves | cube / 2 | 150 / 4 | 250 / 6 | 350 / 8 | 500 / 8 |
+| water: ripples / caustics / below the surface | 256 / - / 1 | 256 / - / 2 | 512 / yes / 3 | 512 / yes / 3 | 1024 / yes / 4 |
+| **Air**: volumetric light, `r2_sun_shafts` | off | off | low | medium | high |
+| shafts in screen space, `r2_sss_enable` | off | off | off | on | on |
+| clouds | flat | flat, lit | flat, lit | volume | volume, more steps |
+| `r3_volumetric_smoke` | off | off | off | on | on |
+| **Effects**: `r__effects_budget` / `r__effects_quality` | 1 / 0 | 1.5 / 0 | 2 / 1 | 3 / 2 | 4 / 3 |
+| `r2_soft_particles`, `r2_soft_water` | off | on | on | on | on |
+| **Rain**: tier / wet surfaces (m), map | 1 / off | 1 / 30, 512 | 2 / 45, 1024 | 3 / 65, 1024 | 4 / 90, 2048 |
+| puddles (m) / what they mirror | 20 / - | 40 / - | 60 / sky | 90 / world | 120 / world |
+| drops on the visor (cells) | - | - | 512 | 768 | 1024 |
+| **Picture**: `r__aa`, the player may change it | FXAA | FXAA | SMAA | SMAA | TAA |
+| local exposure | off | off | on | on | on |
+| variable rate shading | off | off | off | on | on |
+| **Sound**: `snd_cache_size` (MB) | 64 | 64 | 96 | 96 | 96 |
+
+The other columns of the snow, the prints and the grass stand in the documents of their modules.
+
+**What the memory follows.** Textures by `texture_lod`, which leaves out up to two mips and never goes under 512 texels on
+the larger side (`kKeptSide`, `Texture.cpp`), and by the streaming's texels a pixel; the plants' leaves, of which the card
+holds the preset's share alone; the sun's maps; the effects' buffers, which grow by a quarter; and the targets, which are
+there while their effect is on: the clouds' volume, the hands' shadow, the reflections, the occlusion's and the froxels'
+histories, the visor. A preset chosen in the game takes effect with `vid_restart`, which the page asks for; the leaves are
+made again at the next frame, and `texture_lod` counts for what is loaded after it, whole at the next level.
+
+**Measured** (`tools/qa/stand/Measure-Presets.ps1`: RTX 3070 Laptop, 8 GB, 2560x1440, no upscaler, no ray tracing, each
+preset with its own anti-aliasing; the GPU's ms a frame / FPS at the save `qa_pedro`, and the most dedicated memory of the
+run). A step up costs 1.2 to 1.35 times the GPU's time and 1.1 to 1.25 times the memory: Extreme is 2.7 times Minimum's
+time and 1.9 times its memory. The level's geometry and the driver's own share are alike for all.
+
+| | Minimum | Low | Default | High | Extreme |
+| --- | --- | --- | --- | --- | --- |
+| Noon | 5.68 / 161 | 6.92 / 133 | 8.74 / 110 | 11.81 / 84 | 15.33 / 65 |
+| Storm at night | 5.15 / 178 | 6.42 / 143 | 7.80 / 123 | 10.33 / 96 | 12.49 / 79 |
+| Open land in July | 7.16 / 133 | 8.63 / 113 | 10.94 / 90 | 14.18 / 70 | 19.11 / 52 |
+| Memory (MB) | 2319 | 2595 | 3042 | 3828 | 4330 |

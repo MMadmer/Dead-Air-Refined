@@ -150,6 +150,22 @@ streamline_facts g_sl_facts;
 wchar_t g_sl_directory[MAX_PATH]{};
 const wchar_t* g_sl_plugin_paths[] = { g_sl_directory };
 
+// What Streamline warns of and what is no fault: a card without the hardware of a feature, and the hooks of the tracking
+// of command lists, which the preferences leave to the engine.
+bool sl_is_ordinary(std::string_view text)
+{
+    constexpr std::string_view ordinary[] = {
+        "since it is not supported on this platform",
+        "since it is not supported on current hardware",
+        "not requested by the host",
+        "Failed to obtain DLSS-G min spec requirements",
+        "Hook sl.common:Vulkan:CmdBindPipeline is NOT supported",
+        "Hook sl.common:Vulkan:CmdBindDescriptorSets is NOT supported",
+        "Hook sl.common:Vulkan:BeginCommandBuffer is NOT supported",
+    };
+    return std::ranges::any_of(ordinary, [text](std::string_view said) { return text.contains(said); });
+}
+
 // Streamline logs from its own threads too; identical lines in a row and a flood after the start
 // are dropped (a per-frame warning would otherwise fill the log).
 void sl_log(sl::LogType type, const char* message)
@@ -166,7 +182,7 @@ void sl_log(sl::LogType type, const char* message)
     if (text.empty())
         return;
 
-    const bool problem = type != sl::LogType::eInfo;
+    const bool problem = type != sl::LogType::eInfo && !(type == sl::LogType::eWarn && sl_is_ordinary(text));
     {
         std::lock_guard guard(lock);
         const size_t hash = std::hash<std::string_view>{}(text);
@@ -197,6 +213,12 @@ pcstr sl_reason(sl::Result result)
     case sl::Result::eErrorFeatureFailedToLoad: return "its plugin is missing or did not load";
     default: return sl_result_text(result);
     }
+}
+
+// What the card has not is a fact; the rest the player can put right.
+pcstr sl_mark(sl::Result result)
+{
+    return result == sl::Result::eErrorNoSupportedAdapterFound || result == sl::Result::eErrorAdapterNotSupported ? "*" : "~";
 }
 
 sl::AdapterInfo sl_adapter()
@@ -370,6 +392,9 @@ void sl_unlock_dlssg()
         Msg("! [Streamline] MFGUnlocker.dll could not be loaded (%lu)", GetLastError());
 }
 
+// The plugin of DLSS frame generation is not even loaded for a card that cannot run it.
+bool sl_wants_dlssg() { return !g_sl.rtx20or30 || *g_sl.dlssgUnlock; }
+
 template <typename Function>
 void sl_resolve(sl::Feature feature, pcstr name, Function*& function)
 {
@@ -390,10 +415,11 @@ void sl_dlssg_ready()
     g_sl.dlssg = false;
     g_sl.dlssgMax = 0;
     g_sl.dlssgLoaded = false;
-    const sl::Result result = sl_supported(sl::kFeatureDLSS_G);
+    const sl::Result result =
+        sl_wants_dlssg() ? sl_supported(sl::kFeatureDLSS_G) : sl::Result::eErrorAdapterNotSupported;
     if (result != sl::Result::eOk)
     {
-        Msg("~ [Streamline] DLSS frame generation is unavailable: %s", sl_reason(result));
+        Msg("%s [Streamline] DLSS frame generation is unavailable: %s", sl_mark(result), sl_reason(result));
         sl::FeatureRequirements requirements{};
         if (result == sl::Result::eErrorDriverOutOfDate &&
             slGetFeatureRequirements(sl::kFeatureDLSS_G, requirements) == sl::Result::eOk)
@@ -428,7 +454,7 @@ void sl_device_ready()
         const sl::Result result = sl_supported(feature);
         supported = result == sl::Result::eOk;
         if (!supported)
-            Msg("~ [Streamline] %s is unavailable: %s", name, sl_reason(result));
+            Msg("%s [Streamline] %s is unavailable: %s", sl_mark(result), name, sl_reason(result));
     };
     check(sl::kFeatureDLSS, "DLSS Super Resolution", g_sl.dlss);
     check(sl::kFeatureReflex, "Reflex", g_sl.reflex);
@@ -574,7 +600,7 @@ streamline_facts sl_requirements()
     for (const auto& [feature, name] : features)
     {
         // Frame generation asks for queues and extensions of its own: only where it runs.
-        if (feature == sl::kFeatureDLSS_G && sl_supported(feature) != sl::Result::eOk)
+        if (feature == sl::kFeatureDLSS_G && (!sl_wants_dlssg() || sl_supported(feature) != sl::Result::eOk))
             continue;
         sl::FeatureRequirements requirements{};
         const sl::Result result = slGetFeatureRequirements(feature, requirements);
@@ -642,6 +668,7 @@ void sl_start()
         // them: it puts the latency mode on the chain (VK_NV_low_latency2), the presents carry its frame ids.
         sl::kFeatureReflex,
         sl::kFeaturePCL,
+        // The last one: not every card is asked for it.
         sl::kFeatureDLSS_G,
     };
 
@@ -658,7 +685,7 @@ void sl_start()
     prefs.flags |= sl::PreferenceFlags::eUseManualHooking | sl::PreferenceFlags::eUseFrameBasedResourceTagging;
     prefs.flags &= ~sl::PreferenceFlags::eLoadDownloadedPlugins;
     prefs.featuresToLoad = features;
-    prefs.numFeaturesToLoad = u32(std::size(features));
+    prefs.numFeaturesToLoad = u32(std::size(features)) - (sl_wants_dlssg() ? 0u : 1u);
     prefs.engine = sl::EngineType::eCustom;
     prefs.engineVersion = DAR_VERSION_STRING;
     prefs.projectId = da_nvidia_project_id;

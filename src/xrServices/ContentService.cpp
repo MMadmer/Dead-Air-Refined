@@ -781,10 +781,11 @@ void ContentService::LogState()
     default: break;
     }
 
-    Msg("~ [content] state=%s version=%s content-id=%s", name,
+    pcstr const mark = snapshot.state == State::Incomplete || snapshot.state == State::Recovery ? "~" : "*";
+    Msg("%s [content] state=%s version=%s content-id=%s", mark, name,
         snapshot.version.empty() ? "-" : snapshot.version.c_str(),
         snapshot.contentId.empty() ? "-" : snapshot.contentId.c_str());
-    Msg("~ [content] bundles present %u of %u, %llu byte(s) missing", snapshot.present, snapshot.declared,
+    Msg("%s [content] bundles present %u of %u, %llu byte(s) missing", mark, snapshot.present, snapshot.declared,
         static_cast<unsigned long long>(snapshot.missingBytes));
     for (const auto& problem : snapshot.problems)
         Msg("~ [content] problem: %s", problem.c_str());

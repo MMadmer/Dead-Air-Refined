@@ -494,7 +494,7 @@ void da_ai_on_death(CAI_Stalker& npc, IGameObject* who)
 {
     // A primed grenade falls out of the hand; what stays there is no grenade any more.
     if (auto* const grenade = smart_cast<CGrenade*>(npc.inventory().ActiveItem()); grenade && grenade->DropGrenade())
-        Level().Post({ GE_DESTROY, grenade->ID() });
+        grenade->DestroyObject();
 
     NpcState* state = npc.da_ai();
     if (!state || state->dead)

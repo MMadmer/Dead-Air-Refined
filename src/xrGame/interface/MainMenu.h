@@ -18,6 +18,7 @@ class CUIFirstChoicesWnd;
 class CUIContentWnd;
 class CUISaveIndicator;
 class CUIXmsScreenLayers;
+struct SoundMusicList;
 
 #include "xrEngine/IInputReceiver.h"
 #include "xrEngine/IGame_Persistent.h"
@@ -46,6 +47,8 @@ class CMainMenu : public IMainMenu,
         // the menu opened over a level: the level draws once more, without the menu, for the render
         // target of the game's frame ($user$game_frame)
         flFrameCapture = (1 << 7),
+        // since it opened the menu has been in the picture: a loading screen is not over it any more
+        flSeen = (1 << 8),
     };
     Flags16 m_Flags;
     string_path m_screenshot_name;
@@ -69,6 +72,8 @@ protected:
     CUIFirstChoicesWnd* m_firstChoices{};
     std::unique_ptr<CUISaveIndicator> m_saveIndicator;
     std::unique_ptr<CUIXmsScreenLayers> m_screenLayers;
+    std::unique_ptr<SoundMusicList> m_music; // to begin once the menu is seen
+    bool m_quiet{}; // so with the sounds of the world under it
     bool m_contentDialogFailed{};
     bool m_crashReportChecked{};
     bool ReloadUI();
@@ -134,6 +139,8 @@ public:
     // Console entry (xms_mods). A latch rather than a call: the command may run from user.ltx
     // before the menu exists, or from the console while the console still owns the input.
     static void RequestModsDialog();
+    // Plays as soon as the menu is seen; the list that plays already goes on.
+    void AskMusic(const SoundMusicList& music);
 
     void OnUIReset() override;
 
@@ -148,6 +155,8 @@ private:
     void ChooseScreen();
     void ForgetScreen();
     void DrawScreen();
+    void BeHeard();
+    void EndQuiet();
     DECLARE_SCRIPT_REGISTER_FUNCTION(CDialogHolder, CUIDialogWnd, CUIWindow);
 };
 

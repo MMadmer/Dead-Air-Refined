@@ -967,7 +967,8 @@ void CGameObject::DestroyObject()
     if (m_bObjectRemoved)
         return;
     m_bObjectRemoved = true;
-    if (getDestroy())
+    // What the server has destroyed already is on its way out: an empty box of rounds a script has released, say.
+    if (getDestroy() || !Level().Server->ID_to_entity(ID()))
         return;
 
     Level().Post({ GE_DESTROY, ID() });

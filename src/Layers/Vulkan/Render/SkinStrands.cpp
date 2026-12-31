@@ -119,7 +119,11 @@ void Hand::spread()
         changed = false;
         for (const auto& face : faces)
             for (u32 i = 0; i < 3; ++i)
-                changed |= follow(face[i], face[(i + 1) % 3]) | follow(face[(i + 1) % 3], face[i]);
+            {
+                const u32 one = face[i], next = face[(i + 1) % 3];
+                changed |= follow(one, next);
+                changed |= follow(next, one);
+            }
     }
     for (u32 node = 0; node < nodes.size(); ++node)
     {

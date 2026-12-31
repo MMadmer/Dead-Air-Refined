@@ -9,7 +9,10 @@
 #include "Include/xrRender/Kinematics.h"
 #include "base/ai/stalker/ai_stalker_space.h"
 #include "creature/da_ai_comms.h"
+#include "creature/enemy_manager.h"
+#include "creature/memory_manager.h"
 #include "creature/stalker_animation_manager.h"
+#include "creature/stalker_movement_manager_smart_cover.h"
 #include "item/Inventory.h"
 #include "object/CharacterPhysicsSupport.h"
 #include "object/IKLimbsController.h"
@@ -124,6 +127,8 @@ void CAI_Stalker::HeldBody::Leave(IKinematics* skeleton, CIKLimbsController* lim
     joints.clear();
 }
 
+KnifePrey* knife_prey(IGameObject& who) { return who.cast_stalker(); }
+
 bool CAI_Stalker::held() const { return m_held && m_held->leaves <= 0.f; }
 bool CAI_Stalker::doomed() const { return held() && m_held->grip.doomed; }
 float CAI_Stalker::weight_of_hold() const { return m_held ? m_held->weight : 0.f; }
@@ -132,6 +137,11 @@ bool CAI_Stalker::can_be_held() const
 {
     // Who is proof against a blade is taken as well: he gets up again.
     return g_Alive() && !m_held && !wounded() && !sitting() && !getDestroy() && Visual() && !m_pPhysicsShell;
+}
+
+bool CAI_Stalker::is_alert()
+{
+    return movement().mental_state() == MonsterSpace::eMentalStateDanger || memory().enemy().selected();
 }
 
 void CAI_Stalker::hold(const Grip& grip)
