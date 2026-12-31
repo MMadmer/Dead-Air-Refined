@@ -42,8 +42,9 @@ New-Item -ItemType Directory -Path $staged | Out-Null
 Copy-Item -LiteralPath $pack -Destination $staged -Recurse
 Set-Content -LiteralPath (Join-Path $staged "r6\pipelines.journal") -Value "none"
 try {
-    & (Join-Path $repo "tools\qa\Run-WaterQa.ps1") -Name "shader-pack" -Scenario shader_sweep -Save $Save `
-        -Seconds $Seconds -KeepShaderCache | Out-Null
+    # (The stand puts this tree's Release program on the rig: the last run may have left another there.)
+    & (Join-Path $repo "tools\qa\stand\Invoke-Stand.ps1") -Name "shader-pack" -Scenario shader_sweep -Save $Save `
+        -Seconds $Seconds | Out-Null
 }
 finally {
     Remove-Item -LiteralPath $staged -Recurse -Force
@@ -54,14 +55,17 @@ if (-not (Select-String -LiteralPath $log -Pattern "\[qa\] sweep DONE" -Quiet)) 
 }
 Copy-Item -LiteralPath (Join-Path $cache "r6\pipelines.journal") -Destination $journal -Force
 
-# The player's cache holds what the pack did not have: <file>\<key>. The shaders the program carries in itself are no part
-# of a pack.
+# The player's cache holds what the pack did not have: <file>\<key>. The shaders the program carries in itself and those of
+# the modules on the rig are no part of a pack.
 $compiled = Join-Path $cache "r6_v3"
 $own = "native", "imgui_vs.hlsl", "imgui_ps.hlsl"
+$packed = Get-ShaderFolders -RepositoryRoot $repo
 $missed = if (Test-Path -LiteralPath $compiled) {
     Get-ChildItem -LiteralPath $compiled -Recurse -File |
         ForEach-Object { [IO.Path]::GetRelativePath($compiled, $_.DirectoryName) } |
-        Where-Object { ($_ -split '\\')[0] -notin $own } | Group-Object | ForEach-Object { "$($_.Name) ($($_.Count))" }
+        Where-Object { ($_ -split '\\')[0] -notin $own } |
+        Where-Object { $file = $_; $packed | Where-Object { Test-Path -LiteralPath (Join-Path $_ $file) } } |
+        Group-Object | ForEach-Object { "$($_.Name) ($($_.Count))" }
 }
 if ($missed) {
     throw ("the game compiled shaders the pack does not hold, so gvk_shader_options.inl does not declare what they are " +
