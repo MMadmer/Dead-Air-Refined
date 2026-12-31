@@ -309,8 +309,10 @@ An object that is told to go (`setDestroy`) goes in its turn too: a frame takes 
 ones took, one at least (`FrameShare`). The scripts' binders hear of all of them in one round, then whoever watches one
 of them, and all are whole still. Until then the object is there for those who point at it and for nobody else: it is
 not updated, it left the spatial index in the moment it was told - so no picture, no ray and no query has it -, and the
-look-ups of the scripts (`level`, `iterate_*`) answer nothing for it. All of them go at once when the id of one comes
-back to the level and when the level ends.
+look-ups of the scripts (`level`, `iterate_*`) answer nothing for it. `level.object_remains(id)` alone still says yes:
+whoever clears up after an object (`safe_release_manager`) waits for its no, because the farewell of the binder needs the
+object's `db.storage` and its entity. All of them go at once when the id of one comes back to the level and when the level
+ends.
 
 **An entity hears of its object once a second**: `net_Export` writes the object's state into a packet that is no more
 than memory, and the entity's `UPDATE_Read` reads it there and has to read all of it. The objects take turns by their ids

@@ -619,6 +619,9 @@ void CScriptGameObject::set_desired_direction(const Fvector* desired_direction)
     CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&object());
     if (!stalker)
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CAI_Stalker : cannot access class member movement!");
+    else if (!_valid(*desired_direction))
+        GEnv.ScriptEngine->script_log(LuaMessageType::Error,
+            "CAI_Stalker : [%s] set_desired_direction - you passed an invalid direction!", stalker->cName().c_str());
     else
     {
         if (fsimilar(desired_direction->magnitude(), 0.f))
@@ -796,7 +799,7 @@ void CScriptGameObject::set_sight(SightManager::ESightType sight_type, Fvector* 
             if (_abs(vector3d->magnitude() - 1.f) > .01f)
             {
                 VERIFY2(false, make_string("non-normalized direction passed [%f][%f][%f]", VPUSH(*vector3d)));
-                vector3d->normalize();
+                vector3d->normalize_safe();
             }
         }
 
@@ -829,7 +832,7 @@ void CScriptGameObject::set_sight(SightManager::ESightType sight_type, Fvector& 
             if (_abs(vector3d.magnitude() - 1.f) > .01f)
             {
                 VERIFY2(false, make_string("non-normalized direction passed [%f][%f][%f]", VPUSH(vector3d)));
-                vector3d.normalize();
+                vector3d.normalize_safe();
             }
         }
 
@@ -852,7 +855,7 @@ void CScriptGameObject::set_sight(SightManager::ESightType sight_type, Fvector* 
             if (_abs(vector3d->magnitude() - 1.f) > .01f)
             {
                 VERIFY2(false, make_string("non-normalized direction passed [%f][%f][%f]", VPUSH(*vector3d)));
-                vector3d->normalize();
+                vector3d->normalize_safe();
             }
         }
 

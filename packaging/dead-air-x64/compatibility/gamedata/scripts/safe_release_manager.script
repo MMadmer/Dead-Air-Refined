@@ -41,10 +41,9 @@ function execute_destroy_callback()
 			sim:set_switch_offline(id, true)
 			se_obj:switch_offline()
 			handle.offline_requested = true
-		elseif not level.object_by_id(id) then
-			if db.storage[id] then
-				db.storage[id] = nil
-			end
+		-- the binder of one that is still to go takes leave with its storage and its server object
+		elseif not level.object_remains(id) then
+			db.storage[id] = nil
 			sim:release(se_obj)
 			objects_to_release[id] = nil
 		end

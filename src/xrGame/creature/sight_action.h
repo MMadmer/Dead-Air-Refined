@@ -75,6 +75,8 @@ public:
     void on_frame();
     IC void set_vector3d(const Fvector& position);
     IC bool operator==(const CSightAction& sight_action) const;
+    // A direction without a length and a place that is no number say nothing of where to look.
+    IC bool says_where() const;
     // An object that is gone leaves the look where it was.
     void forget_lost();
     bool change_body_speed() const;

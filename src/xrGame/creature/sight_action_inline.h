@@ -12,6 +12,17 @@
 #include "base/sight_manager_space.h"
 #include "xrEngine/ObjectRef.h"
 
+IC bool CSightAction::says_where() const
+{
+    switch (m_sight_type)
+    {
+    case SightManager::eSightTypeDirection: return _valid(m_vector3d) && !fis_zero(m_vector3d.square_magnitude());
+    case SightManager::eSightTypePosition:
+    case SightManager::eSightTypeFirePosition: return _valid(m_vector3d);
+    default: return true;
+    }
+}
+
 IC CSightAction::CSightAction()
     : m_sight_type(SightManager::eSightTypeCurrentDirection)
 {

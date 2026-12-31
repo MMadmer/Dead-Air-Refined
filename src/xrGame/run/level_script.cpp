@@ -120,6 +120,9 @@ CScriptGameObject* get_object_by_name(LPCSTR caObjectName)
 
 CScriptGameObject* get_object_by_id(u16 id) { return found_by_scripts(Level().Objects.net_Find(id)); }
 
+// One that is told to go and has not gone yet remains, though no look-up gives it: its binder is still to say goodbye.
+static bool object_remains(const u16 id) { return Level().Objects.net_Find(id); }
+
 LPCSTR get_weather() { return env::services().weather.Name().c_str(); }
 void set_weather(pcstr const weather_name, const bool forced)
 {
@@ -1232,6 +1235,7 @@ void CLevel::script_register(lua_State* luaState)
         def("iterate_objects_in_box", &iterate_objects_in_box),
         // obsolete\deprecated
         def("object_by_id", get_object_by_id),
+        def("object_remains", &object_remains),
         def("debug_object", get_object_by_name),
         def("debug_actor", tpfGetActor),
         def("check_object", check_object),

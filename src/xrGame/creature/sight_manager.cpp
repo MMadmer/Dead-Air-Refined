@@ -216,6 +216,10 @@ void CSightManager::Exec_Look(float time_delta)
 
 void CSightManager::setup(const CSightAction& sight_action)
 {
+    // He looks on as he does: what is no number would go into his bones, his place and his body.
+    if (!sight_action.says_where())
+        return;
+
     if (m_actions.size() > 1)
         clear();
 
