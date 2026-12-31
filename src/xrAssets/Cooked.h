@@ -96,7 +96,8 @@ public:
     CookedStore(std::string folder, u64 room);
 
     [[nodiscard]] Cooked find(const Recipe& recipe);
-    // One that could not be written is made again by the next run.
+    // One that could not be written is made again by the next run. One that the store holds from another run gives way: it is
+    // made again because what asked for it refused it.
     void keep(const Recipe& recipe, std::span<const Platform::Bytes> parts);
 
     struct Figures
@@ -118,6 +119,7 @@ private:
         u64 size;
         s64 used; // seconds since 1970, the time of the file
         u64 turn; // of the last use in this run, 0 for none
+        bool made; // by this run
     };
     using Pieces = std::unordered_map<std::string, Piece>;
 

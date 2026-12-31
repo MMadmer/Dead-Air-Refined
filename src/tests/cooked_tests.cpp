@@ -182,6 +182,27 @@ TEST(cooked, what_is_cut_off_or_spoilt_is_made_again)
     CHECK(store.find(recipe_of(1)) && store.figures().pieces == 1 && kitchen.lists(1));
 }
 
+TEST(cooked, a_piece_its_reader_refuses_gives_way_to_the_new_one)
+{
+    const Kitchen kitchen("refused");
+    {
+        CookedStore store(kitchen.folder, ROOM);
+        keep(store, recipe_of(1), {1}, "of a layout nobody reads");
+    }
+    {
+        CookedStore store(kitchen.folder, ROOM);
+        CHECK(store.find(recipe_of(1)));
+        keep(store, recipe_of(1), {2, 3}, "new");
+        CHECK(holds(store.find(recipe_of(1)), {2, 3}, "new"));
+        // Two that made one piece at once write it once.
+        keep(store, recipe_of(1), {4}, "late");
+        const CookedStore::Figures figures = store.figures();
+        CHECK(figures.pieces == 1 && figures.made == 1 && figures.bytes == fs::file_size(kitchen.pieces().at(0)));
+    }
+    CookedStore store(kitchen.folder, ROOM);
+    CHECK(holds(store.find(recipe_of(1)), {2, 3}, "new") && kitchen.lists(1));
+}
+
 TEST(cooked, the_longest_unused_give_way)
 {
     const Kitchen kitchen("room");

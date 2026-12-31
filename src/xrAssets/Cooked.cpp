@@ -131,7 +131,7 @@ void CookedStore::read_folder()
                 Platform::remove_file(path_of(entry.name).c_str());
             continue;
         }
-        m_pieces.emplace(entry.name, Piece{entry.size, entry.modified, 0});
+        m_pieces.emplace(entry.name, Piece{entry.size, entry.modified, 0, false});
         m_bytes += entry.size;
     }
     std::error_code error;
@@ -274,8 +274,12 @@ void CookedStore::keep(const Recipe& recipe, const std::span<const Platform::Byt
     {
         const std::lock_guard guard(m_lock);
         read_folder();
-        if (m_refused || m_in_use + head.size > m_room || m_pieces.contains(name) || !m_being_written.insert(name).second)
+        const auto known = m_pieces.find(name);
+        const bool made = known != m_pieces.end() && known->second.made;
+        if (m_refused || m_in_use + head.size > m_room || made || !m_being_written.insert(name).second)
             return;
+        if (known != m_pieces.end())
+            forget(known);
         m_in_use += head.size;
     }
 
@@ -298,7 +302,7 @@ void CookedStore::keep(const Recipe& recipe, const std::span<const Platform::Byt
     }
     ++m_made;
     m_bytes += head.size;
-    m_pieces.insert_or_assign(name, Piece{head.size, now(), ++m_turn});
+    m_pieces.insert_or_assign(name, Piece{head.size, now(), ++m_turn, true});
     make_room();
 }
 

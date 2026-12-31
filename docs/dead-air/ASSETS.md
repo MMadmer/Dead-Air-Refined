@@ -125,6 +125,7 @@ folder may be deleted at any time, and what is missing is made again.
 - **A file** is a head (mark, key, size, the number of parts), a table of the parts and the parts, each at a multiple of
   64 bytes. The head with the table and every part carry a checksum, and `find` reads the whole file into memory and holds
   it to them: a file that is cut off, spoilt or of another layout is deleted and the piece is made again.
+  A whole piece that its reader refuses, because the parts are not what it expects, gives way to the one that is kept in its place.
 - **It is written whole or not at all** (`Platform::replace_file`), without waiting for the disk: after a power cut the
   checksums tell. When the disk refuses, the run goes on without the store.
 - **It is bounded**: 3 GB, or a quarter of what the disk has free with the store on it when that is less. Past it the pieces
