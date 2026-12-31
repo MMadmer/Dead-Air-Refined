@@ -1,6 +1,5 @@
 """Shared paths and image helpers for the 1.6.0 replacement pipeline."""
 import os
-import struct
 import subprocess
 import sys
 import tempfile
@@ -33,21 +32,6 @@ def orig_path(rel):
         if os.path.isfile(p):
             return p
     return None
-
-
-def dds_head(p):
-    h = open(p, 'rb').read(148)
-    if h[:4] != b'DDS ':
-        return None
-    height, width = struct.unpack_from('<II', h, 12)
-    mips = max(1, struct.unpack_from('<I', h, 28)[0])
-    pf_flags = struct.unpack_from('<I', h, 80)[0]
-    caps2 = struct.unpack_from('<I', h, 112)[0]
-    if pf_flags & 4:
-        fmt = h[84:88].decode('ascii', 'replace').strip('\0')
-    else:
-        fmt = 'RGBA8' if pf_flags & 1 else 'RGB8'
-    return {'w': width, 'h': height, 'mips': mips, 'fmt': fmt, 'cube': bool(caps2 & 0x200), 'vol': bool(caps2 & 0x200000)}
 
 
 def load_rgba(path):
@@ -106,9 +90,6 @@ def texconv(png, out_dir, fmt, mips=0, alpha_cutout=False, extra=()):
     return out
 
 
-DDS_FORMAT = {'DXT1': 'BC1_UNORM', 'DXT3': 'BC2_UNORM', 'DXT5': 'BC3_UNORM', 'RGBA8': 'B8G8R8A8_UNORM', 'RGB8': 'B8G8R8X8_UNORM'}
-
-
 # WP7 season cleanup (08.10.2026): the season looks nothing draws any more left the game, and a re-run must not
 # make them again. The list holds gamedata paths, forward slashes, lower case.
 RETIRED_LIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'retired_season_looks.json')
@@ -135,17 +116,3 @@ def install(src_file, rel):
     dst = os.path.join(TREE16, rel)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     os.replace(src_file, dst)
-
-
-def remove16(rel):
-    p = os.path.join(TREE16, rel)
-    if os.path.isfile(p):
-        os.remove(p)
-        return True
-    return False
-
-
-def is_shared(rel):
-    """True while the 1.6.0 file is still the main tree's file (same hardlink)."""
-    a, b = os.path.join(TREE16, rel), os.path.join(BORROWED, rel)
-    return os.path.isfile(a) and os.path.isfile(b) and os.path.samefile(a, b)

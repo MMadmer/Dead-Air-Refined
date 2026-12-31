@@ -51,6 +51,7 @@ Code, one implementation per job:
 | `src/xrInterface/Views/Services/UIContentWnd.{h,cpp}` | The download dialog. |
 | `packaging/dead-air-x64/installer/DeadAirUpdater.cpp` | `--content-plan`, `--content-fetch`, `--content-commit`. The same binary is shipped as `DeadAirContent.exe` to the installer. |
 | `tools/package/dead_air_x64_content_bundles.ps1` | The bundle builder and manifest writer. |
+| `tools/package/content_audit.py` | What of the authored tree and of the overlay the game never reads. |
 | `tools/package/game_files.py` | The list, the assets and the publishing of the game's own files. |
 
 Every path above is derived in exactly one place, `ContentPaths::Layout`
@@ -882,8 +883,8 @@ plus the manifest:
 ```powershell
 dead_air_x64_content_bundles.ps1 -SourceRoot <tree> -BundleCache <dir> `
     -OutputManifest <path> -PortVersion 1.4.0 -ReleaseTag content-1.4.0 `
-    [-GroupsFile <path>] [-DisjointFrom <compat archive>] [-AllowRepack] `
-    [-DeltaTool <path>]
+    [-PreviousManifest <manifest of the last release>] [-GroupsFile <path>] `
+    [-DisjointFrom <compat archive>] [-AllowRepack] [-DeltaTool <path>]
 ```
 
 It hashes the source in parallel, assigns each first-level directory to a group and shard
@@ -895,6 +896,12 @@ ordinary engine build into `bin\x64\Release\`), and its pack is made once, by
 `update_pack.py bundle` (Python with the `zstandard` package), which has the client's code make the
 bundle out of it before it is kept. Both stay in the cache beside the bundle as `<bundle>.chunks`
 and `<bundle>.pack`.
+
+`-PreviousManifest` takes the content manifest of the last published release. A bundle that manifest
+names keeps the tag it was published under, so the manifest of a release points at several content
+releases and only what is new goes up. A release is always built with it; without it every bundle is
+named under `-ReleaseTag`, which is right for the first release and for a content nobody publishes.
+The answer counts what is new (`New`, `NewMB`).
 
 **Never delete the bundle cache.** It is what makes an unchanged bundle free, and a repack
 reproduces the published bytes only from exactly the files they were packed from.
@@ -918,7 +925,7 @@ bundle: every file on its own, LZO1X-999, the form `CLocatorAPI::file_from_archi
 read, with a file that would save less than a sixteenth stored. Everything else is stored and the
 engine maps it without a copy.
 
-Only `.st9`, the SpeedTree models, is on the list. Their eight bundles are 694 MB for 2 004 MB of
+Only `.st9`, the SpeedTree models, is on the list. Their twelve bundles, 89-115 MB each, are 1 168 MB for 3 357 MB of
 models (35 %), a model unpacks in 5-10 ms, and Cordon's 46 models load in the time they took
 stored. The textures are not: block-compressed pixels keep 77-97 % of their size, and every player
 would download six gigabytes again for it. A kind is added when it shrinks by a lot and is read
@@ -926,7 +933,8 @@ whole; adding one repacks every bundle that holds a file of it. A bundle without
 its content digest and with it its published name.
 
 Files are compressed one by one, so a chunk map still finds what did not change: with one model of
-ten replaced, a client fetches 12.9 MB of a 104 MB bundle.
+ten replaced, a client fetches 12.9 MB of a 104 MB bundle. `[assign]` names every model by itself, so
+a species lies in one bundle and a new model never moves another.
 
 `tools/package/build_dead_air_x64_installer.ps1` takes `-ContentManifest`, copies `DeadAirUpdater.exe` to
 `DeadAirContent.exe`, derives `ContentBytes` from the manifest's declared sizes plus 10 %, and
@@ -964,6 +972,40 @@ Two consequences worth stating. A QA rig whose `database` is a junction to the r
 only needs the real one in `-GameDir`; the junction carries the bundles across. And the game must
 be restarted afterwards — archives are mounted once at startup, so a bundle that arrives during a
 session is not picked up, which is the same reason an in-game repair ends in a mandatory relaunch.
+
+### What nothing reads
+
+`tools/package/content_audit.py` goes over the authored tree and the overlay and says what a player
+would download for nothing. It only reads, takes a minute and a half and keeps nothing.
+
+```powershell
+python tools\package\content_audit.py --details <classes.md> --list <paths.txt>
+```
+
+A file is read when something names it: a config, a script, a layout, a model, a level, a spawn, a
+shader, a list of materials or of particles, an effect, a module, a line of the engine; or when the
+archives of the original game (`--game`, the ones of `game-files.txt`) hold a file under the same path,
+which this one stands for. What is read names more that is read, a wildcard stands for all it takes in,
+and the folders the engine and the scripts read whole (texts, weathers, descriptions of pictures,
+scripts) are listed at the head of the tool. `--base <archive>` adds an archive of another game this
+one may be laid over: a file only that game asks for is read too.
+
+| Class | What to do with it |
+| --- | --- |
+| Nothing names them | May go. |
+| Equal to the game's own | May go: the archives of the game hold the same bytes under the same name. |
+| Named by a document alone | An interface for authors stays; a document that is behind is corrected. |
+| Not certain | The name is put together by the code: look at how, by hand. |
+| The same bytes under several names | Stays: every name is asked for by itself. |
+| Pictures of the game's that the game itself shows nowhere | Stays: a level or a model of a mod may show them. |
+| Pictures only plants of the levels wear | Stays: logs, windfalls, stumps, reeds, plants the data does not name, those of mods and `r__trees 0` are drawn by them ([`TREES.md`](TREES.md)). |
+| Pictures without block compression, of more than 4096 pixels | For an eye: the engine loads every picture whole at `texture_lod 0`. |
+
+`--list` writes the first two classes. **What is taken out of a published bundle costs its players a
+new chunk map (20 bytes for every 40 KB of the bundle), a new archive index and a chunk or two at every
+cut, and the bundle is written anew on their disk.** A few kilobytes wait for the first change the
+bundle needs for another reason; megabytes go at once. A file whose bundle is not published yet costs
+nobody anything.
 
 ### Authoring rule for `.ogg`
 

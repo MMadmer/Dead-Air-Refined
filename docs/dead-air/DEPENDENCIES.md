@@ -166,8 +166,9 @@ CMake targets on Windows: `NVIDIA::Streamline` (headers, `sl.interposer.lib` del
 `libxess.dll` is loaded by its absolute path at runtime).
 
 The licence texts of these libraries travel with the game: CMake joins them into `ThirdPartyLicenses.txt`, which
-ships beside the executable. A library added here is added to the list of its system (`xray_join_licenses` in
-`cmake/XRay.Dependencies.Windows.cmake` and `XRay.Dependencies.Linux.cmake`).
+ships beside the executable. A library that lies beside the program is added to the list of its system
+(`xray_join_licenses` in `cmake/XRay.Dependencies.Windows.cmake` and `XRay.Dependencies.Linux.cmake`), one that is
+linked into it to `XRAY_LINKED_LICENSES` of `cmake/XRay.Dependencies.cmake`.
 
 Obligations that come with the NVIDIA binaries (`nvngx_dlss.license.txt`, `reflex.license.txt`):
 

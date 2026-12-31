@@ -25,10 +25,13 @@ def lzo1x_decompress(src, out_len):
 
     def copy_match(dist_from_end, length):
         start = len(out) - dist_from_end
-        if start < 0:
+        if not 0 <= start < len(out):
             raise ValueError("lookbehind overrun")
-        for k in range(length):
-            out.append(out[start + k])
+        # A match may read what it writes: its own beginning over and over.
+        run = out[start:start + length]
+        while len(run) < length:
+            run += run[:length - len(run)]
+        out.extend(run)
 
     state = "outer"
     t = 0

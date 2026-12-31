@@ -111,7 +111,6 @@ xray_join_licenses(
     "OpenAL Soft (OpenAL32.dll), https://github.com/kcat/openal-soft|openal-soft/COPYING"
     "OpenAL Soft: BSD 3-Clause parts|openal-soft/BSD-3Clause"
     "OpenAL Soft: PFFFT|openal-soft/LICENSE-pffft"
-    "Zstandard, decoder|zstd/LICENSE"
 )
 
 # What lies beside a program that compiles shaders.

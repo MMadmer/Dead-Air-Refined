@@ -38,6 +38,9 @@ param(
     [Parameter(Mandatory)][string]$OutputManifest,
     [Parameter(Mandatory)][string]$PortVersion,
     [Parameter(Mandatory)][string]$ReleaseTag,
+    # The content manifest of the last published release. A bundle it already names stays under the
+    # tag it was published with; without the manifest every bundle is named under -ReleaseTag.
+    [string]$PreviousManifest,
     [string]$GroupsFile,
     [string]$ConverterPath = (& "$PSScriptRoot\..\place.ps1" converter),
     [string]$WorkRoot,
@@ -67,6 +70,15 @@ if (-not $GroupsFile) {
 }
 if (-not $WorkRoot) {
     $WorkRoot = Join-Path $repositoryRoot "build\content"
+}
+
+# The tag of every bundle that is published already, by its name: a name and its bytes are one thing.
+$publishedTags = @{}
+if ($PreviousManifest) {
+    foreach ($line in [IO.File]::ReadAllLines((Resolve-Path -LiteralPath $PreviousManifest).Path)) {
+        if ($line -match '^[0-9a-f]{64}\t\d+\t(?<name>\S+\.xdb0)\t(?<tag>\S+)$') { $publishedTags[$Matches['name']] = $Matches['tag'] }
+    }
+    if ($publishedTags.Count -eq 0) { throw "No bundles in $PreviousManifest." }
 }
 
 # A chunk map as the client will read it: the whole file, not just its header. A map that does not
@@ -405,7 +417,7 @@ level_ver = $contentDigest
         Name    = $info.Name
         Hash    = Get-Sha256 -Path $info.FullName
         Size    = $info.Length
-        Tag     = $ReleaseTag
+        Tag     = $publishedTags[$info.Name] ?? $ReleaseTag
         Members = $members
     })
 }
@@ -478,6 +490,7 @@ New-Item -ItemType Directory -Path (Split-Path -Parent $OutputManifest) -Force |
 [IO.File]::WriteAllText($OutputManifest, [string]::Join("`n", $manifest) + "`n", [Text.UTF8Encoding]::new($false))
 
 $totalBytes = ($sorted | Measure-Object Size -Sum).Sum
+$new = @($sorted | Where-Object Tag -eq $ReleaseTag)
 [pscustomobject]@{
     Manifest          = $OutputManifest
     ContentId         = $contentId
@@ -487,5 +500,7 @@ $totalBytes = ($sorted | Measure-Object Size -Sum).Sum
     ChunkMapsCut      = $chunkMaps
     SourceFiles       = $hashed.Count
     TotalMB           = [math]::Round($totalBytes / 1MB, 2)
+    New               = $new.Count
+    NewMB             = [math]::Round(($new | Measure-Object Size -Sum).Sum / 1MB, 2)
     GroupsFileChanged = $assignChanged
 }

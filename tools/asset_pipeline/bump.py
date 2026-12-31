@@ -30,36 +30,6 @@ def decode(bump_path, bumpx_path=None):
     return n, nu[..., 0], height
 
 
-def detail_from(diffuse_rgb, w, h, strength=0.9, sigma=1.4):
-    """Fine slope and height from a diffuse's luminance high-pass (SDK convention: n = (-dh/du, -dh/dv, 1))."""
-    lum = diffuse_rgb.astype(np.float32) @ np.array([0.299, 0.587, 0.114], np.float32) / 255.0
-    lum = resize(lum, w, h, cv2.INTER_AREA)
-    hp = lum - cv2.GaussianBlur(lum, (0, 0), sigma * 3)
-    hp = cv2.GaussianBlur(hp, (0, 0), 0.6)
-    hp /= max(float(hp.std()), 1e-4)
-    gx = cv2.Sobel(hp, cv2.CV_32F, 1, 0, ksize=3) / 8.0
-    gy = cv2.Sobel(hp, cv2.CV_32F, 0, 1, ksize=3) / 8.0
-    return -gx * strength * 0.12, -gy * strength * 0.12, hp
-
-
-def upscale_pair(n, gloss, height, w, h, diffuse_rgb=None):
-    n = resize(n, w, h, cv2.INTER_CUBIC)
-    gloss = np.clip(resize(gloss, w, h, cv2.INTER_CUBIC), 0, 1)
-    height = np.clip(resize(height, w, h, cv2.INTER_CUBIC), 0, 1) if height is not None else None
-    if diffuse_rgb is not None:
-        dx, dy, hp = detail_from(diffuse_rgb, w, h)
-        # Whiteout-style blend: add the detail slope, keep the macro normal's Z
-        n = np.dstack([n[..., 0] + dx * np.maximum(n[..., 2], 0.2), n[..., 1] + dy * np.maximum(n[..., 2], 0.2), n[..., 2]])
-        if height is not None:
-            height = np.clip(height + 0.035 * hp, 0, 1)
-        elif True:
-            height = np.clip(0.5 + 0.06 * cv2.GaussianBlur(hp, (0, 0), 2.0), 0, 1)
-    n /= np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-6)
-    if height is None:
-        height = np.full((h, w), 127.0 / 255.0, np.float32)
-    return n, gloss, height
-
-
 def encode(n, gloss, height, out_bump, out_bumpx, mips=0):
     """Writes both DDS files (BC3, full mips) like the SDK's DXTCompressBump."""
     work = out_bump + '.work'

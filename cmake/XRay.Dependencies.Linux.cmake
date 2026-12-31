@@ -35,7 +35,6 @@ xray_join_licenses(
     "Microsoft DirectX Shader Compiler (libdxcompiler.so)|dxc/LICENSE-MS.txt"
     "DirectX Shader Compiler: LLVM|dxc/LICENSE-LLVM.txt"
     "DirectX Shader Compiler: MIT|dxc/LICENCE-MIT.txt"
-    "Zstandard, decoder|zstd/LICENSE"
 )
 
 # What lies beside a program that compiles shaders.

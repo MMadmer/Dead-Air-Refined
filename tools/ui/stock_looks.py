@@ -14,7 +14,6 @@ import argparse
 import importlib.util
 import pathlib
 import re
-import struct
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -72,32 +71,10 @@ def sheet_checksums(games):
     sums = {}
     for game in games:
         for path in archives(game):
-            for name, crc in checksums_of(path, piece):
-                sums.setdefault(name, set()).add(crc)
+            for name, (_, _, _, crc) in piece.archive_index(path).items():
+                if name.startswith('textures\\') and name.endswith('.dds'):
+                    sums.setdefault(name[9:-4], set()).add(crc)
     return sums
-
-
-def checksums_of(path, piece):
-    """What archive_index leaves out: the checksum its header keeps of every file."""
-    size = path.stat().st_size
-    with open(path, 'rb') as f:
-        at = 0
-        while at + 8 <= size:
-            f.seek(at)
-            kind, length = struct.unpack('<II', f.read(8))
-            if kind & 0x7fffffff == 1:
-                data = f.read(length)
-                if kind & 0x80000000:
-                    data = piece.lzhuf_decode(data)
-                p = 0
-                while p + 2 <= len(data):
-                    entry, _real, _packed, crc = struct.unpack_from('<HIII', data, p)
-                    name = data[p + 14:p + 14 + entry - 16].decode('cp1251').lower()
-                    if name.startswith('textures\\') and name.endswith('.dds'):
-                        yield name[9:-4], crc
-                    p += entry + 2
-                return
-            at += 8 + length
 
 
 def described(folders):

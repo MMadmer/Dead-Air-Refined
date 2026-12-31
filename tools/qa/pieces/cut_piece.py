@@ -181,6 +181,7 @@ def lzhuf_decode(src):
 
 
 def archive_index(path):
+    """What an archive holds: a file's name, and where it lies, its size, its size there and the checksum of its bytes."""
     entries = {}
     with open(path, 'rb') as f:
         size = os.path.getsize(path)
@@ -194,10 +195,10 @@ def archive_index(path):
                     data = lzhuf_decode(data)
                 p = 0
                 while p + 2 <= len(data):
-                    entry_size, real, packed, _crc = struct.unpack_from('<HIII', data, p)
+                    entry_size, real, packed, crc = struct.unpack_from('<HIII', data, p)
                     name = data[p + 14:p + 14 + entry_size - 16].decode('cp1251').lower()
                     ptr = struct.unpack_from('<I', data, p + 14 + entry_size - 16)[0]
-                    entries[name] = (ptr, real, packed)
+                    entries[name] = (ptr, real, packed, crc)
                     p += entry_size + 2
                 break
             off += 8 + length
@@ -233,7 +234,7 @@ class GameFiles:
             if required:
                 die(f'the game has no levels{BS}{self.level}{BS}{rel}')
             return None
-        archive, (ptr, real, packed) = hit
+        archive, (ptr, real, packed, _) = hit
         if real != packed:
             die(f'{rel} is compressed in {archive}; the cutter reads stored entries only')
         with open(archive, 'rb') as f:

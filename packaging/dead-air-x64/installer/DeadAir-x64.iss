@@ -68,6 +68,7 @@ PrivilegesRequiredOverridesAllowed=dialog commandline
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 SetupArchitecture=x64
+MinVersion=10.0
 WizardStyle=modern
 WizardSizePercent=110
 SetupLogging=yes
