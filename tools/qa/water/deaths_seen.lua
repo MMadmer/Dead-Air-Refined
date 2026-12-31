@@ -4,12 +4,14 @@
 --   tools\qa\stand\Invoke-Stand.ps1 -Name deaths-seen -Scenario deaths_seen -Save <a save beside people> -WindowShots
 --
 -- Two people are killed by the player: the first while nobody else has him in sight, the second before the eyes of
--- another. What everybody around knows of it is written out (life_who). qa_deaths_alone = true leaves the rest out.
+-- another. What everybody around knows of it is written out (life_who).
+-- qa_part = "deaths" (deaths, save, zones, compare; several by a space): all of it without it.
 local steps, current, last, frames = {}, 1, 0, 0
 
 local function cmd(s) get_console():execute(s) end
 local function say(...) printf("[qa] " .. string.format(...)) cmd("flush") end
 local function step(wait, fn) steps[#steps + 1] = { wait, fn } end
+local function part(name) return not qa_part or (" " .. qa_part .. " "):find(" " .. name .. " ", 1, true) end
 local function shot(name)
 	step(700, function() say("SHOT %s", name) end)
 	step(1300, function() end)
@@ -66,19 +68,22 @@ local function files_of(name)
 end
 
 step(0, function() cmd("g_god on") end)
-step(3000, function() kill(false) end)
-step(3000, function() kill(true) end)
+if part("deaths") then
+	step(3000, function() kill(false) end)
+	step(3000, function() kill(true) end)
+end
 
-local function rest()
-step(0, function() cmd("save qa_deleted") end)
-step(5000, function() cmd("save qa_deleted") end)
-step(5000, function()
-	say("files of the save: %s", files_of("qa_deleted"))
-	ui_load_dialog.delete_save_game("qa_deleted")
-	say("files after it is deleted: %s", files_of("qa_deleted"))
-end)
+if part("save") then
+	step(0, function() cmd("save qa_deleted") end)
+	step(5000, function() cmd("save qa_deleted") end)
+	step(5000, function()
+		say("files of the save: %s", files_of("qa_deleted"))
+		ui_load_dialog.delete_save_game("qa_deleted")
+		say("files after it is deleted: %s", files_of("qa_deleted"))
+	end)
+end
 
-step(0, function()
+if part("zones") then step(0, function()
 	local zones, ways, lost = 0, 0, 0
 	for _, zone in pairs(db.anomaly_by_name) do
 		zones = zones + 1
@@ -98,32 +103,44 @@ step(0, function()
 		end
 	end
 	say("zones %d, ways %d, of them not in the spawn %d", zones, ways, lost)
-end)
+end) end
 
-local compared = { "wpn_ak74", "wpn_abakan" }
-step(0, function()
-	for _, section in ipairs(compared) do
-		alife():create(section, db.actor:position(), db.actor:level_vertex_id(), db.actor:game_vertex_id(), 0)
+-- So many columns that a number stands alone in each of them, after the two.
+local function compare(sections, name)
+	for _, section in ipairs(sections) do
+		step(400, function()
+			cmd("dar_ui_cursor_item " .. section)
+			cmd("dar_ui_click middle")
+		end)
 	end
-end)
-step(2500, function() cmd("dar_ui_open inventory") end)
-for _, section in ipairs(compared) do
-	step(1500, function()
-		cmd("dar_ui_cursor_item " .. section)
-		cmd("dar_ui_click middle")
+	step(300, function() cmd("dar_ui_key v") end)
+	shot(name .. "_use")
+	-- The middle of the second tab, on a screen of 16:9.
+	step(0, function() cmd("dar_ui_click left 288 112") end)
+	shot(name .. "_sale")
+	step(0, function() cmd("dar_ui_key escape") end)
+end
+
+if part("compare") then
+	local few, more = { "wpn_ak74", "wpn_abakan" }, { "wpn_ak74u", "wpn_groza", "wpn_val", "wpn_l85", "wpn_g36" }
+	step(0, function()
+		for _, sections in ipairs({ few, more }) do
+			for _, section in ipairs(sections) do
+				alife():create(section, db.actor:position(), db.actor:level_vertex_id(), db.actor:game_vertex_id(), 0)
+			end
+		end
 	end)
+	step(2500, function() cmd("dar_ui_open inventory") end)
+	step(1000, function() end)
+	compare(few, "1_two")
+	compare(more, "2_seven")
+	-- The last rows, by the stick of a pad.
+	step(300, function() cmd("dar_ui_key v") end)
+	step(300, function() cmd("dar_pad connect xbox") end)
+	step(300, function() cmd("dar_pad righty 1") end)
+	step(1500, function() cmd("dar_pad righty 0") end)
+	shot("3_end")
 end
-step(500, function() cmd("dar_ui_cursor 512 700") end)
-shot("01_picked")
-step(0, function() cmd("dar_ui_key v") end)
-shot("02_use")
--- The middle of the second tab, on a screen of 16:9.
-step(0, function() cmd("dar_ui_click left 288 112") end)
-shot("03_sale")
-step(0, function() cmd("dar_ui_click left 181 112") end)
-shot("04_use_again")
-end
-if not qa_deaths_alone then rest() end
 
 local function on_update()
 	frames = frames + 1

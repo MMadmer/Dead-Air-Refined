@@ -51,6 +51,7 @@ private:
         CUIItemIcon* icon;
         CUIStatic* name;
         CUIShape* score;
+        CUIStatic* points; // the score in figures
     };
 
     void InitFrom(CUIXml& xml);

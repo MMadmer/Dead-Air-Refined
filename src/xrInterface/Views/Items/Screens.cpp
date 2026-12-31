@@ -166,8 +166,8 @@ CUIWindow* make_comparison()
         ui::ComparedRow& row = rows.emplace_back(ui::ComparedRow{id, id});
         for (u16 cell = 0; cell < count; ++cell)
             row.cells.push_back(cell == 2 ? ui::ComparedRow::Cell{} : ui::ComparedRow::Cell{float(cell + 1) / float(count), "0.25", cell + 1 == count});
+        row.counts = i < 11;
     }
-    model.rows_most = u32(rows.size());
     model.rows.Set(std::move(rows));
 
     CUIXml menu;

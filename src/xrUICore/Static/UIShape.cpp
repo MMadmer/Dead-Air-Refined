@@ -903,11 +903,17 @@ void CUIShapeScrollView::Draw()
 
 void CUIShapeScrollView::InitLooks(const CUIXml& xml, pcstr path, size_t index)
 {
-    string512 node{};
-    xr_sprintf(node, "%s:track", path);
-    UIShape::Read(xml, node, index, track);
-    xr_sprintf(node, "%s:thumb", path);
-    UIShape::Read(xml, node, index, thumb);
+    // Each is a style by its name or what the node itself says.
+    const auto look = [&](const pcstr part, SUIShapeStyle& style) {
+        string512 node;
+        strconcat(node, path, ":", part);
+        if (const auto skin = UIShape::ReadSkin(xml, node, index))
+            style = skin->looks[SUIShapeSkin::Normal];
+        else
+            UIShape::Read(xml, node, index, style);
+    };
+    look("track", track);
+    look("thumb", thumb);
     barWidth = xml.ReadAttribFlt(path, index, "bar_width", barWidth);
     // the stock bar keeps the range and is never drawn
     SetScrollBarHidden(true);

@@ -27,7 +27,7 @@ constexpr pcstr purpose_tabs[] = {"use", "sale"}; // as ui::ComparePurpose
 struct SCompareLooks
 {
     CUIWindow* picture{};
-    CUIStatic *name{}, *name_narrow{}, *label{}, *label_lit{}, *value{};
+    CUIStatic *name{}, *name_narrow{}, *label{}, *label_lit{}, *label_quiet{}, *value{}, *points{};
     CUIShape *score{}, *bar{};
     std::unique_ptr<SUIShapeSkin> row_skin;
     Frect row{}; // its place in the list
@@ -35,6 +35,19 @@ struct SCompareLooks
     u32 best{0xFFFFFFFF};
 
     [[nodiscard]] float Gap(const float column) const { return column > narrow ? gap : gap_narrow; }
+
+    // A scale from `left` to `right` and its number after it, as high as they are drawn; a narrow column has the number alone.
+    void Stand(CUIShape& scale, const CUIShape& scale_look, CUIStatic& number, const CUIStatic& number_look, const float left, const float right,
+        const float column, const bool scaled) const
+    {
+        const bool both = column > narrow;
+        const Frect bar_place = scale_look.GetWndRect(), words = number_look.GetWndRect();
+        const float parted = both ? right - words.width() : left;
+        number.SetWndRect(Frect().set(parted, words.lt.y, right, words.rb.y));
+        number.SetTextAlignment(both ? CGameFont::alRight : CGameFont::alCenter);
+        scale.SetWndRect(Frect().set(left, bar_place.lt.y, parted - gap_narrow, bar_place.rb.y));
+        scale.Show(both && scaled);
+    }
 };
 
 class CUICompareRow final : public CUIWindow
@@ -67,21 +80,26 @@ public:
         }
 
         const float gap = m_looks.Gap(column);
-        const Frect bar = m_looks.bar->GetWndRect(), value = m_looks.value->GetWndRect();
-        m_shown = row.cells.size();
-        for (size_t i = 0; i < m_shown; ++i)
+        m_counts = row.counts;
+        for (size_t i = 0; i < m_cells.size(); ++i)
         {
+            if (i >= row.cells.size())
+            {
+                m_cells[i].bar->Show(false);
+                m_cells[i].value->Show(false);
+                continue;
+            }
             const ui::ComparedRow::Cell& cell = row.cells[i];
             SCell& shown = m_cells[i];
-            const float x = first + column * float(i) + gap, right = first + column * float(i + 1) - gap;
-            shown.bar->SetWndRect(Frect().set(x, bar.lt.y, right, bar.rb.y));
-            shown.value->SetWndRect(Frect().set(x, value.lt.y, right, value.rb.y));
-            shown.known = cell.share >= 0.f;
+            const float left = first + column * float(i) + gap, right = first + column * float(i + 1) - gap;
+            const bool known = cell.share >= 0.f;
+            m_looks.Stand(*shown.bar, *m_looks.bar, *shown.value, *m_looks.value, left, right, column, known && row.counts);
             SUIShapeStyle& ticks = shown.bar->style.Edit();
             ticks.fraction = std::max(cell.share, 0.f);
             ticks.fill = cell.best ? m_looks.best : m_looks.bar->style->fill;
-            shown.value->SetText(cell.words.c_str());
-            shown.value->SetTextColor(cell.best ? m_looks.best : m_looks.value->GetTextColor());
+            shown.value->Show(true);
+            shown.value->SetText(known ? cell.words.c_str() : "-");
+            shown.value->SetTextColor(cell.best ? m_looks.best : (row.counts ? m_looks.value : m_looks.label_quiet)->GetTextColor());
         }
         Light();
     }
@@ -107,25 +125,17 @@ private:
     {
         CUIShape* bar;
         CUIStatic* value;
-        bool known{};
     };
 
     void Light()
     {
-        const bool lit = CursorOverWindow();
-        m_name->SetTextColor((lit ? m_looks.label_lit : m_looks.label)->GetTextColor());
-        for (size_t i = 0; i < m_cells.size(); ++i)
-        {
-            const bool known = i < m_shown && m_cells[i].known;
-            m_cells[i].bar->Show(known && !lit);
-            m_cells[i].value->Show(known && lit);
-        }
+        m_name->SetTextColor((CursorOverWindow() ? m_looks.label_lit : (m_counts ? m_looks.label : m_looks.label_quiet))->GetTextColor());
     }
 
     const SCompareLooks& m_looks;
     CUIStatic* m_name;
     xr_vector<SCell> m_cells;
-    size_t m_shown{};
+    bool m_counts{true};
 };
 
 CUIItemCompare::CUIItemCompare() : CUIDialogWnd("compare_window"), m_looks(std::make_unique<SCompareLooks>())
@@ -208,18 +218,22 @@ void CUIItemCompare::InitFrom(CUIXml& xml)
     looks.name = UIHelper::CreateStatic(xml, node("board:name"), m_board);
     looks.name_narrow = UIHelper::CreateStatic(xml, node("board:name_narrow"), m_board, false);
     looks.score = UIHelper::CreateShape(xml, node("board:score"), m_board);
+    looks.points = UIHelper::CreateStatic(xml, node("board:points"), m_board);
     CUIWindow* const row = UIHelper::CreateNormalWindow(xml, node("board:row"), m_board);
     looks.row_skin = UIShape::ReadSkin(xml, path, 0);
     looks.row = row->GetWndRect();
     looks.label = UIHelper::CreateStatic(xml, node("board:row:label"), row);
     looks.label_lit = UIHelper::CreateStatic(xml, node("board:row:label_lit"), row, false);
+    looks.label_quiet = UIHelper::CreateStatic(xml, node("board:row:label_quiet"), row, false);
     looks.value = UIHelper::CreateStatic(xml, node("board:row:value"), row);
     looks.bar = UIHelper::CreateShape(xml, node("board:row:bar"), row);
     if (!looks.name_narrow)
         looks.name_narrow = looks.name;
     if (!looks.label_lit)
         looks.label_lit = looks.label;
-    for (CUIWindow* const look : std::initializer_list<CUIWindow*>{looks.picture, looks.name, looks.name_narrow, looks.score, row})
+    if (!looks.label_quiet)
+        looks.label_quiet = looks.label;
+    for (CUIWindow* const look : std::initializer_list<CUIWindow*>{looks.picture, looks.name, looks.name_narrow, looks.score, looks.points, row})
         look->Show(false);
 
     InitHintStrip(xml, node("board:hint_strip"));
@@ -227,7 +241,7 @@ void CUIItemCompare::InitFrom(CUIXml& xml)
 
     // each of them moves everything
     const ui::Comparison& model = ui::comparison();
-    for (const ui::Part* const part : std::initializer_list<const ui::Part*>{&model.items, &model.rows, &model.rows_most, &model.purpose})
+    for (const ui::Part* const part : std::initializer_list<const ui::Part*>{&model.items, &model.rows, &model.purpose})
         m_binder.Watch(*part, [] {});
 }
 
@@ -270,6 +284,7 @@ CUIItemCompare::SColumn& CUIItemCompare::ColumnAt(const size_t index)
         made.score->SetAutoDelete(true);
         made.score->style = m_looks->score->style;
         m_board->AttachChild(made.score);
+        made.points = item_text_like(*m_looks->points, *m_board);
     }
     return m_columns[index];
 }
@@ -305,10 +320,9 @@ void CUIItemCompare::Arrange()
     const float width = clampr(sides + label + m_column_least * float(count), m_board_place.width(), std::max(m_board_place.width(), m_width_most));
     const float column = (width - sides - label) / float(count);
 
-    // It is as high as its rows, and its upper edge stays when the purpose changes.
-    const auto unseen = [&](const size_t rows) { return float(m_seen_rows - std::min(u32(rows), m_seen_rows)) * looks.row.height(); };
-    const float wider = width - m_board_place.width(), lower = unseen(model.rows.Size());
-    const Fvector2 at{m_board_place.lt.x - wider * 0.5f, m_board_place.lt.y + unseen(std::max<size_t>(model.rows_most.Get(), model.rows.Size())) * 0.5f};
+    // It is as high as its rows.
+    const float wider = width - m_board_place.width(), lower = float(m_seen_rows - std::min(u32(model.rows.Size()), m_seen_rows)) * looks.row.height();
+    const Fvector2 at{m_board_place.lt.x - wider * 0.5f, m_board_place.lt.y + lower * 0.5f};
     m_board->SetWndRect(Frect().set(at.x, at.y, at.x + width, at.y + m_board_place.height() - lower));
     for (const SPiece& piece : m_pieces)
     {
@@ -331,7 +345,9 @@ void CUIItemCompare::Arrange()
         const bool filled = i < count;
         shown.icon->Show(filled);
         shown.name->Show(filled);
-        shown.score->Show(filled && model.items[i].score >= 0.f);
+        const bool scored = filled && model.items[i].score >= 0.f;
+        shown.score->Show(scored);
+        shown.points->Show(scored);
         if (!filled)
             continue;
 
@@ -347,10 +363,12 @@ void CUIItemCompare::Arrange()
         stand(*shown.name, *looks.name);
         shown.name->SetFont(font);
         shown.name->SetText(item.item.name.c_str());
-        stand(*shown.score, *looks.score);
+        looks.Stand(*shown.score, *looks.score, *shown.points, *looks.points, left + gap, left + column - gap, column, scored);
         SUIShapeStyle& ticks = shown.score->style.Edit();
         ticks.fraction = std::max(item.score, 0.f);
         ticks.fill = item.best ? looks.best : looks.score->style->fill;
+        shown.points->SetText(ui::decimal(item.score * 100.f, 0).c_str());
+        shown.points->SetTextColor(item.best ? looks.best : looks.points->GetTextColor());
 
         if (item.best && m_winner)
         {

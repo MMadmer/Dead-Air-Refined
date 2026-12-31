@@ -596,15 +596,13 @@ u32 worth_in_money(CInventoryItem& item)
     return u32(float(item.Cost()) * factor);
 }
 
-// The rows that count for the purpose and tell the things apart, the weightiest first.
+// The rows that count for the purpose and tell the things apart, the weightiest first; then what is left to know of them.
 xr_vector<ui::ComparedRow> rows_of(const item_compare::SResult& result, const item_compare::EProfile profile)
 {
     xr_vector<std::pair<float, ui::ComparedRow>> found;
     for (size_t r = 0; r < result.rows.size(); ++r)
     {
         const item_compare::SParam& param = *result.rows[r];
-        if (result.weight_sum > 0.f && param.weight[profile] <= 0.f)
-            continue;
         ui::ComparedRow row{param.id, StringTable().translate(param.caption)};
         float best = 0.f;
         for (const item_compare::SCell& cell : result.cells[r])
@@ -613,11 +611,12 @@ xr_vector<ui::ComparedRow> rows_of(const item_compare::SResult& result, const it
                                              ui::ComparedRow::Cell{});
             best = std::max(best, cell.known ? cell.norm : 0.f);
         }
-        if (std::ranges::all_of(row.cells, [&](const ui::ComparedRow::Cell& cell) { return cell.words == row.cells.front().words; }))
-            continue;
+        const bool weighed = param.weight[profile] > 0.f || result.weight_sum <= 0.f;
+        row.counts = weighed &&
+            !std::ranges::all_of(row.cells, [&](const ui::ComparedRow::Cell& cell) { return cell.words == row.cells.front().words; });
         for (ui::ComparedRow::Cell& cell : row.cells)
-            cell.best = cell.share > best - 0.005f;
-        found.emplace_back(param.weight[profile], std::move(row));
+            cell.best = row.counts && cell.share > best - 0.005f;
+        found.emplace_back(row.counts ? param.weight[profile] : -1.f, std::move(row));
     }
     std::ranges::stable_sort(found, std::greater<>{}, &std::pair<float, ui::ComparedRow>::first);
     xr_vector<ui::ComparedRow> made;
@@ -643,11 +642,7 @@ void compare_now()
 
     ui::Comparison& model = ui::comparison();
     const item_compare::EProfile profile = model.purpose.Get() == ui::ComparePurpose::Sale ? item_compare::Sale : item_compare::Use;
-    const item_compare::EProfile other = profile == item_compare::Sale ? item_compare::Use : item_compare::Sale;
     const item_compare::SResult result = item_compare::evaluate(items, profile, worth_in_money);
-    xr_vector<ui::ComparedRow> rows = rows_of(result, profile);
-    model.rows_most = u32(std::max(rows.size(), rows_of(item_compare::evaluate(items, other, worth_in_money), other).size()));
-
     xr_vector<ui::ComparedItem> shown;
     for (size_t i = 0; i < items.size(); ++i)
     {
@@ -655,7 +650,7 @@ void compare_now()
         shown.push_back({item_view(*items[i]), scored ? result.score[i] / 100.f : -1.f, scored && int(i) == result.winner});
     }
     model.items.Set(std::move(shown));
-    model.rows.Set(std::move(rows));
+    model.rows.Set(rows_of(result, profile));
 }
 
 pcstr open_comparison(const std::span<const u16> things)

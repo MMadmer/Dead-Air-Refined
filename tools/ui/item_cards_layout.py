@@ -183,8 +183,8 @@ def write_part(tag, *given):
 
 
 # ---- the comparison
-ROWS, ROW = 9, 46
-ZONE, CROWN = 170, 266  # of the pictures; with the names and the scores under them
+ROWS, ROW = 11, 40
+ZONE, CROWN = 150, 246  # of the pictures; with the names and the scores under them
 TOP = POST + HEAD + BAR
 FIRST = TOP + CROWN + BAR + 10
 FOOT = BAR + STRIP + POST
@@ -220,15 +220,21 @@ def comparison(p):
             p.leaf('picture', 0, TOP + 10, 100, ZONE - 10, cell=num(84 * U))
             p.head('name', 0, TOP + ZONE + 4, 300, 54, size=28, align='c')
             p.head('name_narrow', 0, TOP + ZONE + 4, 196, 54, size=22, align='c')
+            p.head('points', 0, TOP + CROWN - 40, 124, 32, size=26, align='r')
             p.leaf('score', 0, TOP + CROWN - 34, 300, 20, kind='ticks', fill='$text_muted', line='$tick_off', segment=num(6 * U), gap=num(3 * U), every=5)
 
-            p.leaf('list', POST, FIRST, in_, ROWS * ROW, grow='xy', always_show_scroll=0, right_ident=across(p, 6), bar_width=across(p, layout.SCROLL))
-            p.comment('A row: its name, and in each column a scale or, under the cursor, the number.')
+            with p.node('list', POST, FIRST, in_, ROWS * ROW, grow='xy', always_show_scroll=0, right_ident=across(p, 6),
+                        bar_width=num(layout.SCROLL * U)):
+                p.leaf('track', shape='scroll_track')
+                p.leaf('thumb', shape='scroll_thumb')
+            p.comment('A row: its name, and in each column a scale and the number, so wide; the number alone in a narrow one. label_quiet: of '
+                      'what the things have alike.')
             with p.node('row', 6, 0, in_ - 12, ROW, shape='row'):
                 p.text('label', 16, 0, 250, ROW, size=21, color='text_dim')
                 p.text('label_lit', 16, 0, 250, ROW, size=21)
+                p.text('label_quiet', 16, 0, 250, ROW, size=21, color='text_muted')
                 p.leaf('bar', 0, ROW / 2 - 7, 100, 14, kind='ticks', fill='$tip_bar', line='$tick_off', **TICKS)
-                p.text('value', 0, 0, 100, ROW, size=22, align='c')
+                p.text('value', 0, 0, 124, ROW, size=22, align='r')
             p.leaf('hint_strip', POST, HIGH - POST - STRIP, in_, STRIP, grow='x', move='y')
 
 

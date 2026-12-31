@@ -2,16 +2,16 @@
 <!-- Written by tools\ui\item_cards_layout.py: change it there. -->
 <w under_mods="whole">
     <!-- Drawn for so many rows as it says; the window is lower when there are fewer and wider, up to width_most, when the columns would be narrower than column_width. A piece says what follows: grow and move, by x and y. label_width: the least one of the names of the rows, label_gap what is left after the longest. gap: at the sides of what stands in a column, gap_narrow in one of the width narrow or less. The weights are configs\dead_air_x64_item_compare.ltx. -->
-    <compare_window x="0" y="0" width="1024" height="768" rows="9" width_most="981.33" column_width="104.53" label_width="133.33" label_gap="23.47" gap="12.8" gap_narrow="5.33" narrow="138.67" best="$good">
+    <compare_window x="0" y="0" width="1024" height="768" rows="11" width_most="981.33" column_width="104.53" label_width="133.33" label_gap="23.47" gap="12.8" gap_narrow="5.33" narrow="138.67" best="$good">
         <shade x="0" y="0" width="1024" height="768" shape="compare_shade"/>
-        <board x="90.67" y="81.78" width="842.67" height="604.44">
-            <piece x="1.6" y="4.27" width="839.47" height="566.04" shape="shadow" grow="xy"/>
-            <piece x="7.47" y="9.96" width="827.73" height="550.4" shape="case" grow="xy"/>
+        <board x="90.67" y="79.64" width="842.67" height="608.71">
+            <piece x="1.6" y="4.27" width="839.47" height="570.31" shape="shadow" grow="xy"/>
+            <piece x="7.47" y="9.96" width="827.73" height="554.67" shape="case" grow="xy"/>
             <piece x="7.47" y="9.96" width="827.73" height="41.24" shape="net" grow="x"/>
             <piece x="7.47" y="51.2" width="827.73" height="5.69" shape="bar" grow="x"/>
-            <piece x="7.47" y="246.04" width="827.73" height="5.69" shape="bar" grow="x"/>
+            <piece x="7.47" y="231.82" width="827.73" height="5.69" shape="bar" grow="x"/>
             <!-- the column of the best one -->
-            <column_winner x="0" y="56.89" width="160" height="503.47" fill="$accent#1A" grow="y"/>
+            <column_winner x="0" y="56.89" width="160" height="507.73" fill="$accent#1A" grow="y"/>
             <tabs x="37.33" y="14.93" width="213.33" height="31.29" accelerators="1">
                 <button x="0" y="0" width="106.67" height="31.29" id="use">
                     <shape style="tab"/>
@@ -23,29 +23,38 @@
                 </button>
             </tabs>
             <!-- What a column is made of: x and width are its own, y and height are of here. cell: how high a cell of the bag is at the most in a picture. -->
-            <picture x="0" y="64" width="53.33" height="113.78" cell="59.73"/>
-            <name x="0" y="180.62" width="160" height="38.4">
+            <picture x="0" y="64" width="53.33" height="99.56" cell="59.73"/>
+            <name x="0" y="166.4" width="160" height="38.4">
                 <text font="graffiti22" font_size="19.91" align="c" vert_align="c" color="$text"></text>
             </name>
-            <name_narrow x="0" y="180.62" width="104.53" height="38.4">
+            <name_narrow x="0" y="166.4" width="104.53" height="38.4">
                 <text font="graffiti19" font_size="15.64" align="c" vert_align="c" color="$text"></text>
             </name_narrow>
-            <score x="0" y="221.87" width="160" height="14.22" kind="ticks" fill="$text_muted" line="$tick_off" segment="4.27" gap="2.13" every="5"/>
-            <list x="7.47" y="258.84" width="827.73" height="294.4" grow="xy" always_show_scroll="0" right_ident="3.2" bar_width="5.33"/>
-            <!-- A row: its name, and in each column a scale or, under the cursor, the number. -->
-            <row x="3.2" y="0" width="821.33" height="32.71" shape="row">
-                <label x="8.53" y="0" width="133.33" height="32.71">
+            <points x="0" y="203.38" width="66.13" height="22.76">
+                <text font="graffiti19" font_size="18.49" align="r" vert_align="c" color="$text"></text>
+            </points>
+            <score x="0" y="207.64" width="160" height="14.22" kind="ticks" fill="$text_muted" line="$tick_off" segment="4.27" gap="2.13" every="5"/>
+            <list x="7.47" y="244.62" width="827.73" height="312.89" grow="xy" always_show_scroll="0" right_ident="3.2" bar_width="7.11">
+                <track shape="scroll_track"/>
+                <thumb shape="scroll_thumb"/>
+            </list>
+            <!-- A row: its name, and in each column a scale and the number, so wide; the number alone in a narrow one. label_quiet: of what the things have alike. -->
+            <row x="3.2" y="0" width="821.33" height="28.44" shape="row">
+                <label x="8.53" y="0" width="133.33" height="28.44">
                     <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text_dim"></text>
                 </label>
-                <label_lit x="8.53" y="0" width="133.33" height="32.71">
+                <label_lit x="8.53" y="0" width="133.33" height="28.44">
                     <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text"></text>
                 </label_lit>
-                <bar x="0" y="11.38" width="53.33" height="9.96" kind="ticks" fill="$tip_bar" line="$tick_off" segment="3.56" gap="1.42"/>
-                <value x="0" y="0" width="53.33" height="32.71">
-                    <text font="letterica18" font_size="15.64" align="c" vert_align="c" color="$text"></text>
+                <label_quiet x="8.53" y="0" width="133.33" height="28.44">
+                    <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text_muted"></text>
+                </label_quiet>
+                <bar x="0" y="9.24" width="53.33" height="9.96" kind="ticks" fill="$tip_bar" line="$tick_off" segment="3.56" gap="1.42"/>
+                <value x="0" y="0" width="66.13" height="28.44">
+                    <text font="letterica18" font_size="15.64" align="r" vert_align="c" color="$text"></text>
                 </value>
             </row>
-            <hint_strip x="7.47" y="566.04" width="827.73" height="28.44" grow="x" move="y"/>
+            <hint_strip x="7.47" y="570.31" width="827.73" height="28.44" grow="x" move="y"/>
         </board>
     </compare_window>
 </w>

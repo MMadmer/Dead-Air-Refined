@@ -140,6 +140,7 @@ struct ComparedRow
 
     shared_str id, name;
     xr_vector<Cell> cells; // as `items`
+    bool counts{true}; // for the purpose, and tells the things apart
 
     [[nodiscard]] const shared_str& key() const { return id; }
     bool operator==(const ComparedRow&) const = default;
@@ -150,8 +151,7 @@ struct Comparison final : Model
     Field<ComparePurpose> purpose{*this, ComparePurpose::Use};
     // Things that left the game leave it as well; with fewer than two there is nothing to compare.
     List<ComparedItem> items{*this};
-    List<ComparedRow> rows{*this}; // the weightiest first
-    Field<u32> rows_most{*this}; // of both purposes
+    List<ComparedRow> rows{*this}; // the weightiest first, those that do not count after them
 
     Command<std::span<const u16>> open;
     Command<ComparePurpose> choose;
