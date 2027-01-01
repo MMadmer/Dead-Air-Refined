@@ -164,8 +164,6 @@ struct Worn
     float power{};
     float satiety{};
     float radiation{};
-    // The immunity that medicines give counts against its radiation.
-    bool held_off{};
 };
 
 struct Around

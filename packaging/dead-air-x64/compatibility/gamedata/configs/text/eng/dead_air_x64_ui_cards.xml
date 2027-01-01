@@ -6,6 +6,9 @@
     <string id="st_item_kcal">
         <text>kcal</text>
     </string>
+    <string id="st_item_filters">
+        <text>Filter life</text>
+    </string>
     <string id="st_item_note_absent">
         <text>absent|none|missing</text>
     </string>

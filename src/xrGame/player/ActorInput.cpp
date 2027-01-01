@@ -53,24 +53,24 @@
 
 namespace
 {
+// The one that is on already, for a vision is ended by the device it was begun with; else the first that can.
 CTorch* FindNightVisionDevice(const CActor& actor)
 {
+    CTorch* device{};
+    const auto look_at = [&device](auto* const item)
+    {
+        CTorch* const torch = smart_cast<CTorch*>(item);
+        if (torch && torch->NightVisionEnabled() &&
+            (!device || (torch->GetNightVisionStatus() && !device->GetNightVisionStatus())))
+            device = torch;
+    };
+
     constexpr u16 preferredSlots[]{NVD_SLOT, TORCH_SLOT};
     for (const u16 slot : preferredSlots)
-    {
-        CTorch* device = smart_cast<CTorch*>(actor.inventory().ItemFromSlot(slot));
-        if (device && device->NightVisionEnabled())
-            return device;
-    }
-
+        look_at(actor.inventory().ItemFromSlot(slot));
     for (CAttachableItem* item : actor.attached_objects())
-    {
-        CTorch* device = smart_cast<CTorch*>(item);
-        if (device && device->NightVisionEnabled())
-            return device;
-    }
-
-    return nullptr;
+        look_at(item);
+    return device;
 }
 }
 
@@ -224,11 +224,9 @@ void CActor::PressAction(EGameActions action, float depth)
 
     case kDETECTOR:
     {
-        PIItem det_active = inventory().ItemFromSlot(DETECTOR_SLOT);
-        if (det_active)
+        if (auto* const detector = smart_cast<CCustomDetector*>(inventory().ItemFromSlot(DETECTOR_SLOT)))
         {
-            CCustomDetector* det = smart_cast<CCustomDetector*>(det_active);
-            det->ToggleDetector(!!g_player_hud->attached_item(0));
+            detector->ToggleDetector(!!g_player_hud->attached_item(0));
             return;
         }
     }

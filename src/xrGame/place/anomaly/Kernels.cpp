@@ -439,25 +439,33 @@ public:
     void entered(Contact& contact) override { weigh(contact, false); }
     void left(Contact& contact) override { weigh(contact, true); }
 
-    // What was asleep or was handed to physics since has its weight back.
-    void run(const Slice&, const Steps&) override
+    // What was asleep or was handed to physics since has its weight back. A thing without weight is borne up as well.
+    void run(const Slice&, const Steps& steps) override
     {
+        constexpr float lift = 0.1f; // kg * m/s, in a step
         for (Contact& contact : zone.Contacts())
+        {
             weigh(contact, false);
+            if (CPhysicsShell* const shell = contact.ignored ? nullptr : shell_of(contact))
+                shell->applyImpulse(Fvector{0.f, 1.f, 0.f}, lift * steps.share());
+        }
     }
 
 private:
+    static CPhysicsShell* shell_of(const Contact& contact)
+    {
+        CPhysicsShell* const shell =
+            contact.body && !contact.object->getDestroy() ? contact.body->PPhysicsShell() : nullptr;
+        return shell && shell->isActive() ? shell : nullptr;
+    }
+
     static void weigh(Contact& contact, bool weight)
     {
         if (!contact.body || contact.object->getDestroy() || (contact.ignored && !weight))
             return;
-        CPhysicsShell* shell = contact.body->PPhysicsShell();
-        if (shell && shell->isActive())
+        if (CPhysicsShell* const shell = shell_of(contact))
         {
-            const bool weighed = shell->get_ApplyByGravity();
             shell->set_ApplyByGravity(weight);
-            if (!weight && weighed)
-                shell->applyImpulse(Fvector().set(0.f, 1.f, 0.f), 0.1f);
             return;
         }
         if (contact.dead)

@@ -62,7 +62,6 @@
 #include "creature/stalker_movement_params.h"
 #include "xrCDB/xr_collide_defs.h"
 #include "xrEngine/ObjectRef.h"
-#include "base/inventory_space.h"
 
 const float TEMP_DANGER_DISTANCE = 5.f;
 const u32 TEMP_DANGER_INTERVAL = 120000;
@@ -1303,7 +1302,7 @@ void CStalkerCombatActionThrowGrenade::initialize()
     object().movement().set_mental_state(eMentalStateDanger);
 
     // The grenade slot can empty between planning and initialize.
-    const CInventoryItem* grenade = object().inventory().ItemFromSlot(GRENADE_SLOT);
+    const CInventoryItem* grenade = object().inventory().GrenadeInSlot();
     if (!grenade)
         return;
     m_grenade_id = grenade->object().ID();
@@ -1326,7 +1325,7 @@ void CStalkerCombatActionThrowGrenade::execute()
 {
     inherited::execute();
 
-    const CInventoryItem* grenade = object().inventory().ItemFromSlot(GRENADE_SLOT);
+    const CInventoryItem* grenade = object().inventory().GrenadeInSlot();
     if (!grenade || grenade->object().ID() != m_grenade_id)
     {
         object().on_throw_completed();

@@ -48,6 +48,7 @@ xray_game_module(xrGameItem
     flare.h
     Grenade.cpp
     Grenade.h
+    hands_offset.h
     HandsMount.h
     hud_item_object.cpp
     hud_item_object.h
@@ -128,6 +129,7 @@ xray_game_module(xrGameItem
     WeaponRPG7.h
     WeaponShellLoaded.cpp
     WeaponShellLoaded.h
+    WeaponShotgun.cpp
     WeaponShotgun.h
     WeaponSVD.cpp
     WeaponSVD.h

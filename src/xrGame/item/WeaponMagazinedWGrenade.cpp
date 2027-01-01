@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "item/WeaponMagazinedWGrenade.h"
+#include "item/hands_offset.h"
 #include "level/da_ai.h"
 #include "object/Entity.h"
 #include "alife/xrServer_Objects_ALife_Items.h"
@@ -701,15 +702,8 @@ bool CWeaponMagazinedWGrenade::IsNecessaryItem(const shared_str& item_sect)
 
 u8 CWeaponMagazinedWGrenade::GetCurrentHudOffsetIdx()
 {
-    bool b_aiming = ((IsZoomed() && m_zoom_params.m_fZoomRotationFactor <= 1.f) ||
-        (!IsZoomed() && m_zoom_params.m_fZoomRotationFactor > 0.f));
-
-    if (!b_aiming)
-        return 0;
-    else if (m_bGrenadeMode)
-        return 2;
-    else
-        return 1;
+    const u8 offset = inherited::GetCurrentHudOffsetIdx();
+    return offset && m_bGrenadeMode ? u8(hands_offset::launcher) : offset;
 }
 
 ItemBrief CWeaponMagazinedWGrenade::Brief() const

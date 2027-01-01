@@ -82,7 +82,7 @@ void CEnvironment::save() const
     CInifile::Destroy(soc_config);
 }
 
-float CEnvironment::GetRainVolume() { return eff_Rain ? eff_Rain->GetVolume() : 0.f; }
+float CEnvironment::GetRainVolume() const { return eff_Rain ? eff_Rain->GetVolume() : 0.f; }
 
 float CEnvironment::GetRainExposure() const { return eff_Rain ? eff_Rain->GetExposure() : 0.f; }
 

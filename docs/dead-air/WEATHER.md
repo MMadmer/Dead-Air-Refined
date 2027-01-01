@@ -241,7 +241,7 @@ a jump of the game's clock take it as it is. `env::frame()` tells:
 | Number | Is |
 |---|---|
 | `rain.At(place)` | the rain of a place under the open sky, 0 to 1, from any thread |
-| `weather.rain_density`, `precipitation` | what falls at the eye: the streaks, the sound, the visor, the lenses, the hearing of the creatures, `level.rain_factor()`, `level.get_rain_volume()` |
+| `weather.rain_density`, `precipitation` | what falls at the eye: the streaks, the sound, the visor, the lenses, the hearing of the creatures, `level.rain_factor()` |
 | `weather.asked_rain` | what the weather asks of the country: the clouds, the wind, the climate and the snow cover go by it |
 
 Snow falls by the same rule. The snow cover (WINTER.md) is one for a level and takes the weather's own number. A camp fire goes out
@@ -278,7 +278,15 @@ sets out. So a rotor blows the snow out from under it and an anomaly winds it up
 did (`tools/qa/render/stirred_air.py`). What falls is told by the frame's
 rates: the count follows the heavier of the rain and the snow, and is divided by `liquid` between streaks and flakes.
 The sheet is heard and felt on the processor (`src/xrEngine/Rain.cpp`): five rays round the eye, one a frame, say how
-much of the sky is open for the rain's sound, the visor and `level.get_rain_volume()`.
+much of the sky is open for the visor and `level.get_rain_exposure()`.
+
+### How open a place is
+
+`level.get_rain_volume()` is how open the player's place is, from 0 to 1, whether anything falls or not: the brightest
+side of the light on him, the one from below left out (`da_rain::openness_by_light`). The light is that of 26 rays to
+the sky and of the lamps nearby, so it is some 0.8 under an open sky at any hour and next to nothing in a dark room. The scripts
+of the game choose the loops of the wind, the fog about the player and the strength of a fallout by it, and the
+effects of the ambient weather (gusts, blown dust) start and go on where it is 0.05 or more.
 
 ## The ground
 

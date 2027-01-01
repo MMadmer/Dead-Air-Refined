@@ -260,6 +260,25 @@ const StatKey* find_stat_key(const std::string_view name)
     return key != std::end(keys) ? key : nullptr;
 }
 
+float worn_interval(const float interval, const bool single, const u32 condition, const float play)
+{
+    constexpr float slow = 0.3f;
+    if (interval >= slow)
+        return interval;
+
+    // The mainspring fouled and worn, then the return spring, for which a single shot does not wait.
+    float longer = 0.f;
+    if (condition & (1u << 2))
+        longer += 0.1f;
+    if (condition & (1u << 3))
+        longer += 0.3f;
+    if (!single && (condition & (1u << 4)))
+        longer += 0.2f;
+    if (!single && (condition & (1u << 5)))
+        longer += 0.4f;
+    return std::min(interval * (1.f + longer * play), slow);
+}
+
 HitPower read_hit_power(const pcstr list)
 {
     HitPower power;

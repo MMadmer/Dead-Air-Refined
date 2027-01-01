@@ -259,11 +259,9 @@ float low_cover_in_direction(u32 level_vertex_id, const Fvector& direction)
 }
 
 float rain_factor() { return env::frame().weather.rain_density; }
+// How open the player's place is, 0..1, in any weather: nothing of the rain is in it, whatever its name.
 float get_rain_volume() { return env::services().GetRainVolume(); }
-// The rain arriving at the head - density times sky cover - with none of the daylight term
-// get_rain_volume carries. That one is a sound level tuned for scripts that turn it into
-// radiation and campfire dousing, and it dies at night on purpose; a thing the rain physically
-// wets wants this one.
+// The rain arriving at the head: density times sky cover. What the rain physically wets wants this one.
 float get_rain_exposure() { return env::services().GetRainExposure(); }
 // The rain at a place under the open sky, 0..1: there what rain_factor is where the player stands. A roof is not asked for.
 float rain_at(const Fvector& place) { return env::frame().rain.At(place); }

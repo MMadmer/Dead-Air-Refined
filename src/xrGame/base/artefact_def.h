@@ -68,6 +68,8 @@ struct ArtefactDef
 
     // Whether an owner may turn it into an anomaly.
     [[nodiscard]] bool becomes_anomaly() const { return anomaly.section.size() != 0; }
+    // Whether it acts on who wears it: one that lives by a battery is idle without.
+    [[nodiscard]] bool works(bool has_battery) const { return has_battery || !use_energy; }
 
     shared_str particles; // all the time it lies on the ground
     Glow glow; // as long
@@ -75,6 +77,7 @@ struct ArtefactDef
     float carry_weight{}; // kg its owner carries more
     CHitImmunity immunities; // the share of a hit it takes on itself
     u8 rank{}; // of the detectors that find it
+    bool use_energy{}; // it lives by the battery in the slot of batteries
     bool hides{}; // it can keep out of sight, and be led along a path (parts/hiding_part.h)
     Sign sign;
     Anomaly anomaly;

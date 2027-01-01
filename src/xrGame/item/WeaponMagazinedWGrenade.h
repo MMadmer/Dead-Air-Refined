@@ -59,6 +59,7 @@ public:
     void OnMagazineEmpty() override;
     ItemBrief Brief() const override;
     int GetAmmoMagSize() const override { return m_bGrenadeMode ? 1 : inherited::GetAmmoMagSize(); }
+    u8 MagazineAmmoType() const override { return m_bGrenadeMode ? m_ammoType2 : inherited::MagazineAmmoType(); }
 
     bool IsNecessaryItem(const shared_str& item_sect) override;
     float OwnWeight() const override;

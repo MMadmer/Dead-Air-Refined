@@ -176,6 +176,7 @@ meanwhile a save asks the state itself, afterwards the record waits for the obje
 | 5 | Lessons | 1 | `u16` count, then as many lessons (`ui_lessons.xml`) this playthrough has shown: `s16` how often, -1 when it is over for good, `u16` length and the letters of its id. Only the player has one, and only after the first of them. Without it every lesson is new. |
 | 6 | Named boosters | 1 | `u16` count, then for each `f32` seconds left, `f32` seconds given, `u16` length and the letters of its name. Only the player has one, and only while a booster works. What a booster gives is read from `mod.ltx` anew; without the module it is over. |
 | 7 | Quick slots | 1 | `u8` count, then for as many quick slots from the fifth on `u8` length and the letters of the section that lies in it, no letters when it is empty. Only the player has one, and only when they hold something else than they begin a playthrough with; it stays while the module that asks for the slots (`[quick_slots]`) is away. Without it they hold what `quick_item_5` to `quick_item_10` of his section name. The first four are in the base game's record. |
+| 8 | Scope | 1 | `u8`: which scope of `scopes_sect` is on the weapon, counted from 0; the base game's record says only that one is. Only a weapon with another than the first has one. Without it, and where the list has become shorter than that, it is the first. |
 
 ## What a module brings
 

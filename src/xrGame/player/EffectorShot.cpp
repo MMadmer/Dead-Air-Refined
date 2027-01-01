@@ -61,14 +61,13 @@ void CWeaponShotEffector::Shot(CWeapon* weapon)
     if (condition & mediumRecoilMask)
         conditionRecoil += 0.4f;
 
-    float angle = m_cam_recoil.Dispersion * weapon->Silencing().recoil;
-    angle += m_cam_recoil.DispersionInc * weapon->Silencing().recoil_growth * (float)m_shot_numer;
-    Shot2(angle * conditionRecoil);
+    // The state of the weapon and the steadiness of the hands act on the throw of a shot, not on its growth in a burst.
+    const SilencerDef& silencer = weapon->Silencing();
+    Shot2(m_cam_recoil.climb(m_shot_numer, silencer.recoil * conditionRecoil * m_recoil_coeff, silencer.recoil_growth));
 }
 
 void CWeaponShotEffector::Shot2(float angle)
 {
-    angle *= m_recoil_coeff;
     m_angle_vert +=
         angle * (m_cam_recoil.DispersionFrac + m_Random.randF(-1.0f, 1.0f) * (1.0f - m_cam_recoil.DispersionFrac));
 
@@ -80,6 +79,7 @@ void CWeaponShotEffector::Shot2(float angle)
 
     float rdm = m_Random.randF(-1.0f, 1.0f);
     m_angle_horz += (m_angle_vert / m_cam_recoil.MaxAngleVert) * rdm * m_cam_recoil.StepAngleHorz;
+    m_angle_horz *= m_recoil_coeff;
 
     clamp(m_angle_horz, -m_cam_recoil.MaxAngleHorz, m_cam_recoil.MaxAngleHorz);
 

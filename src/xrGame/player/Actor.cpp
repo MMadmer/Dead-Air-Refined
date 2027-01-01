@@ -73,6 +73,7 @@
 #include "item/inventory_item_object.h"
 #include "item/item_container.h"
 #include "item/item_list.h"
+#include "item/Torch.h"
 #include "item/worn_artefacts.h"
 #include "object/PhysicsShellHolder.h"
 #include "item/HandsDirector.h"
@@ -101,8 +102,7 @@ Flags32 psActorFlags =
     AF_AUTOPICKUP |
     AF_RUN_BACKWARD |
     AF_IMPORTANT_SAVE |
-    AF_MULTI_ITEM_PICKUP |
-    AF_USE_TRACERS
+    AF_MULTI_ITEM_PICKUP
 };
 
 
@@ -494,7 +494,6 @@ void CActor::Hit(SHit* pHDS)
     }
 
     HDS.power = HitArtefactsOnBelt(HDS.damage(), HDS.hit_type);
-    HDS.add_wound = true;
     if (g_Alive())
     {
         CScriptHit tLuaHit;
@@ -853,7 +852,8 @@ float CActor::currentFOV()
     const bool hasZoomTexture = isWeaponZoomed && pWeapon->ZoomTexture();
     const float zoomFactor = isWeaponZoomed ? pWeapon->GetZoomFactor() : m_pda.Zoom();
 
-    if (hasZoomTexture && zoomFactor < 1.f)
+    // The scope shows its picture once the weapon has come up to the eye.
+    if (hasZoomTexture && (zoomFactor < 1.f || pWeapon->IsRotatingToZoom()))
         return actorFov;
 
     float baseFov = (hasZoomTexture ? 75.0f : g_fov) * fovScale;
@@ -1556,22 +1556,24 @@ void CActor::MoveArtefactBelt(const CArtefact* artefact, bool on_belt)
 
 void CActor::UpdateArtefactsOnBeltAndOutfit()
 {
-    if (conditions().Wear() && !GetOutfit() && !smart_cast<CHelmet*>(inventory().ItemFromSlot(HELMET_SLOT)) &&
-        GetNightVisionStatus())
+    if (!conditions().Wear() || GetOutfit() || smart_cast<CHelmet*>(inventory().ItemFromSlot(HELMET_SLOT)) ||
+        !GetNightVisionStatus())
+        return;
+    const auto* const device = smart_cast<CTorch*>(inventory().ItemFromSlot(NVD_SLOT));
+    if (!device || !device->NightVisionSection().size())
         SwitchNightVision(false);
 }
 
 void CActor::CollectWorn(xr_vector<vitals::Worn>& worn) const
 {
     worn.clear();
-    for_each_worn_artefact(inventory(), [&worn](const CArtefact& artefact) {
+    // The dose of an artefact, worn or carried, is the scripts' to give.
+    for_each_working_artefact(inventory(), [&worn](const CArtefact& artefact) {
         const float condition = artefact.GetCondition();
         worn.push_back({.bleeding = artefact.GetBleedingPower() * condition,
             .health = artefact.GetHealthPower() * condition,
             .power = artefact.GetPowerPower() * condition,
-            .satiety = artefact.GetSatietyPower() * condition,
-            .radiation = item_container::shielded_radiation(artefact) * condition,
-            .held_off = true});
+            .satiety = artefact.GetSatietyPower() * condition});
     });
 
     const auto wear = [&](const auto* const cloth)
@@ -1589,7 +1591,7 @@ void CActor::CollectWorn(xr_vector<vitals::Worn>& worn) const
 
 float CActor::HitArtefactsOnBelt(float hit_power, ALife::EHitType hit_type)
 {
-    for_each_worn_artefact(inventory(),
+    for_each_working_artefact(inventory(),
         [&](const CArtefact& artefact) { hit_power -= artefact.ArtefactHitImmunity(hit_type); });
 
     const auto slot_artefact = smart_cast<CArtefact*>(inventory().ItemFromSlot(BACKPACK_SLOT));
@@ -1604,7 +1606,7 @@ float CActor::HitArtefactsOnBelt(float hit_power, ALife::EHitType hit_type)
 float CActor::GetProtection_ArtefactsOnBelt(ALife::EHitType hit_type) const
 {
     float sum = 0.0f;
-    for_each_worn_artefact(inventory(), [&](const CArtefact& artefact) {
+    for_each_working_artefact(inventory(), [&](const CArtefact& artefact) {
         sum += artefact.ArtefactHitImmunity(hit_type) * artefact.GetCondition();
     });
 
@@ -1754,7 +1756,7 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
         res = conditions().rates().health;
         res += conditions().hunger().health * (conditions().GetSatiety() > 0.0f ? 1.0f : -1.0f);
 
-        for_each_worn_artefact(inventory(), [&res](const CArtefact& artefact) {
+        for_each_working_artefact(inventory(), [&res](const CArtefact& artefact) {
             res += artefact.GetHealthPower() * artefact.GetCondition();
         });
 
@@ -1770,7 +1772,7 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
     }
     case ALife::eRadiationRestoreSpeed:
     {
-        for_each_worn_artefact(inventory(), [&res](const CArtefact& artefact) {
+        for_each_working_artefact(inventory(), [&res](const CArtefact& artefact) {
             res += item_container::shielded_radiation(artefact) * artefact.GetCondition();
         });
 
@@ -1788,7 +1790,7 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
     {
         res = conditions().hunger().satiety;
 
-        for_each_worn_artefact(inventory(), [&res](const CArtefact& artefact) {
+        for_each_working_artefact(inventory(), [&res](const CArtefact& artefact) {
             res += artefact.GetSatietyPower() * artefact.GetCondition();
         });
 
@@ -1806,7 +1808,7 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
     {
         res = conditions().GetSatietyPower() * conditions().GetSatiety();
 
-        for_each_worn_artefact(inventory(), [&res](const CArtefact& artefact) {
+        for_each_working_artefact(inventory(), [&res](const CArtefact& artefact) {
             res += artefact.GetPowerPower() * artefact.GetCondition();
         });
         const auto helmet = smart_cast<CHelmet*>(inventory().ItemFromSlot(HELMET_SLOT));
@@ -1832,7 +1834,7 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
     {
         res = conditions().rates().wounds;
 
-        for_each_worn_artefact(inventory(), [&res](const CArtefact& artefact) {
+        for_each_working_artefact(inventory(), [&res](const CArtefact& artefact) {
             res += artefact.GetBleedingPower() * artefact.GetCondition();
         });
 

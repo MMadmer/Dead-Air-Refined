@@ -135,10 +135,7 @@ void wear(State& body, Needs& needs, const Nature& nature, const Around& around,
         body.change_health(worn.health * time, around.harmed);
         body.pending.power += worn.power * time;
         needs.satiety = std::clamp(needs.satiety + worn.satiety * time, 0.f, 1.f);
-        const float radiation = worn.held_off && worn.radiation > 0.f ?
-            std::max(worn.radiation - body.boosters.immunity[ALife::eHitTypeRadiation], 0.f) :
-            worn.radiation;
-        body.pending.radiation += radiation * time;
+        body.pending.radiation += worn.radiation * time;
     }
 }
 

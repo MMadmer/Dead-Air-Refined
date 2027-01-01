@@ -132,6 +132,7 @@ struct WeaponFit
     ALife::EWeaponAddonStatus scope{ALife::eAddonDisabled};
     xr_vector<const ScopeMount*> scopes;
     // The place in use: the chosen one, or that of the scope an upgrade builds in. Null for none.
+    size_t scope_number(size_t chosen) const;
     const ScopeMount* scope_place(size_t chosen) const;
     AddonMount silencer;
     AddonMount launcher;
@@ -143,6 +144,9 @@ struct WeaponFit
     float holder_fov_change{};
 
     shared_str silenced_flame, silenced_smoke;
+
+    // Bones of the weapon in the hands: gone whatever hangs on it, and there by the word of an upgrade.
+    xr_vector<shared_str> hidden_bones, shown_bones;
 };
 
 class WeaponDef : public GunDef
@@ -181,6 +185,12 @@ public:
     bool can_be_strapped{};
     // Of the weapon in the hands, gone with any scope on.
     shared_str scope_hides_bone;
+    // Of the weapon in the hands: the mark of its sight, there only for an eye at it.
+    shared_str collimator_bone;
+    // A detachable magazine for every kind of ammunition, and where the picture of the ammunition lies on the icon,
+    // under that of the weapon as an addon; no place: it is not drawn.
+    xr_vector<shared_str> magazine_bones;
+    std::optional<Ivector2> magazine_icon;
 
     float zoom_time{0.25f};
     bool crosshair_hidden_in_zoom{true};

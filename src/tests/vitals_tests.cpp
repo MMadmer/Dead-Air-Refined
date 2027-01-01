@@ -209,7 +209,7 @@ TEST(vitals, a_day_of_hits_is_the_released_one)
 
 TEST(vitals, a_forecast_tells_what_the_night_does_and_leaves_no_trace)
 {
-    const vitals::Worn belt[]{{.health = 0.000005f, .radiation = 0.00001f, .held_off = true}, {.radiation = -0.000004f}};
+    const vitals::Worn belt[]{{.health = 0.000005f, .radiation = 0.00001f}, {.radiation = -0.000004f}};
     const vitals::Around around{.now = 5.f, .time_factor = 10.f, .worn = belt};
     for (const float dose : {0.05f, 0.9f})
     {

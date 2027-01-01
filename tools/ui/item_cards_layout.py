@@ -139,7 +139,7 @@ def card(p):
 
 
 # ---- the numbers of an artefact and of what is eaten, drunk or injected
-def facts(p, tag, rows, words):
+def facts(p, tag, rows, words, lasting=()):
     p.comment(words)
     with p.node(tag, 0, 0, INNER, 60, **flow(p)):
         rule(p, 'prop_line', 4)
@@ -148,6 +148,10 @@ def facts(p, tag, rows, words):
                 shape(p, 'caption', 0, 1, SIGN, SIGN, kind)
                 if magnitude:
                     p.text('value', 30, 0, 110, 28, size=22, magnitude=magnitude, unit_str=unit, **more)
+        for name, kind in lasting:
+            with p.node(name, 0, 0, 140, 28):
+                shape(p, 'caption', 0, 1, SIGN, SIGN, kind)
+                p.text('time', 30, 0, 110, 28, size=22)
 
 
 WORTH = (
@@ -245,5 +249,5 @@ if __name__ == '__main__':
     write_part('af_params', WORTH, 'What an artefact, a container or a backpack does to who wears it: a sign and a number each. magnitude turns '
                'the value of the section into the unit.')
     write_part('booster_params', EFFECT, 'What a medicine or a meal does: a sign and a number each. magnitude turns the value of the section '
-               'into the unit.')
+               'into the unit. filters: how long those of a mask last yet.', (('filters', 'gasmask'),))
     layout.write('actor_menu_compare.xml', comparison, keeps=['compare_window'])

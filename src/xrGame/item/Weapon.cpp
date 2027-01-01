@@ -33,6 +33,8 @@
 #include "item/attachment_owner.h"
 #include "base/combat/CameraRecoil.h"
 #include "base/combat/WeaponMount.h"
+#include "base/combat/ZoomRange.h"
+#include "item/hands_offset.h"
 #include "item/da_hud_obstacle.h"
 #include "object/Entity.h"
 #include "base/game_event.h"
@@ -400,6 +402,7 @@ bool CWeapon::net_Spawn(CSE_Abstract* DC)
             m_magazine.push_back(m_DefaultCartridge);
     }
 
+    SaveComponents::attach(SaveComponents::Scope, ID(), cNameSect().c_str(), m_kept_scope);
     UpdateAddonsVisibility();
     InitAddons();
 
@@ -420,6 +423,7 @@ void CWeapon::net_Destroy()
     ResetScopeDofRadius();
 
     ParkFoulingState();
+    SaveComponents::detach(m_kept_scope);
 
     const auto state = liveWeaponExtendedStates.find(ID());
     if (state != liveWeaponExtendedStates.end() && state->second.weapon == this)
@@ -1327,7 +1331,7 @@ bool CWeapon::AddonFits(PIItem addon)
     return false;
 }
 
-void CWeapon::UpdateScopeBonesVisibility()
+void CWeapon::UpdateFitBones()
 {
     attachable_hud_item* const hud_item = HudItemData();
     if (!hud_item)
@@ -1335,52 +1339,69 @@ void CWeapon::UpdateScopeBonesVisibility()
 
     // The raw status, not ScopeAttachable(): get_ScopeStatus() reports a broken scope mount as
     // disabled, which would freeze the bones in whatever state the last scope left them.
-    if (m_fit.scope != ALife::eAddonAttachable)
+    const bool takes_scope = m_fit.scope == ALife::eAddonAttachable;
+    const FitBones now{
+        .model = hud_item,
+        .magazine = HasConditionType(eWeaponConditionMagazineRemoved) ? u8(-1) : MagazineAmmoType(),
+        .scope = m_cur_scope,
+        .scope_on = takes_scope && IsScopeAttached(),
+        .sighted = m_weapon_def->collimator_bone.size() && IsZoomed() && !IsRotatingToZoom(),
+    };
+    if (m_fit_bones == now)
         return;
-
-    const bool attached = !!IsScopeAttached();
-    if (m_scope_bones_target == hud_item && m_scope_bones_scope == m_cur_scope &&
-        m_scope_bones_attached == attached)
-        return;
-
-    m_scope_bones_target = hud_item;
-    m_scope_bones_scope = m_cur_scope;
-    m_scope_bones_attached = attached;
+    m_fit_bones = now;
 
     // Hiding is sticky - an invisible bone keeps a zeroed transform and is never recomputed - and
     // taking the scope off resets m_cur_scope, so start from the model default every time instead of
     // trying to undo the previous scope's rules.
-    ShowScopeBones();
+    ShowFitBones();
 
-    if (attached)
-        SetScopeBoneVisible(m_weapon_def->scope_hides_bone, FALSE);
+    SetFitBoneVisible(m_weapon_def->collimator_bone, now.sighted);
+    const xr_vector<shared_str>& magazines = m_weapon_def->magazine_bones;
+    for (const shared_str& bone : magazines)
+        SetFitBoneVisible(bone, FALSE);
+    if (now.magazine < magazines.size())
+        SetFitBoneVisible(magazines[now.magazine], TRUE);
+
+    for (const shared_str& bone : m_fit.hidden_bones)
+        SetFitBoneVisible(bone, FALSE);
+    for (const shared_str& bone : m_fit.shown_bones)
+        SetFitBoneVisible(bone, TRUE);
+
+    if (!takes_scope)
+        return;
+    if (now.scope_on)
+        SetFitBoneVisible(m_weapon_def->scope_hides_bone, FALSE);
     const ScopeMount& scope = ChosenScope();
-    for (const shared_str& bone : attached ? scope.hidden_bones : scope.shown_bones)
-        SetScopeBoneVisible(bone, FALSE);
+    for (const shared_str& bone : now.scope_on ? scope.hidden_bones : scope.shown_bones)
+        SetFitBoneVisible(bone, FALSE);
 }
 
-void CWeapon::ResetScopeBonesVisibility()
+void CWeapon::ResetFitBones()
 {
-    ShowScopeBones();
-
-    m_scope_bones_target = nullptr;
-    m_scope_bones_scope = u8(-1);
-    m_scope_bones_attached = false;
+    ShowFitBones();
+    m_fit_bones = {};
 }
 
-void CWeapon::ShowScopeBones()
+void CWeapon::ShowFitBones()
 {
-    SetScopeBoneVisible(m_weapon_def->scope_hides_bone, TRUE);
+    const auto show = [this](const xr_vector<shared_str>& bones) {
+        for (const shared_str& bone : bones)
+            SetFitBoneVisible(bone, TRUE);
+    };
+    SetFitBoneVisible(m_weapon_def->collimator_bone, TRUE);
+    SetFitBoneVisible(m_weapon_def->scope_hides_bone, TRUE);
+    show(m_weapon_def->magazine_bones);
+    show(m_fit.hidden_bones);
+    show(m_fit.shown_bones);
     for (const ScopeMount* scope : m_fit.scopes)
     {
-        for (const shared_str& bone : scope->hidden_bones)
-            SetScopeBoneVisible(bone, TRUE);
-        for (const shared_str& bone : scope->shown_bones)
-            SetScopeBoneVisible(bone, TRUE);
+        show(scope->hidden_bones);
+        show(scope->shown_bones);
     }
 }
 
-void CWeapon::SetScopeBoneVisible(const shared_str& bone_name, BOOL visible)
+void CWeapon::SetFitBoneVisible(const shared_str& bone_name, BOOL visible)
 {
     if (!bone_name.size())
         return;
@@ -1399,7 +1420,7 @@ void CWeapon::on_b_hud_detach()
 {
     // The hud model is pooled per hud section: leaving a bone hidden would carry it over to the
     // next weapon that shares the section, including one that sets none of these keys.
-    ResetScopeBonesVisibility();
+    ResetFitBones();
     inherited::on_b_hud_detach();
 }
 
@@ -1408,8 +1429,8 @@ void CWeapon::UpdateHUDAddonsVisibility()
     if (GamePersistent().IsTuningHud())
     {
         // The tuner rewrites every bone each frame, so forget the applied state and re-drive the
-        // scope bones once it lets go.
-        m_scope_bones_target = nullptr;
+        // bones once it lets go.
+        m_fit_bones = {};
         return;
     }
     static shared_str wpn_scope = WPN_SCOPE;
@@ -1438,7 +1459,7 @@ void CWeapon::UpdateHUDAddonsVisibility()
     else if (scope_status == ALife::eAddonPermanent)
         HudItemData()->set_bone_visible(wpn_scope, TRUE, TRUE);
 
-    UpdateScopeBonesVisibility();
+    UpdateFitBones();
 
     if (silencer_status == ALife::eAddonAttachable)
     {
@@ -1527,12 +1548,12 @@ float CWeapon::CurrentZoomFactor()
 {
     return IsScopeAttached() ? m_zoom_params.m_fScopeZoomFactor : m_zoom_params.m_fIronSightZoomFactor;
 };
-void GetZoomData(const float scope_factor, float& delta, float& min_zoom_factor);
+
 void CWeapon::OnZoomIn()
 {
     m_zoom_params.m_bIsZoomModeNow = true;
     if (m_zoom_params.m_bUseDynamicZoom)
-        SetZoomFactor(m_fRTZoomFactor);
+        SetZoomFactor(combat::ZoomRange(m_zoom_params.m_fScopeZoomFactor).held(m_fRTZoomFactor));
     else
         m_zoom_params.m_fCurrentZoomFactor = CurrentZoomFactor();
 
@@ -1900,18 +1921,17 @@ void CWeapon::OnStateSwitch(u32 S, u32 oldState)
 }
 
 void CWeapon::OnAnimationEnd(u32 state) { inherited::OnAnimationEnd(state); }
+
 u8 CWeapon::GetCurrentHudOffsetIdx()
 {
     if (!player_of(H_Parent()))
-        return 0;
+        return hands_offset::none;
 
-    bool b_aiming = ((IsZoomed() && m_zoom_params.m_fZoomRotationFactor <= 1.f) ||
+    const bool aiming = ((IsZoomed() && m_zoom_params.m_fZoomRotationFactor <= 1.f) ||
         (!IsZoomed() && m_zoom_params.m_fZoomRotationFactor > 0.f));
-
-    if (!b_aiming)
-        return 0;
-    else
-        return 1;
+    if (!aiming)
+        return hands_offset::none;
+    return IsScopeAttached() ? hands_offset::of_scope(m_fit.scope_number(m_cur_scope)) : u8(hands_offset::aim);
 }
 
 float CWeapon::GetHudFov()
@@ -1945,33 +1965,19 @@ float CWeapon::GetHudFov()
 
 bool CWeapon::MovingAnimAllowedNow() { return !IsZoomed(); }
 bool CWeapon::IsHudModeNow() { return (HudItemData() != nullptr); }
+
 void CWeapon::ZoomInc()
 {
-    if (!IsScopeAttached())
-        return;
-    if (!m_zoom_params.m_bUseDynamicZoom)
-        return;
-    float delta, min_zoom_factor;
-    GetZoomData(m_zoom_params.m_fScopeZoomFactor, delta, min_zoom_factor);
-
-    float f = GetZoomFactor() - delta;
-    clamp(f, m_zoom_params.m_fScopeZoomFactor, min_zoom_factor);
-    SetZoomFactor(f);
+    if (m_zoom_params.m_bUseDynamicZoom)
+        SetZoomFactor(combat::ZoomRange(m_zoom_params.m_fScopeZoomFactor).stronger(GetZoomFactor()));
 }
 
 void CWeapon::ZoomDec()
 {
-    if (!IsScopeAttached())
-        return;
-    if (!m_zoom_params.m_bUseDynamicZoom)
-        return;
-    float delta, min_zoom_factor;
-    GetZoomData(m_zoom_params.m_fScopeZoomFactor, delta, min_zoom_factor);
-
-    float f = GetZoomFactor() + delta;
-    clamp(f, m_zoom_params.m_fScopeZoomFactor, min_zoom_factor);
-    SetZoomFactor(f);
+    if (m_zoom_params.m_bUseDynamicZoom)
+        SetZoomFactor(combat::ZoomRange(m_zoom_params.m_fScopeZoomFactor).weaker(GetZoomFactor()));
 }
+
 u32 CWeapon::OwnCost() const
 {
     u32 res = CInventoryItem::OwnCost();

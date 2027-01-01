@@ -193,10 +193,7 @@ void CGamePersistent::WeathersUpdate()
 {
     if (g_pGameLevel)
     {
-        CActor* actor = smart_cast<CActor*>(Level().CurrentViewEntity());
-        BOOL bIndoor = TRUE;
-        if (actor)
-            bIndoor = actor->renderable_ROS()->get_luminocity_hemi() < 0.05f;
+        const bool indoor = env::services().GetRainVolume() < 0.05f;
 
         if (CEnvAmbient* env_amb = env::services().weather.now.env_ambient)
         {
@@ -233,7 +230,7 @@ void CGamePersistent::WeathersUpdate()
             }
 
             // start effect
-            if ((FALSE == bIndoor) && (nullptr == ambient_particles) && Device.dwTimeGlobal > ambient_effect_next_time)
+            if (!indoor && (nullptr == ambient_particles) && Device.dwTimeGlobal > ambient_effect_next_time)
             {
                 if (CEnvAmbient::SEffect* eff = env_amb->get_rnd_effect(); eff)
                 {
@@ -266,7 +263,7 @@ void CGamePersistent::WeathersUpdate()
         }
 
         // stop if time exceed or indoor
-        if (bIndoor || Device.dwTimeGlobal >= ambient_effect_stop_time)
+        if (indoor || Device.dwTimeGlobal >= ambient_effect_stop_time)
         {
             if (ambient_particles)
                 ambient_particles->Stop();

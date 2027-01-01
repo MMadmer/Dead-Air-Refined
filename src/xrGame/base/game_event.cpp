@@ -58,7 +58,6 @@ GameEvent GameEvent::Hit(u16 target, const SHit& hit)
     GameEvent event{ GE_HIT, target, hit };
     SHit& sent = std::get<SHit>(event.payload);
     sent.who = nullptr;
-    sent.add_wound = false;
     if (sent.hit_type != ALife::eHitTypeFireWound)
         sent.armor_piercing = 0.f;
 

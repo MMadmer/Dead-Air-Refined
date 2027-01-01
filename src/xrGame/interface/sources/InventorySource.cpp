@@ -879,6 +879,9 @@ static pcstr act(const xr_vector<u16>& stack, const ui::ItemAct& row)
         for (const u16 id : stack)
             if (CWeaponMagazined* weapon = smart_cast<CWeaponMagazined*>(item_of(id)))
                 weapon->UnloadMagazine();
+        // One sound for the whole stack.
+        if (CWeaponMagazined* weapon = smart_cast<CWeaponMagazined*>(item))
+            weapon->PlayUnloadSound();
         return answer(true);
     case INVENTORY_PUT_ACTION: return put_into(stack.front(), u16(row.with)) ? nullptr : refused;
     case INVENTORY_PLAY_ACTION:

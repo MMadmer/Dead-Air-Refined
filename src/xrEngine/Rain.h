@@ -41,6 +41,10 @@ constexpr float cover_range = 20.f;
 // A visor gets wet from snow too: the flakes melt on the glass, at this share of what rain would do.
 constexpr float flake_visor_share = 0.3f;
 constexpr float drift_density = 0.6f; // the sheet's density of a full drift
+
+// How open a place is, 0..1, by the light on an object there: the brightest face of its hemisphere cube (+X, +Y, +Z, -X,
+// -Y, -Z), but for the one lit from below. The light is of the sky by rays and of the lamps round it, not of the hour.
+float openness_by_light(const float* hemi_cube);
 } // namespace da_rain
 
 // The sheet density blowing snow adds (0 while the climate is off or a weather effect plays).
@@ -61,26 +65,14 @@ private:
 
     // Sounds
     CRainSound m_sound;
-    // What GetVolume() - i.e. the shipped level.get_rain_volume() Lua export - returns. It is
-    // the sound volume with the OLD lighting-hemi term still folded in, on purpose: shipped
-    // scripts turn this number into radiation damage (fallout_manager) and into campfire
-    // dousing, and they were written against a value that dies at night. Cover alone would
-    // make a night storm as radioactive as noon, which is a gameplay change nobody asked for.
-    // The indoor half of the correction still lands, because cover multiplies it.
-    float rain_volume;
     // What actually arrives at the head: density x sky cover, and nothing else. For anything that
-    // is physically wetted by the rain - the visor - rather than tuned against the old export.
-    // rain_volume dies at night by design, and a visor in a night storm was drying while it
-    // poured; the drops came back for the length of a lightning flash, which lit the hemi, and
-    // went again. Kept every frame the rain runs, not only while the ambient bed has feedback.
+    // is physically wetted by the rain, as the visor is. Kept every frame the rain runs, not only
+    // while the ambient bed has feedback.
     float rain_exposure;
 
     // Sky cover at the eye: how much of the sky the rain can actually arrive from. Measured by
     // a round-robin of static rays, one per frame (see CoverTick).
     float cover_factor;
-    // Smoothed lighting hemi-cube of the view entity, kept only to feed rain_volume above.
-    // A member, not the old function-local static: that one survived a level change.
-    float hemi_factor;
     u32 cover_ray;
     bool cover_open[da_rain::cover_rays];
     // What a blocked ray met - how far up, and which game material - and the axis the probe was
@@ -91,8 +83,6 @@ private:
     float cover_heading;
 
     void CoverTick(float dt);
-    // The old lighting oracle, kept alive for the Lua export only. See rain_volume.
-    void HemiTick(float dt);
 
 public:
     CEffect_Rain();
@@ -104,7 +94,9 @@ public:
     static bool RayPickThrough(const Fvector& s, const Fvector& d, float& range, collide::rq_target tgt,
         Fvector& normal, s32& material, IGameObject* ignore);
 
-    float GetVolume() { return rain_volume; }
+    // level.get_rain_volume(): how open the place of the view entity is, in any weather; 0 where there is none. The
+    // scripts of the game choose the loops of the wind, the fog and the strength of a fallout by it.
+    float GetVolume() const;
     float GetExposure() const { return rain_exposure; }
     // qa_rain_state: what falls and how much of it the head gets.
     void QaReport() const;

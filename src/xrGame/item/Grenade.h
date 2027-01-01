@@ -74,6 +74,7 @@ public:
     bool UsedAI_Locations() override;
     CExplosive* cast_explosive() override { return this; }
     CMissile* cast_missile() override { return this; }
+    CGrenade* cast_grenade() override { return this; }
     CHudItem* cast_hud_item() override { return this; }
     CGameObject* cast_game_object() override { return this; }
     IDamageSource* cast_IDamageSource() override { return CExplosive::cast_IDamageSource(); }

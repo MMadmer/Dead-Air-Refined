@@ -110,7 +110,7 @@ void CWeapon::Refit()
 
     TakeAmmoTypes();
     InitAddons();
-    m_scope_bones_target = nullptr;
+    m_fit_bones = {};
 }
 
 void CWeapon::TakeAmmoTypes() { m_ammoTypes = m_fit.ammo; }

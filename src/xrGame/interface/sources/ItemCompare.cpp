@@ -463,9 +463,10 @@ bool read_value(const SParam& param, CInventoryItem& thing, const price_function
         else if (CBackpack* backpack = smart_cast<CBackpack*>(&item))
             value = backpack->m_additional_weight;
         else if (CArtefact* af = smart_cast<CArtefact*>(&item))
-            value = af->AdditionalInventoryWeight() * item.GetCondition();
+            value = af->AdditionalInventoryWeight();
         else
             return false;
+        value *= item.GetCondition();
     }
     else if (source == "power_loss")
     {

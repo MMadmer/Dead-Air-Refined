@@ -171,6 +171,7 @@ WeaponDef::WeaponDef(const CInifile& ini, const shared_str& section_) : GunDef(i
     };
     fit.silencer = addon("silencer", "silencer_status");
     fit.launcher = addon("grenade_launcher", "grenade_launcher_status");
+    fit.hidden_bones = read_bones(read.text("hidden_bones"));
     if (fit.launcher.status == ALife::eAddonPermanent)
         launch_speed = ini.read_if_exists<float>(from, "grenade_vel", 0.f);
 
@@ -199,9 +200,25 @@ WeaponDef::WeaponDef(const CInifile& ini, const shared_str& section_) : GunDef(i
     else
         strapped_place = place;
 
-    string128 bone;
-    xr_strcpy(bone, read.text("scopes_hide_bone"));
-    scope_hides_bone = xr_strlwr(bone);
+    const auto bone = [&](pcstr key) {
+        string128 name;
+        xr_strcpy(name, read.text(key));
+        return shared_str(xr_strlwr(name));
+    };
+    scope_hides_bone = bone("scopes_hide_bone");
+    collimator_bone = bone("collimator_bone");
+    if (detachable_magazine)
+    {
+        magazine_bones = read_bones(read.text("magazine_bones"));
+        bool drawn = false;
+        read(drawn, "magazined_icon");
+        if (drawn)
+        {
+            Ivector2& corner = magazine_icon.emplace().set(0, 0);
+            read(corner.x, "magazine_x");
+            read(corner.y, "magazine_y");
+        }
+    }
 
     // The item's look in the hands is of its section there.
     const pcstr in_hands = read.text("hud");
@@ -294,16 +311,24 @@ WeaponUpgradeDef::WeaponUpgradeDef(const CInifile& ini, const shared_str& sectio
     addon(m_launcher, m_fit.launcher, "grenade_launcher", "grenade_launcher_status");
     read(m_fit.silenced_flame, "silencer_flame_particles");
     read(m_fit.silenced_smoke, "silencer_smoke_particles");
+    m_fit.hidden_bones = read_bones(read.text("hidden_bones"));
+    m_fit.shown_bones = read_bones(read.text("visible_bones"));
 
     m_says = !m_stats.empty() || !m_fit.ammo.empty() || !m_fit.grenades.empty() || !m_fit.fire_modes.empty() || m_scope ||
         m_fit.variable_zoom || m_fit.night_vision.size() || m_fit.detector.size() || m_silencer || m_launcher ||
-        m_fit.silenced_flame.size() || m_fit.silenced_smoke.size();
+        m_fit.silenced_flame.size() || m_fit.silenced_smoke.size() || !m_fit.hidden_bones.empty() ||
+        !m_fit.shown_bones.empty();
+}
+
+size_t WeaponFit::scope_number(const size_t chosen) const
+{
+    // The scope an upgrade builds in has the last place, whatever was chosen before.
+    return scope == ALife::eAddonPermanent && !scopes.empty() ? scopes.size() - 1 : chosen;
 }
 
 const ScopeMount* WeaponFit::scope_place(const size_t chosen) const
 {
-    // The scope an upgrade builds in has the last place, whatever was chosen before.
-    const size_t place = scope == ALife::eAddonPermanent && !scopes.empty() ? scopes.size() - 1 : chosen;
+    const size_t place = scope_number(chosen);
     return place < scopes.size() ? scopes[place] : nullptr;
 }
 
@@ -339,6 +364,18 @@ void WeaponUpgradeDef::apply(WeaponFit& fit) const
     mount(fit.launcher, m_launcher, m_fit.launcher);
     take(fit.silenced_flame, m_fit.silenced_flame);
     take(fit.silenced_smoke, m_fit.silenced_smoke);
+
+    // Of two words on one bone the later stands; an upgrade that says both shows it.
+    const auto say = [](const xr_vector<shared_str>& bones, xr_vector<shared_str>& list, xr_vector<shared_str>& other) {
+        for (const shared_str& bone : bones)
+        {
+            std::erase(other, bone);
+            if (!std::ranges::contains(list, bone))
+                list.push_back(bone);
+        }
+    };
+    say(m_fit.hidden_bones, fit.hidden_bones, fit.shown_bones);
+    say(m_fit.shown_bones, fit.shown_bones, fit.hidden_bones);
 }
 
 KnifeDef::KnifeDef(const CInifile& ini, const shared_str& section)

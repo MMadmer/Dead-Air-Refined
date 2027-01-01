@@ -29,6 +29,7 @@
 #include <cstring>
 #include <format>
 #include <initializer_list>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -228,6 +229,50 @@ TEST(saved_objects, a_component_belongs_to_its_object)
         CHECK(save().empty());
     }
     clear();
+}
+
+// A weapon that has left the level, or gone into a save, comes back with the scope that was on it.
+TEST(saved_objects, a_weapon_keeps_the_scope_chosen_for_it)
+{
+    const ScopeMount mount{};
+    WeaponFit three_scopes, one_scope;
+    three_scopes.scopes = {&mount, &mount, &mount};
+    one_scope.scopes = {&mount};
+
+    const World world{{7, NobodysObject}};
+    // The weapon comes to the level, may be given another scope there, and leaves it. Answers the scope it came with.
+    const auto visit = [](const WeaponFit& fit, const std::optional<u8> chosen = {}) {
+        u8 place = 0;
+        ScopeOnWeapon kept(place, fit);
+        SaveComponents::attach(SaveComponents::Scope, 7, "wpn_m60", kept);
+        const u8 came_with = place;
+        place = chosen.value_or(place);
+        SaveComponents::detach(kept);
+        return came_with;
+    };
+    const auto saved = [&world] {
+        SaveExtensionGameplay::ChunkMutationList mutations;
+        SaveComponents::capture(world.objects, mutations);
+        SaveExtensionContainer::ChunkList chunks;
+        CHECK(SaveExtensionGameplay::apply_mutations(chunks, std::move(mutations)));
+        return chunks;
+    };
+
+    SaveComponents::clear();
+    CHECK(visit(three_scopes) == 0 && saved().empty());
+    CHECK(visit(three_scopes, u8(2)) == 0);
+    CHECK(visit(three_scopes) == 2);
+
+    const SaveExtensionContainer::ChunkList save = saved();
+    CHECK(save.size() == 1 && save.front().type == (SaveExtensionChunkIds::ComponentFamily | 6));
+    SaveComponents::clear();
+    SaveComponents::stage(save);
+    CHECK(visit(three_scopes) == 2);
+
+    // The list has become shorter; the first scope needs no record.
+    CHECK(visit(one_scope) == 0);
+    CHECK(saved().empty());
+    SaveComponents::clear();
 }
 
 // A new game teaches from the beginning, a save knows what its own playthrough has told.

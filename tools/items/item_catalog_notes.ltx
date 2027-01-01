@@ -185,7 +185,7 @@ match = zoom_enabled, zoom_rotate_time, zoom_hide_crosshair, ironsight_zoom_fact
 
 [group.addons]
 title = Addons
-match = scope_status, silencer_status, grenade_launcher_status, scopes, scopes_sect, silencer_name, silencer_x, silencer_y, grenade_launcher_name, grenade_launcher_x, grenade_launcher_y, scope_name, scope_x, scope_y, scope_hide_bones, scope_show_bones, scopes_hide_bone, inv_grid_addon_*, grenade_vel
+match = scope_status, silencer_status, grenade_launcher_status, scopes, scopes_sect, silencer_name, silencer_x, silencer_y, grenade_launcher_name, grenade_launcher_x, grenade_launcher_y, scope_name, scope_x, scope_y, scope_hide_bones, scope_show_bones, scopes_hide_bone, hidden_bones, visible_bones, magazine_bones, collimator_bone, magazined_icon, magazine_x, magazine_y, inv_grid_addon_*, grenade_vel
 
 [group.ammo]
 title = Ammunition
@@ -205,7 +205,7 @@ match = force_*, destroy_time, throw_*, grenade_remove_time, engine_*, third_per
 
 [group.artefact]
 title = Artefact
-match = af_rank, af_actor_properties, can_be_controlled, lights_enabled, idle_light_shadow, det_*, artefact_activation_seq, hit_absorbation_sect
+match = af_rank, use_energy, af_actor_properties, can_be_controlled, lights_enabled, idle_light_shadow, det_*, artefact_activation_seq, hit_absorbation_sect
 
 [group.parts]
 title = Behaviour on the Ground
@@ -229,7 +229,7 @@ match = *particles*, shell_point, wm_size
 
 [group.hud]
 title = First-Person View
-match = hands_*, item_position, item_orientation, aim_hud_offset_*, gl_hud_offset_*, grenade_*zoom*, fire_bone*, fire_point*, shell_bone, position, orientation, zoom_offset, zoom_rotate_*, inertion_*, pitch_offset_*, hud_ui_*, attach_place_idx, item_visual, hud, player_hud_section, strap_*, attach_*, hud_fov_*
+match = hands_*, item_position, item_orientation, aim_hud_offset_*, gl_hud_offset_*, scope<N>_hud_offset_*, grenade_*zoom*, fire_bone*, fire_point*, shell_bone, position, orientation, zoom_offset, zoom_rotate_*, inertion_*, pitch_offset_*, hud_ui_*, attach_place_idx, item_visual, hud, player_hud_section, strap_*, attach_*, hud_fov_*
 
 [group.motion]
 title = Motions
@@ -784,7 +784,7 @@ help = A backpack can be worn with the outfit.
 
 [item.nightvision_sect]
 title = Night Vision
-help = The section of the night vision the outfit or helmet brings (its effector).
+help = The section of the night vision the item brings (its effector): an outfit, a helmet, or a device of the torch's class in the slot of night vision devices (slot = 27).
 
 [item.player_hud_section]
 title = Hands Model
@@ -1158,6 +1158,38 @@ help = Bones of the first-person model hidden while this scope is the one mounte
 title = Bones This Scope Shows
 help = Bones of the first-person model visible only while this scope is the one mounted.
 
+[item.hidden_bones]
+title = Hidden Bones
+help = Bones of the first-person model that are never shown, unless an upgrade names them in Shown Bones.
+
+[item.magazine_bones]
+title = Magazine Bones
+help = A bone of the first-person model for each kind of ammunition, in the order of Ammunition: only that of the kind loaded is shown, and none while the magazine is out. Needs Magazine-Fed.
+
+[item.collimator_bone]
+title = Collimator Bone
+help = A bone of the first-person model shown only while the weapon is at the eye: the mark of a collimator.
+
+[item.magazined_icon]
+title = Magazine on the Icon
+help = The picture of the loaded ammunition lies on the weapon's icon while the magazine is in, and the weapon's own addon picture over it. Needs Magazine-Fed.
+
+[item.magazine_x]
+title = Magazine Icon X
+help = Where the magazine is drawn on the weapon's icon, in pixels.
+
+[item.magazine_y]
+title = Magazine Icon Y
+help = Where the magazine is drawn on the weapon's icon, in pixels.
+
+[upgrade.hidden_bones]
+title = Hidden Bones
+help = Bones of the first-person model the upgrade takes away.
+
+[upgrade.visible_bones]
+title = Shown Bones
+help = Bones of the first-person model the upgrade brings back, those of the weapon's Hidden Bones above all.
+
 [item.grenade_vel]
 title = Grenade Speed
 unit = m/s
@@ -1433,6 +1465,10 @@ help = How long the flare burns.
 title = Rank
 
 
+[item.use_energy]
+title = Needs a Battery
+help = From the belt the artefact acts on its wearer only while the slot of the battery (slot = 15) holds something.
+
 [item.can_be_controlled]
 title = Can Be Held Still
 
@@ -1583,8 +1619,8 @@ title = Night Vision
 help = The torch has a night vision mode.
 
 [item.disabled_maps]
-title = Levels Without the Torch
-help = Levels where the torch cannot be switched on.
+title = Levels Without Night Vision
+help = Levels where the night vision of the torch or of a device cannot be switched on.
 
 ; ---- sounds
 [item.snd_shoot]
@@ -1619,6 +1655,18 @@ help = The sound of a shot with nothing in the chamber.
 [item.snd_silncer_shot]
 title = Silenced Shot Sound
 help = The sound of a shot with the silencer attached.
+
+[item.snd_unload]
+title = Unload Sound
+help = The sound of unloading the magazine in the inventory.
+
+[item.snd_aim_in]
+title = Aim Sound
+help = The sound of raising the weapon to the eye.
+
+[item.snd_aim_out]
+title = Aim End Sound
+help = The sound of lowering the weapon from the eye.
 
 [item.snd_fire_mode]
 title = Fire Mode Sound
@@ -1853,6 +1901,14 @@ help = How the hands move when aiming the underbarrel launcher.
 [hud.gl_hud_offset_rot]
 title = Launcher Aim Rotation
 help = How the hands turn when aiming the underbarrel launcher.
+
+[hud.scope_n_hud_offset_pos]
+title = Scope Aim Position
+help = How the hands move when aiming with the scope of that place in Attachable Scopes, 1 to 6. Left out: Aim Position.
+
+[hud.scope_n_hud_offset_rot]
+title = Scope Aim Rotation
+help = How the hands turn when aiming with the scope of that place in Attachable Scopes, 1 to 6. Left out: Aim Rotation.
 
 [hud.fire_bone]
 title = Muzzle Bone

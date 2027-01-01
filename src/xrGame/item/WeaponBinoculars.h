@@ -26,8 +26,6 @@ public:
 
     void OnZoomIn() override;
     void OnZoomOut() override;
-    void ZoomInc() override;
-    void ZoomDec() override;
     void net_Destroy() override;
     bool net_Spawn(CSE_Abstract* DC) override;
     bool can_kill() const override;

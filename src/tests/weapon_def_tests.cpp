@@ -7,8 +7,10 @@
 #include "xrCore/xrCore.h"
 
 #include "xrGame/base/ammo_def.h"
+#include "xrGame/base/combat/ZoomRange.h"
 #include "xrGame/base/section_defs.h"
 #include "xrGame/base/weapon_def.h"
+#include "xrGame/item/hands_offset.h"
 #include "xrScriptEngine/ScriptExporter.hpp"
 #include "xrGame/script/script_ini_file.h"
 
@@ -137,6 +139,52 @@ TEST(weapon_def, a_recoil_has_no_sign_and_no_zero)
     // An aimed weapon kicks as one from the hip in all its keys leave out.
     CHECK_NEAR(def.stats.aimed_recoil.Dispersion, deg2rad(0.2f), 1e-6f);
     CHECK_NEAR(def.stats.aimed_recoil.MaxAngleHorz, deg2rad(20.f), 1e-6f);
+}
+
+TEST(weapon_def, a_burst_climbs_by_its_growth_alone)
+{
+    const CameraRecoil recoil{.Dispersion = 0.5f, .DispersionInc = 0.1f};
+    CHECK_NEAR(recoil.climb(0, 1.f, 1.f), 0.5f, 1e-6f);
+    CHECK_NEAR(recoil.climb(3, 1.f, 1.f), 0.8f, 1e-6f);
+    // A fault of the weapon and steady hands change the throw of each shot, a silencer the growth too.
+    CHECK_NEAR(recoil.climb(3, 2.f, 1.f), 1.3f, 1e-6f);
+    CHECK_NEAR(recoil.climb(3, 0.4f, 0.5f), 0.35f, 1e-6f);
+}
+
+TEST(weapon_def, a_scope_is_turned_within_its_range)
+{
+    const combat::ZoomRange scope(4.f);
+    CHECK_NEAR(scope.weaker(4.f), 3.3f, 1e-5f);
+    CHECK_NEAR(scope.stronger(3.3f), 4.f, 1e-5f);
+    float zoom = 4.f;
+    for (int step = 0; step < 6; ++step)
+        zoom = scope.weaker(zoom);
+    CHECK_NEAR(zoom, 1.2f, 1e-5f);
+    CHECK(scope.stronger(4.f) == 4.f);
+
+    // What was kept of another range comes back into this one.
+    CHECK(scope.held(53.7f) == 4.f && scope.held(3.f) == 3.f);
+
+    // A scope that brings nothing nearer has no steps.
+    const combat::ZoomRange plain(1.f);
+    CHECK(plain.weaker(1.f) == 1.f && plain.stronger(0.5f) == 0.5f);
+}
+
+TEST(weapon_def, the_hands_aim_by_the_place_of_the_scope)
+{
+    WeaponFit fit;
+    fit.scope = ALife::eAddonAttachable;
+    const ScopeMount near_mount{}, far_mount{};
+    fit.scopes = {&near_mount, &far_mount};
+    CHECK(fit.scope_number(0) == 0 && fit.scope_place(0) == &near_mount && !fit.scope_place(2));
+    // The one an upgrade builds in is the last, and a weapon made with a scope has one place for it.
+    fit.scope = ALife::eAddonPermanent;
+    CHECK(fit.scope_number(0) == 1 && fit.scope_place(0) == &far_mount);
+    fit.scopes.clear();
+    CHECK(fit.scope_number(0) == 0 && !fit.scope_place(0));
+
+    CHECK(hands_offset::of_scope(0) == hands_offset::scope && hands_offset::of_scope(5) == hands_offset::scope + 5);
+    CHECK(hands_offset::of_scope(6) == hands_offset::aim);
 }
 
 TEST(weapon_def, a_scope_is_found_by_its_place)
@@ -269,6 +317,68 @@ scope_zoom_factor = 12
     CHECK(fit.scope_place(0) == fit.scopes[3] && fit.scopes[3]->section == "test_upgrade_own_scope");
 }
 
+TEST(weapon_def, a_later_upgrade_has_the_last_word_on_a_bone)
+{
+    const WeaponSettings settings(test_rifle + R"(
+[test_rifle_marked]:test_rifle
+magazined = true
+hidden_bones = Stock, rail
+magazine_bones = mag_a, Mag_B
+collimator_bone = Mark
+magazined_icon = true
+magazine_x = 12
+magazine_y = -3
+
+[test_rifle_belt]:test_rifle
+magazine_bones = mag_a, mag_b
+magazined_icon = true
+
+[test_upgrade_folding_stock]
+visible_bones = stock
+hidden_bones = Grip
+
+[test_upgrade_grip]
+visible_bones = grip
+)");
+    const WeaponDef def(settings.ini(), "test_rifle_marked");
+    CHECK(def.magazine_bones.size() == 2 && def.magazine_bones[1] == "mag_b");
+    CHECK(def.collimator_bone == "mark");
+    CHECK(def.magazine_icon && def.magazine_icon->x == 12 && def.magazine_icon->y == -3);
+    WeaponFit fit = def.fit;
+    CHECK(fit.hidden_bones.size() == 2 && fit.hidden_bones[0] == "stock" && fit.shown_bones.empty());
+
+    // Without a magazine that comes out there is none to show.
+    const WeaponDef belt(settings.ini(), "test_rifle_belt");
+    CHECK(belt.magazine_bones.empty() && !belt.magazine_icon && !belt.collimator_bone.size());
+
+    const WeaponUpgradeDef stock(settings.ini(), "test_upgrade_folding_stock");
+    CHECK(!stock.empty());
+    stock.apply(fit);
+    CHECK(fit.hidden_bones.size() == 2 && fit.hidden_bones[0] == "rail" && fit.hidden_bones[1] == "grip");
+    CHECK(fit.shown_bones.size() == 1 && fit.shown_bones[0] == "stock");
+
+    WeaponUpgradeDef(settings.ini(), "test_upgrade_grip").apply(fit);
+    CHECK(fit.hidden_bones.size() == 1 && fit.hidden_bones[0] == "rail");
+    CHECK(fit.shown_bones.size() == 2 && fit.shown_bones[1] == "grip");
+}
+
+TEST(weapon_def, its_springs_slow_a_quick_weapon)
+{
+    constexpr u32 mainspring_fouled = 1u << 2, mainspring_worn = 1u << 3;
+    constexpr u32 return_spring = 1u << 4 | 1u << 5;
+    constexpr u32 all = mainspring_fouled | mainspring_worn | return_spring;
+
+    CHECK_NEAR(combat::worn_interval(0.1f, false, ~all, 2.5f), 0.1f, 1e-6f);
+    CHECK_NEAR(combat::worn_interval(0.1f, true, mainspring_fouled, 1.f), 0.11f, 1e-6f);
+    CHECK_NEAR(combat::worn_interval(0.1f, true, mainspring_worn, 2.f), 0.16f, 1e-6f);
+    CHECK_NEAR(combat::worn_interval(0.1f, true, return_spring, 2.f), 0.1f, 1e-6f);
+    CHECK_NEAR(combat::worn_interval(0.1f, false, return_spring, 1.f), 0.16f, 1e-6f);
+
+    // No pause grows past that of a slow weapon, which is not slowed.
+    CHECK_NEAR(combat::worn_interval(0.2f, false, all, 2.5f), 0.3f, 1e-6f);
+    CHECK_NEAR(combat::worn_interval(0.5f, false, all, 2.5f), 0.5f, 1e-6f);
+}
+
 TEST(weapon_def, a_knife_strikes_a_point_or_a_ball)
 {
     const std::string blows = R"(
@@ -348,6 +458,20 @@ box_size = 30
     CHECK_NEAR(round.Weight(), 0.6f, 1e-6f);
 
     CHECK(!def_of<AmmoDef>("test_ammo_that_is_not_there").round.m_ammoSect.size());
+}
+
+TEST(weapon_def, a_script_changes_the_price_of_rounds_alone)
+{
+    AmmoDef box;
+    box.box_size = 30;
+    CHECK(box.price_of(300, 30, 1.f) == 300 && box.price_of(300, 10, 1.f) == 100 && box.price_of(300, 10, 0.5f) == 50);
+    CHECK(AmmoDef{}.price_of(300, 10, 1.f) == 0);
+
+    AmmoDef loose;
+    loose.costs_by_round = true;
+    loose.empty_cost = 25;
+    CHECK(loose.price_of(10, 30, 1.f) == 325 && loose.price_of(10, 30, 0.9f) == 295 && loose.price_of(10, 30, 0.f) == 25);
+    CHECK(loose.price_of(u32(-1), 30, 1.f) == u32(-1));
 }
 
 TEST(weapon_def, a_table_in_use_reads_its_sections_again)

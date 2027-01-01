@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "base/inventory_space.h"
 #include "item/Artefact.h"
 #include "item/Inventory.h"
 #include "item/inventory_item.h"
@@ -28,4 +29,15 @@ void for_each_worn_artefact(const CInventory& inventory, Visitor&& visitor)
     };
     for (const CInventoryItem* const item : inventory.m_belt)
         look_at(look_at, *item);
+}
+
+// Of those the ones that act on him: an artefact that lives by a battery does while there is one in its slot.
+template <typename Visitor>
+void for_each_working_artefact(const CInventory& inventory, Visitor&& visitor)
+{
+    const bool has_battery = !!inventory.ItemFromSlot(BATTERY_SLOT);
+    for_each_worn_artefact(inventory, [&](const CArtefact& artefact) {
+        if (artefact.Works(has_battery))
+            visitor(artefact);
+    });
 }

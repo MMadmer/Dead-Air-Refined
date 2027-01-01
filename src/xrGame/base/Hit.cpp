@@ -22,7 +22,6 @@ SHit::SHit(float powerA, Fvector& dirA, IGameObject* whoA, u16 elementA, Fvector
     hit_type = hit_typeA;
     armor_piercing = armor_piercingA;
     aim_bullet = AimBullet;
-    add_wound = true;
 }
 
 SHit::SHit() { invalidate(); }
@@ -42,7 +41,6 @@ void SHit::invalidate()
 
     armor_piercing = 0.0f;
     aim_bullet = false;
-    add_wound = false;
 }
 
 bool SHit::is_valide() const { return hit_type != ALife::eHitTypeMax; }

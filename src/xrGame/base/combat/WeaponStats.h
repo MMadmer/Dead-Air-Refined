@@ -92,6 +92,10 @@ struct WeaponStats
     float launch_speed_change{};
 };
 
+// The pause after a shot by the springs of the weapon, whose faults are the bits of its `condition`. `play` is the
+// luck of the shot, 0.5 to 2.5. A slow weapon does not feel its springs, and no pause grows past that of a slow one.
+float worn_interval(float interval, bool single, u32 condition, float play);
+
 // What every gun has, a mounted one too.
 void read_gun(WeaponStats& stats, const CInifile& ini, pcstr section);
 // What a weapon for the hands has besides.

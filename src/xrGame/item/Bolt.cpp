@@ -75,13 +75,30 @@ void CBolt::Load(LPCSTR section)
 {
     inherited::Load(section);
     infiniteBoltSections[m_section_id] = pSettings->read_if_exists<bool>(section, "infinite", false);
+
+    if (pSettings->line_exist(section, "snd_draw"))
+        m_sounds.LoadSound(section, "snd_draw", "sndShow", true, HudSoundUse(SOUND_TYPE_WEAPON_RECHARGING, "draw"));
+    if (pSettings->line_exist(section, "snd_holster"))
+        m_sounds.LoadSound(section, "snd_holster", "sndHide", true, HudSoundUse(SOUND_TYPE_WEAPON_RECHARGING, "holster"));
 }
+
 void CBolt::OnH_A_Chield()
 {
     inherited::OnH_A_Chield();
     IGameObject* o = H_Parent()->H_Parent();
     if (o)
         SetInitiator(o->ID());
+}
+
+void CBolt::OnStateSwitch(u32 state, u32 old_state)
+{
+    inherited::OnStateSwitch(state, old_state);
+
+    if (state != eShowing && state != eHiding)
+        return;
+    Fvector center;
+    Center(center);
+    PlaySound(state == eShowing ? "sndShow" : "sndHide", center);
 }
 
 void CBolt::Throw()

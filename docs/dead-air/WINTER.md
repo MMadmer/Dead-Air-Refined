@@ -182,7 +182,7 @@ Everything the rain drives follows the liquid share:
 | lightning | `thunder_ok` |
 | campfires | doused by the rain of their place x (liquid + 0.3 snow) |
 | AI hearing | the rain noise floor x (liquid + 0.15 snow) |
-| `level.get_rain_volume()` | unchanged (all precipitation), so shipped scripts keep their meaning |
+| `level.get_rain_volume()` | none: it tells how open the place is, not what falls (WEATHER.md, "How open a place is") |
 
 ## Snowfall
 

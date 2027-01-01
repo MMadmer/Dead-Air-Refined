@@ -417,11 +417,10 @@ void CInventory::Activate(u16 slot, bool bForce)
         }
         else
         {
-            if (!OwnerActor() && slot == GRENADE_SLOT) // fake for grenade
+            if (!OwnerActor() && (slot == GRENADE_SLOT || slot == BINOCULAR_SLOT)) // fake for grenade
             {
-                PIItem gr = SameSlot(GRENADE_SLOT, nullptr, true);
-                if (gr)
-                    Slot(GRENADE_SLOT, gr);
+                if (const PIItem grenade = GrenadeInRuck(slot))
+                    Slot(slot, grenade);
             }
         }
     }
@@ -456,6 +455,14 @@ PIItem CInventory::ItemFromSlot(u16 slot) const
     if (slot < m_slots.size())
         return m_slots[slot].m_pIItem;
     return nullptr;
+}
+
+PIItem CInventory::GrenadeInSlot() const
+{
+    if (const PIItem item = ItemFromSlot(GRENADE_SLOT))
+        return item;
+    const PIItem item = ItemFromSlot(BINOCULAR_SLOT);
+    return item && item->cast_grenade() ? item : nullptr;
 }
 
 bool CInventory::Action(u16 cmd, u32 flags)
@@ -636,6 +643,17 @@ PIItem CInventory::SameSlot(const u16 slot, PIItem pIItem, bool bSearchRuck) con
     for (const PIItem item : bSearchRuck ? m_ruck : m_belt)
     {
         if (item != pIItem && item->BaseSlot() == slot)
+            return item;
+    }
+
+    return nullptr;
+}
+
+PIItem CInventory::GrenadeInRuck(u16 slot, const CInventoryItem* besides) const
+{
+    for (const PIItem item : m_ruck)
+    {
+        if (item != besides && item->BaseSlot() == slot && item->cast_grenade())
             return item;
     }
 

@@ -143,8 +143,11 @@ CWound* CEntityCondition::ConditionHit(SHit* pHDS)
 
     bool const is_special_hit_2_self = (pHDS->who == m_object) && (pHDS->boneID == BI_NONE);
 
-    combat::Load load{pHDS->damage(), pHDS->armor_piercing, pHDS->hit_type, pHDS->boneID, pHDS->add_wound,
-        pHDS->worn_share};
+    combat::Load load{.power = pHDS->damage(),
+        .piercing = pHDS->armor_piercing,
+        .type = pHDS->hit_type,
+        .bone = pHDS->boneID,
+        .worn_share = pHDS->worn_share};
     HitOutfitEffect(load, true);
     const combat::Harm harm = HarmOf(load);
 

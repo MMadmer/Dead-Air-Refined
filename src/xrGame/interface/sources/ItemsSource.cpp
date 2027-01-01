@@ -106,6 +106,12 @@ void add_attachments(CWeapon& weapon, xr_vector<ui::ItemView::Layer>& layers)
         if (def.has_icon())
             layers.push_back({to_view(def.addon_icon), {float(x), float(y)}});
     };
+    if (const auto& place = weapon.Definition().magazine_icon;
+        place && !weapon.HasConditionType(eWeaponConditionMagazineRemoved))
+    {
+        add(weapon.MagazineAmmo(), place->x, place->y);
+        add(weapon.cNameSect(), 0, 0);
+    }
     if (weapon.SilencerAttachable() && weapon.IsSilencerAttached())
         add(weapon.GetSilencerName(), weapon.GetSilencerX(), weapon.GetSilencerY());
     if (weapon.ScopeAttachable() && weapon.IsScopeAttached())
@@ -145,6 +151,8 @@ u32 stack_of(CInventoryItem& item, const ui::ItemView& view)
     if (CWeapon* weapon = item.cast_weapon())
     {
         mix(weapon->GetAddonsState());
+        if (weapon->Definition().magazine_icon)
+            mix(weapon->HasConditionType(eWeaponConditionMagazineRemoved) ? 0u : 1u + weapon->MagazineAmmoType());
         if (weapon->ScopeAttachable() && weapon->IsScopeAttached() && weapon->GetScopeName().size())
             mix(hashed(weapon->GetScopeName()));
     }

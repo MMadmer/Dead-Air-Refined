@@ -13,6 +13,7 @@
 #include "xrEngine/Environment.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/LightAnimLibrary.h"
+#include "xrEngine/Rain.h"
 #include "xrEngine/da_particle_suppress.h"
 #include "xrEngine/env/Lightning.h"
 #include "xrEngine/env/SunLight.h"
@@ -539,6 +540,22 @@ TEST(env, openness)
     CHECK_NEAR(open.Wind({7.f, 0.f, 52.f}, 0.f), 0.45f, 1e-3f, "under the tree");
     CHECK_NEAR(open.Wind({57.f, 0.f, 33.f}, 0.f), 0.35f, 1e-3f, "behind a fence on legs");
     CHECK_NEAR(open.Wind({57.f, 0.f, 23.f}, 0.f), 1.f, 1e-3f, "behind a sign over the head");
+}
+
+TEST(env, the_light_on_an_object_tells_how_open_its_place_is)
+{
+    // +X, +Y, +Z, -X, -Y, -Z.
+    constexpr size_t faces = 6, from_below = 4;
+    for (size_t face = 0; face < faces; ++face)
+    {
+        float cube[faces]{0.01f, 0.01f, 0.01f, 0.01f, 0.01f, 0.01f};
+        cube[face] = 0.6f;
+        CHECK_NEAR(da_rain::openness_by_light(cube), face == from_below ? 0.01f : 0.6f, 1e-6f, "the face %zu", face);
+    }
+
+    constexpr float by_a_lamp[faces]{0.f, 1.7f, 0.f, 0.f, 0.f, 0.f};
+    constexpr float in_the_dark[faces]{};
+    CHECK(da_rain::openness_by_light(by_a_lamp) == 1.f && da_rain::openness_by_light(in_the_dark) == 0.f);
 }
 
 // What the water on the ground asks: the ground beside what stands on it, and the shade of a wall by the hour.

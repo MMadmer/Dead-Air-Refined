@@ -310,7 +310,6 @@ void CAI_Stalker::Hit(SHit* pHDS)
     //хит может меняться в зависимости от ранга (новички получают больше хита, чем ветераны)
     combat::through_vest(load, m_fRankImmunity, meets_vest ? &vest : nullptr);
     HDS.power = load.power;
-    HDS.add_wound = load.wounds;
 
     // Who listens is asked before the man feels anything, the global first. Alone it keeps the place it always had, below.
     const bool asked = g_Alive() && BeforeHit::people_heard();

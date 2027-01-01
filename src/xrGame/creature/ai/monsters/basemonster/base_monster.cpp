@@ -498,10 +498,9 @@ void CBaseMonster::take_hit(SHit* pHDS)
 
     // A monster without a protections section has a hide too, one of no armour that nothing pierces: a bullet does the least
     // share of its power to it.
-    combat::Load load{pHDS->power, pHDS->armor_piercing, pHDS->hit_type, pHDS->boneID, pHDS->add_wound};
+    combat::Load load{pHDS->power, pHDS->armor_piercing, pHDS->hit_type, pHDS->boneID};
     combat::through_hide(load, m_fSkinArmor, m_fHitFracMonster);
     pHDS->power = load.power;
-    pHDS->add_wound = load.wounds;
 
     inherited::Hit(pHDS);
 }

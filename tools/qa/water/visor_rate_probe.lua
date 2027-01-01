@@ -1,10 +1,8 @@
--- What the visor is told the rain is, by day and by night, side by side.
+-- What the visor is told the rain is, by day and by night, beside how open the place is.
 --
--- level.get_rain_volume() is a sound level with the old lighting hemi folded in: it dies at night
--- on purpose, because shipped scripts turn it into radiation and campfire dousing. Read as the
--- wetting rate it dried the visor in every night storm. level.get_rain_exposure() is density
--- times sky cover and nothing else. Both are printed in the same rain at noon and then twelve
--- hours later; the second must hold while the first falls away.
+-- level.get_rain_volume() tells how open the player's place is, by the light on him and in any
+-- weather. level.get_rain_exposure() is the density of the rain times the sky cover. Both are
+-- printed in the same rain at noon and then twelve hours later: neither may fall away at night.
 local stage, t0, frames, ticks, n = 0, 0, 0, 0, 0
 local function cmd(s) get_console():execute(s) end
 

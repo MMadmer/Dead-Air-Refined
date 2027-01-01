@@ -239,8 +239,7 @@ void CCustomOutfit::OnMoveToRuck(const SInvItemPlace& prev)
         if (player)
         {
             ApplySkinModel(*player, false, false);
-            if (!bIsHelmetAvaliable)
-                player->SwitchNightVision(false);
+            player->SwitchNightVision(false);
         }
     }
 };

@@ -51,7 +51,6 @@
 #include "xrEngine/ObjectRef.h"
 #include "alife/alife_monster_brain.h"
 #include "base/alife_space.h"
-#include "base/inventory_space.h"
 
 using namespace StalkerDecisionSpace;
 
@@ -443,7 +442,7 @@ _value_type CStalkerPropertyEvaluatorShouldThrowGrenade::evaluate()
         return (false);
 
     // throw grenades only in case when we have them
-    if (!object().inventory().ItemFromSlot(GRENADE_SLOT))
+    if (!object().inventory().GrenadeInSlot())
         return (false);
 
     // do not throw grenades when there is no enemies
@@ -475,7 +474,7 @@ _value_type CStalkerPropertyEvaluatorShouldThrowGrenade::evaluate()
 
     // here we should check if we are unable to stop grenade throwing
     // in this case we should return true
-    if (object().inventory().ItemFromSlot(GRENADE_SLOT) == object().inventory().ActiveItem())
+    if (object().inventory().GrenadeInSlot() == object().inventory().ActiveItem())
         return (true);
 
     // do not throw grenades when throw trajectory is obstructed

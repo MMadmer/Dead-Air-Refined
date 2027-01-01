@@ -337,6 +337,8 @@ protected:
 
 public:
     CUIDragDropListEx* GetListByType(EDDListType t);
+    // Whether a thing may be dragged from the one to the other at all, whatever it is.
+    static bool AllowItemDrops(EDDListType from, EDDListType to);
 
 protected:
     // The grid of a place on the player, the bag for a place without one.
@@ -344,7 +346,6 @@ protected:
     // The place on the player a list stands for.
     bool SlotOfList(const CUIDragDropListEx* list, u16& slot) const;
 
-    static bool AllowItemDrops(EDDListType from, EDDListType to);
     bool MayTake(CUICellItem* cell, CUIDragDropListEx* list);
 
     bool OnItemDrop(CUICellItem* itm);

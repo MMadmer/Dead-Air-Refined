@@ -47,6 +47,14 @@ TEST(artefact, a_section_of_one_line_is_enough)
         def.immunities.GetHitImmunity(ALife::eHitTypeBurn));
 }
 
+TEST(artefact, one_that_lives_by_a_battery_is_idle_without_it)
+{
+    const auto plain = read_def<ArtefactDef>("[stone]\naf_rank = 2\n", "stone");
+    CHECK(plain.works(false) && plain.works(true));
+    const auto device = read_def<ArtefactDef>("[device]\nuse_energy = true\n", "device");
+    CHECK(!device.works(false) && device.works(true));
+}
+
 TEST(artefact, the_way_to_an_anomaly_is_read_stage_by_stage)
 {
     const auto def = read_def<ArtefactDef>(R"([stone]

@@ -3418,7 +3418,7 @@ void CCC_RegisterCommands()
     psHUD_Flags.set(HUD_WEAPON, true);
     psHUD_Flags.set(HUD_DRAW, true);
     psHUD_Flags.set(HUD_INFO, true);
-    psHUD_Flags.set(HUD_DRAW_MAP, true);
+    psHUD_Flags.set(HUD_DRAW_MAP, false);
     psHUD_Flags.set(HUD_DRAW_INFO, true);
     psHUD_Flags.set(HUD_CROSSHAIR_ITEM, false);
 

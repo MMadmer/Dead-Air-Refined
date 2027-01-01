@@ -38,7 +38,6 @@ class CAnimatorCamEffector : public CEffectorCam
 protected:
     using inherited = CEffectorCam;
 
-    virtual bool Cyclic() const { return m_bCyclic; }
     CObjectAnimator* m_objectAnimator;
 
 public:
@@ -49,6 +48,7 @@ public:
     ~CAnimatorCamEffector() override;
     void Start(LPCSTR fn);
     bool ProcessCam(CameraPose& view) override;
+    bool Cyclic() const { return m_bCyclic; }
     void SetCyclic(bool b) { m_bCyclic = b; }
     bool Valid() override;
     float GetAnimatorLength() { return fLifeTime; };

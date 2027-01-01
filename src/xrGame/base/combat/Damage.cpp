@@ -59,15 +59,8 @@ void through_vest(Load& load, float rank, const Vest* vest)
         if (fis_zero(vest->armour, EPS))
             return;
 
-        if (load.piercing > vest->armour)
-        {
-            load.power *= beyond(load.piercing, vest->armour, vest->least_share);
-        }
-        else
-        {
-            load.power *= vest->least_share;
-            load.wounds = false;
-        }
+        load.power *= load.piercing > vest->armour ? beyond(load.piercing, vest->armour, vest->least_share) :
+                                                     vest->least_share;
     }
     else if (vest->shares)
     {
@@ -80,7 +73,6 @@ void through_vest(Load& load, float rank, const Vest* vest)
         else
         {
             load.power *= vest->least_share;
-            load.wounds = false;
         }
     }
     else
@@ -95,15 +87,8 @@ void through_hide(Load& load, float armour, float least_share)
     if (load.type != ALife::eHitTypeFireWound)
         return;
 
-    if (!fis_zero(armour, EPS) && load.piercing > armour)
-    {
-        load.power *= beyond(load.piercing, armour, least_share);
-    }
-    else
-    {
-        load.power *= least_share;
-        load.wounds = false;
-    }
+    load.power *= !fis_zero(armour, EPS) && load.piercing > armour ? beyond(load.piercing, armour, least_share) :
+                                                                     least_share;
 }
 
 bool through_worn(Load& load, const Worn& worn)
