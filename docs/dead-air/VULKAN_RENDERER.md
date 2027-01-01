@@ -500,6 +500,15 @@ that leaves it room, the rendered rate stays.
   destroyed after the chain, when the whole device is idle.
 - **Beside the next frame**: `eBlockNoClientQueues`, with every input tagged `eOnlyValidNow`, so the plugin keeps
   copies and the next frame may write the targets.
+- **The interface** is generated apart from the scene and laid over it again (`enableUserInterfaceRecomposition`). By the
+  hudless frame alone the plugin takes what is small or pale for a part of the scene: the dot of the sight went along with a
+  turning view and was seen twice. It is told how much of each pixel the interface covers (`kBufferTypeUIAlpha`,
+  `IFrameGen::WantsInterface`). That cannot be found by comparing the two frames: a dark panel over a dark tree looks like a
+  thin one, and the tree shows through it in the generated frames. It is gathered while the interface is drawn: the alpha of
+  the back buffer is made nought after the hudless copy, `CUIRender::Flush` draws with the alpha blended as a coverage
+  (`CStateManager::OverrideCoverage`), and `da_framegen_interface` hands the result over, in R16F: Streamline 2.14 knows no
+  R8 image on Vulkan and reads such a mask as nought, with "format 0 native 9" in the log as the only sign. Checked by
+  `tools/qa/water/framegen_hud.lua`.
 - **Vertical sync** has no support in the plugin on Vulkan: the chain is made in the mailbox mode, its only one, and
   while vsync is on the engine's own limiter holds the shown rate at the display's refresh rate
   (`IRender::VsyncFrameLimit`, `device.cpp`: the limit divided by the frames shown for each rendered one). Measured at

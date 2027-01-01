@@ -22,7 +22,7 @@ public:
 
     void SetRasterizerState(gvk::RasterizerState* state);
     void SetDepthStencilState(gvk::DepthStencilState* state) { m_depth.set(state); }
-    void SetBlendState(gvk::BlendState* state) { m_blend.set(state); }
+    void SetBlendState(gvk::BlendState* state);
     void SetStencilRef(u32 ref);
     // Bits that go into the reference of whatever is drawn, over the pass's own (CBackend::set_StencilMark).
     void SetStencilMark(u32 mark);
@@ -48,6 +48,8 @@ public:
     void OverrideDepthBias(bool bOverride, int bias = 0, float slope = 0.f, float clamp = 0.f);
     // Counter-clockwise front faces, each state's cull mode kept: the draws of a mirrored world matrix.
     void OverrideFrontCCW(bool bOverride);
+    // The target's alpha gathers how much of what was there the blended draws cover, whatever the passes do with it.
+    void OverrideCoverage(bool bOverride);
     bool FrontCCWOverridden() const { return m_bOverrideFrontCCW; }
 
 private:
@@ -59,6 +61,7 @@ private:
         static auto make(const Desc& desc) { return StateUtils::MakeState(desc); }
     };
 
+    void PutCoverage();
     void PutDepthBias(int bias, float slope, float clamp);
 
     EditedState<gvk::RasterizerState, gvk::RasterizerDesc, Device> m_raster;
@@ -77,6 +80,7 @@ private:
     float m_fSlopeDepthBias{};
     float m_fDepthBiasClamp{};
     bool m_bOverrideFrontCCW{};
+    bool m_bOverrideCoverage{};
 
     CBackend& cmd_list;
 };

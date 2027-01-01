@@ -136,6 +136,8 @@ class dlssg_vk_framegen final : public IFrameGen
         options.flags = sl::DLSSGFlags::eRetainResourcesWhenOff;
         // Beside the next frame: on an RTX 3070 2x costs 4.5 ms of it, 6 ms when the presenting queue waits.
         options.queueParallelismMode = sl::DLSSGQueueParallelismMode::eBlockNoClientQueues;
+        // The scene is generated without the interface, which is laid over it again (Interface tells where it is).
+        options.enableUserInterfaceRecomposition = sl::Boolean::eTrue;
         const sl::Result result = fn.dlssgSetOptions(sl::ViewportHandle{ da_sl_viewport_id }, options);
         if (result != sl::Result::eOk)
             da_sl_report("slDLSSGSetOptions", result);
@@ -151,6 +153,7 @@ class dlssg_vk_framegen final : public IFrameGen
             { nullptr, sl::kBufferTypeDepth, lifecycle },
             { nullptr, sl::kBufferTypeMotionVectors, lifecycle },
             { nullptr, sl::kBufferTypeHUDLessColor, lifecycle },
+            { nullptr, sl::kBufferTypeUIAlpha, lifecycle },
         };
         const sl::Result result = slSetTagForFrame(token, sl::ViewportHandle{ da_sl_viewport_id }, tags,
             u32(std::size(tags)), nullptr);
@@ -297,6 +300,32 @@ public:
                 da_sl_report("slSetTagForFrame(DLSS-G)", result);
             Apply(result == sl::Result::eOk);
             CheckStatus();
+        });
+    }
+
+    // By the hudless frame alone the plugin takes what is small or pale for a part of the scene: the dot of the sight
+    // went along with the turning view and was seen twice.
+    bool WantsInterface() const override { return true; }
+
+    void Interface(gvk::Resource* alpha, u32 displayW, u32 displayH) override
+    {
+        const sl::FrameToken* token = da_sl_frame();
+        if (!m_initialised || !m_active || !token || !alpha)
+            return;
+        gvk::RunNative(Immediate(), [alpha, token, extent = sl::Extent{ 0, 0, displayW, displayH }](gvk::Context* native) {
+            std::lock_guard serial(da_streamline_serial());
+            gvk::NativeImage image;
+            if (!gvk::PrepareNativeImage(native, alpha, false, image))
+                return;
+            sl::CommandBuffer* command = gvk::BeginNative(native);
+            if (!command)
+                return;
+            sl::Resource resource = da_sl_texture(image);
+            const sl::ResourceTag tag{ &resource, sl::kBufferTypeUIAlpha, sl::ResourceLifecycle::eOnlyValidNow, &extent };
+            const sl::Result result = slSetTagForFrame(*token, sl::ViewportHandle{ da_sl_viewport_id }, &tag, 1, command);
+            gvk::EndNative(native);
+            if (result != sl::Result::eOk)
+                da_sl_report("slSetTagForFrame(DLSS-G, the interface)", result);
         });
     }
 

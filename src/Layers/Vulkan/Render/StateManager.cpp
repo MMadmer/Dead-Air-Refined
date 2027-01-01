@@ -18,6 +18,7 @@ void CStateManager::Reset()
     m_bOverrideScissoring = false;
     m_bOverrideDepthBias = false;
     m_bOverrideFrontCCW = false;
+    m_bOverrideCoverage = false;
 }
 
 void CStateManager::OnDeviceDestroy()
@@ -53,6 +54,13 @@ void CStateManager::SetRasterizerState(gvk::RasterizerState* state)
         PutDepthBias(m_iDepthBias, m_fSlopeDepthBias, m_fDepthBiasClamp);
     if (m_bOverrideFrontCCW)
         m_raster.put(m_raster.desc().FrontCounterClockwise, TRUE);
+}
+
+void CStateManager::SetBlendState(gvk::BlendState* state)
+{
+    m_blend.set(state);
+    if (m_bOverrideCoverage)
+        PutCoverage();
 }
 
 void CStateManager::SetStencilRef(u32 ref)
@@ -188,6 +196,35 @@ void CStateManager::OverrideDepthBias(bool bOverride, int bias, float slope, flo
         const gvk::RasterizerDesc own = m_raster.own_desc();
         PutDepthBias(own.DepthBias, own.SlopeScaledDepthBias, own.DepthBiasClamp);
     }
+}
+
+// Right for a draw that lays a colour over the target. What only adds light or multiplies counts as a cover of its alpha:
+// more than it hides, never less.
+void CStateManager::PutCoverage()
+{
+    gvk::RenderTargetBlendDesc& target = m_blend.desc().RenderTarget[0];
+    if (!target.BlendEnable)
+        return;
+    m_blend.put(target.SrcBlendAlpha, gvk::BLEND_ONE);
+    m_blend.put(target.DestBlendAlpha, gvk::BLEND_INV_SRC_ALPHA);
+    m_blend.put(target.BlendOpAlpha, gvk::BLEND_OP_ADD);
+}
+
+void CStateManager::OverrideCoverage(bool bOverride)
+{
+    if (m_bOverrideCoverage == bOverride)
+        return;
+    m_bOverrideCoverage = bOverride;
+    if (bOverride)
+    {
+        PutCoverage();
+        return;
+    }
+    const gvk::RenderTargetBlendDesc own = m_blend.own_desc().RenderTarget[0];
+    gvk::RenderTargetBlendDesc& target = m_blend.desc().RenderTarget[0];
+    m_blend.put(target.SrcBlendAlpha, own.SrcBlendAlpha);
+    m_blend.put(target.DestBlendAlpha, own.DestBlendAlpha);
+    m_blend.put(target.BlendOpAlpha, own.BlendOpAlpha);
 }
 
 void CStateManager::OverrideFrontCCW(bool bOverride)

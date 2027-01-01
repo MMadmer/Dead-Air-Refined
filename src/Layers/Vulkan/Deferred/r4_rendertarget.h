@@ -441,7 +441,7 @@ public:
     bool marks_ready() const { return m_marks_frame == Device.dwFrame; }
     void copy_output(const ref_rt& target);
     const ref_rt& sdr_picture();
-    void output_pass(const ref_rt& target, u32 element);
+    void output_pass(const ref_rt& target, ref_selement& element);
     // The upscale slot (r4_rendertarget_phase_upscale.cpp).
     bool upscale_ready() const; // the targets and shaders it needs exist
     void phase_reactive(); // rt_Reactive from the opaque scene grab against the finished scene

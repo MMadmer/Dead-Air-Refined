@@ -12,6 +12,7 @@
 
 #include "da_upscaler.h"
 #include "da_streamline.h"
+#include "Layers/Vulkan/Render/UIRender.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
@@ -38,6 +39,11 @@ namespace
 // The finished 3D frame without the UI: display size, the back buffer's format.
 // Two, by turns: a backend that generates beside the next frame still reads the last one's.
 constexpr pcstr da_rt_hudless[] = { "$user$hudless0", "$user$hudless1" };
+constexpr pcstr da_rt_covered = "$user$framegen_covered"; // the back buffer with the interface on it, as a shader reads it
+constexpr pcstr da_rt_interface = "$user$framegen_interface"; // how much of it is the interface's
+// The elements of da_framegen_interface.s.
+constexpr u32 da_fg_nothing_covered = 0;
+constexpr u32 da_fg_covered = 2;
 // Frames a started backend waits before it generates: the first ones after a reset have no
 // history.
 constexpr u32 da_fg_settle_frames = 4;
@@ -57,6 +63,17 @@ struct framegen_state
     u32 settle{};
     u64 frame_index{};
     ref_rt hudless[std::size(da_rt_hudless)];
+    ref_rt covered, interface_alpha; // for a backend that wants the interface
+    ref_shader s_interface;
+
+    void release_targets()
+    {
+        for (ref_rt& picture : hudless)
+            picture.destroy();
+        covered.destroy();
+        interface_alpha.destroy();
+        s_interface.destroy();
+    }
 };
 framegen_state g_da_fg;
 
@@ -126,8 +143,7 @@ void da_fg_stop()
         fg.initialised = false;
     }
     // After the backend: it may read them on another queue until then.
-    for (ref_rt& hudless : fg.hudless)
-        hudless.destroy();
+    fg.release_targets();
     fg.active = false;
     fg.prepared = false;
     Device.dwFramesPerRender = 1;
@@ -260,11 +276,18 @@ void da_framegen_start()
         fg.hudless[i].create(da_rt_hudless[i], w, h, HW.Caps.fTarget, 1, { CRT::CreateUAV });
         created = created && fg.hudless[i] && fg.hudless[i]->pSurface;
     }
+    if (fg.backend->WantsInterface())
+    {
+        fg.covered.create(da_rt_covered, w, h, frame_target()->rt_Base[0]->fmt, 1);
+        // Streamline does not know an R8 image on Vulkan: the tag is taken without an error and reads as nought.
+        fg.interface_alpha.create(da_rt_interface, w, h, gvk::FMT_R16F, 1);
+        fg.s_interface.create("da_framegen_interface");
+        created = created && fg.covered && fg.covered->pSurface && fg.interface_alpha && fg.interface_alpha->pSurface;
+    }
     if (!created)
     {
-        Msg("! [framegen] the hudless target cannot be created: off until r__framegen changes");
-        for (ref_rt& hudless : fg.hudless)
-            hudless.destroy();
+        Msg("! [framegen] the targets cannot be created: off until r__framegen changes");
+        fg.release_targets();
         fg.backend->Shutdown();
         fg.failed_token = fg.token;
         fg.ready = false;
@@ -309,6 +332,11 @@ void da_framegen_frame()
     // The hudless frame: the back buffer before the UI goes on it.
     const ref_rt& picture = fg.hudless[fg.frame_index % std::size(da_rt_hudless)];
     target->copy_output(picture);
+    if (fg.interface_alpha)
+    {
+        target->output_pass(target->rt_Base[HW.CurrentBackBuffer], fg.s_interface->E[da_fg_nothing_covered]);
+        UIRenderImpl.KeepCoverage(true);
+    }
     gvk::Resource* hudless = picture->pSurface;
 
     FrameGenFrame frame;
@@ -349,6 +377,22 @@ void da_framegen_frame()
     // The UI, the tracers and the stats draw on the back buffer next.
     target->u_setrt(RCache, Device.dwWidth, Device.dwHeight, target->get_base_rt(), nullptr, nullptr,
         target->get_base_zb());
+}
+
+void da_framegen_interface()
+{
+    UIRenderImpl.KeepCoverage(false);
+    framegen_state& fg = g_da_fg;
+    CRenderTarget* target = frame_target();
+    if (!fg.prepared || !fg.active || !fg.interface_alpha || !target)
+        return;
+    GPU_MARK(da_framegen_interface);
+    // Neither the source of the copy nor what the backend reads may stay bound.
+    target->u_setrt(RCache, fg.interface_alpha, nullptr, nullptr, static_cast<gvk::DepthStencilView*>(nullptr));
+    HW.get_context(CHW::IMM_CTX_ID)->CopyResource(fg.covered->pSurface, target->rt_Base[HW.CurrentBackBuffer]->pSurface);
+    target->output_pass(fg.interface_alpha, fg.s_interface->E[da_fg_covered]);
+    target->u_setrt(RCache, Device.dwWidth, Device.dwHeight, target->get_base_rt(), nullptr, nullptr, target->get_base_zb());
+    fg.backend->Interface(fg.interface_alpha->pSurface, Device.dwWidth, Device.dwHeight);
 }
 
 void da_framegen_present()

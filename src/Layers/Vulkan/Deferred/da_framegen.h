@@ -45,6 +45,10 @@ public:
     // Render thread, immediate context, once per frame after the scene and the hudless copy, and
     // only while active (SetActive(true) comes first in the same frame).
     virtual void Prepare(const FrameGenFrame& frame) = 0;
+    // A backend that does not find the interface by the hudless frame itself is told where it is: how much of the
+    // finished frame is the interface's, 0 to 1 (display size, R16F). Once per prepared frame, the interface being drawn.
+    virtual bool WantsInterface() const { return false; }
+    virtual void Interface(gvk::Resource* /*alpha*/, u32 /*displayW*/, u32 /*displayH*/) {}
     // Off while a menu, the loading screen or a pause is up (generated frames would smear the UI).
     // Off takes effect at once, before the frame's Present: no Prepare may follow.
     virtual void SetActive(bool active) = 0;
@@ -80,6 +84,8 @@ void da_framegen_start();
 void da_framegen_destroy();
 // End of CRender::Render(): the back buffer holds the finished 3D frame and no UI yet.
 void da_framegen_frame();
+// The interface is on the frame (CRender::End, before the picture goes to the display): the backend that asks is told where.
+void da_framegen_interface();
 // Right before Present (CRenderBase::End): a frame that was not prepared generates nothing.
 void da_framegen_present();
 // A backend is initialised (generating or not): the motion vectors are rendered for it.

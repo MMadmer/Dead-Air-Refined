@@ -61,7 +61,7 @@ void set_sight(CBackend& cmd_list)
 }
 } // namespace
 
-void CRenderTarget::output_pass(const ref_rt& target, u32 element)
+void CRenderTarget::output_pass(const ref_rt& target, ref_selement& element)
 {
     u_setrt(RCache, target, nullptr, nullptr, static_cast<gvk::DepthStencilView*>(nullptr));
     RCache.SetViewport({ 0.f, 0.f, float(target->dwWidth), float(target->dwHeight), 0.f, 1.f });
@@ -80,7 +80,7 @@ void CRenderTarget::output_pass(const ref_rt& target, u32 element)
     pv->set(1.f, -1.f, 1.f, 0.f, 0u, 0.f, 0.f); pv++;
     RImplementation.Vertex.Unlock(4, g_combine->vb_stride);
 
-    RCache.set_Element(s_output->E[element]);
+    RCache.set_Element(element);
     RCache.set_Geometry(g_combine);
     set_sight(RCache);
     RCache.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
@@ -92,7 +92,7 @@ void CRenderTarget::phase_output()
         return;
     GPU_MARK(phase_output);
     if (rt_Output)
-        output_pass(rt_Output, kToDisplay);
+        output_pass(rt_Output, s_output->E[kToDisplay]);
     else
         copy_output(rt_Base[HW.CurrentBackBuffer]);
 }
@@ -102,7 +102,7 @@ void CRenderTarget::copy_output(const ref_rt& target)
     GPU_MARK(copy_output);
     if (rt_Output)
     {
-        output_pass(target, kToDisplay);
+        output_pass(target, s_output->E[kToDisplay]);
         return;
     }
     const bool helped = sight_helped();
@@ -115,7 +115,7 @@ void CRenderTarget::copy_output(const ref_rt& target)
     u_setrt(RCache, Device.dwWidth, Device.dwHeight, nullptr, nullptr, nullptr, static_cast<gvk::DepthStencilView*>(nullptr));
     HW.get_context(CHW::IMM_CTX_ID)->CopyResource((helped ? rt_Sight : target)->pSurface, rt_Base[HW.CurrentBackBuffer]->pSurface);
     if (helped)
-        output_pass(target, kSight);
+        output_pass(target, s_output->E[kSight]);
 }
 
 const ref_rt& CRenderTarget::sdr_picture()
@@ -125,7 +125,7 @@ const ref_rt& CRenderTarget::sdr_picture()
     GPU_MARK(sdr_picture);
     if (!rt_OutputSdr)
         rt_OutputSdr.create(r2_RT_output_sdr, Device.dwWidth, Device.dwHeight, gvk::FMT_A8R8G8B8, 1);
-    output_pass(rt_OutputSdr, kToSdr);
+    output_pass(rt_OutputSdr, s_output->E[kToSdr]);
     // Whatever is drawn on the picture next finds it bound.
     u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), nullptr, nullptr, get_base_zb());
     return rt_OutputSdr;

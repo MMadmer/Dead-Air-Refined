@@ -698,6 +698,7 @@ void CUIRender::Flush()
     {
         GPU_MARK(ui_draw_list);
         State state{.view = RCache.get_xform_view(), .project = RCache.get_xform_project()};
+        RCache.StateManager.OverrideCoverage(m_coverage && RCache.get_RT() == RImplementation.Target->get_base_rt());
         for (const Layer& layer : m_layers)
         {
             if (!layer.surface)
@@ -709,6 +710,7 @@ void CUIRender::Flush()
             Join(surface);
             DrawSurface(state, surface);
         }
+        RCache.StateManager.OverrideCoverage(false);
         if (state.clipped)
         {
             RCache.set_Scissor(nullptr);

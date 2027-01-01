@@ -46,6 +46,8 @@ public:
     // Draws what was given and the surfaces shown, in their order, into the current target. The renderer calls it wherever
     // the interface hands the frame back and before anything else draws into the interface's target.
     void Flush();
+    // While on, the alpha of the frame gathers how much of it the interface covers (da_framegen_interface).
+    void KeepCoverage(bool on) { m_coverage = on; }
     // Between frames: surfaces nobody shows give their memory back.
     void ForgetSurfaces();
 
@@ -148,6 +150,7 @@ private:
 
     Irect m_scissor{};
     bool m_clipped{};
+    bool m_coverage{};
     UIDrawStats m_stats;
 };
 
