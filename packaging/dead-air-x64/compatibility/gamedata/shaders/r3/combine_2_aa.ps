@@ -14,6 +14,7 @@ static const float4 screen_res = da_frame.screen_res;
 #include "da_water_under.h"
 #include "da_display.h"
 #include "da_visor.h"
+#include "da_photo.h"
 #include "da_mblur.h"
 #include "da_menu_blur.h"
 
@@ -145,6 +146,12 @@ float4 main ( p_aa_AA I, float4 pos2d : SV_POSITION ) : SV_Target
 		glow = da_uw_medium( glow, uw_scatter, uw_dist, uw );
 	}
 
+	[branch] if (da_photo_on())
+	{
+		final = da_photo_lens( center, final, I.Tex0 * screen_res.xy ) * da_photo2.y;
+		glow *= da_photo2.y * da_photo2.z;
+	}
+
 	final = da_display( final, glow, center, I.Tex0 );
 
 	float4	out_c	= float4( final, 1.0h );
@@ -161,6 +168,8 @@ float4 main ( p_aa_AA I, float4 pos2d : SV_POSITION ) : SV_Target
 		out_c.rgb = da_uw_vignette( out_c.rgb, I.Tex0, uw );
 
 	out_c.rgb = da_display_gamma( out_c.rgb );
+	[branch] if (da_photo_on())
+		out_c.rgb = da_photo_develop( out_c.rgb, I.Tex0 );
 	out_c.rgb = da_display_dither( out_c.rgb, I.Tex0 * screen_res.xy );
 
 	return out_c;

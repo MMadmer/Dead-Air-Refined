@@ -462,8 +462,8 @@ English.
 ### 4.1 Official modules
 
 The game's own additions are XMS modules too, shipped and updated with the game. One of them is
-marked official - the badge "Official" on its row (when no other badge stands there) and the word
-before its version on the card - only when its files are, byte for byte, a release the official list
+marked official - the shield on its picture (when no other sign stands there) and the tag "Official",
+first among its tags on the card, on the page and in the filter (MOD_CATALOG 6.2) - only when its files are, byte for byte, a release the official list
 names:
 
 - the list is the remote document `official` (`official.dar` on the branch `remote`, the one that

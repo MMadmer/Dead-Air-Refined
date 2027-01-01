@@ -278,14 +278,14 @@
             </sign_16>
         </set_signs>
         <!-- list_starts: where the game begins, for the developer -->
-        <list_starts x="134.4" y="313.6" width="238.93" height="29.87">
+        <list_starts x="134.4" y="312.18" width="238.93" height="29.87">
             <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_starts>
         <btn_submit x="134.4" y="192.71" width="238.93" height="39.82" accel="gpSTART">
             <shape style="menu_line"/>
             <text font="graffiti22" font_size="19.91" align="c" vert_align="c">st_mm_faction_submit</text>
         </btn_submit>
-        <btn_back x="134.4" y="243.2" width="238.93" height="39.82" accel="ui_back">
+        <btn_back x="134.4" y="242.49" width="238.93" height="39.82" accel="ui_back">
             <shape style="menu_line"/>
             <text font="graffiti22" font_size="19.91" align="c" vert_align="c">ui_mm_cancel</text>
         </btn_back>

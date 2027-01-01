@@ -68,6 +68,8 @@ public:
 
     // The picture without any effect.
     static void ResetPP();
+    // The frame is seen from there, whatever the rig has made of it: for the picture alone, as a demo's view.
+    static void Look(const CameraPose& view);
 
 private:
     enum class Layer : u8
@@ -112,7 +114,7 @@ private:
     void sweep();
     static void release(SBaseEffector* effect);
 
-    void show(const CameraPose& view, SPPInfo picture) const;
+    static void show(const CameraPose& view, SPPInfo picture);
 
     CameraPose m_camera; // before the blend and any effect
     CameraPose m_pose;

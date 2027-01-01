@@ -174,9 +174,20 @@ private:
             return Net::Failure::Cancelled;
         if (!m_arrived.empty() || m_result == CURLE_OK)
             return Net::Failure::None;
-        const bool unreached = m_result == CURLE_COULDNT_RESOLVE_HOST || m_result == CURLE_COULDNT_RESOLVE_PROXY ||
-            m_result == CURLE_COULDNT_CONNECT;
-        return unreached ? Net::Failure::Connect : otherwise;
+        if (otherwise == Net::Failure::Transfer)
+            return otherwise;
+        switch (m_result)
+        {
+        case CURLE_COULDNT_RESOLVE_HOST:
+        case CURLE_COULDNT_RESOLVE_PROXY: return Net::Failure::Name;
+        case CURLE_COULDNT_CONNECT: return Net::Failure::Connect;
+        case CURLE_OPERATION_TIMEDOUT: return Net::Failure::Silence;
+        case CURLE_SSL_CONNECT_ERROR: return Net::Failure::Secure;
+        case CURLE_PEER_FAILED_VERIFICATION:
+        case CURLE_SSL_CACERT_BADFILE:
+        case CURLE_SSL_ISSUER_ERROR: return Net::Failure::Certificate;
+        default: return otherwise;
+        }
     }
 
     CURLM* m_multi;

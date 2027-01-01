@@ -68,7 +68,11 @@ pcstr reason_of(Net::Failure failure)
     case Net::Failure::None: return nullptr;
     case Net::Failure::Unavailable:
     case Net::Failure::Address: return "the address cannot be asked";
+    case Net::Failure::Name:
     case Net::Failure::Connect: return "could not connect";
+    case Net::Failure::Secure:
+    case Net::Failure::Certificate:
+    case Net::Failure::Silence:
     case Net::Failure::Request: return "the request failed";
     case Net::Failure::Transfer: return "the answer was interrupted";
     case Net::Failure::TooLarge: return "the answer is larger than 4 MB";

@@ -77,6 +77,8 @@ struct Index
     u64 serial{};
     xr_string issued;
     xr_vector<xr_string> mirrors;
+    // ids of the listed modules that are the game's own; an author has no way into the signed index
+    xr_vector<xr_string> official;
     VtPolicy vt;
     ReviewPolicy reviews;
     xr_vector<Listing> mods;

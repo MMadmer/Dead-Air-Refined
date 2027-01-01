@@ -10,7 +10,7 @@ import layout
 from layout import AIR, BAR, CHECK, POST, U
 
 MENU_X = 357    # the middle of the lines of the menu
-LINE_W, LINE_H, STEP = 336, 56, 71
+LINE_W, LINE_H, STEP = 336, 56, 70
 FIRST = 299     # the middle of the first line under the title
 
 

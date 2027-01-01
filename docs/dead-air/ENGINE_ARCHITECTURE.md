@@ -46,7 +46,7 @@ fails, and so does a row whose debt is paid, until `--settle` takes it out. `--g
 | platform | `xrCore` (files, archives, ini, content, crash handling), `xrContentSync`, `xrNet` (addresses, HTTP, hashes, signatures, JSON; the standard library and the system alone, so both stand before the base) | the virtual file system, asynchronous reads, atomic writes, the network |
 | services | `xrXms` (the modules of mods: their registry, their order, what they lay over the files of the game), `xrAssets`, `xrLocalization` (the languages and the texts, [`LOCALIZATION.md`](LOCALIZATION.md)), `xrMaterialSystem`, `xrDevices` (what a person holds, wears or presses, [`DEVICES.md`](DEVICES.md)), `xrSound`, `xrScriptEngine`, `xrVoxel`, `xrServices` (the updates, the Mod Browser's catalog, the content, the remote documents, the bug reports) | each knows its data, none knows the game: a window polls a service through its snapshot and acts for it on the engine |
 | scene | `xrCDB` (static collision, the spatial index, sectors) | where things are |
-| simulation | `xrPhysics`, `xrCore/Animation`, `xrNav` / `xrAICore`, `xrEffects`, `xrCrowd`, `xrLife` | how things move and what the world is about |
+| simulation | `xrPhysics`, `xrCore/Animation`, `xrNav` / `xrAICore`, `xrEffects`, `xrCrowd`, `xrLife`, `xrPhoto` | how things move and what the world is about |
 | kernel | `xrEngine` (the frame schedule, the scheduler, the object list, input, the console, the device) | when things happen |
 | world | `xrEngine/env`, seasons, snow, ice, voxel terrain, media | weather and surfaces; published as one snapshot a frame |
 | presentation | `Layers/Vulkan`, `xrUICore`, `xrInterface` | pictures; reads snapshots, writes nothing back into the simulation |
@@ -78,6 +78,11 @@ neither an object nor a script: the game tells it facts (`xrLife/Facts.h`) and c
 machine and any number of threads. `xrGame/alife` turns what the registries see into facts and holds the state it has
 published last (`alife/life_view.h`), `xrGame/run` steps it and carries its intents out (`run/life_game.h`),
 `xrGame/script/life_script.cpp` is what modules see of it.
+
+`xrPhoto` is the photo mode ([`PHOTO_MODE.md`](PHOTO_MODE.md)): the free camera, the lens, the light and the film, the
+lamps, the time and everything its panel turns. It includes `xrCore` alone. What it asks of the game - walls, the weather,
+the player's body, the picture itself - it asks of `photo::World` (`xrPhoto/World.h`), which `xrGame/interface/PhotoWorld.cpp`
+answers; the renderer draws the frame by `photo::g_look` (`xrPhoto/Look.h`), and the window shows `ui::photo()`.
 
 `xrEngine/FarStage.cpp` shows those the simulation has beyond the online radius ([`EFFECTS.md`](EFFECTS.md), "Life
 beyond the online radius"). It knows them through `crowd::far_life::Source` (`xrCrowd/FarReport.h`), an interface of

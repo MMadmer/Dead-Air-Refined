@@ -29,6 +29,7 @@ constexpr SSource all[] = {
     {attach_talk, detach_talk},
     {attach_lessons, detach_lessons},
     {attach_debug, detach_debug},
+    {attach_photo, detach_photo},
 };
 } // namespace
 

@@ -11,6 +11,7 @@
 #include "Layers/Vulkan/Render/blenders/blender_da_local_exposure.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "xrEngine/NightVision.h"
+#include "xrPhoto/Look.h"
 
 namespace xray::render
 {
@@ -69,7 +70,7 @@ void CRenderTarget::phase_da_local_exposure()
     if (!history)
         RCache.ClearRT(rt_da_lexp_mean, {});
     pass(rt_da_lexp_mean, da_lexp_e_mean, 0.f, 0.f,
-        history ? 1.f - std::exp(-std::min(Device.fTimeDelta, 0.25f) * kMeanRate) : 1.f);
+        history ? 1.f - std::exp(-std::min(photo::g_look.Seconds(Device.fTimeDelta, Device.fTimeDeltaUnscaled), 0.25f) * kMeanRate) : 1.f);
 
     RCache.SetViewport({0.f, 0.f, float(Device.dwRenderWidth), float(Device.dwRenderHeight), 0.f, 1.f});
     m_da_lexp_frame = Device.dwFrame;

@@ -215,6 +215,7 @@ enum EGameActions : u32
 
     kAUTO_WALK, // pressed: walks on by himself until pressed again or told to go somewhere
     kTELL_AROUND, // the narrator says how the player is and who and what is round him
+    kPHOTO_MODE, // the world stands still and a free camera takes its pictures
     kLASTACTION,
     kNOTBINDED
 };

@@ -6,6 +6,7 @@
 
 #include "GameClient.h"
 #include "KeyStore.h"
+#include "Mirrors.h"
 #include "ModUpdateService.h"
 
 #include "xrCore/DiskFiles.h"
@@ -42,11 +43,15 @@ using ModCatalog::PostFailure;
 using ModCatalog::PostState;
 using ModCatalog::Snapshot;
 using ModCatalog::Status;
+using ModCatalog::Trouble;
 using ModCatalog::Verdict;
 
 constexpr size_t CardsLimit = 16 * 1024 * 1024;
 constexpr size_t SmallFileLimit = 4 * 1024 * 1024;
 constexpr size_t ThumbnailLimit = 180 * 1024;
+
+// One mirror of several: the next one is asked beside it long before these run out.
+constexpr Net::Timeouts MirrorTimeouts{std::chrono::seconds(5), std::chrono::seconds(10), std::chrono::seconds(10), std::chrono::seconds(20)};
 
 // ---- text ----------------------------------------------------------------------------------------
 
@@ -215,9 +220,16 @@ struct ReviewsSlot
     std::shared_ptr<const ModCatalog::Reviews> reviews;
 };
 
+// The worker's connections. A mirror has a client of its own: several are asked at once, each by one thread.
+struct Lines
+{
+    Net::Client services = GameClient(ModTimeouts);
+    std::unordered_map<std::string, Net::Client> mirrors;
+};
+
 struct Job
 {
-    std::function<void(Net::Client&)> run;
+    std::function<void(Lines&)> run;
     // told why a job was given up: whoever waits for its answer stops waiting
     std::function<void(pcstr)> failed;
 };
@@ -259,6 +271,7 @@ struct CatalogService
     xr_vector<std::pair<xr_string, std::filesystem::path>> toMount;
     std::unordered_map<std::string, xr_string> mounted;
     xr_vector<xr_string> thumbnailsWanted;
+    xr_vector<xr_string> thumbnailsLost; // asked for in vain, until the catalog is loaded again
     std::unordered_map<std::string, xr_string> installedThumbnails;
     std::unordered_map<std::string, ReviewsSlot> reviews;
     ModCatalog::PostStatus post;
@@ -275,7 +288,7 @@ CatalogService& service()
 void worker_loop()
 {
     CatalogService& s = service();
-    Net::Client client = GameClient(ModTimeouts);
+    Lines lines;
     while (true)
     {
         Job job;
@@ -290,7 +303,7 @@ void worker_loop()
         // A file that cannot be reached and a failed allocation end the one job, not the process.
         try
         {
-            job.run(client);
+            job.run(lines);
         }
         catch (const std::exception& reason)
         {
@@ -301,7 +314,7 @@ void worker_loop()
     }
 }
 
-void enqueue(std::function<void(Net::Client&)> run, std::function<void(pcstr)> failed)
+void enqueue(std::function<void(Lines&)> run, std::function<void(pcstr)> failed)
 {
     CatalogService& s = service();
     std::lock_guard lock(s.mutex);
@@ -314,38 +327,112 @@ void enqueue(std::function<void(Net::Client&)> run, std::function<void(pcstr)> f
     s.wake.notify_one();
 }
 
+// GitHub's API gives one address sixty answers an hour, and everybody behind a VPN has one address.
+bool rationed(std::string_view mirror) { return mirror.starts_with("https://api.github.com/"); }
+
+// In the order they are asked: the one that served last, the others, the rationed one.
 xr_vector<xr_string> mirrors()
 {
-    xr_vector<xr_string> out;
-    CatalogService& s = service();
-    {
-        std::lock_guard lock(s.mutex);
-        if (!s.activeMirror.empty())
-            out.push_back(s.activeMirror);
-    }
-    for (const xr_string& mirror : XMS::Catalog::BuiltInMirrors())
-        if (std::ranges::find(out, mirror) == out.end())
-            out.push_back(mirror);
+    xr_vector<xr_string> out = XMS::Catalog::BuiltInMirrors();
     if (!XMS::Catalog::QaMode())
         if (const auto index = XMS::Catalog::Current())
             for (const xr_string& mirror : index->mirrors)
                 if (std::ranges::find(out, mirror) == out.end())
                     out.push_back(mirror);
+    std::stable_sort(out.begin(), out.end(),
+        [](const xr_string& a, const xr_string& b) { return !rationed(a) && rationed(b); });
+    CatalogService& s = service();
+    std::lock_guard lock(s.mutex);
+    if (const auto active = std::ranges::find(out, s.activeMirror); active != out.end())
+        std::rotate(out.begin(), active, active + 1);
     return out;
 }
 
-// One file of the catalog from the first mirror that has it.
-Net::Fetch fetch_from_mirrors(Net::Client& client, std::string_view name, size_t limit, std::string& body, std::string& error)
+// What a mirror said of a file of the catalog.
+struct Told
 {
-    Net::Fetch last = Net::Fetch::Failed;
-    for (const xr_string& mirror : mirrors())
+    bool found{}; // else the mirror has no such file
+    std::string body;
+    // why it is not taken
+    Trouble trouble{Trouble::None};
+    xr_string why;
+    bool late{}; // another one was faster
+};
+
+// One file of the catalog from the first mirror whose word `good` takes. `good` is called on that mirror's thread, and writes
+// down what is wrong. None: `trouble` and `error` say why.
+std::optional<Told> ask_mirrors(
+    Lines& lines, const xr_string& name, size_t limit, const std::function<bool(Told&)>& good, Trouble& trouble, xr_string& error)
+{
+    CatalogService& s = service();
+    const xr_vector<xr_string> bases = mirrors();
+    xr_vector<Net::Client*> clients;
+    for (const xr_string& base : bases)
     {
-        last = Net::FetchText(client, {.url = std::string(mirror).append(name)}, limit, body, error, service().stop.get_token());
-        if (last == Net::Fetch::Ok || last == Net::Fetch::NotFound)
-            return last;
+        auto line = lines.mirrors.find(std::string(base));
+        if (line == lines.mirrors.end())
+            line = lines.mirrors.emplace(std::string(base), GameClient(MirrorTimeouts)).first;
+        clients.push_back(&line->second);
     }
-    return last;
+    xr_vector<Told> told(bases.size());
+
+    const auto ask = [&](size_t i, const std::function<void()>& heard, const std::stop_token& stop)
+    {
+        Told& word = told[i];
+        Net::Request request{.url = std::string(bases[i]).append(name)};
+        if (rationed(bases[i]))
+            request.headers.push_back({"Accept", "application/vnd.github.raw+json"});
+        Net::Answer answer;
+        const Net::Failure failure = Net::Exchange(*clients[i], std::move(request), limit, answer, stop, heard);
+        if (failure != Net::Failure::None)
+        {
+            word.late = failure == Net::Failure::Cancelled;
+            word.trouble = failure == Net::Failure::Certificate ? Trouble::Secure :
+                failure == Net::Failure::TooLarge               ? Trouble::Server :
+                                                                  Trouble::Connection;
+            word.why = Net::Describe(word.late ? Net::Failure::Silence : failure);
+            return false;
+        }
+        if (answer.status != 200 && answer.status != 404)
+        {
+            word.trouble = Trouble::Server;
+            word.why = xr_string(std::format("HTTP {}", answer.status));
+            return false;
+        }
+        word.found = answer.status == 200;
+        if (word.found)
+            word.body = std::move(answer.body);
+        return good(word);
+    };
+    const std::optional<size_t> first = Mirrors::First(bases.size(), ask, s.stop.get_token());
+
+    trouble = bases.empty() ? Trouble::Server : Trouble::None;
+    error = bases.empty() ? "no mirror is configured" : "";
+    for (size_t i = 0; i != told.size(); ++i)
+    {
+        const Told& word = told[i];
+        if (first == i || word.why.empty() || (first && word.late) || s.stop.stop_requested())
+            continue;
+        Msg("~ [catalog] %s%s: %s", bases[i].c_str(), name.c_str(), word.why.c_str());
+        if (word.trouble > trouble)
+        {
+            trouble = word.trouble;
+            error = bases[i] + name + ": " + word.why;
+        }
+    }
+    if (!first)
+    {
+        if (s.stop.stop_requested())
+            error = Net::Describe(Net::Failure::Cancelled);
+        return {};
+    }
+    std::lock_guard lock(s.mutex);
+    s.activeMirror = bases[*first];
+    return std::move(told[*first]);
 }
+
+// A file a mirror does not have is simply empty.
+bool any_word(Told&) { return true; }
 
 // ---- building the snapshot -------------------------------------------------------------------------
 
@@ -395,11 +482,12 @@ ModCatalog::VirusTotal vt_combine(const xr_vector<std::pair<xr_string, ModCatalo
     return out;
 }
 
-std::shared_ptr<Snapshot> build_snapshot(Status status, xr_string error)
+std::shared_ptr<Snapshot> build_snapshot(Status status, Trouble trouble, xr_string error)
 {
     CatalogService& s = service();
     auto out = std::make_shared<Snapshot>();
     out->status = status;
+    out->trouble = trouble;
     out->error = std::move(error);
     const std::shared_ptr<const XMS::Catalog::Index> index = XMS::Catalog::Current();
     if (!index)
@@ -423,6 +511,7 @@ std::shared_ptr<Snapshot> build_snapshot(Status status, xr_string error)
         entry.github = listing.github;
         entry.listed = listing.date;
         entry.minVersion = listing.minVersion;
+        entry.official = std::ranges::find(index->official, listing.id) != index->official.end();
         if (const XMS::Catalog::Revocation* revoked = index->Revoked(listing.id, "", listing.key.id))
             entry.revoked = revoked->reason.empty() ? xr_string("-") : revoked->reason;
     }
@@ -551,7 +640,18 @@ void publish(std::shared_ptr<Snapshot> next)
 void republish()
 {
     const std::shared_ptr<const Snapshot> current = ModCatalog::Current();
-    publish(build_snapshot(current->status, current->error));
+    publish(build_snapshot(current->status, current->trouble, current->error));
+}
+
+// What is known stays, and is said to be in another state. The service's mutex is the caller's.
+void say_locked(CatalogService& s, Status status, Trouble trouble, xr_string error)
+{
+    auto next = std::make_shared<Snapshot>(*s.snapshot);
+    next->status = status;
+    next->trouble = trouble;
+    next->error = std::move(error);
+    ++next->generation;
+    s.snapshot = std::move(next);
 }
 
 void load_cache()
@@ -568,7 +668,30 @@ void load_cache()
     s.loadedCache = true;
 }
 
-void run_refresh(Net::Client& client)
+// Whether a mirror gave an index this game may take.
+bool good_index(Told& word)
+{
+    XMS::Catalog::Index index;
+    word.trouble = Trouble::Server;
+    if (!word.found)
+        word.why = "not found";
+    else if (!XMS::Catalog::ReadIndex(word.body, index, word.why))
+    {
+        if (word.why == "format")
+        {
+            word.trouble = Trouble::Outdated;
+            word.why = "the game needs an update to read this catalog";
+        }
+    }
+    // an older publication on a stale mirror: another mirror may have the current one
+    else if (const u64 accepted = XMS::Catalog::AcceptedSerial(); index.serial < accepted)
+        word.why = xr_string(std::format("serial {} is older than the accepted {}", index.serial, accepted));
+    else
+        return true;
+    return false;
+}
+
+void run_refresh(Lines& lines, bool quiet)
 {
     CatalogService& s = service();
     bool cached = false;
@@ -577,74 +700,46 @@ void run_refresh(Net::Client& client)
         cached = s.loadedCache;
     }
     if (!cached)
-    {
         load_cache();
-        publish(build_snapshot(Status::Loading, {}));
-    }
+    if (!cached || !quiet)
+        publish(build_snapshot(Status::Loading, Trouble::None, {}));
 
-    xr_string lastError = "no mirror is configured";
-    xr_string mirror;
-    for (const xr_string& candidate : mirrors())
-    {
-        std::string body, reason;
-        const Net::Fetch fetched = Net::FetchText(client, {.url = std::string(candidate) + "index.ltx"},
-            XMS::Catalog::MaximumIndexBytes, body, reason, s.stop.get_token());
-        if (fetched != Net::Fetch::Ok)
-        {
-            lastError = candidate + "index.ltx: " + (fetched == Net::Fetch::NotFound ? "not found" : reason.c_str());
-            continue;
-        }
-        xr_string error;
-        XMS::Catalog::Index index;
-        if (!XMS::Catalog::ReadIndex(body, index, error))
-        {
-            lastError = candidate + "index.ltx: " + (error == "format" ? xr_string("the game needs an update to read this catalog") : error);
-            Msg("! [catalog] %s", lastError.c_str());
-            continue;
-        }
-        if (!XMS::Catalog::Accept(body, index, error))
-        {
-            // an older publication on a stale mirror: another mirror may have the current one
-            lastError = candidate + ": " + error;
-            Msg("~ [catalog] %s", lastError.c_str());
-            continue;
-        }
-        mirror = candidate;
-        break;
-    }
-
-    if (mirror.empty())
+    Trouble trouble{};
+    xr_string error;
+    XMS::Catalog::Index index;
+    const std::optional<Told> word =
+        ask_mirrors(lines, "index.ltx", XMS::Catalog::MaximumIndexBytes, good_index, trouble, error);
+    if (word)
+        error.clear();
+    if (!word || !XMS::Catalog::ReadIndex(word->body, index, error) || !XMS::Catalog::Accept(word->body, index, error))
     {
         const bool haveIndex = XMS::Catalog::Current() != nullptr;
-        Msg("! [catalog] the catalog could not be loaded - %s%s", lastError.c_str(), haveIndex ? " (the cached catalog is shown)" : "");
-        publish(build_snapshot(haveIndex ? Status::Offline : Status::Failed, lastError));
-        std::lock_guard lock(s.mutex);
-        s.refreshing = false;
+        Msg("! [catalog] the catalog could not be loaded - %s%s", error.c_str(), haveIndex ? " (the cached catalog is shown)" : "");
+        {
+            std::lock_guard lock(s.mutex);
+            s.refreshing = false;
+        }
+        publish(build_snapshot(haveIndex ? Status::Offline : Status::Failed, word ? Trouble::Unexpected : trouble, error));
         return;
     }
+    xr_string mirror;
     {
         std::lock_guard lock(s.mutex);
-        s.activeMirror = mirror;
+        mirror = s.activeMirror;
     }
 
-    // the rest from the same place; a file a mirror does not have is simply empty
-    const auto fetch_optional = [&](std::string_view name, size_t limit, xr_string& out) {
-        std::string body, error;
-        const Net::Fetch fetched = fetch_from_mirrors(client, name, limit, body, error);
-        if (fetched == Net::Fetch::Ok)
+    // the rest from the same place first
+    const auto fetch_optional = [&lines](const xr_string& name, size_t limit, xr_string& out) {
+        Trouble kind{};
+        xr_string why;
+        const std::optional<Told> file = ask_mirrors(lines, name, limit, any_word, kind, why);
+        if (!file)
         {
-            out = body;
-            (void)Platform::replace_file(cache_path(name), Platform::bytes_of(out), false);
-            return true;
+            Msg("~ [catalog] %s: the cached copy is kept", name.c_str());
+            return;
         }
-        if (fetched == Net::Fetch::NotFound)
-        {
-            out.clear();
-            (void)Platform::replace_file(cache_path(name), Platform::bytes_of(out), false);
-            return true;
-        }
-        Msg("~ [catalog] %s: %s (the cached copy is kept)", xr_string(name).c_str(), error.c_str());
-        return false;
+        out = file->body;
+        (void)Platform::replace_file(cache_path(name), Platform::bytes_of(out), false);
     };
     xr_string cards, vt, ratings;
     {
@@ -662,8 +757,10 @@ void run_refresh(Net::Client& client)
         s.vt = std::move(vt);
         s.ratings = std::move(ratings);
         s.refreshing = false;
+        for (const xr_string& sha : std::exchange(s.thumbnailsLost, {}))
+            std::erase(s.thumbnailsWanted, sha);
     }
-    const auto snapshot = build_snapshot(Status::Ready, {});
+    const auto snapshot = build_snapshot(Status::Ready, Trouble::None, {});
     Msg("* [catalog] serial %llu from %s: %zu module(s)", static_cast<unsigned long long>(snapshot->serial), mirror.c_str(),
         snapshot->entries.size());
     publish(snapshot);
@@ -673,39 +770,49 @@ void run_refresh(Net::Client& client)
 
 // ---- thumbnails ------------------------------------------------------------------------------------------
 
-void run_thumbnail(Net::Client& client, const xr_string& sha, u64 size)
+void run_thumbnail(Lines& lines, const xr_string& sha, u64 size)
 {
     CatalogService& s = service();
     const std::filesystem::path file = cache_path("thumbs") / (xr_string(sha) + ".dds").c_str();
     xr_string bytes;
-    const auto sound = [&]
+    const auto sound = [&](std::string_view picture)
     {
-        return bytes.size() == size && Net::HashText(bytes.data(), bytes.size()) == std::string_view(sha) && valid_thumbnail(bytes);
+        return picture.size() == size && Net::HashText(picture.data(), picture.size()) == std::string_view(sha) &&
+            valid_thumbnail(picture);
     };
-    bool ready = read_file(file, ThumbnailLimit, bytes) && sound();
+    bool ready = read_file(file, ThumbnailLimit, bytes) && sound(bytes);
     if (!ready)
     {
-        std::string body, error;
-        if (fetch_from_mirrors(client, "thumbs/" + sha + ".dds", ThumbnailLimit, body, error) == Net::Fetch::Ok)
+        Trouble trouble{};
+        xr_string error;
+        const std::optional<Told> word = ask_mirrors(lines, "thumbs/" + sha + ".dds", ThumbnailLimit, [&sound](Told& told)
         {
-            bytes = body;
-            ready = sound() && !Platform::replace_file(file, Platform::bytes_of(bytes), false);
-        }
+            if (told.found && sound(told.body))
+                return true;
+            told.trouble = Trouble::Server;
+            told.why = told.found ? "not the picture the card names" : "not found";
+            return false;
+        }, trouble, error);
+        ready = word && !Platform::replace_file(file, Platform::bytes_of(word->body), false);
     }
     std::lock_guard lock(s.mutex);
     if (ready)
         s.toMount.emplace_back(sha, file);
+    else
+        s.thumbnailsLost.push_back(sha);
 }
 
 // ---- reviews --------------------------------------------------------------------------------------------------
 
-void run_reviews(Net::Client& client, const xr_string& id)
+void run_reviews(Lines& lines, const xr_string& id)
 {
     auto reviews = std::make_shared<ModCatalog::Reviews>();
     reviews->id = id;
-    std::string body, error;
-    const Net::Fetch fetched = fetch_from_mirrors(client, "reviews/" + id + ".txt", SmallFileLimit, body, error);
-    if (fetched != Net::Fetch::Ok && fetched != Net::Fetch::NotFound)
+    Trouble trouble{};
+    xr_string error;
+    const std::optional<Told> word =
+        ask_mirrors(lines, "reviews/" + id + ".txt", SmallFileLimit, any_word, trouble, error);
+    if (!word)
     {
         reviews->status = Status::Failed;
         reviews->error = error;
@@ -713,8 +820,8 @@ void run_reviews(Net::Client& client, const xr_string& id)
     else
     {
         reviews->status = Status::Ready;
-        std::string_view rest(body);
-        if (fetched == Net::Fetch::Ok && next_line(rest) == "xms-reviews 1")
+        std::string_view rest(word->body);
+        if (next_line(rest) == "xms-reviews 1")
         {
             while (!rest.empty())
             {
@@ -1099,24 +1206,22 @@ const ModCatalog::Entry* ModCatalog::Snapshot::Find(std::string_view id) const
     return found == entries.end() ? nullptr : &*found;
 }
 
-void ModCatalog::Refresh()
+void ModCatalog::Refresh(const bool quiet)
 {
     CatalogService& s = service();
     {
         std::lock_guard lock(s.mutex);
+        if (!quiet)
+            say_locked(s, Status::Loading, Trouble::None, {});
         if (s.refreshing)
             return;
         s.refreshing = true;
     }
-    enqueue(run_refresh, [](pcstr reason)
+    enqueue([quiet](Lines& lines) { run_refresh(lines, quiet); }, [](pcstr reason)
     {
         CatalogService& s = service();
         std::lock_guard lock(s.mutex);
-        auto failed = std::make_shared<Snapshot>(*s.snapshot);
-        failed->status = failed->entries.empty() ? Status::Failed : Status::Offline;
-        failed->error = reason;
-        ++failed->generation;
-        s.snapshot = std::move(failed);
+        say_locked(s, s.snapshot->entries.empty() ? Status::Failed : Status::Offline, Trouble::Unexpected, reason);
         s.refreshing = false;
     });
 }
@@ -1144,7 +1249,7 @@ void ModCatalog::WantThumbnail(pcstr id)
         s.thumbnailsWanted.push_back(sha);
     }
     // (a thumbnail that did not come is a card without a picture)
-    enqueue([sha, size](Net::Client& client) { run_thumbnail(client, sha, size); }, [](pcstr) {});
+    enqueue([sha, size](Lines& lines) { run_thumbnail(lines, sha, size); }, [](pcstr) {});
 }
 
 void ModCatalog::MountThumbnails()
@@ -1212,7 +1317,7 @@ void ModCatalog::WantReviews(pcstr id)
             loading->list = found->second.reviews->list;
         s.reviews[key.c_str()].reviews = std::move(loading);
     }
-    enqueue([key](Net::Client& client) { run_reviews(client, key); }, [key](pcstr reason)
+    enqueue([key](Lines& lines) { run_reviews(lines, key); }, [key](pcstr reason)
     {
         CatalogService& s = service();
         std::lock_guard lock(s.mutex);
@@ -1261,7 +1366,7 @@ void ModCatalog::CheckVirusTotal(pcstr id)
             return;
         s.vtBusy.push_back(key);
     }
-    enqueue([key](Net::Client& client) { run_vt(client, key); }, [key](pcstr)
+    enqueue([key](Lines& lines) { run_vt(lines.services, key); }, [key](pcstr)
     {
         CatalogService& s = service();
         std::lock_guard lock(s.mutex);
@@ -1280,6 +1385,20 @@ size_t ModCatalog::TextLength(std::string_view utf8)
 {
     utf8 = trim(utf8);
     return static_cast<size_t>(std::ranges::count_if(utf8, [](char c) { return (static_cast<u8>(c) & 0xC0) != 0x80; }));
+}
+
+pcstr ModCatalog::Advice(Trouble trouble)
+{
+    switch (trouble)
+    {
+    case Trouble::None: break;
+    case Trouble::Server: return "st_mods_catalog_fail_server";
+    case Trouble::Connection: return "st_mods_catalog_fail_network";
+    case Trouble::Secure: return "st_mods_catalog_fail_secure";
+    case Trouble::Outdated: return "st_mods_catalog_fail_outdated";
+    case Trouble::Unexpected: return "st_mods_catalog_fail_unexpected";
+    }
+    return "";
 }
 
 pcstr ModCatalog::Advice(PostFailure failure)
@@ -1348,7 +1467,7 @@ ModCatalog::PostFailure ModCatalog::PostReview(pcstr id, u32 stars, const xr_str
         i += step;
     }
     draft.name = xr_string(trim(plain_text(shortName, false)));
-    enqueue([draft](Net::Client& client) { run_post(client, draft); },
+    enqueue([draft](Lines& lines) { run_post(lines.services, draft); },
         [reviewed = draft.id](pcstr reason) { fail_post(reviewed, PostFailure::Unexpected, reason); });
     return PostFailure::None;
 }

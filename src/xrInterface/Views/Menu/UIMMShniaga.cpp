@@ -139,6 +139,10 @@ void CUIMMShniaga::ReadPage(Page& page, CUIXml& xml_doc, pcstr path, bool requir
     // game.
     bool mods = page_name == "menu_main" || page_name == "menu_main_last_save" || page_name == "menu_main_logout";
 
+    // Of the pause alone, and added here for the same reason.
+    const bool pause = page_name == "menu_main_single";
+    bool quick_save = pause, photo = pause;
+
     const int count = xml_doc.GetNodesNum(path, 0, "btn");
     xml_doc.SetLocalRoot(xml_doc.NavigateToNode(path, 0));
     for (int i = 0; i < count; ++i)
@@ -146,12 +150,20 @@ void CUIMMShniaga::ReadPage(Page& page, CUIXml& xml_doc, pcstr path, bool requir
         const pcstr name = xml_doc.ReadAttrib("btn", i, "name");
         if (!xr_strcmp(name, "btn_quit_to_mm") || !xr_strcmp(name, "btn_quit"))
         {
+            if (std::exchange(quick_save, false))
+                add("btn_quick_save", "ui_mm_quick_save");
+            if (std::exchange(photo, false))
+                add("btn_photo_mode", "ui_mm_photo_mode");
             if (std::exchange(mods, false))
                 add("btn_mods", "ui_mm_mods");
             if (std::exchange(report, false))
                 add("btn_bug_report", "ui_mm_bug_report");
         }
         add(name, xml_doc.ReadAttrib("btn", i, "caption"));
+        if (!xr_strcmp(name, "btn_ret") && std::exchange(quick_save, false))
+            add("btn_quick_save", "ui_mm_quick_save");
+        if (!xr_strcmp(name, "btn_save") && std::exchange(photo, false))
+            add("btn_photo_mode", "ui_mm_photo_mode");
     }
     if (mods)
         add("btn_mods", "ui_mm_mods");
@@ -212,7 +224,9 @@ void CUIMMShniaga::EnableLine(pcstr name, bool enabled)
     {
         for (CUIMenuLine* line : page.lines)
         {
-            if (!xr_strcmp(line->WindowName(), name))
+            // Where the script forbids to save, it forbids the quick save as well.
+            const bool of_save = !xr_strcmp(name, "btn_save") && !xr_strcmp(line->WindowName(), "btn_quick_save");
+            if (of_save || !xr_strcmp(line->WindowName(), name))
                 line->held = !enabled;
         }
     }
@@ -356,6 +370,13 @@ void CUIMMShniaga::Act()
         ui::menu().report();
     else if (name == "btn_mods")
         ui::menu().mods();
+    else if (const bool photo = name == "btn_photo_mode"; photo || name == "btn_quick_save")
+    {
+        // The way back to the game is the script's: it has work of its own to do there.
+        if (CUIMenuLine* back = Line("btn_ret"))
+            GetMessageTarget()->SendMessage(back, BUTTON_CLICKED);
+        photo ? ui::menu().photo() : ui::menu().quick_save();
+    }
     else
         GetMessageTarget()->SendMessage(m_selected, BUTTON_CLICKED);
 }
@@ -382,7 +403,8 @@ bool CUIMMShniaga::OnMouseAction(float x, float y, EUIMessages mouse_action)
         // Of a line that has nothing to do the script says why.
         if (line && line->held)
         {
-            GetMessageTarget()->SendMessage(line, BUTTON_CLICKED);
+            CUIMenuLine* const save = !xr_strcmp(line->WindowName(), "btn_quick_save") ? Line("btn_save") : nullptr;
+            GetMessageTarget()->SendMessage(save ? save : line, BUTTON_CLICKED);
             return true;
         }
         if (line ? line->IsEnabled() : mark.in(cursor.x, cursor.y))

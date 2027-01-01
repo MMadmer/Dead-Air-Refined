@@ -20,6 +20,7 @@
 #include "xrCore/ReadAhead.h"
 #include "xrCore/Memory/Scratch.h"
 #include "xrCore/Threading/ParallelFor.hpp"
+#include "xrPhoto/Look.h"
 
 #include <SDL3/SDL_events.h>
 
@@ -569,7 +570,7 @@ void IGame_Persistent::OnFrame()
 {
     SpatialSpace.update();
 
-    if (!Device.Paused() || Device.dwPrecacheFrame)
+    if (!Device.Paused() || Device.dwPrecacheFrame || photo::g_look.on)
         pEnvironment->OnFrame();
 
     // Recursive lock: the delete below re-enters it from ~CPS_Instance.

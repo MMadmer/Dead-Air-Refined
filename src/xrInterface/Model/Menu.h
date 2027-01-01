@@ -43,6 +43,8 @@ struct Menu final : Model
     // The music of the layout, or what the modules play in its place: it begins once the menu is seen.
     Command<const SoundMusicList&> music;
     Command<> mods, report;
+    // Of the menu of the pause: both take the player back to the game at once.
+    Command<> quick_save, photo;
 };
 
 Menu& menu();

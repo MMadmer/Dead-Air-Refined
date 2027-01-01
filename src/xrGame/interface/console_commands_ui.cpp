@@ -594,6 +594,32 @@ public:
     void Save(IWriter*) override {}
 };
 
+// dar_key <key> 0|1: a key of the keyboard held and let go, as the system sends it.
+class CCC_DarKey final : public IConsole_Command
+{
+public:
+    CCC_DarKey(pcstr name) : IConsole_Command(name) {}
+
+    void Execute(pcstr args) override
+    {
+        string64 name = "", value = "";
+        scan(args, name, value);
+        const int key = inventory_hotkeys::key_of(name);
+        if (!key || key >= SDL_SCANCODE_COUNT)
+        {
+            Msg("! dar_key <key> 0|1");
+            return;
+        }
+        SDL_Event event{};
+        event.key.type = atoi(value) != 0 ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+        event.key.scancode = SDL_Scancode(key);
+        event.key.down = event.key.type == SDL_EVENT_KEY_DOWN;
+        SDL_PushEvent(&event);
+    }
+
+    void Save(IWriter*) override {}
+};
+
 // dar_pad connect [xbox|playstation|nintendo] | disconnect | <button> 0|1 | <axis> <-1..1>: a gamepad that is not
 // there. The names are SDL's: a, b, x, y, back, start, leftshoulder, dpup, leftx, righttrigger...
 class CCC_DarPad final : public IConsole_Command
@@ -812,6 +838,7 @@ void register_ui_console_commands()
     CMD1(CCC_DarUiMedia, "dar_ui_media");
     CMD1(CCC_DarUiCursorItem, "dar_ui_cursor_item");
     CMD1(CCC_DarUiKey, "dar_ui_key");
+    CMD1(CCC_DarKey, "dar_key");
     CMD1(CCC_DarPad, "dar_pad");
     CMD4(CCC_Integer, "ui_inv_hotkeys", (int*)&g_inventory_hotkeys_panel, 0, 1);
     CMD1(CCC_DarUiColors, "dar_ui_colors");

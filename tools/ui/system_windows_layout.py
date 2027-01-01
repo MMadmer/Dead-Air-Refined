@@ -221,7 +221,7 @@ def star(p, x, y, size, gap, colour):
 
 def card(p, w, h, gap):
     """One mod of the grid: its place is counted by the window, the rest lies in it."""
-    cap = 60
+    cap = 82
     ph = h - cap
     with p.node('row', 0, 0, w, h, gap=down(gap)):
         p.leaf('thumb_frame', 0, 0, w, ph, shape='slot')
@@ -233,6 +233,7 @@ def card(p, w, h, gap):
         p.plain(0, ph, w, cap, 'slot')
         p.text('name', 10, ph + 5, w - 18, 26, '', 21)
         p.text('meta', 10, ph + 30, w - 56, 24, '', 18, 'text_muted')
+        p.text('tags', 10, ph + 54, w - 20, 24, '', 17, 'text_dim')
         with p.node('star', w - 58, ph + 34, 15, 15):
             p.leaf('shape', kind='star', fill='$text_dim')
         p.text('rating', w - 44, ph + 29, 34, 26, '', 19, 'text_dim', align='r')
@@ -258,13 +259,13 @@ def page(p, x, y, w, h):
         tw = w - tx - 20
         p.head('name', tx, 12, tw, 44, '', 30, wrap=True)
         p.text('author', tx, 0, tw, 26, '', 20, 'text_dim')
+        p.text('tags', tx, 0, tw, 26, '', 19, wrap=True)
         p.text('version', tx, 0, tw, 26, '', 20)
         p.sign('news_sign', tx, 0, 18, 'upgrade', 'accent')
         p.text('news', tx, 0, 160, 26, '', 20, 'accent')
         p.text('status', tx, 0, tw, 26, '', 20, wrap=True)
         p.text('vt', tx, 0, tw, 26, '', 18, wrap=True)
         p.text('mode', tx, 0, tw, 26, '', 19, 'text_dim', wrap=True)
-        p.text('tags', tx, 0, tw, 24, '', 18, 'text_muted', wrap=True)
         with p.node('network', tx, 0, tw, 26):
             p.sign('auto_static', 0, 2, 22, 'globe', 'warn')
             p.leaf('text', text='st_mods_network', x_=across(p, 32), **p.font(20, False), align='l', vert_align='c', color='$warn')
@@ -422,11 +423,12 @@ def shelf(p):
             p.sign('globe', m - 110, 180, 220, 'globe', 'text_muted')
             p.sign('cross', m + 48, 338, 72, 'cross', 'negative')
             p.head('text', 0, 446, p.W - 2 * POST, 50, 'st_services_no_net', 40, align='c')
+            p.text('reason', m - 450, 504, 900, 64, '', 22, 'text_dim', align='c', wrap=True)
             scale(p, 'progress', m - 260, 460, 520, 40)
-            p.button('retry', m - 170, 530, 340, 'st_mods_retry', 56, 'button_primary')
-        # the open list of tags
+            p.button('retry', m - 170, 590, 340, 'st_mods_retry', 56, 'button_primary')
+        # the open list of tags: the twelve of the authors and the one the game gives
         tags_w = 220
-        tags_h = 12 * 40 + 16
+        tags_h = 13 * 40 + 16
         with p.node('tag_list', POST + list_w - 12 - tags_w, top + 58, tags_w, tags_h, shape='menu'):
             scroll(p, 'list', 12, 8, tags_w - 16, tags_h - 16, 0)
             with p.node('row', 0, 0, tags_w - 16 - SCROLL, 40):
@@ -465,7 +467,7 @@ if __name__ == '__main__':
         layout.write('message_box_sys_%s.xml' % kind, message, kind=kind, keeps=under('message_box_sys_' + kind, 'message_text ' + buttons))
     layout.write('ui_mods.xml', windows, keeps=under(
         'main', 'tab_installed tab_browser protect versions update_all toolbar toolbar:search toolbar:search_hint toolbar:sort list '
-        'list_status row row:thumb row:initial row:name row:meta row:star row:rating details details:thumb details:initial details:name '
+        'list_status row row:thumb row:initial row:name row:meta row:tags row:star row:rating details details:thumb details:initial details:name '
         'details:author details:tags details:star details:rating details:status details:vt details:vt_check details:vt_report '
         'details:primary details:toggle details:remove details:link details:network details:body details:body_text details:body_note '
         'details:reviews_head:title details:reviews_head:write details:review:star details:review:head details:review:text '

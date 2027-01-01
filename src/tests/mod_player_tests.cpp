@@ -31,7 +31,7 @@ void start_game()
         std::ofstream(module / "mod.ltx", std::ios::binary) <<
             "[module]\nid = qa_keys\nname = Keys\nversion = 1\nmode = *\n"
             "[actions]\nlamp = qa_keys.on_lamp\nheld = qa_keys.on_held\nwrong = no function\n"
-            "[action.lamp]\ncaption = The lamp\ngroup = Light\nkey = kF11\nkey_alt = kW\n"
+            "[action.lamp]\ncaption = The lamp\ngroup = Light\nkey = kF6\nkey_alt = kW\n"
             "[action.held]\nkey = kINSERT\nrelease = true\n"
             "[quick_slots]\ncount = 6\nkey_5 = kF7\ncount_of = 3\n";
         pInput = xr_new<CInput>();
@@ -143,15 +143,15 @@ TEST(mod_player, an_action_takes_a_free_key_and_never_one_of_the_game)
     CHECK(AddedActions::Count() == 4, "%zu", AddedActions::Count());
     CHECK(u32(lamp) >= AddedActions::FirstId && u32(held) >= AddedActions::FirstId);
     CHECK(action_named("qa_keys.wrong") == kNOTBINDED);
-    CHECK(key_of(lamp, 0) == SDL_SCANCODE_F11 && !key_of(lamp, 1) && key_of(held, 0) == SDL_SCANCODE_INSERT);
+    CHECK(key_of(lamp, 0) == SDL_SCANCODE_F6 && !key_of(lamp, 1) && key_of(held, 0) == SDL_SCANCODE_INSERT);
     CHECK(key_of(kFWD, 0) == SDL_SCANCODE_W);
-    CHECK(GetBindedAction(SDL_SCANCODE_F11) == lamp);
+    CHECK(GetBindedAction(SDL_SCANCODE_F6) == lamp);
     CHECK(ActionNameToId("qa_keys.lamp", true) == lamp);
 
     Console->Execute("bind qa_keys.lamp kF8");
     CHECK(key_of(lamp, 0) == SDL_SCANCODE_F8 && GetBindedAction(SDL_SCANCODE_F8) == lamp);
     Console->Execute("default_controls");
-    CHECK(key_of(lamp, 0) == SDL_SCANCODE_F11);
+    CHECK(key_of(lamp, 0) == SDL_SCANCODE_F6);
 }
 
 TEST(mod_player, the_first_four_quick_slots_are_the_actions_of_the_game)
@@ -203,7 +203,7 @@ TEST(mod_player, a_script_asks_for_an_action_by_its_name)
 {
     const Scripts scripts;
     CHECK(scripts.answer("xms.actions_api") == "1" && scripts.answer("#xms.actions.list()") == "4");
-    CHECK(scripts.answer("xms.actions.get('qa_keys.lamp').key") == "kF11");
+    CHECK(scripts.answer("xms.actions.get('qa_keys.lamp').key") == "kF6");
     CHECK(scripts.answer("xms.actions.get('qa_keys.lamp').group") == "Light");
     CHECK(scripts.answer("xms.actions.get('forward').key") == "kW" && scripts.answer("xms.actions.get('forward').module") == "nil");
     CHECK(scripts.answer("xms.actions.get('no_such')") == "nil" && scripts.answer("xms.actions.down(nil)") == "false");

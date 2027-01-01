@@ -1,0 +1,411 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="ui_mm_quick_save">
+        <text>Быстрое сохранение</text>
+    </string>
+    <string id="ui_mm_photo_mode">
+        <text>Фоторежим</text>
+    </string>
+    <string id="st_photo_not_now">
+        <text>Сейчас фоторежим недоступен.</text>
+    </string>
+    <string id="st_photo_saved">
+        <text>Снимок сохранён</text>
+    </string>
+    <string id="st_photo_hint_shoot">
+        <text>Снимок</text>
+    </string>
+    <string id="st_photo_hint_time">
+        <text>Время</text>
+    </string>
+    <string id="st_photo_hint_hide">
+        <text>Скрыть</text>
+    </string>
+    <string id="st_photo_hint_leave">
+        <text>Выйти</text>
+    </string>
+    <string id="st_photo_key_move">
+        <text>Полёт</text>
+    </string>
+    <string id="st_photo_key_turn">
+        <text>Обзор</text>
+    </string>
+    <string id="st_photo_key_rise">
+        <text>Выше, ниже</text>
+    </string>
+    <string id="st_photo_key_focus">
+        <text>Фокус</text>
+    </string>
+    <string id="st_photo_key_choose">
+        <text>Выбор</text>
+    </string>
+    <string id="st_photo_key_change">
+        <text>Значение</text>
+    </string>
+    <string id="st_photo_page_camera">
+        <text>Камера</text>
+    </string>
+    <string id="st_photo_page_focus">
+        <text>Фокус</text>
+    </string>
+    <string id="st_photo_page_light">
+        <text>Цвет</text>
+    </string>
+    <string id="st_photo_page_film">
+        <text>Плёнка</text>
+    </string>
+    <string id="st_photo_page_world">
+        <text>Мир</text>
+    </string>
+    <string id="st_photo_page_scene">
+        <text>Сцена</text>
+    </string>
+    <string id="st_photo_page_lamps">
+        <text>Лампы</text>
+    </string>
+    <string id="st_photo_page_frame">
+        <text>Кадр</text>
+    </string>
+    <string id="st_photo_lens">
+        <text>Объектив</text>
+    </string>
+    <string id="st_photo_roll">
+        <text>Наклон</text>
+    </string>
+    <string id="st_photo_speed">
+        <text>Скорость полёта</text>
+    </string>
+    <string id="st_photo_walls">
+        <text>Сквозь стены</text>
+    </string>
+    <string id="st_photo_home">
+        <text>Вернуть камеру</text>
+    </string>
+    <string id="st_photo_aperture">
+        <text>Диафрагма</text>
+    </string>
+    <string id="st_photo_focus">
+        <text>Дистанция</text>
+    </string>
+    <string id="st_photo_blades">
+        <text>Блики</text>
+    </string>
+    <string id="st_photo_fringes">
+        <text>Цветная кайма</text>
+    </string>
+    <string id="st_photo_exposure">
+        <text>Экспозиция</text>
+    </string>
+    <string id="st_photo_contrast">
+        <text>Контраст</text>
+    </string>
+    <string id="st_photo_highlights">
+        <text>Света</text>
+    </string>
+    <string id="st_photo_shadows">
+        <text>Тени</text>
+    </string>
+    <string id="st_photo_saturation">
+        <text>Насыщенность</text>
+    </string>
+    <string id="st_photo_warmth">
+        <text>Теплота</text>
+    </string>
+    <string id="st_photo_tint">
+        <text>Оттенок</text>
+    </string>
+    <string id="st_photo_bloom">
+        <text>Свечение</text>
+    </string>
+    <string id="st_photo_film">
+        <text>Плёнка</text>
+    </string>
+    <string id="st_photo_film_share">
+        <text>Сила плёнки</text>
+    </string>
+    <string id="st_photo_vignette">
+        <text>Виньетка</text>
+    </string>
+    <string id="st_photo_grain">
+        <text>Зерно</text>
+    </string>
+    <string id="st_photo_pace">
+        <text>Ход времени</text>
+    </string>
+    <string id="st_photo_moment">
+        <text>Шаг вперёд</text>
+    </string>
+    <string id="st_photo_hour">
+        <text>Время суток</text>
+    </string>
+    <string id="st_photo_weather">
+        <text>Погода</text>
+    </string>
+    <string id="st_photo_fog">
+        <text>Туман</text>
+    </string>
+    <string id="st_photo_player">
+        <text>Персонаж</text>
+    </string>
+    <string id="st_photo_weapon">
+        <text>Оружие</text>
+    </string>
+    <string id="st_photo_pose">
+        <text>Поза</text>
+    </string>
+    <string id="st_photo_pose_moment">
+        <text>Момент позы</text>
+    </string>
+    <string id="st_photo_turn">
+        <text>Поворот</text>
+    </string>
+    <string id="st_photo_place">
+        <text>Поставить сюда</text>
+    </string>
+    <string id="st_photo_people">
+        <text>Люди</text>
+    </string>
+    <string id="st_photo_monsters">
+        <text>Мутанты</text>
+    </string>
+    <string id="st_photo_lamp">
+        <text>Лампа</text>
+    </string>
+    <string id="st_photo_lamp_on">
+        <text>Включена</text>
+    </string>
+    <string id="st_photo_lamp_brightness">
+        <text>Яркость</text>
+    </string>
+    <string id="st_photo_lamp_colour">
+        <text>Цвет</text>
+    </string>
+    <string id="st_photo_lamp_range">
+        <text>Дальность</text>
+    </string>
+    <string id="st_photo_lamp_angle">
+        <text>Угол</text>
+    </string>
+    <string id="st_photo_lamp_shadow">
+        <text>Тени от лампы</text>
+    </string>
+    <string id="st_photo_lamp_place">
+        <text>Поставить сюда</text>
+    </string>
+    <string id="st_photo_aspect">
+        <text>Формат</text>
+    </string>
+    <string id="st_photo_guides">
+        <text>Сетка</text>
+    </string>
+    <string id="st_photo_reset">
+        <text>Сбросить всё</text>
+    </string>
+    <string id="st_photo_on">
+        <text>Да</text>
+    </string>
+    <string id="st_photo_off">
+        <text>Нет</text>
+    </string>
+    <string id="st_photo_focus_auto">
+        <text>Авто</text>
+    </string>
+    <string id="st_photo_blades_round">
+        <text>Круг</text>
+    </string>
+    <string id="st_photo_blades_5">
+        <text>5 лепестков</text>
+    </string>
+    <string id="st_photo_blades_6">
+        <text>6 лепестков</text>
+    </string>
+    <string id="st_photo_blades_8">
+        <text>8 лепестков</text>
+    </string>
+    <string id="st_photo_film_usual">
+        <text>Обычная</text>
+    </string>
+    <string id="st_photo_film_mono">
+        <text>Чёрно-белая</text>
+    </string>
+    <string id="st_photo_film_sepia">
+        <text>Сепия</text>
+    </string>
+    <string id="st_photo_film_faded">
+        <text>Выцветшая</text>
+    </string>
+    <string id="st_photo_film_silver">
+        <text>Серебро</text>
+    </string>
+    <string id="st_photo_film_cold">
+        <text>Холодная</text>
+    </string>
+    <string id="st_photo_film_slide">
+        <text>Слайд</text>
+    </string>
+    <string id="st_photo_pace_stands">
+        <text>Стоит</text>
+    </string>
+    <string id="st_photo_pace_tenth">
+        <text>1/10</text>
+    </string>
+    <string id="st_photo_pace_quarter">
+        <text>1/4</text>
+    </string>
+    <string id="st_photo_pace_half">
+        <text>1/2</text>
+    </string>
+    <string id="st_photo_pace_usual">
+        <text>Обычный</text>
+    </string>
+    <string id="st_photo_colour_white">
+        <text>Белый</text>
+    </string>
+    <string id="st_photo_colour_warm">
+        <text>Тёплый</text>
+    </string>
+    <string id="st_photo_colour_fire">
+        <text>Огонь</text>
+    </string>
+    <string id="st_photo_colour_cold">
+        <text>Холодный</text>
+    </string>
+    <string id="st_photo_colour_moon">
+        <text>Луна</text>
+    </string>
+    <string id="st_photo_colour_red">
+        <text>Красный</text>
+    </string>
+    <string id="st_photo_colour_amber">
+        <text>Янтарный</text>
+    </string>
+    <string id="st_photo_colour_green">
+        <text>Зелёный</text>
+    </string>
+    <string id="st_photo_colour_cyan">
+        <text>Бирюзовый</text>
+    </string>
+    <string id="st_photo_colour_blue">
+        <text>Синий</text>
+    </string>
+    <string id="st_photo_colour_violet">
+        <text>Фиолетовый</text>
+    </string>
+    <string id="st_photo_aspect_screen">
+        <text>Экран</text>
+    </string>
+    <string id="st_photo_guides_thirds">
+        <text>Трети</text>
+    </string>
+    <string id="st_photo_guides_golden">
+        <text>Золотое сечение</text>
+    </string>
+    <string id="st_photo_guides_centre">
+        <text>Центр</text>
+    </string>
+    <string id="st_photo_unit_stops">
+        <text>%s EV</text>
+    </string>
+    <string id="st_photo_unit_degrees">
+        <text>%s°</text>
+    </string>
+    <string id="st_photo_unit_millimetres">
+        <text>%s мм</text>
+    </string>
+    <string id="st_photo_unit_metres">
+        <text>%s м</text>
+    </string>
+    <string id="st_photo_unit_metres_a_second">
+        <text>%s м/с</text>
+    </string>
+    <string id="st_photo_weather_usual">
+        <text>Как в игре</text>
+    </string>
+    <string id="st_photo_weather_clear">
+        <text>Ясно</text>
+    </string>
+    <string id="st_photo_weather_partly">
+        <text>Переменная облачность</text>
+    </string>
+    <string id="st_photo_weather_cloudy">
+        <text>Пасмурно</text>
+    </string>
+    <string id="st_photo_weather_foggy">
+        <text>Туманно</text>
+    </string>
+    <string id="st_photo_weather_veryfoggy">
+        <text>Густой туман</text>
+    </string>
+    <string id="st_photo_weather_rain">
+        <text>Дождь</text>
+    </string>
+    <string id="st_photo_weather_storm">
+        <text>Гроза</text>
+    </string>
+    <string id="st_photo_weather_snow">
+        <text>Снег</text>
+    </string>
+    <string id="st_photo_weather_blizzard">
+        <text>Метель</text>
+    </string>
+    <string id="st_photo_pose_usual">
+        <text>Как в игре</text>
+    </string>
+    <string id="st_photo_pose_stands">
+        <text>Стоит</text>
+    </string>
+    <string id="st_photo_pose_pistol">
+        <text>С пистолетом</text>
+    </string>
+    <string id="st_photo_pose_rifle">
+        <text>С автоматом</text>
+    </string>
+    <string id="st_photo_pose_shotgun">
+        <text>С дробовиком</text>
+    </string>
+    <string id="st_photo_pose_greets">
+        <text>Приветствие</text>
+    </string>
+    <string id="st_photo_pose_hands_up">
+        <text>Руки вверх</text>
+    </string>
+    <string id="st_photo_pose_arms_crossed">
+        <text>Руки на груди</text>
+    </string>
+    <string id="st_photo_pose_arms_crossed_2">
+        <text>Руки на груди 2</text>
+    </string>
+    <string id="st_photo_pose_sentry">
+        <text>Часовой</text>
+    </string>
+    <string id="st_photo_pose_guard">
+        <text>Охранник</text>
+    </string>
+    <string id="st_photo_pose_commander">
+        <text>Командир</text>
+    </string>
+    <string id="st_photo_pose_sits">
+        <text>Сидит</text>
+    </string>
+    <string id="st_photo_pose_sits_2">
+        <text>Сидит 2</text>
+    </string>
+    <string id="st_photo_pose_sits_3">
+        <text>Сидит 3</text>
+    </string>
+    <string id="st_photo_pose_cover">
+        <text>В укрытии</text>
+    </string>
+    <string id="st_photo_pose_sleeps">
+        <text>Спит</text>
+    </string>
+    <string id="st_photo_pose_wounded">
+        <text>Ранен</text>
+    </string>
+    <string id="st_photo_pose_psi">
+        <text>Пси-удар</text>
+    </string>
+    <string id="st_photo_pose_prisoner">
+        <text>Пленник</text>
+    </string>
+</string_table>

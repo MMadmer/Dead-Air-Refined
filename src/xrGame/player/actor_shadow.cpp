@@ -71,6 +71,18 @@ shared_str CActor::shadow_caster_visual() const
     return name;
 }
 
+shared_str CActor::FigureVisual() const
+{
+    const shared_str name = shadow_caster_visual();
+    return name.size() ? name : cNameVisual();
+}
+
+void CActor::SitFor(Sitter* sitter)
+{
+    m_sitter = sitter;
+    drop_shadow_caster();
+}
+
 void CActor::bind_shadow_caster(IKinematics* body)
 {
     IKinematics* caster = smart_cast<IKinematics*>(m_shadow_caster);
@@ -107,11 +119,12 @@ void CActor::update_shadow_caster(bool enabled)
     // here instead: once per frame, on the main thread, before any graph is built.
     body->CalculateBones(TRUE);
 
-    const shared_str name = shadow_caster_visual();
+    const shared_str name = m_sitter ? FigureVisual() : shadow_caster_visual();
     if (name != m_shadow_caster_name)
         drop_shadow_caster();
 
-    if (!m_shadow_caster && name.size())
+    const bool made = !m_shadow_caster && name.size();
+    if (made)
     {
         m_shadow_caster = GEnv.Render->model_Create(name.c_str());
         m_shadow_caster_name = name;
@@ -119,17 +132,27 @@ void CActor::update_shadow_caster(bool enabled)
     }
     // The caster's own pose too: left to the first shadow map that drew him, it changed under the rays that had already
     // skinned him, and his shadow lost its body for the frame.
-    if (IKinematics* caster = smart_cast<IKinematics*>(m_shadow_caster))
+    IKinematics* const caster = smart_cast<IKinematics*>(m_shadow_caster);
+    if (caster)
+    {
+        if (m_sitter)
+            m_sitter->Pose(*caster, *body, made);
         caster->CalculateBones(TRUE);
+    }
 
     // The matrices are taken here rather than inside the passes: shadow maps are built from several contexts at once,
     // and the gear rides on the bones just calculated.
     m_shadow_parts.clear();
     SceneParts& parts = m_shadow_parts;
     parts.add(*this, m_shadow_caster ? m_shadow_caster : Visual(), XFORM());
-    CInventoryOwner::renderable_Parts(parts);
+    if (!m_sitter || m_sitter->Armed())
+        CInventoryOwner::renderable_Parts(parts);
+    else
+        CAttachmentOwner::renderable_Parts(parts);
     if (const AttachedVisuals* const attached = attached_visuals())
         attached->Show(*this, parts, 0, true);
+    if (m_sitter && caster)
+        parts.place([&, part = 0u](Fmatrix& xform) mutable { m_sitter->Place(*caster, *body, XFORM(), part++, xform); });
     if (g_hud_mirror < 0.f)
         parts.place([this](Fmatrix& xform) { mirror(xform, XFORM()); });
 }

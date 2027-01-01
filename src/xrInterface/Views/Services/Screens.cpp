@@ -134,6 +134,7 @@ void screens_fill(ui::Mods& model, bool browser)
         mod.switches = !browser;
         mod.loading = mod.sign == ModSign::Loading;
         mod.percent = 40;
+        mod.tags = "Official, Story, Quests, Places, Weapons";
         mod.rating = 470;
     }
 
@@ -144,7 +145,7 @@ void screens_fill(ui::Mods& model, bool browser)
     page.version = "1.4.0";
     page.news = "1.5.0";
     page.mode = "The ordinary game";
-    page.tags = "Story, Quests, Places";
+    page.tags = "Official, Story, Quests, Places";
     page.status = "It is made for another version of the game and may not work with this one";
     page.tone = ui::ModTone::Warn;
     page.description = "What the author tells of it, in as many lines as it takes to be read on a page of this width.";
@@ -200,6 +201,7 @@ CUIWindow* screens_no_catalog()
     static ui::Mods model;
     model.browser = true;
     model.catalog = ui::CatalogState::Missing;
+    model.trouble = "Why the catalog did not come and what the player can do about it, in as many words as that takes";
     return screens_mods_over(model);
 }
 

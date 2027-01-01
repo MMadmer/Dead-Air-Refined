@@ -164,6 +164,27 @@ public:
     // Those that cast in the light standing at `source`; carried_light: he carries it.
     std::span<const ScenePart> shadow_parts(const Fvector& source, bool carried_light) const;
     void drop_shadow_caster();
+
+    // Somebody stands him for a picture (the photo mode): the figure that casts his shadow is shown whole, in place of the
+    // body without a head and of the hands the player sees of himself.
+    class Sitter
+    {
+    public:
+        virtual bool Casts() const = 0; // he is in the picture at all
+        virtual bool Seen() const = 0; // and not only by his shadow
+        virtual bool Armed() const = 0;
+        // The figure before its bones are laid; `made`: it is a new one, in the pose of the body.
+        virtual void Pose(IKinematics& figure, IKinematics& body, bool made) = 0;
+        // Where a part stands: the first is the figure, the rest is what it carries. `stood`: the place of the body.
+        virtual void Place(IKinematics& figure, IKinematics& body, const Fmatrix& stood, u32 part, Fmatrix& place) const = 0;
+
+    protected:
+        ~Sitter() = default;
+    };
+    void SitFor(Sitter* sitter);
+    const Sitter* SitsFor() const { return m_sitter; }
+    // The model of the figure.
+    shared_str FigureVisual() const;
     void feel_sound_new(IGameObject* who, int type, const CSound_UserDataPtr& user_data,
         const Fvector& position, float power) override;
     virtual Feel::Sound* dcast_FeelSound() override { return this; }
@@ -836,6 +857,7 @@ protected:
     IRenderVisual* m_shadow_caster{};
     shared_str m_shadow_caster_name;
     SceneParts m_shadow_parts; // of this frame
+    Sitter* m_sitter{};
 
     shared_str shadow_caster_visual() const;
     void bind_shadow_caster(IKinematics* body);

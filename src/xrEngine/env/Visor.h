@@ -5,6 +5,8 @@
 // target the renderer steps (phase_visor_drops); the game's mask driver, the actor's dive and the console write here.
 #pragma once
 
+#include "xrPhoto/Look.h"
+
 #include <algorithm>
 
 namespace env
@@ -30,7 +32,7 @@ struct Visor
     static constexpr int wipe_direction = 1;
 
     // Whether the water on the glass exists at all, to be stepped and drawn.
-    bool Glass() const { return worn != 0 || held_rate >= 0.f || held_drop > 0.f; }
+    bool Glass() const { return !photo::g_look.on && (worn != 0 || held_rate >= 0.f || held_drop > 0.f); }
 
     // Where the hand is, 0..1 across the glass: 0 before it reaches it and 1 when it is over or there is none.
     float WipePhase(float now) const

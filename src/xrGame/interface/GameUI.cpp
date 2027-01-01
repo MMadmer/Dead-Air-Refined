@@ -30,6 +30,8 @@
 #include "xrEngine/xr_level_controller.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrInterface/Views/Debug/UIDebugMenuWnd.h"
+#include "interface/PhotoMode.h"
+#include "xrPhoto/Session.h"
 #include "xrInterface/Views/Lessons/UILessonCard.h"
 #include "xrInterface/Views/Hud/UIWeaponWheel.h"
 #include "xrInterface/Views/Talk/UITalkWnd.h"
@@ -103,6 +105,7 @@ bool g_b_ClearGameCaptions = false;
 
 CGameUI::~CGameUI()
 {
+    PhotoMode::Drop();
     xr_delete(DebugMenu);
     delete_data(TalkMenu);
     delete_data(UIChangeLevelWnd);
@@ -118,6 +121,7 @@ CGameUI::~CGameUI()
 
 void CGameUI::OnUIReset()
 {
+    PhotoMode::Drop();
     InventoryUtilities::DestroyShaders();
     InventoryUtilities::CreateShaders();
     ReinitDialogs();
@@ -214,6 +218,13 @@ void CGameUI::OnFrame()
 
 void CGameUI::Render()
 {
+    // Nothing of the game lies over the photo mode, and nothing at all over the picture it takes.
+    if (const photo::Session* const session = PhotoMode::Session())
+    {
+        if (!session->Shooting())
+            DoRenderDialogs();
+        return;
+    }
     for (StaticDrawableWrapper* item : CustomStatics)
         item->Draw();
     m_window_surface.Show(*Window);

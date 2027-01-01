@@ -565,7 +565,8 @@ Below 0.4 of what is intended a base orders a caravan of another that has enough
 shelf is what the trade files say.
 
 **A person** has a purse and counts of meals, dressings and rounds. Near the player they are things in his bag; what
-he sells there is paid out of the trader's shelf and money.
+he sells there is paid out of the trader's shelf and money. Whoever needs nothing (`needs = no`: the zombified, the
+Monolith) gets no things of the life: he has and leaves what the base game gives him.
 
 ## 14. The word
 
@@ -585,7 +586,8 @@ everything beyond them and a livelier pace, in the ordinary game alone.
 
 Three chunks, written by the save's own thread out of the published state, the facts that wait and the intents not
 carried out: `LFZ1` the Zone, `LFW1` everybody in it, `LFJ1` the journal
-([`SAVE_COMPATIBILITY.md`](SAVE_COMPATIBILITY.md)). Relations of the communities are saved by name in `REL1`.
+([`SAVE_COMPATIBILITY.md`](SAVE_COMPATIBILITY.md)). Relations of the communities are the game's, saved by name in
+`REL1`; at every start the life is told all of them and writes none back.
 
 - Everything is written by name, so a changed list of rows or modules moves nothing. Records of rows that are gone
   sleep, 512 at most, and wake when their data are back.

@@ -386,6 +386,8 @@ constexpr pcstr kMirrors[] = {
     "https://mmadmer.github.io/darf-mods/",
     "https://cdn.jsdelivr.net/gh/MMadmer/darf-mods@main/public/",
     "https://raw.githubusercontent.com/MMadmer/darf-mods/main/public/",
+    // The same files from GitHub's own machines: those above may all stand behind one network (Fastly's) and fall together.
+    "https://api.github.com/repos/MMadmer/darf-mods/contents/public/",
 };
 
 } // namespace
@@ -483,9 +485,17 @@ bool parse_index_body(std::string_view text, Index& out, xr_string& error)
             else if (key == "issued")
                 out.issued = value;
             else if (key == "mirrors")
+            {
                 for (std::string_view mirror : split_commas(value))
                     if (mirror_ok(mirror))
                         out.mirrors.emplace_back(mirror);
+            }
+            else if (key == "official")
+            {
+                for (std::string_view id : split_commas(value))
+                    if (!id.empty())
+                        out.official.push_back(xr_lowered(id));
+            }
         }
         else if (section == "virustotal")
         {

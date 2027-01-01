@@ -14,6 +14,7 @@ class CUIHintStrip final : public CUIWindow
 public:
     CUIHintStrip() : CUIWindow("hint_strip") {}
 
+    using CUIWindow::Show;
     void Show(xr_vector<SHint>&& hints);
     // Of all that is written, with the gaps.
     [[nodiscard]] float Length() const;

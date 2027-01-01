@@ -116,19 +116,11 @@ void enter(const LifeView::World& world)
     s_turn.places.resize(world.map->places.size());
 
     const u32 count = u32(world.rules->communities.size());
-    s_turn.relations.resize(size_t(count) * count);
-    const life::State* const state =
-        world.state && world.state->relations.size() == s_turn.relations.size() ? world.state.get() : nullptr;
+    s_turn.relations.reserve(size_t(count) * count);
     for (u32 from = 0; from < count; ++from)
     {
         for (u32 to = 0; to < count; ++to)
-        {
-            const size_t at = size_t(from) * count + to;
-            s_turn.relations[at] = state ? state->relations[at].value : relation_in_game(from, to);
-            // The game reads them out of its data at every start: what a saved life has made of them is put back.
-            if (state && state->now && s_turn.relations[at] != relation_in_game(from, to))
-                RELATION_REGISTRY::SetCommunityRelation(int(from), int(to), s_turn.relations[at]);
-        }
+            s_turn.relations.push_back(relation_in_game(from, to));
     }
 }
 
@@ -557,12 +549,8 @@ void census(const LifeView::World& world, const life::Time now, xr_vector<life::
     }
 
     const u32 communities = u32(world.rules->communities.size());
-    for (u32 pair = 0; !world.state && pair < communities * communities; ++pair)
-    {
-        const u8 from = u8(pair / communities), to = u8(pair % communities);
-        if (s_turn.relations[pair] != world.rules->pair(from, to).relation)
-            facts.push_back({now, life::fact::Relations{from, to, s_turn.relations[pair]}});
-    }
+    for (u32 pair = 0; pair < communities * communities; ++pair)
+        facts.push_back({now, life::fact::Relations{u8(pair / communities), u8(pair % communities), s_turn.relations[pair]}});
     s_turn.moment = now;
     s_turn.world_rules = XmsWorld::Revision();
     // Without the player in the game some conditions cannot answer: all are asked again once he is there.

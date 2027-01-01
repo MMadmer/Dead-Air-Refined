@@ -42,8 +42,20 @@
     <string id="st_mods_catalog_loading">
         <text>Загрузка браузера модов...</text>
     </string>
-    <string id="st_mods_catalog_failed">
-        <text>Не удалось загрузить браузер модов. Проверьте подключение и откройте его снова.</text>
+    <string id="st_mods_catalog_fail_server">
+        <text>Сервер браузера модов не отвечает. Повторите попытку позже.</text>
+    </string>
+    <string id="st_mods_catalog_fail_network">
+        <text>Проверьте подключение к интернету. Если включён VPN или прокси, выберите другой сервер.</text>
+    </string>
+    <string id="st_mods_catalog_fail_secure">
+        <text>Защищённое соединение не установлено. Проверьте дату и время на компьютере.</text>
+    </string>
+    <string id="st_mods_catalog_fail_outdated">
+        <text>Для просмотра браузера модов обновите игру.</text>
+    </string>
+    <string id="st_mods_catalog_fail_unexpected">
+        <text>Произошла непредвиденная ошибка. Повторите попытку.</text>
     </string>
     <string id="st_mods_empty">
         <text>Моды не установлены. Их можно найти в браузере модов.</text>
@@ -51,8 +63,14 @@
     <string id="st_mods_empty_search">
         <text>По запросу ничего не найдено. Попробуйте другие слова или снимите фильтры тегов.</text>
     </string>
+    <string id="st_mods_empty_catalog">
+        <text>В браузере модов пока нет модов.</text>
+    </string>
     <string id="st_mods_select_hint">
         <text>Выберите мод, чтобы увидеть его здесь</text>
+    </string>
+    <string id="st_mods_tag_official">
+        <text>Официальный</text>
     </string>
     <string id="st_mods_tag_story">
         <text>Сюжет</text>

@@ -2097,7 +2097,7 @@ lamp = my_mod_keys.on_lamp          ; <name> = <script>.<function>
 caption = st_my_mod_lamp            ; of its row: a text or the id of one; the name without it
 hint = st_my_mod_lamp_hint
 group = My mod                      ; the group of rows it stands in; the name of the module without it
-key = kF11                          ; by default
+key = kF6                           ; by default
 key_alt = mouse4                    ; the second key
 gamepad =                           ; the button of the gamepad: gpX, gpDPAD_UP, ... All of them are taken by default
 release = false                     ; true: the function hears of the release as well
@@ -6436,7 +6436,7 @@ dosimeter neither the vibration nor the light of the gamepad tells of radiation.
 assist_off|assist_light|assist_full`, `gamepad_gyro off|gyro_aiming|gyro_always`, `gamepad_gyro_sens`, `gamepad_vibration`,
 `gamepad_trigger_effects`, `gamepad_light`, `gamepad_glyphs glyphs_auto|glyphs_xbox|glyphs_playstation|glyphs_nintendo`.
 `dar_pad` plays a gamepad that is not there, for a check without one: `dar_pad connect xbox`, `dar_pad a 1`, `dar_pad a 0`,
-`dar_pad leftx 0.5`, `dar_pad disconnect`.
+`dar_pad leftx 0.5`, `dar_pad disconnect`. `dar_key f11 1` and `dar_key f11 0` hold a key of the keyboard and let it go.
 
 ## Lessons and notices
 

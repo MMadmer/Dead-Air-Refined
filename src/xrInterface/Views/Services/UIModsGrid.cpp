@@ -29,6 +29,7 @@ CUIModCard::CUIModCard(ui::Mods& model, CUIXml& xml, const std::function<void()>
     m_off = ServiceParts::CreateSign(xml, "main:row:off", this);
     m_name = UIHelper::CreateStatic(xml, "main:row:name", this, false);
     m_author = UIHelper::CreateStatic(xml, "main:row:meta", this, false);
+    m_tags = UIHelper::CreateStatic(xml, "main:row:tags", this, false);
     m_star = ServiceParts::CreateSign(xml, "main:row:star", this);
     m_rating = UIHelper::CreateStatic(xml, "main:row:rating", this, false);
     m_sign = ServiceParts::CreateSign(xml, "main:row:sign", this);
@@ -39,7 +40,7 @@ CUIModCard::CUIModCard(ui::Mods& model, CUIXml& xml, const std::function<void()>
     m_focus = ServiceParts::CreateSign(xml, "main:row:focus", this);
     if (m_name)
         m_nameColor = m_name->GetTextColor();
-    for (CUIStatic* line : {m_name, m_author})
+    for (CUIStatic* line : {m_name, m_author, m_tags})
         if (line)
             line->SetEllipsis(true);
     if (m_focus)
@@ -82,6 +83,8 @@ void CUIModCard::Set(const ui::ModView& mod, u32 changed, bool chosen)
         m_author->SetText(mod.author.c_str());
         m_author->Show(!mod.loading || !m_load);
     }
+    if (m_tags)
+        m_tags->SetText(mod.tags.c_str());
     if (m_load)
     {
         m_load->Show(mod.loading);

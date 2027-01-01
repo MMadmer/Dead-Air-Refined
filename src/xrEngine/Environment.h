@@ -67,6 +67,8 @@ public:
     void Publish();
     void ForgetWorld() override;
     shared_str SwitchCycle(const shared_str& cycle) override;
+    // The next frame is of another moment: what falls and lies is there at once.
+    void Jump() { m_game_ms = 0; }
     const effects::World& EffectsWorld() const override { return effects_world; }
     Fvector BreezeAt(const Fvector& point) const override { return env::frame().wind.BreezeAt(point, 1.5f); }
     OpenWind TellOpenWind() const override;

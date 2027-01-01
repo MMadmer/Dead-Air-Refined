@@ -4,6 +4,7 @@
 #include "xrNet/Transport.h"
 #include "xrNet/Url.h"
 
+#include <algorithm>
 #include <condition_variable>
 #include <mutex>
 
@@ -15,6 +16,8 @@
 namespace
 {
 constexpr DWORD PieceBytes = 256 * 1024;
+constexpr DWORD FirstPieceBytes = 16 * 1024;
+constexpr DWORD LeastPieceBytes = 4 * 1024;
 
 std::wstring widen(std::string_view text)
 {
@@ -48,6 +51,7 @@ struct Exchange
     bool done{};
     DWORD error{};
     DWORD received{};
+    bool distrusted{}; // the handshake failed over the certificate
     std::string body;
     std::unique_ptr<std::uint8_t[]> buffer = std::make_unique_for_overwrite<std::uint8_t[]>(PieceBytes);
 };
@@ -69,6 +73,10 @@ void CALLBACK on_status(HINTERNET, DWORD_PTR context, DWORD status, LPVOID infor
     case WINHTTP_CALLBACK_STATUS_REQUEST_ERROR:
         exchange.error = static_cast<const WINHTTP_ASYNC_RESULT*>(information)->dwError;
         break;
+    // Told before the error, which is one for every handshake that fails.
+    case WINHTTP_CALLBACK_STATUS_SECURE_FAILURE:
+        exchange.distrusted = (*static_cast<const DWORD*>(information) & ~WINHTTP_CALLBACK_STATUS_FLAG_SECURITY_CHANNEL_ERROR) != 0;
+        return;
     case WINHTTP_CALLBACK_STATUS_HANDLE_CLOSING: delete held; return;
     default: return;
     }
@@ -128,7 +136,8 @@ public:
         auto context = reinterpret_cast<DWORD_PTR>(held.get());
         if (!WinHttpSetOption(m_request, WINHTTP_OPTION_CONTEXT_VALUE, &context, sizeof(context)) ||
             WinHttpSetStatusCallback(m_request, on_status,
-                WINHTTP_CALLBACK_FLAG_ALL_COMPLETIONS | WINHTTP_CALLBACK_FLAG_HANDLES, 0) == WINHTTP_INVALID_STATUS_CALLBACK)
+                WINHTTP_CALLBACK_FLAG_ALL_COMPLETIONS | WINHTTP_CALLBACK_FLAG_HANDLES | WINHTTP_CALLBACK_FLAG_SECURE_FAILURE,
+                0) == WINHTTP_INVALID_STATUS_CALLBACK)
             return Failure::Request;
         static_cast<void>(held.release());
 
@@ -157,8 +166,17 @@ public:
         piece = {};
         if (m_cancel.stop_requested())
             return Net::Failure::Cancelled;
+        // WinHTTP gives a piece when all of it is there, so a piece is what the line carries in a part of a second: whoever reads
+        // a slow line hears of it, and a connection that drops takes little with it.
+        using namespace std::chrono_literals;
+        const auto began = std::chrono::steady_clock::now();
         const Net::Failure failure =
-            Wait(WinHttpReadData(m_request, m_exchange->buffer.get(), PieceBytes, nullptr), Net::Failure::Transfer);
+            Wait(WinHttpReadData(m_request, m_exchange->buffer.get(), m_piece, nullptr), Net::Failure::Transfer);
+        const auto took = std::chrono::steady_clock::now() - began;
+        if (took < 100ms)
+            m_piece = std::min(m_piece * 2, PieceBytes);
+        else if (took > 400ms)
+            m_piece = std::max(m_piece / 2, LeastPieceBytes);
         if (failure == Net::Failure::None)
             piece = {m_exchange->buffer.get(), m_exchange->received};
         return failure;
@@ -169,6 +187,7 @@ private:
     Net::Failure Wait(BOOL started, Net::Failure otherwise)
     {
         DWORD error = started ? ERROR_SUCCESS : GetLastError();
+        bool distrusted = false;
         if (started)
         {
             std::unique_lock guard(m_exchange->lock);
@@ -176,12 +195,18 @@ private:
                 return Net::Failure::Cancelled;
             m_exchange->done = false;
             error = m_exchange->error;
+            distrusted = m_exchange->distrusted;
         }
+        if (error == ERROR_SUCCESS)
+            return Net::Failure::None;
+        if (otherwise == Net::Failure::Transfer)
+            return otherwise;
         switch (error)
         {
-        case ERROR_SUCCESS: return Net::Failure::None;
-        case ERROR_WINHTTP_NAME_NOT_RESOLVED:
+        case ERROR_WINHTTP_NAME_NOT_RESOLVED: return Net::Failure::Name;
         case ERROR_WINHTTP_CANNOT_CONNECT: return Net::Failure::Connect;
+        case ERROR_WINHTTP_TIMEOUT: return Net::Failure::Silence;
+        case ERROR_WINHTTP_SECURE_FAILURE: return distrusted ? Net::Failure::Certificate : Net::Failure::Secure;
         default: return otherwise;
         }
     }
@@ -222,6 +247,7 @@ private:
     std::stop_token m_cancel;
     HINTERNET m_connection{};
     HINTERNET m_request{};
+    DWORD m_piece{FirstPieceBytes};
     std::shared_ptr<Exchange> m_exchange = std::make_shared<Exchange>();
 };
 
@@ -232,8 +258,13 @@ public:
     {
         m_session = WinHttpOpen(widen(options.agent).c_str(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
             WINHTTP_NO_PROXY_BYPASS, WINHTTP_FLAG_ASYNC);
-        if (m_session)
-            set_timeouts(m_session, options.timeouts);
+        if (!m_session)
+            return;
+        set_timeouts(m_session, options.timeouts);
+        // Without it every IPv6 address that leads nowhere has the whole wait for a connection before IPv4 is tried. A Windows older
+        // than 1903 does not know the option and goes on as it was.
+        BOOL fast = TRUE;
+        WinHttpSetOption(m_session, WINHTTP_OPTION_IPV6_FAST_FALLBACK, &fast, sizeof(fast));
     }
 
     ~WinHttpTransport() override

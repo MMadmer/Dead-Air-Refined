@@ -67,36 +67,39 @@
             <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text_dim" line_height="20.02"></text>
         </list_status>
         <row x="77.87" y="28.44" width="113.87" height="175.88" gap="8.53">
-            <thumb_frame x="0" y="0" width="113.87" height="133.21" shape="slot"/>
-            <thumb x="0" y="0" width="113.87" height="133.21" stretch="1"/>
-            <initial x="0" y="0" width="113.87" height="133.21">
+            <thumb_frame x="0" y="0" width="113.87" height="117.57" shape="slot"/>
+            <thumb x="0" y="0" width="113.87" height="117.57" stretch="1"/>
+            <initial x="0" y="0" width="113.87" height="117.57">
                 <text font="graffiti50" font_size="49.78" align="c" vert_align="c" color="$text_dim"></text>
             </initial>
-            <scan x="0" y="0" width="113.87" height="133.21" shape="portrait_frame"/>
-            <off x="0" y="0" width="113.87" height="133.21">
+            <scan x="0" y="0" width="113.87" height="117.57" shape="portrait_frame"/>
+            <off x="0" y="0" width="113.87" height="117.57">
                 <shape kind="box" fill="#0000009E"/>
             </off>
-            <auto_static x="0" y="133.21" width="113.87" height="42.67" shape="slot"/>
-            <name x="5.33" y="136.77" width="104.27" height="18.49">
+            <auto_static x="0" y="117.57" width="113.87" height="58.31" shape="slot"/>
+            <name x="5.33" y="121.13" width="104.27" height="18.49">
                 <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text"></text>
             </name>
-            <meta x="5.33" y="154.55" width="84" height="17.07">
+            <meta x="5.33" y="138.9" width="84" height="17.07">
                 <text font="letterica18" font_size="12.8" align="l" vert_align="c" color="$text_muted"></text>
             </meta>
-            <star x="82.93" y="157.39" width="8" height="10.67">
+            <tags x="5.33" y="155.97" width="103.2" height="17.07">
+                <text font="letterica18" font_size="12.09" align="l" vert_align="c" color="$text_dim"></text>
+            </tags>
+            <star x="82.93" y="141.75" width="8" height="10.67">
                 <shape kind="star" fill="$text_dim"/>
             </star>
-            <rating x="90.4" y="153.84" width="18.13" height="18.49">
+            <rating x="90.4" y="138.19" width="18.13" height="18.49">
                 <text font="letterica18" font_size="13.51" align="r" vert_align="c" color="$text_dim"></text>
             </rating>
             <sign x="92.53" y="7.11" width="16" height="21.33">
                 <shape kind="shield" fill="$good"/>
             </sign>
-            <progress x="5.33" y="158.81" width="103.2" height="8.53" horz="1" min="0" max="100" pos="0">
+            <progress x="5.33" y="143.17" width="103.2" height="8.53" horz="1" min="0" max="100" pos="0">
                 <progress shape="sys_bar_fill"/>
                 <background shape="sys_bar_track"/>
             </progress>
-            <check x="93.6" y="152.41" width="14.93" height="19.91">
+            <check x="93.6" y="136.77" width="14.93" height="19.91">
                 <shape style="check"/>
                 <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
             </check>
@@ -121,6 +124,9 @@
             <author x="172.8" y="0" width="164.27" height="18.49">
                 <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text_dim"></text>
             </author>
+            <tags x="172.8" y="0" width="164.27" height="18.49">
+                <text font="letterica18" font_size="13.51" align="l" vert_align="t" color="$text" complex_mode="1" line_height="17.07"></text>
+            </tags>
             <version x="172.8" y="0" width="164.27" height="18.49">
                 <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
             </version>
@@ -139,9 +145,6 @@
             <mode x="172.8" y="0" width="164.27" height="18.49">
                 <text font="letterica18" font_size="13.51" align="l" vert_align="t" color="$text_dim" complex_mode="1" line_height="17.07"></text>
             </mode>
-            <tags x="172.8" y="0" width="164.27" height="17.07">
-                <text font="letterica18" font_size="12.8" align="l" vert_align="t" color="$text_muted" complex_mode="1" line_height="16.36"></text>
-            </tags>
             <network x="172.8" y="0" width="164.27" height="18.49">
                 <auto_static x="0" y="1.42" width="11.73" height="15.64">
                     <shape kind="globe" fill="$warn"/>
@@ -238,17 +241,20 @@
             <text x="0" y="317.16" width="853.33" height="35.56">
                 <text font="graffiti32" font_size="28.44" align="c" vert_align="c" color="$text">st_services_no_net</text>
             </text>
+            <reason x="186.67" y="358.4" width="480" height="45.51">
+                <text font="letterica18" font_size="15.64" align="c" vert_align="t" color="$text_dim" complex_mode="1" line_height="19.91"></text>
+            </reason>
             <progress x="288" y="327.11" width="277.33" height="28.44" horz="1" min="0" max="100" pos="0">
                 <progress shape="sys_bar_tall"/>
                 <background shape="sys_bar_track"/>
             </progress>
-            <retry x="336" y="376.89" width="181.33" height="39.82">
+            <retry x="336" y="419.56" width="181.33" height="39.82">
                 <shape style="button_primary"/>
                 <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_mods_retry</text>
             </retry>
         </catalog>
-        <tag_list x="459.73" y="133.69" width="117.33" height="352.71" shape="menu">
-            <list x="6.4" y="5.69" width="108.8" height="341.33" always_show_scroll="0" scroll_profile="thin" vert_interval="0"/>
+        <tag_list x="459.73" y="133.69" width="117.33" height="381.16" shape="menu">
+            <list x="6.4" y="5.69" width="108.8" height="369.78" always_show_scroll="0" scroll_profile="thin" vert_interval="0"/>
             <row x="0" y="0" width="103.47" height="28.44">
                 <shape style="check"/>
                 <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text_dim"></text>

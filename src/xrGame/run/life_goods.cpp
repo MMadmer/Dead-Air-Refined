@@ -367,8 +367,11 @@ void look_at_person(const LifeView::World& world)
     const life::Person& person = state.people[index];
     if (!person.alive() || person.object == 0xffff)
         return;
-    // Who stands behind a counter has a shelf, and the things of a story are left to it.
-    if (serves(&person) || person.freedom == life::Freedom::Fixed)
+    const auto& communities = world.rules->communities;
+    const bool needs = person.community < communities.size() && communities[person.community].needs;
+    // Who stands behind a counter has a shelf, the things of a story are left to it, and who needs nothing has what the
+    // base game gives him.
+    if (!needs || serves(&person) || person.freedom == life::Freedom::Fixed)
     {
         s_bags.erase(person.object);
         return;
@@ -396,10 +399,8 @@ void look_at_person(const LifeView::World& world)
     else if (look_at_near(*human, counts, state.now, bag))
     {
         // Who is short of something goes to a trader first.
-        const auto& communities = world.rules->communities;
-        const bool needs = person.community < communities.size() && communities[person.community].needs;
         const auto lacks = [&](const life::Load load) { return !counts[u32(load)]; };
-        if (needs && (lacks(life::Load::Meals) || lacks(life::Load::Dressings) || lacks(life::Load::Rounds)))
+        if (lacks(life::Load::Meals) || lacks(life::Load::Dressings) || lacks(life::Load::Rounds))
             LifeLua::Do("dead_air_x64_life_goods.lacks", person.object);
     }
 }

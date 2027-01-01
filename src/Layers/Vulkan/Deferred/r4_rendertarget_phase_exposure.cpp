@@ -9,6 +9,7 @@
 
 #include "Layers/Vulkan/Render/blenders/blender_da_exposure.h"
 #include "xrEngine/NightVision.h"
+#include "xrPhoto/Look.h"
 
 namespace xray::render
 {
@@ -101,7 +102,7 @@ void CRenderTarget::phase_exposure(bool blurred)
     dispatch(da_exposure_e_adapt, rt_LUM_pool[1], ref_rt{}, 1, [] {
         // The share of the way to the new exposure this frame covers: 1 - exp(-dt * rate) is the same adaptation at any
         // frame rate and never overshoots on a hitch.
-        const float adapt = 1.f - std::exp(-std::min(Device.fTimeDelta, 0.25f) * ps_r2_tonemap_adaptation);
+        const float adapt = 1.f - std::exp(-std::min(photo::g_look.Seconds(Device.fTimeDelta, Device.fTimeDeltaUnscaled), 0.25f) * ps_r2_tonemap_adaptation);
         const float amount = ps_r2_ls_flags.test(R2FLAG_TONEMAP) ? ps_r2_tonemap_amount : 0.f;
         Fvector3 grey;
         grey.lerp({1.f, 0.f, 1.f}, {ps_r2_tonemap_middlegray, 1.f, ps_r2_tonemap_low_lum}, amount);

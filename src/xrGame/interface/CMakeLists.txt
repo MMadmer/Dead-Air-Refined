@@ -19,6 +19,10 @@ xray_game_module(xrGameInterface
     mod_item_menu.h
     MapSpotsFile.cpp
     MapSpotsFile.h
+    PhotoMode.cpp
+    PhotoMode.h
+    PhotoWorld.cpp
+    PhotoWorld.h
     player_hud_tune.cpp
     Screen.cpp
     Surroundings.cpp

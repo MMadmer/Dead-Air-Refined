@@ -12,6 +12,7 @@
 #include "xrEngine/da_climate.h"
 #include "xrEngine/da_ice.h"
 #include "xrEngine/da_media.h"
+#include "xrPhoto/Look.h"
 #include "Layers/Vulkan/Render/da_snow.h"
 #include "Layers/Vulkan/Render/da_prints.h"
 #include "Layers/Vulkan/Render/da_ground_wet.h"
@@ -193,6 +194,8 @@ static void fog_bounds(float& n, float& f)
         const float ratio = psVisDistance / visReference;
         k *= 1.f + (ratio - 1.f) * ps_r__fog_follow_vis;
     }
+    if (photo::g_look.on)
+        k *= photo::g_look.fog;
     if (_abs(k - 1.f) > 0.001f)
     {
         n *= k;

@@ -26,6 +26,7 @@ uniform float4 		e_kernel;	// x=norm, y=depth, z=clr
 // no memory. What replaces it keeps a field of the water itself (da_visor_drops.ps) and this
 // header is the optics of looking through it.
 #include "da_visor.h"
+#include "da_photo.h"
 
 // Contrast-adaptive sharpening after the native temporal pass, the way DOOM Eternal sharpens its TAA (AMD's RCAS):
 // the cross of four neighbours lifts the pixel's detail by a negative lobe, limited so the result never leaves the
@@ -162,6 +163,11 @@ c2_out main( v2p_aa_AA I )
 		img = da_rcas(center, img, lumasharpen.y);
 
 	img	= dof(img, center, centerDepth);
+	[branch] if (da_photo_on())
+	{
+		img = da_photo_lens(center, img, I.Tex0 * screen_res.xy) * da_photo2.y;
+		glow *= da_photo2.y * da_photo2.z;
+	}
 
 	[branch] if (da_menu_blur.x > 0.001f)
 		img = lerp(img, da_menu_blurred(s_image, center), da_menu_blur.x);
@@ -220,6 +226,8 @@ c2_out main( v2p_aa_AA I )
 		final.rgb = da_uw_vignette( final.rgb, I.Tex0, uw );
 
 	final.rgb = da_display_gamma(final.rgb);
+	[branch] if (da_photo_on())
+		final.rgb = da_photo_develop(final.rgb, I.Tex0);
 	final.rgb = da_display_dither(final.rgb, I.Tex0 * screen_res.xy);
 	res.Color = final;
 

@@ -138,6 +138,7 @@ public:
         SM_FOR_CUBEMAP = 1, // tga, name used as postfix
         SM_FOR_GAMESAVE = 2, // dds/dxt1,name used as full-path
         SM_FOR_LEVELMAP = 3, // tga, name used as postfix (level_name)
+        SM_PHOTO = 4, // jpeg of the best quality, cut to the frame of the photo mode; the name of the file in $screenshots$
     };
 
     enum RenderContext

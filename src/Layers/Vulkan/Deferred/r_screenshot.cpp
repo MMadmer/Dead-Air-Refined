@@ -5,6 +5,7 @@
 #include "xrCore/Platform/File.h"
 #include "xrCore/Platform/System.h"
 #include "xrCore/Threading/TaskManager.hpp"
+#include "xrPhoto/Look.h"
 
 #include <array>
 #include <condition_variable>
@@ -88,6 +89,7 @@ struct Capture : Noncopyable
     gvk::Texture2D* staging{};
     gvk::Query* copied{};
     img::ImageView picture; // into the mapped staging texture, once the GPU has copied
+    Ivector2 corner{0, 0}; // of the piece of the texture that is the picture
     std::string path;
     PictureKind kind{};
 };
@@ -109,8 +111,8 @@ public:
         Send();
     }
 
-    // The picture as it is now.
-    bool Take(gvk::Resource* source, PictureKind kind, pcstr path)
+    // The picture as it is now; its middle alone when its width to its height is given.
+    bool Take(gvk::Resource* source, PictureKind kind, pcstr path, float aspect = 0.f)
     {
         gvk::Texture2D* texture = source->AsTexture2D();
         if (!texture)
@@ -129,6 +131,14 @@ public:
         capture->picture.format = to_image_format(desc.Format);
         capture->picture.width = desc.Width;
         capture->picture.height = desc.Height;
+        if (aspect > 0.f)
+        {
+            const u32 width = std::min(desc.Width, u32(std::lround(float(desc.Height) * aspect)));
+            const u32 height = std::min(desc.Height, u32(std::lround(float(desc.Width) / aspect)));
+            capture->corner = {int(desc.Width - width) / 2, int(desc.Height - height) / 2};
+            capture->picture.width = width;
+            capture->picture.height = height;
+        }
         capture->path = path;
         capture->kind = kind;
 
@@ -185,7 +195,8 @@ private:
             return;
         }
         capture->picture.row_pitch = mapped.RowPitch;
-        capture->picture.pixels = static_cast<const u8*>(mapped.pData);
+        capture->picture.pixels = static_cast<const u8*>(mapped.pData) + size_t(capture->corner.y) * mapped.RowPitch +
+            size_t(capture->corner.x) * img::bits_per_pixel(capture->picture.format) / 8;
         std::lock_guard lock(m_mutex);
         m_copied.emplace_back(std::move(capture));
         Send();
@@ -271,6 +282,11 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
         }
         break;
     }
+    case SM_PHOTO:
+        VERIFY(name);
+        if (!screenshots().Take(frame, PictureKind::Footage, FS.update_path(path, "$screenshots$", name), photo::g_look.aspect))
+            Msg("! '%s' is not written: the picture cannot be copied", path);
+        break;
     case SM_FOR_LEVELMAP:
     case SM_FOR_CUBEMAP:
         VERIFY(name);
