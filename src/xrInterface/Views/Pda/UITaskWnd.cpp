@@ -199,7 +199,7 @@ bool CUITaskWnd::Init()
             GoTo(task, step);
     };
     m_list->to_map = [this](const shared_str& task, const u16 step) { GoTo(task, step); };
-    m_list->mark = [this](const shared_str& task, const u16 step, const bool shown) {
+    m_list->mark = [](const shared_str& task, const u16 step, const bool shown) {
         if (ui::tasks().shown->secondary_tasks)
             ui::tasks().mark(task, step, shown);
         ui::tasks().Expire();

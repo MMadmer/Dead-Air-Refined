@@ -300,11 +300,11 @@ public:
     virtual ~CSE_ALifeItemWeaponShotGun();
 
     void set_ammo_elapsed(u16 count) override;
-    virtual CSE_ALifeItemWeapon* cast_item_weapon() { return this; }
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
+    CSE_ALifeItemWeapon* cast_item_weapon() override { return this; }
+    void UPDATE_Read(NET_Packet& P) override;
+    void UPDATE_Write(NET_Packet& P) override;
+    void STATE_Read(NET_Packet& P, u16 size) override;
+    void STATE_Write(NET_Packet& P) override;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItemWeapon);

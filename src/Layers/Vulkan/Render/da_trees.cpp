@@ -3849,7 +3849,12 @@ public:
         // what a nearer run hides.)
         const ScratchScope scratch;
         ScratchVector<u32> runs(scratch);
-        ScratchVector<std::pair<u32, u32>> taken(scratch); // (the runs' kinds that the pick took)
+        struct Taken
+        {
+            u32 run, kind;
+            bool operator==(const Taken&) const = default;
+        };
+        ScratchVector<Taken> taken(scratch); // (the runs' kinds that the pick took)
         for (u32 k = from; k < to; ++k)
             if (list_slot(ranges[k].list) == slot)
                 runs.push_back(k);
@@ -3861,7 +3866,7 @@ public:
                 const MeshRange& r = ranges[k];
                 u32 kind = 0;
                 IndexRun ir{0, 0};
-                if (!pick(r, kind, ir) || !ir.count || std::ranges::find(taken, std::pair(k, kind)) != taken.end())
+                if (!pick(r, kind, ir) || !ir.count || std::ranges::find(taken, Taken{k, kind}) != taken.end())
                     continue;
                 if (slots)
                     (*slots)[k][kind] = u32(args.size() / kArgWords) - arg_base;
