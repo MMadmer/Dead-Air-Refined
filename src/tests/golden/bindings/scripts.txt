@@ -4284,6 +4284,7 @@ hit.power	number
 hit.radiation	= 3
 hit.shock	= 1
 hit.strike	= 7
+hit.tag	string
 hit.telepatic	= 4
 hit.type	number
 hit.wound	= 5

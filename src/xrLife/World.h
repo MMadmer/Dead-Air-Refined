@@ -42,6 +42,8 @@ public:
     // Enters the facts, each at its time, and lets the life go on until `until`. A fact older than the present counts
     // as of now.
     void step(std::span<const Fact> facts, Time until, Team& team);
+    // What modules wish from now on, in place of all they wished before. A world just made or resumed knows of none.
+    void prefer(std::span<const Wish> wishes);
 
     // What came of it since the last call, in the order it came.
     void take(xr_vector<Intent>& intents);

@@ -77,28 +77,60 @@ Misfire read_misfire(const CInifile& ini, const pcstr section)
     return misfire;
 }
 
+using Stats = WeaponStats;
+using Recoil = CameraRecoil;
 using Value = StatChanges::Value;
-
-enum class Unit
-{
-    Number,
-    Degrees,
-    Flag,
-    Power
-};
+using Unit = StatKey::Unit;
+using Change = StatKey::Change;
 
 template <auto... Path>
-bool add(WeaponStats& stats, const Value& value)
+bool add(Stats& stats, const Value& value)
 {
     (stats .* ... .* Path) += value.number;
     return true;
 }
 
 template <auto... Path>
-bool set(WeaponStats& stats, const Value& value)
+bool set(Stats& stats, const Value& value)
 {
     (stats .* ... .* Path) = value.number == 1.f;
     return true;
+}
+
+template <auto... Path>
+float read_field(const Stats& stats)
+{
+    return float((stats .* ... .* Path));
+}
+
+template <auto... Path>
+void write_field(Stats& stats, const float value)
+{
+    auto& field = (stats .* ... .* Path);
+    if constexpr (std::same_as<std::remove_cvref_t<decltype(field)>, bool>)
+        field = value != 0.f;
+    else
+        field = value;
+}
+
+// A number an upgrade adds to.
+template <auto... Path>
+constexpr StatKey amount(const pcstr name, const float least, const float most, const Unit unit = Unit::Number,
+    const Change change = Change::Added)
+{
+    return {name, unit, add<Path...>, change, least, most, read_field<Path...>, write_field<Path...>};
+}
+
+template <auto... Path>
+constexpr StatKey in_degrees(const pcstr name, const float least, const float most)
+{
+    return amount<Path...>(name, least, most, Unit::Degrees);
+}
+
+template <auto... Path>
+constexpr StatKey yes_or_no(const pcstr name, const Unit unit)
+{
+    return {name, unit, set<Path...>, Change::Switch, 0.f, 1.f, read_field<Path...>, write_field<Path...>};
 }
 
 bool add_rounds(float& interval, const float rounds_per_minute)
@@ -108,76 +140,89 @@ bool add_rounds(float& interval, const float rounds_per_minute)
         interval = 60.f / rate;
     return rate > 0.f;
 }
-} // namespace
 
-// Gives a value to a weapon; false when the weapon would not work with it and stays as it was.
-struct StatKey
+// Nothing for what does not shoot.
+template <float Stats::*Interval>
+float read_rate(const Stats& stats)
 {
-    pcstr name;
-    Unit unit;
-    bool (*apply)(WeaponStats&, const Value&);
-};
+    return stats.*Interval < flt_max ? 60.f / stats.*Interval : 0.f;
+}
 
-namespace
+template <float Stats::*Interval>
+void write_rate(Stats& stats, const float rounds_per_minute)
 {
-using Stats = WeaponStats;
-using Recoil = CameraRecoil;
+    stats.*Interval = 60.f / rounds_per_minute;
+}
+
+constexpr float least_rate = 10.f;
+constexpr float most_rate = 6000.f;
+
+template <float Stats::*Interval>
+constexpr StatKey rate_of_fire(const pcstr name)
+{
+    return {name, Unit::Number, [](Stats& s, const Value& v) { return add_rounds(s.*Interval, v.number); },
+        Change::Added, least_rate, most_rate, read_rate<Interval>, write_rate<Interval>};
+}
 
 constexpr StatKey keys[] = {
-    {"ammo_mag_size", Unit::Number, [](Stats& s, const Value& v) { s.magazine += int(v.number); return true; }},
+    {"ammo_mag_size", Unit::Number, [](Stats& s, const Value& v) { s.magazine += int(v.number); return true; },
+        Change::Added, 1.f, 1000.f, read_field<&Stats::magazine>, [](Stats& s, float value) { s.magazine = int(std::lround(value)); }},
 
-    {"fire_dispersion_condition_factor", Unit::Number, add<&Stats::worn_dispersion>},
-    {"fire_distance", Unit::Number, add<&Stats::distance>},
-    {"fire_dispersion_base", Unit::Degrees, add<&Stats::dispersion>},
+    amount<&Stats::worn_dispersion>("fire_dispersion_condition_factor", 0.f, 1000.f),
+    amount<&Stats::distance>("fire_distance", 1.f, 5000.f),
+    in_degrees<&Stats::dispersion>("fire_dispersion_base", 0.f, 90.f),
 
-    {"cam_return", Unit::Number, set<&Stats::recoil, &Recoil::ReturnMode>},
-    {"cam_return_stop", Unit::Number, set<&Stats::recoil, &Recoil::StopReturn>},
-    {"cam_relax_speed", Unit::Degrees, add<&Stats::recoil, &Recoil::RelaxSpeed>},
-    {"cam_relax_speed_ai", Unit::Degrees, add<&Stats::recoil, &Recoil::RelaxSpeed_AI>},
-    {"cam_dispersion", Unit::Degrees, add<&Stats::recoil, &Recoil::Dispersion>},
-    {"cam_dispersion_inc", Unit::Degrees, add<&Stats::recoil, &Recoil::DispersionInc>},
-    {"cam_dispersion_frac", Unit::Number, add<&Stats::recoil, &Recoil::DispersionFrac>},
-    {"cam_max_angle", Unit::Degrees, add<&Stats::recoil, &Recoil::MaxAngleVert>},
-    {"cam_max_angle_horz", Unit::Degrees, add<&Stats::recoil, &Recoil::MaxAngleHorz>},
-    {"cam_step_angle_horz", Unit::Degrees, add<&Stats::recoil, &Recoil::StepAngleHorz>},
+    yes_or_no<&Stats::recoil, &Recoil::ReturnMode>("cam_return", Unit::Number),
+    yes_or_no<&Stats::recoil, &Recoil::StopReturn>("cam_return_stop", Unit::Number),
+    in_degrees<&Stats::recoil, &Recoil::RelaxSpeed>("cam_relax_speed", 0.1f, 3600.f),
+    in_degrees<&Stats::recoil, &Recoil::RelaxSpeed_AI>("cam_relax_speed_ai", 0.1f, 3600.f),
+    in_degrees<&Stats::recoil, &Recoil::Dispersion>("cam_dispersion", 0.f, 90.f),
+    in_degrees<&Stats::recoil, &Recoil::DispersionInc>("cam_dispersion_inc", -90.f, 90.f),
+    amount<&Stats::recoil, &Recoil::DispersionFrac>("cam_dispersion_frac", 0.f, 1.f),
+    in_degrees<&Stats::recoil, &Recoil::MaxAngleVert>("cam_max_angle", 0.1f, 90.f),
+    in_degrees<&Stats::recoil, &Recoil::MaxAngleHorz>("cam_max_angle_horz", 0.1f, 180.f),
+    in_degrees<&Stats::recoil, &Recoil::StepAngleHorz>("cam_step_angle_horz", -90.f, 90.f),
 
-    {"zoom_cam_relax_speed", Unit::Degrees, add<&Stats::aimed_recoil, &Recoil::RelaxSpeed>},
-    {"zoom_cam_relax_speed_ai", Unit::Degrees, add<&Stats::aimed_recoil, &Recoil::RelaxSpeed_AI>},
-    {"zoom_cam_dispersion", Unit::Degrees, add<&Stats::aimed_recoil, &Recoil::Dispersion>},
-    {"zoom_cam_dispersion_inc", Unit::Degrees, add<&Stats::aimed_recoil, &Recoil::DispersionInc>},
-    {"zoom_cam_dispersion_frac", Unit::Number, add<&Stats::aimed_recoil, &Recoil::DispersionFrac>},
-    {"zoom_cam_max_angle", Unit::Degrees, add<&Stats::aimed_recoil, &Recoil::MaxAngleVert>},
-    {"zoom_cam_max_angle_horz", Unit::Degrees, add<&Stats::aimed_recoil, &Recoil::MaxAngleHorz>},
-    {"zoom_cam_step_angle_horz", Unit::Degrees, add<&Stats::aimed_recoil, &Recoil::StepAngleHorz>},
+    in_degrees<&Stats::aimed_recoil, &Recoil::RelaxSpeed>("zoom_cam_relax_speed", 0.1f, 3600.f),
+    in_degrees<&Stats::aimed_recoil, &Recoil::RelaxSpeed_AI>("zoom_cam_relax_speed_ai", 0.1f, 3600.f),
+    in_degrees<&Stats::aimed_recoil, &Recoil::Dispersion>("zoom_cam_dispersion", 0.f, 90.f),
+    in_degrees<&Stats::aimed_recoil, &Recoil::DispersionInc>("zoom_cam_dispersion_inc", -90.f, 90.f),
+    amount<&Stats::aimed_recoil, &Recoil::DispersionFrac>("zoom_cam_dispersion_frac", 0.f, 1.f),
+    in_degrees<&Stats::aimed_recoil, &Recoil::MaxAngleVert>("zoom_cam_max_angle", 0.1f, 90.f),
+    in_degrees<&Stats::aimed_recoil, &Recoil::MaxAngleHorz>("zoom_cam_max_angle_horz", 0.1f, 180.f),
+    in_degrees<&Stats::aimed_recoil, &Recoil::StepAngleHorz>("zoom_cam_step_angle_horz", -90.f, 90.f),
 
-    {"PDM_disp_base", Unit::Number, add<&Stats::unsteadiness, &Unsteadiness::standing>},
-    {"PDM_disp_vel_factor", Unit::Number, add<&Stats::unsteadiness, &Unsteadiness::moving>},
-    {"PDM_disp_accel_factor", Unit::Number, add<&Stats::unsteadiness, &Unsteadiness::accelerating>},
-    {"PDM_disp_crouch", Unit::Number, add<&Stats::unsteadiness, &Unsteadiness::crouching>},
-    {"PDM_disp_crouch_no_acc", Unit::Number, add<&Stats::unsteadiness, &Unsteadiness::crouching_still>},
+    amount<&Stats::unsteadiness, &Unsteadiness::standing>("PDM_disp_base", 0.f, 100.f),
+    amount<&Stats::unsteadiness, &Unsteadiness::moving>("PDM_disp_vel_factor", 0.f, 100.f),
+    amount<&Stats::unsteadiness, &Unsteadiness::accelerating>("PDM_disp_accel_factor", 0.f, 100.f),
+    amount<&Stats::unsteadiness, &Unsteadiness::crouching>("PDM_disp_crouch", 0.f, 100.f),
+    amount<&Stats::unsteadiness, &Unsteadiness::crouching_still>("PDM_disp_crouch_no_acc", 0.f, 100.f),
 
-    {"misfire_probability", Unit::Number, add<&Stats::misfire, &Misfire::least_chance>},
-    {"misfire_condition_k", Unit::Number, add<&Stats::misfire, &Misfire::wear_chance>},
-    {"misfire_start_condition", Unit::Number, add<&Stats::misfire, &Misfire::start_condition>},
-    {"misfire_end_condition", Unit::Number, add<&Stats::misfire, &Misfire::end_condition>},
-    {"misfire_start_prob", Unit::Number, add<&Stats::misfire, &Misfire::start_chance>},
-    {"misfire_end_prob", Unit::Number, add<&Stats::misfire, &Misfire::end_chance>},
-    {"condition_shot_dec", Unit::Number, add<&Stats::wear>},
-    {"condition_queue_shot_dec", Unit::Number, add<&Stats::burst_wear>},
+    amount<&Stats::misfire, &Misfire::least_chance>("misfire_probability", 0.f, 1.f),
+    amount<&Stats::misfire, &Misfire::wear_chance>("misfire_condition_k", 0.f, 10.f),
+    amount<&Stats::misfire, &Misfire::start_condition>("misfire_start_condition", 0.f, 1.f),
+    amount<&Stats::misfire, &Misfire::end_condition>("misfire_end_condition", 0.f, 1.f),
+    amount<&Stats::misfire, &Misfire::start_chance>("misfire_start_prob", 0.f, 1.f),
+    amount<&Stats::misfire, &Misfire::end_chance>("misfire_end_prob", 0.f, 1.f),
+    amount<&Stats::wear>("condition_shot_dec", 0.f, 1.f),
+    amount<&Stats::burst_wear>("condition_queue_shot_dec", 0.f, 1.f),
 
-    {"zoom_enabled", Unit::Flag, set<&Stats::zoom>},
-    {"ironsight_zoom_factor", Unit::Number, add<&Stats::ironsight_zoom_change>},
-    {"scope_zoom_factor", Unit::Number, add<&Stats::scope_zoom_change>},
+    yes_or_no<&Stats::zoom>("zoom_enabled", Unit::Flag),
+    amount<&Stats::ironsight_zoom_change>("ironsight_zoom_factor", -200.f, 200.f, Unit::Number, Change::Extra),
+    amount<&Stats::scope_zoom_change>("scope_zoom_factor", -200.f, 200.f, Unit::Number, Change::Extra),
 
-    {"hit_power", Unit::Power, [](Stats& s, const Value& v) { s.hit_power = v.power; return true; }},
+    {"hit_power", Unit::Power, [](Stats& s, const Value& v) { s.hit_power = v.power; return true; },
+        Change::Given, 0.f, 100.f, [](const Stats& s) { return s.hit_power[master]; }, [](Stats& s, float value) { s.hit_power.fill(value); }},
     // Known and of no effect: critical hits have no power of their own.
-    {"hit_power_critical", Unit::Power, [](Stats&, const Value&) { return true; }},
-    {"hit_impulse", Unit::Number, add<&Stats::hit_impulse>},
-    {"bullet_speed", Unit::Number, add<&Stats::bullet_speed>},
-    {"use_aim_bullet", Unit::Flag, set<&Stats::aimed_shot>},
-    {"time_to_aim", Unit::Number, add<&Stats::time_to_aim>},
+    {"hit_power_critical", Unit::Power, [](Stats&, const Value&) { return true; },
+        Change::Given, 0.f, 0.f, nullptr, nullptr},
+    amount<&Stats::hit_impulse>("hit_impulse", 0.f, 10000.f),
+    amount<&Stats::bullet_speed>("bullet_speed", 1.f, 5000.f),
+    yes_or_no<&Stats::aimed_shot>("use_aim_bullet", Unit::Flag),
+    amount<&Stats::time_to_aim>("time_to_aim", 0.f, 60.f),
 
-    // The time between the actor's shots stays as much longer than the common one as it is.
+    // The time between the actor's shots stays as much longer than the common one as it is; under a change for a while,
+    // as many times longer.
     {"rpm", Unit::Number,
         [](Stats& s, const Value& v) {
             float interval = s.interval;
@@ -189,15 +234,31 @@ constexpr StatKey keys[] = {
             s.interval = interval;
             s.actor_interval = actor_interval;
             return true;
+        },
+        Change::Added, least_rate, most_rate, read_rate<&Stats::interval>,
+        [](Stats& s, const float rounds_per_minute) {
+            const float interval = 60.f / rounds_per_minute;
+            if (s.interval < flt_max && s.actor_interval < flt_max)
+                s.actor_interval *= interval / s.interval;
+            s.interval = interval;
         }},
-    {"rpm_mode_2", Unit::Number, [](Stats& s, const Value& v) { return add_rounds(s.burst_interval, v.number); }},
-    {"rpm_actor", Unit::Number, [](Stats& s, const Value& v) { return add_rounds(s.actor_interval, v.number); }},
+    rate_of_fire<&Stats::burst_interval>("rpm_mode_2"),
+    rate_of_fire<&Stats::actor_interval>("rpm_actor"),
     {"base_dispersioned_bullets_count", Unit::Number,
-        [](Stats& s, const Value& v) { s.steady_rounds = int(v.number); return true; }},
+        [](Stats& s, const Value& v) { s.steady_rounds = int(v.number); return true; }, Change::Given, 0.f, 1000.f,
+        read_field<&Stats::steady_rounds>, [](Stats& s, float value) { s.steady_rounds = int(std::lround(value)); }},
 
-    {"launch_speed", Unit::Number, add<&Stats::launch_speed_change>},
+    amount<&Stats::launch_speed_change>("launch_speed", -1000.f, 1000.f, Unit::Number, Change::Extra),
 };
 } // namespace
+
+std::span<const StatKey> stat_keys() { return keys; }
+
+const StatKey* find_stat_key(const std::string_view name)
+{
+    const auto* const key = std::ranges::find_if(keys, [&](const StatKey& known) { return name == known.name; });
+    return key != std::end(keys) ? key : nullptr;
+}
 
 HitPower read_hit_power(const pcstr list)
 {

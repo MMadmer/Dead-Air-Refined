@@ -28,6 +28,7 @@ public:
     PIItem m_pIItem     = nullptr;
     bool m_bPersistent  = false;
     bool m_bAct         = true;
+    bool m_bShut        = false; // a number between the slots that are there
 };
 
 using TISlotArr = xr_vector<CInventorySlot>;
@@ -109,7 +110,10 @@ public:
     PIItem tpfGetObjectByIndex(int iIndex) const;
     PIItem GetItemFromInventory(const shared_str& section) const;
 
-    bool Eat(PIItem pIItem);
+    // False when a module refuses the use.
+    bool MayUse(const CInventoryItem& item) const;
+    // `asked`: MayUse has allowed it already.
+    bool Eat(PIItem pIItem, bool asked = false);
     // The item is thrown out with the next update.
     void DropLater(PIItem pIItem);
 
@@ -219,6 +223,7 @@ private:
         Rules();
 
         float max_weight{};
+        float worn_weight{}; // of an item in its slot, the share he feels
         u32 max_belt{};
         bool ammo_belt{};
         TISlotArr slots;

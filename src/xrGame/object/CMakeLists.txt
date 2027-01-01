@@ -3,6 +3,8 @@ xray_game_module(xrGameObject
     ai_obstacle_inline.h
     animation_movement_controller.cpp
     animation_movement_controller.h
+    attached_visuals.cpp
+    attached_visuals.h
     animation_script_callback.cpp
     animation_script_callback.h
     animation_utils.cpp
@@ -97,6 +99,8 @@ xray_game_module(xrGameObject
     material_manager_inline.h
     mounted_turn.h
     MountedGun.h
+    mod_visuals.cpp
+    mod_visuals.h
     moving_bones_snd_player.cpp
     moving_bones_snd_player.h
     moving_objects.h
@@ -104,6 +108,8 @@ xray_game_module(xrGameObject
     moving_objects_inline.h
     object_callbacks.cpp
     object_callbacks.h
+    object_item_over.cpp
+    object_item_over.h
     object_item_script.cpp
     obstacles_query.h
     obstacles_query_inline.h
@@ -187,6 +193,8 @@ xray_game_module(xrGameObject
     parts/object_parts.cpp
     parts/object_parts.h
     parts/part_kinds.cpp
+    parts/script_part.cpp
+    parts/script_part.h
     Interaction.h
     seats/ControlPace.h
     seats/Seat.h

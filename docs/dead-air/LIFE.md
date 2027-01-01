@@ -65,6 +65,7 @@ floats, for positions that are shown. No string of the sources is a name of cont
 | `Numbers.h`, `Ids.h`, `Team.h` | time, thousandths, curves, dice; ids and limits; how work is split over threads |
 | `Map.h` | the ground: levels, vertices, edges, places with kinds and seats, regions; built once for a world |
 | `Rules.h` | the rows of the data as the core reads them |
+| `Measures.h` | the numbers of the systems, a structure for each; `[life_fights]` and the rest set them |
 | `State.h` | everything that changes and is saved |
 | `Facts.h`, `Intents.h` | the two languages between the core and the game |
 | `World.h` | the world: `compose`, `resume`, `step`, `take`, `publish`, `check`, `hash` |
@@ -103,10 +104,12 @@ are in `life::Limits`: 16,384 people, 16,384 companies, 8,192 places, 16,384 ent
 | `src/xrGame/run/life_goods.cpp` | counts and things |
 | `src/xrGame/run/life_word.cpp`, `life_air.cpp` | news, tasks, talk and the dead man's PDA; what people write |
 | `src/xrGame/run/life_rules.h`, `life_stories.h` | the readers of the data and of the stories |
+| `src/xrGame/run/life_measures.h` | the sections of the numbers of the systems: each key and how far it may go |
 | `src/xrGame/run/life_decisions.h`, `life_lua.h` | who decides; how a function of the scripts is called and fails |
 | `src/xrGame/run/life_commands.h` | the console |
 | `src/xrGame/run/life_far.h` | the far picture for the stage of a level |
 | `src/xrGame/script/life_script.h` | `xms.life` and its callbacks |
+| `src/xrGame/script/life_wishes.h` | what modules wish people would rather do, for a step of the life |
 
 The Lua halves are `dead_air_x64_life.script` for the squads and `dead_air_x64_life_acts.script`, `_births`,
 `_bodies`, `_day`, `_goods`, `_word`, `_zone` and `_air` for the rest. They read the state through `life_engine`, a
@@ -351,6 +354,11 @@ hands in the last two days, and is not the last place of a faction. A faction be
 
 ## 8. The choice
 
+The numbers of this chapter and of those after it are the defaults. The rows have theirs in their sections, and the
+systems in `[life_choice]`, `[life_companies]`, `[life_meetings]`, `[life_fights]`, `[life_places]`, `[life_shifts]`,
+`[life_beasts]`, `[life_hazards]`, `[life_factions]`, `[life_people]`, `[life_stores]`, `[life_journal]`, `[life_air]`
+and `[life_roads]`. They are read once with the rows, before a world is made or resumed, and no thread sees them change.
+
 A company at a place chooses when its stay is over. The classes go in their order, and a class is asked only when the
 one before had nothing:
 
@@ -377,6 +385,13 @@ The weight is a product, each factor kept between 0.05 and 5:
 | Room | seats that are left |
 | Fresh | 0.5 for the place it comes from |
 | Habit | 1.25 for the outing it did last |
+| Wish | what modules asked for with `xms.life.prefer`, 0.05 to 5; 1 when nobody did |
+
+A wish is data: the book of them is told to the core before a step (`World::prefer`), a script is never asked within a
+choice, and the frame, the marks and the room stand before it. Of several wishes for one thing the strongest for it and
+the strongest against it count. A wish is no reason that is told, and no part of the three chunks: the scripts keep the
+book in their own table of the save. It is no fact either: what `life_facts` has recorded while one held gives the same
+world only with the same wish.
 
 Up to 128 places are asked of the frame and 16 kept. Of the four best that weigh at least 0.6 of the best one is drawn
 in proportion. The three largest factors are the reasons, and the leader has a sentence for it. Without a goal it
@@ -613,6 +628,7 @@ Everything but the hands of the scripts is proved without the game ([`TESTING.md
 | `life_frame` | what is never offered, against the table `src/tests/golden/life/frame.txt` |
 | `life_people`, `life_people_installed` | classes by evidence; the installed content |
 | `life_rules` | the rows that ship, faults in a row, rows of modules |
+| `mod_scripts` | the numbers of section 8 in the file, in the code and within their bounds; what modules wish |
 | `life_shapes`, `life_shapes_installed`, `life_shapes_original` | the digests of the scripts and who decides |
 | `life_facade`, `life_facade_installed`, `life_facade_original` | the Lua halves in the game's own script machine |
 | `life_saves`, `life_saves_installed` | what is written is read; other data; damaged chunks |

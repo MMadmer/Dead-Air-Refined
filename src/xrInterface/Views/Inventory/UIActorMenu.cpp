@@ -411,12 +411,9 @@ bool CUIActorMenu::OnSide(size_t side, const std::function<bool(CUIDragDropListE
     }
     if (!side)
         return any({eInventoryBagList});
-    for (int id = eInventoryKnifeList; id <= eInventoryDetectorList; ++id)
-    {
-        if (m_pLists[id] && fits(m_pLists[id]))
-            return true;
-    }
-    return m_pQuickSlot && fits(m_pQuickSlot);
+    bool found = false;
+    EachPlace([&](const eActorMenuListType id) { found = found || (m_pLists[id] && fits(m_pLists[id])); });
+    return found || (m_pQuickSlot && fits(m_pQuickSlot));
 }
 
 // From a button the way is to the bag.
@@ -512,7 +509,15 @@ CUIDragDropListEx* CUIActorMenu::GetSlotList(u16 slot_idx)
     case ui::places::Helmet: own = m_pLists[eInventoryHelmetList]; break;
     case ui::places::Binocular: own = m_pLists[eInventoryBinocularList]; break;
     case ui::places::Backpack: own = m_pLists[eInventoryBackpackList]; break;
-    default: break;
+    default:
+    {
+        const auto& extra = ui::inventory().extra_places;
+        for (size_t i = 0; i < extra.size() && eExtraList + i < eListCount; ++i)
+        {
+            if (extra[i].slot == slot_idx)
+                own = m_pLists[eExtraList + i];
+        }
+    }
     }
     return own ? own : GetListByType(iActorBag);
 }
@@ -530,6 +535,14 @@ bool CUIActorMenu::SlotOfList(const CUIDragDropListEx* list, u16& slot) const
         if (!list || m_pLists[id] != list)
             continue;
         slot = place;
+        return true;
+    }
+    const auto& extra = ui::inventory().extra_places;
+    for (size_t i = 0; i < extra.size() && eExtraList + i < eListCount; ++i)
+    {
+        if (!list || m_pLists[eExtraList + i] != list)
+            continue;
+        slot = extra[i].slot;
         return true;
     }
     return false;
@@ -634,8 +647,7 @@ void CUIActorMenu::for_each_armament_list(F&& f) const
         if (list)
             f(list);
     };
-    for (int id = eInventoryKnifeList; id <= eInventoryDetectorList; ++id)
-        visit(m_pLists[id]);
+    EachPlace([&](const eActorMenuListType id) { visit(m_pLists[id]); });
     visit(m_pQuickSlot);
     switch (m_currMenuMode)
     {

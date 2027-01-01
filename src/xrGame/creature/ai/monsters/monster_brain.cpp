@@ -22,6 +22,7 @@
 #include "creature/ai/monsters/monster_hit_memory.h"
 #include "creature/ai/monsters/monster_morale.h"
 #include "creature/ai/monsters/pack.h"
+#include "creature/mind_events.h"
 #include "object/Entity.h"
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
@@ -141,8 +142,20 @@ std::shared_ptr<const BrainPlan> CMonsterBrain::read_plan(pcstr section, const s
 
 void CMonsterBrain::update()
 {
-    if (::detail::object_exists_in_alife_registry(object->ID()) && object->g_Alive())
-        execute();
+    if (!::detail::object_exists_in_alife_registry(object->ID()) || !object->g_Alive())
+        return;
+    execute();
+    tell_changes();
+}
+
+void CMonsterBrain::tell_changes()
+{
+    const CEntityAlive* const enemy = object->EnemyMan.get_enemy();
+    const u16 enemy_id = enemy ? enemy->ID() : u16(-1);
+    if (const u16 before = std::exchange(m_told_enemy, enemy_id); before != enemy_id)
+        MindEvents::mutant_enemy(*object, enemy_id, before);
+    if (m_skill && std::exchange(m_told_skill, m_skill) != m_skill)
+        MindEvents::mutant_skill(*object, m_skill->name);
 }
 
 void CMonsterBrain::execute_script_state()
@@ -197,6 +210,7 @@ bool CMonsterBrain::holds(const Skills::Condition& condition)
     case Word::rest_ordered: return told(SC_REST);
     case Word::follow_ordered: return told(SC_FOLLOW);
     case Word::role: return told(SC_ATTACK, condition.name);
+    case Word::flag: return m_flags.raised(condition.name);
     case Word::chance: return Random.randF() < value;
     case Word::hour: return condition.hours.holds(float(Level().GetGameDayTimeMS()) / 3600000.f);
     case Word::social: return DaAi::feature(DaAi::Feature::social);

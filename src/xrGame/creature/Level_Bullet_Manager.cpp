@@ -107,6 +107,7 @@ void CBulletManager::Clear()
     m_tracer_pieces.clear();
     m_next_tracer_pieces.clear();
     m_tracers_ready = false;
+    m_scripted.clear();
 }
 
 CBulletManager::SLaunch CBulletManager::Prepare(const SVolley& volley)
@@ -121,6 +122,7 @@ CBulletManager::SLaunch CBulletManager::Prepare(const SVolley& volley)
 
     SShot& shot = bullet.shot;
     shot.volley = m_next_id + 1;
+    shot.script = volley.script;
     shot.parent_id = volley.parent_id;
     shot.weapon_id = volley.weapon_id;
     shot.material_idx = cartridge.bullet_material_idx;
@@ -433,6 +435,12 @@ void CBulletManager::CommitEvents() // @ the start of frame
         else if (IGameObject* object = Level().Objects.net_Find(impact.object_id))
             ObjectHit(impact, *object, *show);
         ++show;
+
+        if (impact.shot.script)
+            m_scripted.struck(impact.shot.script, impact.object_id, impact.element, impact.point, impact.direction,
+                impact.power, impact.material, impact.outcome);
     }
     m_Impacts.clear();
+
+    m_scripted.release(*this);
 }

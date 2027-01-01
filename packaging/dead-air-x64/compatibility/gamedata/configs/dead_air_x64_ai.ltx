@@ -1800,6 +1800,23 @@ fanatic_push_aggr               = 0.9       ; a heroic fanatic pushes, wounded o
 wounded_max_level               = worried   ; wounded under threat: seeks cover first (tactics falls back when worried)
 ; [ai:morale] end ai_morale
 
+; [ai:blow] begin ai_blow
+; How people feel a blow besides the wound, while they stand: the barrel is thrown aside, and who goes stumbles. The
+; force of a blow is the greater of impulse / hard_push and wound / hard_wound, 1 at most; the shares below are what the
+; hardest one takes, by the part of the body it meets. A blow without an impulse is not felt.
+[ai_blow]
+hard_push                       = 100       ; N s, 1..10000
+hard_wound                      = 0.6       ; share of the full health, by what the vest has let through, 0.01..100
+aim_body                        = 0.8       ; share of the hold on the weapon that is lost, 0..1
+aim_head                        = 1
+aim_arm                         = 1
+aim_leg                         = 0.6
+step_body                       = 0.35      ; share of the speed that is lost, 0..1
+step_head                       = 0.35
+step_arm                        = 0.35
+step_leg                        = 0.7
+; [ai:blow] end ai_blow
+
 ; [ai:search] begin ai_search
 ; Search after lost contact. Spots are places near the last known position (LKP) that cannot be seen from it:
 ; cover points and level vertices on rings around it, ordered by the estimated escape direction. A spot is cleared

@@ -127,5 +127,11 @@ void Rules::settle(xr_vector<xr_string>& faults)
     limit.round = std::max<Time>(limit.round, 1);
     for (Family& family : families)
         family.hungry_after = std::max<Time>(family.hungry_after, hour);
+
+    if (FactionMeasures& wars = measures.factions; wars.gathers < wars.gathers_least)
+    {
+        wars.gathers = wars.gathers_least;
+        faults.emplace_back("no less is gathered for an assault than is enough for it");
+    }
 }
 } // namespace life

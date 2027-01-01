@@ -5,6 +5,7 @@
 #include "level/GamePersistent.h"
 #include "base/object_factory.h"
 #include "alife/xms_game.h"
+#include "run/module_actions.h"
 
 #include "xrEngine/xr_level_controller.h"
 
@@ -36,6 +37,8 @@ void Initialize()
     UIStyles = xr_new<UIStyleManager>();
     // register console commands
     CCC_RegisterCommands();
+    // what the modules add to the player's keys: the texts name actions
+    ModuleActions::Register();
     // register localization
     StringTable().Init();
     // keyboard binding

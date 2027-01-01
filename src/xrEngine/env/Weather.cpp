@@ -125,8 +125,6 @@ void CEnvDescriptorMixer::lerp(const env::Weather& weather, const CEnvDescriptor
     }
 
     fog_distance = (fi * A.fog_distance + f * B.fog_distance);
-    fog_near = (1.0f - fog_density) * 0.85f * fog_distance;
-    fog_far = 0.99f * fog_distance;
 
     rain_density = fi * A.rain_density + f * B.rain_density;
     // The climate says how much falls (docs/dead-air/WEATHER.md), whatever the cycle draws; a weather effect (a
@@ -206,6 +204,14 @@ void CEnvDescriptorMixer::lerp(const env::Weather& weather, const CEnvDescriptor
     lens_flare = f < 0.5f ? A.lens_flare : B.lens_flare;
     thunderbolt = f < 0.5f ? A.thunderbolt : B.thunderbolt;
     env_ambient = f < ambient_turn ? A.env_ambient : B.env_ambient;
+
+    derive();
+}
+
+void CEnvDescriptorMixer::derive()
+{
+    fog_near = (1.0f - fog_density) * 0.85f * fog_distance;
+    fog_far = 0.99f * fog_distance;
 
     if (soc_style)
     {

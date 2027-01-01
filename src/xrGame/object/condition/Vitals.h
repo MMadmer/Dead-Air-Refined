@@ -126,6 +126,14 @@ struct Nature
 
 using Medicines = xr_map<EBoostParams, SBooster>;
 
+// A booster of a module: it has a name of its own, gives several things at once and works beside the medicines and others.
+struct NamedMedicine
+{
+    shared_str name;
+    float left{}, whole{}; // real seconds
+    xr_vector<std::pair<EBoostParams, float>> gives;
+};
+
 // What the player's body asks for and is given besides.
 struct Needs
 {
@@ -134,6 +142,8 @@ struct Needs
     // Power by a game second for one who has eaten; medicines add to it.
     float satiety_power{};
     Medicines medicines;
+    xr_vector<NamedMedicine> named;
+    xr_vector<shared_str> ended; // those of them whose time is over, until somebody takes note
     SMedicineInfluenceValues taken;
 };
 

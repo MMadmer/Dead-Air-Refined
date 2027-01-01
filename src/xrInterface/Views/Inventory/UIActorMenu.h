@@ -93,8 +93,19 @@ protected:
 
         eTrashList,
 
-        eListCount
+        // The places of modules, in the order of ui::Inventory::extra_places.
+        eExtraList,
+        eListCount = eExtraList + 16
     };
+    // What is worn: the lists of the window itself, and those of modules.
+    template <typename Look>
+    static void EachPlace(Look&& look)
+    {
+        for (int id = eInventoryKnifeList; id <= eInventoryDetectorList; ++id)
+            look(eActorMenuListType(id));
+        for (int id = eExtraList; id < eListCount; ++id)
+            look(eActorMenuListType(id));
+    }
 
     EMenuMode m_currMenuMode{mmUndefined};
     u16 m_actor{ui::PersonView::Nobody}, m_partner{ui::PersonView::Nobody}, m_box{ui::PersonView::Nobody};

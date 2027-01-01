@@ -3,6 +3,7 @@
 #pragma once
 
 #include "place/anomaly/Cycle.h"
+#include "place/anomaly/Force.h"
 #include "Common/world/HitType.h"
 
 #include <memory>
@@ -116,6 +117,7 @@ struct Archetype
 
     Archetype(const CInifile& ini, const shared_str& section);
 
+    std::optional<Force> force; // in place of the one its class has
     Lengths lengths{};
     u32 burst{}; // the moment of the blowout when it strikes
     bool once{}; // and no more after the first

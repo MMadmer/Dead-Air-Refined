@@ -23,6 +23,7 @@ xray_game_module(xrGameBase
     artefact_def.h
     artefact_overrides.cpp
     artefact_overrides.h
+    bind_pose.h
     Cartridge.h
     character_definitions.cpp
     character_definitions.h
@@ -70,7 +71,15 @@ xray_game_module(xrGameBase
     ModEvents.h
     message_queue.h
     min_obb.cpp
+    mod_shaders.cpp
+    mod_shaders.h
+    mod_values.cpp
+    mod_values.h
+    mod_weather.cpp
+    mod_weather.h
     movement_manager_space.h
+    named_function.cpp
+    named_function.h
     mt_config.h
     object_factory.h
     object_factory_impl.h
@@ -109,6 +118,8 @@ xray_game_module(xrGameBase
     save_transaction_marker.cpp
     save_transaction_marker.h
     section_defs.h
+    tuned_number.cpp
+    tuned_number.h
     section_reader.h
     selection_type.h
     seniority_hierarchy_space.h
@@ -151,6 +162,8 @@ xray_game_module(xrGameBase
     combat/Volley.h
     combat/WeaponCore.cpp
     combat/WeaponCore.h
+    combat/WeaponModifiers.cpp
+    combat/WeaponModifiers.h
     combat/WeaponMount.cpp
     combat/WeaponMount.h
     combat/WeaponStats.cpp

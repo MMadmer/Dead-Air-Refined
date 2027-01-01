@@ -5,6 +5,7 @@
 #pragma once
 
 #include "creature/ai/monsters/state_choice.h"
+#include "creature/ai/monsters/brain_flags.h"
 #include "creature/ai/monsters/brain_plan.h"
 #include "creature/ai/monsters/row_text.h"
 #include "creature/ai/monsters/skills.h"
@@ -32,6 +33,12 @@ class CMonsterBrain : public CStateChoice
     const BrainKind& m_kind;
     StateTree m_tree;
     std::shared_ptr<const BrainPlan> m_plan;
+    BrainFlags m_flags;
+
+    // What the handlers of mods were last told of.
+    const Skills::Skill* m_told_skill{};
+    u16 m_told_enemy{u16(-1)};
+    void tell_changes();
 
     // Makes the states as well: what a choice may name is asked of them.
     std::shared_ptr<const BrainPlan> read_plan(pcstr section, const shared_str& own);
@@ -53,6 +60,10 @@ public:
 
     // How a pack that it leads shares out the ways to an enemy.
     std::span<const Pack::Role> pack_roles() const { return m_plan->roles.items(); }
+
+    BrainFlags& flags() { return m_flags; }
+    // The row it goes by, null before the first one.
+    pcstr skill() const { return m_skill ? m_skill->name.c_str() : nullptr; }
 
     // What a skill may ask of the monster (skills.h).
     bool holds(const Skills::Condition& condition) override;

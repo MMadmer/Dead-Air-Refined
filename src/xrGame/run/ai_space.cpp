@@ -125,6 +125,7 @@ void CAI_Space::SetupScriptEngine()
     GEnv.ScriptEngine->init(xray::script_export::node::export_all, true);
     RegisterScriptClasses();
     object_factory().register_script();
+    g_object_factory->register_module_classes();
     LoadCommonScripts();
 
     g_object_factory->init_spawn_data();

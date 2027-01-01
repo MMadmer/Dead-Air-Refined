@@ -15,13 +15,11 @@ namespace life::beasts
 {
 namespace
 {
-constexpr Time between_rare = 3 * life::day; // of one family, in the whole Zone
-constexpr Time fright = 2 * life::day; // of fire and losses
-constexpr s32 frightful = 500;         // fear of a place at which a pack leaves it
-constexpr s32 outmatched = 1300;       // so much stronger than whoever is there it has to be to come for them
 constexpr s64 most_packs = 2000;       // of one family in one region, the bound of the arithmetic
 constexpr u32 last_bodies = 256;       // entries of the journal that are looked through for one
 constexpr u16 of_no_account = Flags::Held | Flags::Asked | Flags::Protected | Flags::Player;
+
+[[nodiscard]] const BeastMeasures& measures(const Life& life) { return life.r.measures.beasts; }
 
 // Questions put to the dice of the world.
 constexpr u32 asks_place = u32(EventKind::Region) | 0x200;
@@ -115,7 +113,7 @@ struct Nests
         return false;
     // The room of a terrain is for those who are there, and some of the packs are always out.
     return nests.packs[place] <= std::max<u32>(ground.room, 1) && place != life.s.player.place && !quiet(life, place) &&
-        read::fear(life.s, life.r, place, life.s.now) < frightful && !under_walls(life, place);
+        read::fear(life.s, life.r, place, life.s.now) < measures(life).frightful && !under_walls(life, place);
 }
 
 // Whether a family settles there by itself: where the old lines name it, or where the ground is hard enough for it.
@@ -378,7 +376,7 @@ class Mind
         });
         if (kinds & Kinds::Base)
             against *= 2;
-        return s64(companies::strength(m_life, c)) * std::max(m_bold, whole) >= against * outmatched;
+        return s64(companies::strength(m_life, c)) * std::max(m_bold, whole) >= against * measures(m_life).outmatched;
     }
 
     [[nodiscard]] Time rest_until_out() const
@@ -507,7 +505,7 @@ public:
         const Time now = m_life.s.now;
         const s32 fear = read::fear(m_life.s, m_life.r, c.home, now);
         const Time stays = std::clamp<Time>(since(c.afraid, now), 2 * hour, 8 * hour) + m_dice.below(60) * minute;
-        if (fear < frightful || m_kind.holds_ground)
+        if (fear < measures(m_life).frightful || m_kind.holds_ground)
             return {.goal = c.home, .urgency = Urgency::Danger, .stays = stays};
         Chances chances;
         const u32 within = 4 * std::max<u32>(reach(), 300);
@@ -587,7 +585,7 @@ public:
         const Time stays = hour + m_dice.below(90) * minute;
         each_place([&](const Index place, const u32 metres) {
             if (place == c.place || metres > within || shuns(place) || people_at(m_life, place) ||
-                read::fear(m_life.s, m_life.r, place, m_life.s.now) >= frightful)
+                read::fear(m_life.s, m_life.r, place, m_life.s.now) >= measures(m_life).frightful)
                 return;
             const bool lair = (m_life.m.places[place].kinds & Kinds::Lair) != 0;
             chances.add({.goal = place, .urgency = hungry() ? Urgency::Need : Urgency::Wish, .stays = stays},
@@ -833,7 +831,7 @@ void day(Life& life, const Index region)
             Time last = 0;
             for (size_t i = 0; i < s.regions.size(); ++i)
                 last = std::max(last, account_of(s, families, Index(i), family).born);
-            if ((last && since(s.now, last) < between_rare) ||
+            if ((last && since(s.now, last) < measures(life).between_rare) ||
                 std::ranges::find(s.births, family, &Birth::family) != s.births.end())
                 continue;
         }
@@ -904,6 +902,7 @@ void died(Life& life, const Index pack, const fact::Died& what, const Eyes* cons
         ++s.pasts[hunter].beasts;
 
     // Whoever is left keeps away from there.
+    const Time fright = measures(life).fright;
     s.companies[pack].afraid = std::max(s.companies[pack].afraid, s.now + (was.count > 3 ? fright / 4 : fright));
     if (was.count)
         companies::count(life, pack, was.count - 1u);

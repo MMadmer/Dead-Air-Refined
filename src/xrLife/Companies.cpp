@@ -12,31 +12,13 @@ namespace life::companies
 {
 namespace
 {
-constexpr Time moment = minute;        // until whoever was interrupted is asked what he wants
-constexpr Time fright = 2 * hour;      // at the place it ran to
-constexpr Time ask_again = hour;       // a script, or those who have not come yet
-constexpr Time stuck = 6 * hour;       // whoever has neither a home nor a way there
-constexpr Time watched = 3 * hour;     // a walk of the game, until it is told once more
-constexpr Time parting = 30 * minute;  // after a hazard, until the shelter is left
-constexpr Time first_stay = day / 2;   // of newcomers in their new home
-constexpr u32 night_from = 22, night_to = 5;
-constexpr u32 near_enough = 1100;      // metres: whoever has no more left goes on in the dark
-constexpr u32 within_place = 150;      // metres
 constexpr size_t side_by_side = 64;
-constexpr u8 longest_pause = 4;        // it doubles from an hour on
-constexpr u8 longest_watch = 6, longest_hold = 12; // hours more, while nobody comes for a post or a stake
-constexpr u32 tries_again = 2;         // whose goal was taken
-constexpr s32 calmed = -150;           // the fear of a place a patrol has walked through
-constexpr s32 thanks = 15;             // to a guide
-constexpr s32 in_vain = 300;           // of what an errand gives, when nothing came of it
-constexpr s32 worth_of[Limits::steps] = {1000, 1400, 1900, 2500}; // of a man in a fight, by his step
-constexpr s32 grades[] = {700, 1000, 1400}; // of beasts
-constexpr s32 hurt = 400;              // what a wounded man is worth of a sound one
+
+[[nodiscard]] const CompanyMeasures& measures(const Life& life) { return life.r.measures.companies; }
 
 // Who is never united with others.
 constexpr u16 apart = Flags::Held | Flags::Online | Flags::Asked | Flags::Protected | Flags::Foreign | Flags::Player |
     Flags::Resident | Flags::Stranger | Flags::Awaits | Flags::Led | Flags::Captive;
-constexpr Time held_for = 5 * day; // of a captive nobody comes for
 
 struct Errand
 {
@@ -73,11 +55,10 @@ void elsewhere(Life& life, Index company, Index without);
     return c.community < life.communities() && life.r.communities[c.community].speaks;
 }
 
-[[nodiscard]] bool dark(const Time at) { return hour_of(at) >= night_from || hour_of(at) < night_to; }
 
 [[nodiscard]] Time morning(Life& life, const Index company)
 {
-    return next_at(life.s.now, night_to * hour) + life.dice(life.s.companies[company]).below(hour);
+    return next_at(life.s.now, measures(life).night.to * hour) + life.dice(life.s.companies[company]).below(hour);
 }
 
 // Between two outings.
@@ -209,7 +190,7 @@ void stand(Life& life, const Index company, const Time how_long)
     c.to = none;
     c.left = life.s.now;
     if (c.flags & Flags::Online)
-        date(life, company, EventKind::Stay, life.s.now + watched);
+        date(life, company, EventKind::Stay, life.s.now + measures(life).watched);
     else
         date(life, company, EventKind::Leg, life.s.now + how_long);
 }
@@ -382,14 +363,14 @@ void loosen(Life& life, const Index company)
     if (!ours(s, company))
         return;
     if (c.way == Way::Stays)
-        remain(life, company, c.flags & Flags::Camping ? morning(life, company) : s.now + moment);
+        remain(life, company, c.flags & Flags::Camping ? morning(life, company) : s.now + measures(life).moment);
     else if (c.to != none && c.to != c.vertex && !(c.flags & Flags::Online))
     {
         ++c.generation;
         date(life, company, EventKind::Leg, c.left + roads::travel(life, c, read::metres(life.m, c.vertex, c.to)));
     }
     else
-        stand(life, company, moment);
+        stand(life, company, measures(life).moment);
 }
 
 void loosen_all(Life& life, const Index lead)
@@ -462,8 +443,8 @@ void bring_along(Life& life, const Index company)
 // Whether it stops for the night: whoever goes on in the dark has a reason (LIFE.md, 9).
 [[nodiscard]] bool stops(const Life& life, const Company& c, const Index goal)
 {
-    if (c.family != none8 || !dark(life.s.now) || c.flags & Flags::Online || c.urgency == Urgency::Danger ||
-        c.community >= life.communities() || !life.r.communities[c.community].needs)
+    if (c.family != none8 || !measures(life).night(life.s.now) || c.flags & Flags::Online ||
+        c.urgency == Urgency::Danger || c.community >= life.communities() || !life.r.communities[c.community].needs)
         return false;
     if (c.outing >= life.r.outings.size())
     {
@@ -478,11 +459,11 @@ void bring_along(Life& life, const Index company)
     if (c.place != none)
     {
         const u32 metres = life.m.metres(c.place, goal);
-        return metres > near_enough;
+        return metres > measures(life).near_enough;
     }
     const Index vertex = life.m.places[goal].vertex;
-    const std::span<const u32> metres = roads::around(life.m, c.vertex, near_enough);
-    return vertex >= metres.size() || metres[vertex] > near_enough;
+    const std::span<const u32> metres = roads::around(life.m, c.vertex, measures(life).near_enough);
+    return vertex >= metres.size() || metres[vertex] > measures(life).near_enough;
 }
 
 // By a fire that is near, else where it is. True: it has stopped; false: it goes on, be it as far as the fire.
@@ -542,7 +523,7 @@ bool waits_at_border(Life& life, const Index company)
     if (ahead == life.m.vertices[c.vertex].level || c.urgency == Urgency::Danger || c.community >= life.communities() ||
         life.r.communities[c.community].spared || !hazards::raging(life, ahead))
         return false;
-    stand(life, company, since(hazards::over(life, ahead), s.now) + parting);
+    stand(life, company, since(hazards::over(life, ahead), s.now) + measures(life).parting);
     bring_along(life, company);
     return true;
 }
@@ -564,7 +545,7 @@ void come(Life& life, const Index company)
     };
 
     s.companies[company].flags = u16(s.companies[company].flags & ~(Flags::Camping | Flags::Home));
-    settle_in(life, company, place, length == never ? never : s.now + std::max(length, moment));
+    settle_in(life, company, place, length == never ? never : s.now + std::max(length, measures(life).moment));
     const bool home = !pack && s.companies[company].home == place;
     if (home)
         comes_home(company);
@@ -658,7 +639,7 @@ bool depart(Life& life, const Index company, const Errand& errand)
     if (was.way == Way::Stays && was.place == errand.goal)
     {
         moved(life, company, takes);
-        const Time until = errand.stays == never ? never : s.now + std::max(errand.stays, moment);
+        const Time until = errand.stays == never ? never : s.now + std::max(errand.stays, measures(life).moment);
         remain(life, company, until);
         life.intend(company, intent::Arrive{was.place, until});
         return true;
@@ -710,7 +691,7 @@ bool depart(Life& life, const Index company, const Errand& errand)
     if (online)
     {
         s.routes[company] = {};
-        date(life, company, EventKind::Stay, s.now + watched);
+        date(life, company, EventKind::Stay, s.now + measures(life).watched);
         return true;
     }
     for (const Index other : others)
@@ -756,7 +737,7 @@ void homeward(Life& life, const Index company, const Urgency urgency)
         if (goes(other))
             return;
     }
-    wait(life, company, stuck);
+    wait(life, company, measures(life).stuck);
 }
 
 // Whether the place it is at is good enough to sleep at before it sets out for home.
@@ -790,7 +771,7 @@ void rest_at_home(Life& life, const Index company, const bool vain)
     State& s = life.s;
     const Company was = s.companies[company];
     const bool once_more = was.outing == none8 && was.purpose == 1;
-    const u8 step = !vain ? 0 : once_more ? u8(std::min<u32>(was.stage + 1u, longest_pause)) : 1;
+    const u8 step = !vain ? 0 : once_more ? u8(std::min<u32>(was.stage + 1u, measures(life).longest_pause)) : 1;
     free_hands(life, company);
     Company& c = s.companies[company];
     c.purpose = vain ? 1 : 0;
@@ -824,7 +805,7 @@ void carry_out(Life& life, const Index company, choice::Plan plan)
             c.purpose = purpose;
             c.stage = pauses;
         }
-        if (again == tries_again)
+        if (again == measures(life).tries_again)
             break;
         plan = choice::outing(life, company, plan.goal);
     }
@@ -838,12 +819,12 @@ void elsewhere(Life& life, const Index company, const Index without)
     if (c.family != none8)
     {
         moved(life, company, [](Company& pack) { pack.goal = none; });
-        wait(life, company, fright);
+        wait(life, company, measures(life).fright);
     }
     else if (c.flags & Flags::Foreign)
     {
         free_hands(life, company);
-        wait(life, company, ask_again); // then the script is asked for another goal
+        wait(life, company, measures(life).ask_again); // then the script is asked for another goal
     }
     else if (c.way == Way::Stays && c.place == c.home)
     {
@@ -861,7 +842,7 @@ void elsewhere(Life& life, const Index company, const Index without)
     if (c.flags & Flags::Home)
         return pause(life, company);
     if (c.outing >= life.r.outings.size())
-        return c.flags & Flags::Stranger ? first_stay : fright;
+        return c.flags & Flags::Stranger ? measures(life).first_stay : measures(life).fright;
     const Outing& row = life.r.outings[c.outing];
     const Time most = std::max(row.stay_least, row.stay_most);
     return Time(life.dice(life.s.companies[company]).between(s32(row.stay_least), s32(most)));
@@ -955,7 +936,7 @@ bool finds_others(Life& life, const Index company)
         s.companies[company].goal == s.companies[company].place))
     {
         free_hands(life, company);
-        wait(life, company, ask_again);
+        wait(life, company, measures(life).ask_again);
         life.intend(company, intent::Ask{});
         return false;
     }
@@ -979,14 +960,14 @@ bool finds_others(Life& life, const Index company)
     // (A squad is told of before its people.)
     if (s.companies[company].first == none)
     {
-        remain(life, company, s.now + (s.companies[company].stage ? hour : moment));
+        remain(life, company, s.now + (s.companies[company].stage ? hour : measures(life).moment));
         s.companies[company].stage = 1;
         return false;
     }
     if (sheltered(life, s.companies[company]))
     {
         const Index level = life.m.places[s.companies[company].place].level;
-        remain(life, company, hazards::over(life, level) + parting);
+        remain(life, company, hazards::over(life, level) + measures(life).parting);
         return false;
     }
     if (s.companies[company].flags & Flags::Captive)
@@ -996,7 +977,7 @@ bool finds_others(Life& life, const Index company)
     }
     if (s.companies[company].flags & Flags::Awaits && air::awaited(life, company))
     {
-        remain(life, company, s.now + parting);
+        remain(life, company, s.now + measures(life).parting);
         return false;
     }
     if (const Company& c = s.companies[company]; c.goal != none && c.goal != c.place)
@@ -1031,7 +1012,8 @@ bool finds_others(Life& life, const Index company)
     if (const Index into = s.companies[company].with; into != none)
     {
         Company& c = s.companies[company];
-        if (!may_unite(life, company, into) || s.companies[into].home != c.home || c.stage >= longest_hold)
+        if (!may_unite(life, company, into) || s.companies[into].home != c.home ||
+            c.stage >= measures(life).longest_hold)
             c.with = none;
         else if (s.companies[into].way == Way::Stays && s.companies[into].place == c.place)
         {
@@ -1041,7 +1023,7 @@ bool finds_others(Life& life, const Index company)
         else
         {
             ++c.stage;
-            remain(life, company, s.now + ask_again);
+            remain(life, company, s.now + measures(life).ask_again);
             return false;
         }
     }
@@ -1084,7 +1066,7 @@ enum class Outcome : u8
 Outcome patrols(Life& life, const Index company)
 {
     State& s = life.s;
-    places::frighten(life, s.companies[company].place, calmed);
+    places::frighten(life, s.companies[company].place, measures(life).calmed);
     const Company was = s.companies[company];
     // Two to four places, the same number for the same people.
     if (was.stage + 1u >= 2 + was.key % 3)
@@ -1100,7 +1082,7 @@ Outcome patrols(Life& life, const Index company)
 }
 
 // An hour more, while nobody else is there to do it.
-bool holds_out(Life& life, const Index company, const u8 longest)
+bool holds_out(Life& life, const Index company, const u32 longest)
 {
     Company& c = life.s.companies[company];
     if (c.stage >= longest || life.s.places[c.place].owner != c.community ||
@@ -1191,11 +1173,12 @@ Outcome outcome(Life& life, const Index company, const std::span<const Index> al
     case OutingKind::Study: air::studied(life, company); return Outcome::Done;
     case OutingKind::Caravan: goods::deliver(life, company, place); return Outcome::Done;
     case OutingKind::Patrol: return patrols(life, company);
-    case OutingKind::Relief: return holds_out(life, company, longest_watch) ? Outcome::GoesOn : Outcome::Done;
+    case OutingKind::Relief:
+        return holds_out(life, company, measures(life).longest_watch) ? Outcome::GoesOn : Outcome::Done;
     case OutingKind::Raid:
         if (s.companies[company].purpose != place)
             return Outcome::Vain; // it gathered, and nobody sent it on
-        return holds_out(life, company, longest_hold) ? Outcome::GoesOn : Outcome::Done;
+        return holds_out(life, company, measures(life).longest_hold) ? Outcome::GoesOn : Outcome::Done;
     case OutingKind::Guide: // (With those he met he has left for their home: set_out.)
         return life.m.places[place].kinds & Kinds::Source && place != s.companies[company].home ? Outcome::Vain :
             Outcome::Done;
@@ -1221,7 +1204,8 @@ void reward(Life& life, const Index company, const Outing& row, const bool done)
     {
         for (u32 n = 0; n < Limits::needs; ++n)
             if (row.meets[n] > 0)
-                people::satisfy(life, s.people[i], Need(n), done ? row.meets[n] : life::part(row.meets[n], in_vain));
+                people::satisfy(life, s.people[i], Need(n),
+                    done ? row.meets[n] : life::part(row.meets[n], measures(life).in_vain));
         if (!done)
             continue;
         // (The pay of a toll is its fee, that of a patrol the wages of its faction.)
@@ -1321,7 +1305,7 @@ void take_guide(Life& life, const Index company, const Index source)
     follow(life, company, guide);
     const Index leads = leader(s, s.companies[company]);
     if (const Serial who = leader_of(s, guide); leads != none && who != nobody)
-        people::tie(life, leads, who, TieKind::Friend, thanks);
+        people::tie(life, leads, who, TieKind::Friend, measures(life).thanks);
     meetings::head_on(life, guide);
 }
 } // namespace
@@ -1350,7 +1334,7 @@ Index derive(Life& life, const fact::SquadHere& here)
     c.count = here.family != none8 ? here.count : 0;
     c.home = here.home < m.places.size() ? here.home : none;
     c.left = s.now;
-    c.until = s.now + moment;
+    c.until = s.now + measures(life).moment;
     life.entered_company(company);
 
     const Index place = here.place < m.places.size() && m.places[here.place].vertex != none ? here.place : none;
@@ -1366,7 +1350,7 @@ Index derive(Life& life, const fact::SquadHere& here)
     if (place != none && s.generation)
         places::enter(life, company, place);
     if (ours(s, company))
-        date(life, company, place != none ? EventKind::Stay : EventKind::Leg, s.now + moment);
+        date(life, company, place != none ? EventKind::Stay : EventKind::Leg, s.now + measures(life).moment);
     return company;
 }
 
@@ -1395,7 +1379,7 @@ void meet(Life& life, const Index company, const fact::SquadHere& here)
         c.flags = u16(c.flags ^ Flags::Player);
         ++c.generation;
         if (ours(s, company))
-            wait(life, company, moment);
+            wait(life, company, measures(life).moment);
     }
     const bool held = here.flags & Flags::Held;
     if (held || held != bool(s.companies[company].flags & Flags::Held))
@@ -1434,6 +1418,7 @@ s32 strength(const Life& life, const Company& company)
     if (company.family != none8)
     {
         const s32 weight = company.family < life.families() ? life.r.families[company.family].weight : whole;
+        const s32(&grades)[3] = measures(life).grades;
         const s64 each = s64(weight) * grades[std::min<size_t>(company.strength, std::size(grades) - 1)] / whole;
         return s32(std::min<s64>(company.count * each * company.health / whole, 0x3fffffff));
     }
@@ -1441,8 +1426,8 @@ s32 strength(const Life& life, const Company& company)
     for (Index i = company.first; i < life.s.people.size(); i = life.s.people[i].next)
         if (const Person& person = life.s.people[i]; person.alive())
         {
-            const s32 worth = worth_of[std::min<u32>(person.step, Limits::steps - 1)] * person.health / 100;
-            sum += person.wounded(life.s.now) ? life::part(worth, hurt) : worth;
+            const s32 worth = measures(life).worth[std::min<u32>(person.step, Limits::steps - 1)] * person.health / 100;
+            sum += person.wounded(life.s.now) ? life::part(worth, measures(life).hurt) : worth;
         }
     return sum;
 }
@@ -1661,7 +1646,7 @@ void go_home(Life& life, const Index company)
     if (s.companies[company].family != none8)
     {
         if (const Index home = s.companies[company].home; home != none)
-            set_out(life, company, home, none8, Urgency::Danger, fright);
+            set_out(life, company, home, none8, Urgency::Danger, measures(life).fright);
         return;
     }
     loosen(life, company);
@@ -1713,7 +1698,7 @@ void turn_back(Life& life, const Index company, const Index place)
     }
     if (s.companies[company].family == none8)
         free_hands(life, company);
-    if (!depart(life, company, {place, none8, Urgency::Danger, fright}))
+    if (!depart(life, company, {place, none8, Urgency::Danger, measures(life).fright}))
         elsewhere(life, company, place);
 }
 
@@ -1790,8 +1775,8 @@ void capture(Life& life, const Index company, const Index captors)
     Company& c = s.companies[company];
     c.flags = u16(c.flags | Flags::Captive);
     c.with = captors;
-    c.purpose = s.now + held_for;
-    if (!depart(life, company, {s.companies[captors].home, none8, Urgency::Order, held_for}))
+    c.purpose = s.now + measures(life).held_for;
+    if (!depart(life, company, {s.companies[captors].home, none8, Urgency::Order, measures(life).held_for}))
         part(life, company);
 }
 
@@ -1814,8 +1799,9 @@ void lost_home(Life& life, const Index company)
     const Company& c = s.companies[company];
     if (c.way == Way::Walks && c.goal == was && (c.flags & Flags::Home || c.outing == none8))
         homeward(life, company, Urgency::Need);
-    else if (c.way == Way::Stays && c.outing == none8 && c.urgency != Urgency::Order && c.until > s.now + moment)
-        remain(life, company, s.now + moment);
+    else if (c.way == Way::Stays && c.outing == none8 && c.urgency != Urgency::Order &&
+        c.until > s.now + measures(life).moment)
+        remain(life, company, s.now + measures(life).moment);
 }
 
 // ---- the word of others ---------------------------------------------------------------------------------------------
@@ -1863,7 +1849,7 @@ void hold(Life& life, const Index company, const bool held, const Index goal)
     if (captive)
         s.companies[company].purpose = term;
     if (ours(s, company))
-        wait(life, company, moment);
+        wait(life, company, measures(life).moment);
 }
 
 void order(Life& life, const fact::Order& told)
@@ -1883,7 +1869,7 @@ void order(Life& life, const fact::Order& told)
             loosen(life, company);
         const Time way = between(life, s.companies[company], s.companies[company].place, told.place);
         const Time stays = !told.hold ? hour :
-            told.until > s.now ? std::max(since(told.until, s.now + way), moment) : never;
+            told.until > s.now ? std::max(since(told.until, s.now + way), measures(life).moment) : never;
         set_out(life, company, told.place, none8, Urgency::Order, stays);
         return;
     }
@@ -1895,7 +1881,7 @@ void order(Life& life, const fact::Order& told)
     else
     {
         free_hands(life, company);
-        remain(life, company, s.now + moment);
+        remain(life, company, s.now + measures(life).moment);
     }
 }
 
@@ -1979,12 +1965,12 @@ void stage(Life& life, const Index company)
             return;
         }
         life.intend(company, intent::Go{c.goal, c.outing});
-        date(life, company, EventKind::Stay, s.now + watched);
+        date(life, company, EventKind::Stay, s.now + measures(life).watched);
         return;
     }
     if (sheltered(life, c))
     {
-        remain(life, company, hazards::over(life, life.m.places[c.place].level) + parting);
+        remain(life, company, hazards::over(life, life.m.places[c.place].level) + measures(life).parting);
         return;
     }
     if (c.family == none8 && c.outing < life.r.outings.size() && c.place != none &&
@@ -2044,7 +2030,7 @@ void placed(Life& life, const Index company, const Index vertex, const bool onli
             return;
         // (The point of the graph that is the nearest to him need not be that of the place he is at.)
         if (const Index place = s.companies[company].place; place != none && s.companies[company].way == Way::Stays &&
-            roads::around(life.m, life.m.places[place].vertex, within_place)[vertex] != ~0u)
+            roads::around(life.m, life.m.places[place].vertex, measures(life).within_place)[vertex] != ~0u)
             return;
         get_up(life, company);
         s.companies[company].way = Way::Walks;
@@ -2080,7 +2066,7 @@ void placed(Life& life, const Index company, const Index vertex, const bool onli
     else
     {
         life.intend(company, intent::Go{c.goal, c.outing});
-        date(life, company, EventKind::Stay, s.now + watched);
+        date(life, company, EventKind::Stay, s.now + measures(life).watched);
     }
 }
 

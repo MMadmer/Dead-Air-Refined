@@ -10,6 +10,7 @@
 #include "object/PHMovementControl.h"
 #include "creature/ai/monsters/ai_monster_squad_manager.h"
 #include "creature/cover_evaluators.h"
+#include "creature/before_hit.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "creature/memory_manager.h"
 #include "object/visual_memory_manager.h"
@@ -450,6 +451,9 @@ void CBaseMonster::Die(IGameObject* who)
 
 void CBaseMonster::Hit(SHit* pHDS)
 {
+    if (!BeforeHit::mutant_takes(*this, *pHDS))
+        return;
+
     for (const auto& part : m_parts)
         part->begin_hit(*pHDS);
 

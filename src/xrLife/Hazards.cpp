@@ -11,12 +11,9 @@ namespace life::hazards
 {
 namespace
 {
-constexpr Time scripts_silent = 2 * hour; // they said that it rages and never that it is over
-constexpr Time parting = hour;            // for guests of one shelter to leave each other in peace
-constexpr s32 under_a_roof = 400;         // of the harm: in a camp that is no shelter
-constexpr s32 ran_for_it = 400;           // with a shelter within reach while it raged
 constexpr size_t side_by_side = 64;       // so many decide on several threads
-constexpr u8 weight_of_all = 60;
+
+[[nodiscard]] const HazardMeasures& measures(const Life& life) { return life.r.measures.hazards; }
 
 bool harmful(const Hazard& row) { return row.harm > 0 || row.hurts > 0; }
 
@@ -137,7 +134,7 @@ void hide(Life& life, const u8 hazard, const Index company, const Index place)
             companies::turn_back(life, company, place);
         else if (c.way == Way::Stays && c.place != place)
         {
-            const Time stays = since(over(life, life.m.places[place].level), s.now) + parting;
+            const Time stays = since(over(life, life.m.places[place].level), s.now) + measures(life).parting;
             companies::set_out(life, company, place, none8, Urgency::Danger, stays);
         }
     }
@@ -241,16 +238,15 @@ s32 exposure(const Life& life, const Hazard& row, const Index company)
         return 0;
     if (there.way != Way::Walks && there.place < life.m.places.size() &&
         life.m.places[there.place].kinds & (Kinds::Base | Kinds::Camp | Kinds::Outpost))
-        return under_a_roof;
-    return choice::shelter(life, company, row.length) != none ? ran_for_it : whole;
+        return measures(life).under_a_roof;
+    return choice::shelter(life, company, row.length) != none ? measures(life).ran_for_it : whole;
 }
 
 // What he wears goes with his rank.
-s32 frailty(const Person& person)
+s32 frailty(const Life& life, const Person& person)
 {
-    constexpr s32 suit[Limits::steps]{1300, 1000, 750, 500};
     const s32 ill = 100 - std::min<s32>(person.health, 100);
-    return part(suit[std::min<u32>(person.step, Limits::steps - 1)], s64(whole) + ill * 10);
+    return part(measures(life).suit[std::min<u32>(person.step, Limits::steps - 1)], s64(whole) + ill * 10);
 }
 
 bool may_turn(const Life& life, const Hazard& row, const HazardState& state, const u8 community)
@@ -297,7 +293,7 @@ void take(Life& life, const u8 hazard, const Index level)
             continue;
         const Company& c = s.companies[person.company];
         const Index place = c.place, vertex = c.vertex;
-        const s32 share = part(one.share, frailty(person));
+        const s32 share = part(one.share, frailty(life, person));
         Dice dice = life.dice(person);
         if (dice.chance(part(row.harm, share)))
         {
@@ -393,7 +389,7 @@ void finish(Life& life, const u8 hazard)
     state.until = 0;
     state.followed = false;
     const u32 entry = journal::write(life, {.kind = row.emission ? EntryKind::Emission : EntryKind::Storm,
-        .cause = Cause::Hazard, .weight = weight_of_all, .about = hazard, .flags = EntryFlags::Seen,
+        .cause = Cause::Hazard, .weight = u8(measures(life).weight), .about = hazard, .flags = EntryFlags::Seen,
         .amount = s32(state.dead) + state.turned});
     // Everybody has seen it: no board waits for whoever would bring the word.
     for (size_t i = 0; i < s.places.size(); ++i)
@@ -495,7 +491,7 @@ void told(Life& life, const fact::Emission& fact)
         {
             state.followed = true;
             // (Its end is dated once for each hour: an event of the same one twice would do its harm twice.)
-            if (const Time until = now + std::max(scripts_silent, row.length); until != state.until)
+            if (const Time until = now + std::max(measures(life).scripts_silent, row.length); until != state.until)
             {
                 state.until = until;
                 life.at(state.until, EventKind::HazardAt, hazard, 0, state.level);

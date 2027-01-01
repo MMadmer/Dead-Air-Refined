@@ -64,7 +64,9 @@ enum EActorAction
 
 using EActorSleep = const char*;
 extern EActorSleep easCanSleepResult;
-extern string32 g_quick_use_slots[4];
+// The sections of what lies in the quick slots: the first are always there, a module may ask for more (player/QuickSlots.h).
+inline constexpr size_t quick_slots_stock = 4, quick_slots_most = 10;
+extern string32 g_quick_use_slots[quick_slots_most];
 
 /*
 //результат функции GoSleep у актера

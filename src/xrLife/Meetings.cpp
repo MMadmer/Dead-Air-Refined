@@ -11,13 +11,7 @@ namespace life::meetings
 {
 namespace
 {
-constexpr u32 night_from = 21, night_to = 5;
-constexpr s32 seen_by_day = 900, seen_by_night = 450, seen_by_its_lamp = 200, seen_for_each = 30; // thousandths
-constexpr s32 owes = 20, likes = 50, hates = 30; // what a tie is worth from which on it decides
-constexpr s32 hopeless = 2500;                   // so much stronger, and whoever can speak does not fight
-constexpr s32 surest = 950;
-constexpr Time a_word = 10 * minute, in_passing = 2 * hour, wary = 6 * hour, to_part = hour;
-constexpr s32 large_beast = 3 * whole;           // of its worth: a pair far fights say little about, so both keep off
+[[nodiscard]] const MeetingMeasures& measures(const Life& life) { return life.r.measures.meetings; }
 
 // ---- who they are ---------------------------------------------------------------------------------------------------
 
@@ -86,8 +80,6 @@ s32 odds_there(const Life& life, const Company& a, const Company& b)
     return ratio(companies::strength(life, a), against);
 }
 
-bool in_the_dark(const Time at) { return hour_of(at) >= night_from || hour_of(at) < night_to; }
-
 // Somebody of `a` has such a tie to somebody of `b`.
 bool bound(const Life& life, const Company& a, const Index of_b, const TieKind kind, const s32 least)
 {
@@ -105,7 +97,8 @@ bool bound(const Life& life, const Company& a, const Index of_b, const TieKind k
 
 bool spares(const Life& life, const Company& a, const Index of_b)
 {
-    return bound(life, a, of_b, TieKind::Saviour, owes) || bound(life, a, of_b, TieKind::Friend, likes);
+    return bound(life, a, of_b, TieKind::Saviour, measures(life).owes) ||
+        bound(life, a, of_b, TieKind::Friend, measures(life).likes);
 }
 
 bool looks_for(const Life& life, const Company& a, const Index of_b)
@@ -262,7 +255,7 @@ void friends(Life& life, const Index a, const Index b, const Index place, const 
             return;
         const bool helps = untreated(life, y) != none || untreated(life, x) != none;
         const bool guest = place != none && y.home == place;
-        const Time until = std::max(guest && !helps ? stays_until(x) : 0, s.now + a_word);
+        const Time until = std::max(guest && !helps ? stays_until(x) : 0, s.now + measures(life).a_word);
         using intent::Act;
         life.intend(a, intent::Perform{helps ? Act::Treat : guest ? Act::Guest : Act::Greet, y.object, until, place});
         return;
@@ -351,13 +344,13 @@ bool demand(Life& life, const Index robber, const Index victim, const Index plac
     const s32 stronger = odds_there(life, x, y), clearly = life.r.limit.clearly;
     Dice his = life.dice(s.companies[robber]);
     const s32 wants = life.r.limit.demand + 3 * temper(life, x, Trait::Greed) + (stronger - clearly) / 5;
-    if (!sent_to(life, x, OutingKind::Toll) && !his.chance(std::clamp(wants, 0, surest)))
+    if (!sent_to(life, x, OutingKind::Toll) && !his.chance(std::clamp(wants, 0, measures(life).surest)))
         return false;
 
     const u32 asked = asked_of(life, y);
     if (!asked && !y.loads)
         return true; // nothing to be had
-    const bool gives_in = stronger >= hopeless;
+    const bool gives_in = stronger >= measures(life).hopeless;
     const s32 courage = temper(life, y, Trait::Courage);
     if (y.loads)
     {
@@ -374,7 +367,7 @@ bool demand(Life& life, const Index robber, const Index victim, const Index plac
     {
         const bool would = y.community < life.communities() && life.r.communities[y.community].pays_toll;
         Dice theirs = life.dice(s.companies[victim]);
-        if (would && theirs.chance(std::clamp(350 + (stronger - whole) / 3 - 4 * courage, 50, surest)))
+        if (would && theirs.chance(std::clamp(350 + (stronger - whole) / 3 - 4 * courage, 50, measures(life).surest)))
             pay(life, victim, robber, place, vertex);
         else if (gives_in && would)
         {
@@ -384,7 +377,7 @@ bool demand(Life& life, const Index robber, const Index victim, const Index plac
         else
         {
             const s32 shoots = 400 + (stronger - clearly) / 4 + 3 * temper(life, x, Trait::Courage);
-            if (stronger >= clearly && his.chance(std::clamp(shoots, 0, surest)))
+            if (stronger >= clearly && his.chance(std::clamp(shoots, 0, measures(life).surest)))
                 fights::begin(life, robber, victim, place, vertex, Cause::Person);
             return true;
         }
@@ -424,7 +417,7 @@ s32 will(const Life& life, const Index a, const Index b, const s32 base, const b
         return 0;
     const Community& who = life.r.communities[x.community];
     const bool ordered = sent_to(life, x, OutingKind::Raid);
-    const bool personal = looks_for(life, x, b) || bound(life, x, b, TieKind::Foe, hates);
+    const bool personal = looks_for(life, x, b) || bound(life, x, b, TieKind::Foe, measures(life).hates);
     const s32 needed = who.breaks_at > whole ? 0 : ordered ? 900 : personal ? whole : life.r.limit.clearly;
     const bool storm = ordered && storms(life, x, x.place);
     const s32 stronger = storm ? odds_of_storm(life, x) : odds_there(life, x, y);
@@ -442,7 +435,7 @@ s32 will(const Life& life, const Index a, const Index b, const s32 base, const b
         chance += 500; // it was warned before
     if (sent_to(life, x, OutingKind::Caravan) || sent_to(life, x, OutingKind::Guide))
         chance -= 300; // others are in its care
-    return std::clamp(chance, 0, surest);
+    return std::clamp(chance, 0, measures(life).surest);
 }
 
 bool sees(Life& life, const Index a, const Index b)
@@ -450,8 +443,9 @@ bool sees(Life& life, const Index a, const Index b)
     State& s = life.s;
     const Company& y = s.companies[b];
     const bool lamp = y.community < life.communities() && life.r.communities[y.community].lamps;
-    const s32 chance = !in_the_dark(s.now) ? seen_by_day : seen_by_night + (lamp ? seen_by_its_lamp : 0);
-    return life.dice(s.companies[a]).chance(chance + seen_for_each * y.count);
+    const MeetingMeasures& m = measures(life);
+    const s32 chance = !m.night(s.now) ? m.seen_by_day : m.seen_by_night + (lamp ? m.seen_by_its_lamp : 0);
+    return life.dice(s.companies[a]).chance(chance + m.seen_for_each * y.count);
 }
 
 bool holds(const Life& life, const Company& company, const Index place)
@@ -473,7 +467,7 @@ void one_leaves(Life& life, const Index a, const Index b, const Index place)
     const Index away = can(goes) ? goes : can(other) ? other : none;
     if (away == none)
         return;
-    life.s.companies[away].afraid = life.s.now + wary;
+    life.s.companies[away].afraid = life.s.now + measures(life).wary;
     fights::flee(life, away);
 }
 
@@ -490,7 +484,7 @@ void turned_away(Life& life, const Index a, const Index b)
         c.flags & (Flags::Foreign | Flags::Home | Flags::Led | Flags::Stranger) ||
         c.urgency <= Urgency::Rota || c.home == none || !life.dice(c).chance(300 - 2 * temper(life, c, Trait::Courage)))
         return;
-    c.afraid = s.now + wary;
+    c.afraid = s.now + measures(life).wary;
     companies::go_home(life, weaker);
 }
 
@@ -516,12 +510,12 @@ Time peace(const Life& life, const Company& a, const Company& b, const Index pla
     {
         const u16 kinds = life.m.places[place].kinds;
         if (hazards::raging(life, level) && kinds & (Kinds::Shelter | Kinds::Underground))
-            until = hazards::over(life, level) + to_part;
+            until = hazards::over(life, level) + measures(life).to_part;
     }
     if (neutral(life, place, vertex))
-        until = std::max({until, stays_until(a), stays_until(b), s.now + to_part});
+        until = std::max({until, stays_until(a), stays_until(b), s.now + measures(life).to_part});
     if (factions::truce(life, a.community, b.community))
-        until = std::max({until, stays_until(a), stays_until(b), s.now + in_passing});
+        until = std::max({until, stays_until(a), stays_until(b), s.now + measures(life).in_passing});
     return until;
 }
 
@@ -554,7 +548,8 @@ void foes(Life& life, const Index a, const Index b, const Index place, const Ind
                 if (s.companies[robber].object == 0xffff || pays.object == 0xffff || !demands(life, robber, victim))
                     continue;
                 life.intend(robber,
-                    intent::Perform{intent::Act::Toll, pays.object, s.now + a_word, place, s32(asked_of(life, pays))});
+                    intent::Perform{intent::Act::Toll, pays.object, s.now + measures(life).a_word, place,
+                        s32(asked_of(life, pays))});
                 break;
             }
         return;
@@ -624,7 +619,8 @@ s32 hunts(const Life& life, const Index pack, const Index folk, const Index plac
         chance += 200;
     if (y.count >= 4 && !ground)
         chance /= 3;
-    return std::clamp(part(chance + family.courage / 10, zone::curve(life, Curves::Boldness)), 0, surest);
+    return std::clamp(
+        part(chance + family.courage / 10, zone::curve(life, Curves::Boldness)), 0, measures(life).surest);
 }
 
 void beasts_and_people(Life& life, const Index pack, const Index folk, const Index arrived, const Index place,
@@ -646,7 +642,7 @@ void beasts_and_people(Life& life, const Index pack, const Index folk, const Ind
         fights::begin(life, pack, folk, place, vertex, Cause::Beast);
         return;
     }
-    const s32 band = life.r.families[x.family].weight >= large_beast ? 500 : 150;
+    const s32 band = life.r.families[x.family].weight >= life.r.measures.beasts.large ? 500 : 150;
     if (life.dice(s.companies[pack]).chance(hunts(life, pack, folk, place, band)))
     {
         fights::begin(life, pack, folk, place, vertex, Cause::Beast);
@@ -699,7 +695,7 @@ void takes_a_side(Life& life, const Index company, const Index fighting, const I
         // Beginners do not run into a fight of veterans.
         if (!own || !against || (elder && !called))
             continue;
-        const s32 brave = std::clamp(500 + 4 * temper(life, c, Trait::Courage), 100, surest);
+        const s32 brave = std::clamp(500 + 4 * temper(life, c, Trait::Courage), 100, measures(life).surest);
         if (called || life.dice(s.companies[company]).chance(brave))
             fights::join(life, fight->key, company, side);
         return;

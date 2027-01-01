@@ -26,9 +26,25 @@
 #include "xrEngine/CustomHUD.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/Load/LoadGraph.h"
+#include "xrScriptEngine/script_engine.hpp"
 #include "alife/xrServer.h"
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects_Abstract.h"
+
+namespace
+{
+// The scripts begin every game by this function: without it a world would come up that nothing runs.
+bool CanBeginGame()
+{
+    const pcstr begins = pSettings->read_if_exists<pcstr>("alife", "start_game_callback", "");
+    luabind::functor<void> functor;
+    ai(); // the first one who asks for it starts the scripts
+    if (GEnv.ScriptEngine->functor(begins, functor))
+        return true;
+    Msg("! Cannot start a game: the scripts have no function [%s], [alife] start_game_callback names it.", begins);
+    return false;
+}
+} // namespace
 
 bool CLevel::net_Start(const char* op_server, const char* op_client)
 {
@@ -87,9 +103,15 @@ void CLevel::StartServer()
         return;
     }
 
+    const IGame_Persistent::params& params = g_pGamePersistent->m_game_params;
+    if (!xr_strcmp(params.m_alife, "alife") && !CanBeginGame())
+    {
+        FailStart();
+        return;
+    }
+
     g_pGamePersistent->LoadTitle("st_server_starting");
 
-    const IGame_Persistent::params& params = g_pGamePersistent->m_game_params;
     Server = xr_new<xrServer>();
     if (!xr_strcmp(params.m_new_or_load, "load") && CSavedGameWrapper::settle(params.m_game_or_spawn))
         SavedGroups::prepare(params.m_game_or_spawn);

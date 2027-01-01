@@ -12,20 +12,7 @@ namespace life::factions
 {
 namespace
 {
-constexpr Time look = 30 * minute;               // between two looks at an assault
-constexpr Time dawn = 5 * hour + 30 * minute;    // of the day: an assault begins
-constexpr Time longest_campaign = 15 * day, raid_rest = 2 * day, changed_lately = 2 * day;
-constexpr Time assault_stays = 6 * hour, watch = 12 * hour;
-constexpr u32 of_fifty = 50;                     // the faction every fact of a war is measured by
-constexpr s32 drift_bound = 200, drift_falls = drift_bound / 10; // in ten days, and a day
-constexpr s32 drift_told = 50, drift_back = 5;
-constexpr u32 orders_a_day = 2;
-constexpr u32 stakes_looked_at = 8;              // by a council before it gives up for the day
-constexpr u32 ring = 1000;                       // metres of one of the three rings of influence
-constexpr u32 meets_them = 3000;                 // metres a guide goes to newcomers
-constexpr u32 most_tries = 2;
-// Of the strength of those who live at a stake: what is gathered against it, and with how little nobody sets out.
-constexpr s32 gathers = 1300, gathers_least = whole, weaker_neighbour = 1500;
+[[nodiscard]] const FactionMeasures& measures(const Life& life) { return life.r.measures.factions; }
 
 constexpr u16 not_free = Flags::Held | Flags::Asked | Flags::Foreign | Flags::Player | Flags::Led | Flags::Hides |
     Flags::Resident | Flags::Protected | Flags::Stranger | Flags::Camping | Flags::Awaits | Flags::Captive;
@@ -233,21 +220,21 @@ void shift(Life& life, const u8 from, const u8 to, const s32 change)
     Relation& pair = row(life.s, life.communities(), from, to);
     const u16 today = u16(day_of(life.s.now));
     const s32 passed = today > pair.drifted_on ? std::min(today - pair.drifted_on, 10) : 0;
-    const s32 lately = pair.lately > 0 ? std::max(pair.lately - passed * drift_falls, 0) :
-        std::min(pair.lately + passed * drift_falls, 0);
+    const s32 bound = measures(life).drift_bound, falls = passed * (bound / 10);
+    const s32 lately = pair.lately > 0 ? std::max(pair.lately - falls, 0) : std::min(pair.lately + falls, 0);
 
     // What stands outside of the bounds by the data or a script goes no farther out.
-    const s32 before = pair.value, step = std::clamp(lately + change, -drift_bound, drift_bound) - lately;
+    const s32 before = pair.value, step = std::clamp(lately + change, -bound, bound) - lately;
     s32 value = std::clamp(before + step, std::min<s32>(bounds.least, before), std::max<s32>(bounds.most, before));
     if (const s32 border = life.r.limit.hostile_below; !bounds.may_cross)
         value = before < border ? std::min(value, border - 1) : std::max(value, border);
 
-    const s32 told = pair.drifted / drift_told;
+    const s32 told = pair.drifted / measures(life).drift_told;
     pair.value = s16(value);
     pair.drifted = s16(std::clamp(pair.drifted + value - before, -0x7fff, 0x7fff));
     pair.lately = s16(lately + value - before);
     pair.drifted_on = today;
-    if (pair.drifted / drift_told != told)
+    if (pair.drifted / measures(life).drift_told != told)
         life.intend(intent::Relate{from, to, pair.value});
 }
 
@@ -269,7 +256,8 @@ void calm(Life& life, const u8 community)
             continue;
         const Relation& pair = row(life.s, life.communities(), community, other);
         if (pair.drifted && tension(life, community, other) <= life.r.pair(community, other).enmity)
-            shift(life, community, other, std::clamp<s32>(-pair.drifted, -drift_back, drift_back));
+            shift(life, community, other,
+                std::clamp<s32>(-pair.drifted, -measures(life).drift_back, measures(life).drift_back));
     }
 }
 
@@ -359,16 +347,17 @@ using Angers = std::array<s32, Limits::communities>;
 struct Force
 {
     u32 least = 2, most = 4; // companies
-    s32 aim = gathers, enough = gathers_least;
+    s32 aim = 0, enough = 0;
 };
 
 [[nodiscard]] Force force_of(const Life& life, const u8 community, const bool storm)
 {
+    const FactionMeasures& m = measures(life);
     if (storm)
-        return {};
+        return {.aim = m.gathers, .enough = m.gathers_least};
     // Whoever has no faction behind him takes on the weak alone.
     const bool alone = life.r.communities[community].council == Council::Base;
-    return {1, 2, alone ? weaker_neighbour : gathers, alone ? weaker_neighbour : gathers_least};
+    return {1, 2, alone ? m.weaker_neighbour : m.gathers, alone ? m.weaker_neighbour : m.gathers_least};
 }
 
 // Who goes: their own first, the nearest, then those who fight for pay. Nobody when they would be too few.
@@ -430,8 +419,8 @@ struct Force
     {
         if (life.s.places[i].owner != community || Index(i) == place || !(life.m.places[i].kinds & inhabited))
             continue;
-        if (const u32 metres = life.m.metres(Index(i), place); metres < 3 * ring)
-            sum += 3 - s32(metres / ring);
+        if (const u32 metres = life.m.metres(Index(i), place); metres < 3 * measures(life).ring)
+            sum += 3 - s32(metres / measures(life).ring);
     }
     return sum;
 }
@@ -480,7 +469,7 @@ struct Target
         weight = weight * std::clamp(ratio(1 + influence(life, community, stake), 1 + influence(life, owner, stake)),
             whole / 4, 3 * whole) / whole;
         weight = weight * anger[owner] / whole;
-        weight = weight * 2 * ring / (2 * ring + base.metres);
+        weight = weight * 2 * measures(life).ring / (2 * measures(life).ring + base.metres);
 
         Index informed = none;
         places::each_at(s, life.m, base.place, [&](const Index at, const Company& company) {
@@ -496,7 +485,7 @@ struct Target
         weights.push_back(s32(std::clamp<s64>(weight, 1, 1'000'000)));
     }
     const Force force = force_of(life, community, storm);
-    for (u32 looked_at = 0; looked_at < stakes_looked_at && !targets.empty(); ++looked_at)
+    for (u32 looked_at = 0; looked_at < measures(life).stakes_looked_at && !targets.empty(); ++looked_at)
     {
         const s32 best = *std::ranges::max_element(weights);
         xr_vector<s32> best_ones = weights;
@@ -623,7 +612,7 @@ void finish(Life& life, const u8 attacker, const bool won)
     recall(life, back);
     if (war.stage == WarStage::None)
     {
-        s.campaigns[attacker].next = s.now + raid_rest;
+        s.campaigns[attacker].next = s.now + measures(life).raid_rest;
         return;
     }
     s.campaigns[attacker].stage = WarStage::Rest;
@@ -685,8 +674,8 @@ void beaten_off(Life& life, const u8 attacker)
     const s32 alive = s32(count_living(life, attacker));
     const s32 lost = std::clamp(ratio(std::max(s32(war.alive) - alive, 0), std::max<s32>(war.sent, 1)), 0, whole);
     war.morale -= whole / 4 + lost / 2;
-    if (war.stage == WarStage::None || war.tries >= most_tries || war.morale < whole / 3 ||
-        since(s.now, war.began) >= longest_campaign)
+    if (war.stage == WarStage::None || war.tries >= measures(life).most_tries || war.morale < whole / 3 ||
+        since(s.now, war.began) >= measures(life).longest_campaign)
     {
         finish(life, attacker, false);
         return;
@@ -700,7 +689,7 @@ void beaten_off(Life& life, const u8 attacker)
 void put_off(Life& life, const u8 attacker)
 {
     Campaign& war = life.s.campaigns[attacker];
-    if (war.stage == WarStage::None || since(life.s.now, war.began) >= longest_campaign)
+    if (war.stage == WarStage::None || since(life.s.now, war.began) >= measures(life).longest_campaign)
     {
         finish(life, attacker, false);
         return;
@@ -725,7 +714,7 @@ void muster(Life& life, const u8 attacker)
     Time longest = 0;
     for (const Index i : chosen)
         longest = std::max(longest, way_to(life, i, war.base, war.stake));
-    const Time march = std::max(s.now + 3 * hour, since(next_at(s.now, dawn), longest));
+    const Time march = std::max(s.now + 3 * hour, since(next_at(s.now, measures(life).dawn), longest));
     u32 gathered = 0;
     for (const Index i : chosen)
         gathered += send(life, i, war.base, outing, Urgency::Order, march + 2 * hour - s.now, war.stake) ? 1 : 0;
@@ -751,7 +740,7 @@ void set_forth(Life& life, const u8 attacker, const xr_vector<Index>& companies_
         const Company& company = s.companies[i];
         const u32 heads = company.count;
         const Time way = way_to(life, i, company.place, war.stake);
-        if (!send(life, i, war.stake, outing, Urgency::Order, assault_stays, war.stake))
+        if (!send(life, i, war.stake, outing, Urgency::Order, measures(life).assault_stays, war.stake))
             continue;
         longest = std::max(longest, way);
         sent += heads;
@@ -766,7 +755,7 @@ void set_forth(Life& life, const u8 attacker, const xr_vector<Index>& companies_
     under_way.alive = u16(std::min(count_living(life, attacker), 0xffffu));
     if (war.stage != WarStage::None)
         under_way.stage = WarStage::Assault;
-    step_at(life, attacker, s.now + longest + look);
+    step_at(life, attacker, s.now + longest + measures(life).look);
 }
 
 void march_out(Life& life, const u8 attacker)
@@ -845,11 +834,11 @@ void assault(Life& life, const u8 attacker)
     // Whoever came to the base after the others had left follows them.
     const u8 outing = life.r.outing(OutingKind::Raid);
     for (const Index i : late)
-        send(life, i, war.stake, outing, Urgency::Order, assault_stays, war.stake);
+        send(life, i, war.stake, outing, Urgency::Order, measures(life).assault_stays, war.stake);
     // Two that stand at one place and have not begun yet meet again.
     if (!there.empty() && s.companies[there[0]].way == Way::Stays)
         meetings::at_place(life, there[0], war.stake);
-    step_at(life, attacker, s.now + look);
+    step_at(life, attacker, s.now + measures(life).look);
 }
 
 // ---- posts ----------------------------------------------------------------------------------------------------------
@@ -871,7 +860,7 @@ void relieve(Life& life, const u8 community, u32& orders)
             return company.way == Way::Walks && company.goal == place && company.community == community;
         });
         const Index company = awaited ? none : nearest_free(life, community, outing, place, reach_of_march(life) / 2);
-        if (company != none && send(life, company, place, outing, Urgency::Rota, watch, place))
+        if (company != none && send(life, company, place, outing, Urgency::Rota, measures(life).watch, place))
             --orders;
     }
 }
@@ -900,7 +889,7 @@ void relieve(Life& life, const u8 community, u32& orders)
         if (state.owner != community || state.first_owner != community || !outpost(life.m.places[i]) || bound[i] ||
             life.m.places[i].told || Index(i) == s.player.place ||
             state.flags & (PlaceFlags::Told | PlaceFlags::Homes | PlaceFlags::Claimed | PlaceFlags::Given) ||
-            (state.changed && since(s.now, state.changed) < changed_lately))
+            (state.changed && since(s.now, state.changed) < measures(life).changed_lately))
             continue;
         const Near base = nearest_own(life, community, Index(i), Kinds::Base);
         const s64 weight = 1 + s64(std::min(base.metres, 20'000u)) + 20'000 - 500 * std::min<s64>(people_of[i], 30);
@@ -974,10 +963,11 @@ bool settle(Life& life, const u8 community)
         if (!was_theirs && !frame::at_home(life, community, ground.level))
             continue;
         const Near own = nearest_own(life, community, Index(i));
-        if (own.place == none || own.metres > (was_theirs ? reach_of_march(life) : 3 * ring))
+        if (own.place == none || own.metres > (was_theirs ? reach_of_march(life) : 3 * measures(life).ring))
             continue;
         empty.push_back(Index(i));
-        weights.push_back((was_theirs ? 4 : outpost(ground) ? 2 : 1) * s32(1'000'000 / (ring + own.metres)));
+        weights.push_back(
+            (was_theirs ? 4 : outpost(ground) ? 2 : 1) * s32(1'000'000 / (measures(life).ring + own.metres)));
     }
     Dice dice = life.dice(u32(EventKind::Council) | 0x400, community);
     const u32 drawn = dice.among(weights);
@@ -1108,7 +1098,7 @@ void send_guide(Life& life, const u8 community, const Index source, const Index 
     const u8 outing = life.r.outing(OutingKind::Guide);
     if (outing == none8 || source == place || !(life.r.outings[outing].hours >> hour_of(life.s.now) & 1))
         return;
-    if (const Index guide = nearest_free(life, community, outing, source, meets_them);
+    if (const Index guide = nearest_free(life, community, outing, source, measures(life).meets_them);
         guide != none && frame::may_lead(life, guide, outing, place))
         send(life, guide, source, outing, Urgency::Role, hour, place);
 }
@@ -1144,7 +1134,7 @@ void council(Life& life, const u8 community)
         !living(life, community))
         return;
     treaties(life, community);
-    u32 orders = orders_a_day;
+    u32 orders = measures(life).orders_a_day;
     if (plan_war(life, community))
         --orders;
     relieve(life, community, orders);
@@ -1291,8 +1281,8 @@ void tension(Life& life, const u8 a, const u8 b, const s32 change)
         life.r.pair(a, b).kind == PairKind::Own)
         return;
     // A man of a small faction is missed more than one of a large one.
-    const s32 larger = s32(std::max({living(life, a), living(life, b), of_fifty}));
-    const s32 step = change > 0 ? std::max(change * s32(of_fifty) / larger, 1) : change;
+    const s32 larger = s32(std::max({living(life, a), living(life, b), measures(life).measured_by}));
+    const s32 step = change > 0 ? std::max(change * s32(measures(life).measured_by) / larger, 1) : change;
     agitate(life, a, b, step);
     agitate(life, b, a, step);
     if (step > 0)

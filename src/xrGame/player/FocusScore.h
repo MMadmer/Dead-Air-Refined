@@ -30,14 +30,15 @@ struct Sight
 };
 
 // The less, the more it is meant; no value: it is out of reach.
-inline std::optional<float> miss(const Sight& sight, const Fvector& middle, const bool meant)
+inline std::optional<float> miss(const Sight& sight, const Fvector& middle, const bool meant, const float within = reach,
+    const float beside = widest_miss)
 {
-    if (middle.distance_to_sqr(sight.feet) > reach * reach)
+    if (middle.distance_to_sqr(sight.feet) > within * within)
         return {};
     const Fvector way = Fvector(middle).sub(sight.eyes);
     const float along = way.dotproduct(sight.direction);
     const float off = Fvector(way).mad(sight.direction, -along).magnitude();
-    if (off > widest_miss)
+    if (off > beside)
         return {};
     return off + miss_per_metre * along - (meant ? kept_for : 0.f);
 }

@@ -58,6 +58,11 @@ private:
         u32 color{};
         bool ends{};
     };
+    struct SNamedBoost
+    {
+        shared_str name;
+        SBoost boost; // of no icon: the layout has no room for it
+    };
     // A round sign that a script shows: the ring is as full as it is bad.
     struct SScriptSign
     {
@@ -74,12 +79,16 @@ private:
 
     void InitSigns(CUIXml& xml);
     void InitBoosts(CUIXml& xml);
+    SBoost MakeBoost(CUIXml& xml, pcstr node);
+    SBoost MakeNamedBoost(const ui::HudNamedBoost& boost);
     void InitScriptSigns(CUIXml& xml);
     void InitQuickSlots(CUIXml& xml);
     void InitFlashingIcons(CUIXml& xml);
 
     void ShowSigns(const std::array<ui::HudDegree, size_t(ui::HudSign::Count)>& signs);
     void ShowBoosts(const std::array<ui::HudBoostView, size_t(ui::HudBoost::Count)>& boosts);
+    void ShowNamedBoosts(const xr_vector<ui::HudNamedBoost>& boosts);
+    static void ShowBoost(SBoost& boost, int left, int whole);
     void ShowScriptSigns(const xr_vector<ui::HudScriptSign>& signs);
     void LayEffects();
     void ShowQuickSlots();
@@ -96,6 +105,7 @@ private:
 
     std::array<SSign, size_t(ui::HudSign::Count)> m_signs;
     std::array<SBoost, size_t(ui::HudBoost::Count)> m_boosts;
+    xr_vector<SNamedBoost> m_named_boosts; // those that were shown
     xr_vector<SScriptSign> m_script_signs;
     float m_boosts_right{}, m_boosts_step{}; // they stand together at this edge; 0: each has a place of its own
     xr_vector<SQuickSlot> m_quick;

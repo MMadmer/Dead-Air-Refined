@@ -15,7 +15,7 @@
 #include "object/dialog_definitions.h"
 #include "script/life_script.h"
 #include "run/mod_api.h"
-#include "xrCore/Text/CodePage.h"
+#include "run/module_call.h"
 #include "xrXms/xms_core.h"
 #include "xrNet/Text.h"
 #include "xrScriptEngine/script_engine.hpp"
@@ -3562,53 +3562,6 @@ bool valid_command_name(const xr_string& name)
     return true;
 }
 
-bool lua_identifier(std::string_view word)
-{
-    if (word.empty() || (word[0] >= '0' && word[0] <= '9'))
-        return false;
-    for (const char c : word)
-        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'))
-            return false;
-    return true;
-}
-
-// <script>.<function>, exactly two names
-bool valid_command_function(const xr_string& spec)
-{
-    const size_t dot = spec.find('.');
-    if (dot == xr_string::npos || spec.size() > 128)
-        return false;
-    const std::string_view view(spec.data(), spec.size());
-    return lua_identifier(view.substr(0, dot)) && lua_identifier(view.substr(dot + 1));
-}
-
-// The console takes texts in the page of the game's. A module's text is UTF-8 unless it was written in
-// that page, which is passed as it is - the Mods window's rule.
-xr_string console_text(std::string_view text) { return Utf8ToPage(text); }
-
-// One log line per line of the text, each with `prefix` in front.
-void log_lines(pcstr prefix, std::string_view text)
-{
-    size_t start = 0;
-    while (start <= text.size())
-    {
-        size_t end = text.find('\n', start);
-        if (end == std::string_view::npos)
-            end = text.size();
-        xr_string line(prefix);
-        for (const char c : text.substr(start, end - start))
-        {
-            if (c == '\t')
-                line += "    ";
-            else if (c != '\r')
-                line += c;
-        }
-        if (end < text.size() || line.size() > xr_strlen(prefix))
-            Log(line.c_str());
-        start = end + 1;
-    }
-}
-
 // Dead Air's debug mode: _g.script sets DEV_DEBUG from -dbg, the debug menu switches it.
 bool cheats_allowed(lua_State* L)
 {
@@ -3617,52 +3570,6 @@ bool cheats_allowed(lua_State* L)
     const bool on = lua_toboolean(L, -1);
     lua_pop(L, 1);
     return on;
-}
-
-// lua_pcall's message handler: the error with the Lua stack under it.
-int command_traceback(lua_State* L)
-{
-    lua_pushstring(L, "debug");
-    lua_rawget(L, LUA_GLOBALSINDEX);
-    if (lua_istable(L, -1))
-    {
-        lua_pushstring(L, "traceback");
-        lua_rawget(L, -2);
-        if (lua_isfunction(L, -1))
-        {
-            lua_pushvalue(L, 1);
-            lua_pushinteger(L, 2);
-            lua_call(L, 2, 1);
-            return 1;
-        }
-        lua_pop(L, 1);
-    }
-    lua_pop(L, 1);
-    return 1;
-}
-
-// Runs under lua_pcall with [function, args, module, command] on the stack. The script table
-// comes through the globals, whose autoload loads <script>.script on first use; whatever is
-// not a function of that script is an error here, never a fatal in the engine's own lookup.
-int command_call(lua_State* L)
-{
-    pcstr spec = lua_tostring(L, 1);
-    pcstr dot = strchr(spec, '.');
-    lua_pushlstring(L, spec, static_cast<size_t>(dot - spec));
-    lua_pushvalue(L, -1);
-    lua_gettable(L, LUA_GLOBALSINDEX);
-    if (!lua_istable(L, -1))
-        return luaL_error(L, "there is no script %s", lua_tostring(L, -2));
-    // raw: a script's environment falls back to the globals, a typo must not call one of those
-    lua_pushstring(L, dot + 1);
-    lua_rawget(L, -2);
-    if (!lua_isfunction(L, -1))
-        return luaL_error(L, "%s is not a function", spec);
-    lua_pushvalue(L, 2);
-    lua_pushvalue(L, 3);
-    lua_pushvalue(L, 4);
-    lua_call(L, 3, 1);
-    return 1;
 }
 
 class CCC_ModuleCommand final : public IConsole_Command
@@ -3693,54 +3600,25 @@ public:
                 m_module.c_str());
             return;
         }
-        // a command that runs itself through the console again stops here, not at the end of the C stack
-        static u32 depth = 0;
-        if (depth >= 8)
+        const ModuleCall::Answer answer = ModuleCall::Run(m_function, [&](lua_State* state)
         {
-            Msg("! %s: module commands nest too deep", Name());
-            return;
-        }
-        ++depth;
-        // what the module's script does is the module's, not the player's (MOD_CATALOG 9.2)
-        XMS::Protect::OriginScope origin(XMS::Protect::Origin::Script);
-        const int top = lua_gettop(L);
-        try
-        {
-            lua_pushcfunction(L, command_traceback);
-            lua_pushcfunction(L, command_call);
-            lua_pushstring(L, m_function.c_str());
-            lua_pushstring(L, args ? args : "");
-            lua_pushstring(L, m_module.c_str());
-            lua_pushstring(L, Name());
-            if (0 != lua_pcall(L, 4, 1, top + 1))
-            {
-                pcstr error = lua_tostring(L, -1);
-                const xr_string text = console_text(error ? error : "the script raised an error that is not text");
-                Msg("! %s (module [%s], %s) failed:", Name(), m_module.c_str(), m_function.c_str());
-                log_lines("!   ", text);
-            }
-            else if (lua_type(L, -1) == LUA_TSTRING || lua_type(L, -1) == LUA_TNUMBER)
-            {
-                size_t length = 0;
-                pcstr result = lua_tolstring(L, -1, &length);
-                log_lines("", console_text({result, length}));
-            }
-        }
-        catch (...)
-        {
-            Msg("! %s (module [%s], %s) failed in the engine", Name(), m_module.c_str(), m_function.c_str());
-        }
-        lua_settop(L, top);
-        --depth;
+            lua_pushstring(state, args ? args : "");
+            lua_pushstring(state, m_module.c_str());
+            lua_pushstring(state, Name());
+            return 3;
+        });
+        if (!answer.done)
+            Msg("! %s (module [%s], %s) failed:", Name(), m_module.c_str(), m_function.c_str());
+        ModuleCall::LogLines(answer.done ? "" : "!   ", answer.text);
     }
 
     void Info(TInfo& I) override
     {
         xr_string text;
         if (!StringTable().TranslateIfId(m_help, text))
-            text = console_text(m_help);
+            text = ModuleCall::PageText(m_help);
         if (!m_args.empty())
-            text += xr_string(text.empty() ? "" : "; ") + Name() + " " + console_text(m_args);
+            text += xr_string(text.empty() ? "" : "; ") + Name() + " " + ModuleCall::PageText(m_args);
         text += (text.empty() ? "(module " : " (module ") + m_module + (m_cheat ? ", cheat: -dbg only)" : ")");
         xr_strncpy(I, sizeof(I), text.c_str(), type_max<size_t>);
     }
@@ -3748,7 +3626,7 @@ public:
     void fill_tips(vecTips& tips, u32 /*mode*/) override
     {
         if (!m_args.empty())
-            tips.push_back(shared_str(console_text(m_args).c_str()));
+            tips.push_back(shared_str(ModuleCall::PageText(m_args).c_str()));
     }
 
 private:
@@ -3786,7 +3664,7 @@ void RegisterModuleCommands()
                 why = "a command name is a-z, 0-9 and _ only";
             else if (c.function.empty())
                 why = "its [command.<name>] section has no line in [commands]";
-            else if (!valid_command_function(c.function))
+            else if (!XMS::NamesFunction(c.function))
                 why = "[commands] takes <script>.<function>";
             else if (IConsole_Command* taken = Console->GetCommand(c.name.c_str()))
             {

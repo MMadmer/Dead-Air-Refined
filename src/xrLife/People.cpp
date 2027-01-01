@@ -13,16 +13,11 @@ namespace
 {
 namespace Evidence = fact::Evidence;
 
-constexpr s32 friendship = 20;   // of a tie: a friend from here on, a foe below minus it
-constexpr s32 loyal = 20;        // of a trait: who comes for his friend
-constexpr s32 of_evenings = 30;  // evenings alone make nobody a closer friend
-constexpr s32 hurt_below = 60;   // health at which somebody the core meets counts as wounded
-constexpr u32 night_owls = 12;   // one in so many
-constexpr u32 dream_days = 20;   // before character may bend it
 // How many days somebody of a step of rank has been here when the world begins: a beginner is new, a veteran came back.
 constexpr u16 days_here[Limits::steps][2]{{1, 30}, {10, 90}, {60, 200}, {120, 300}};
 constexpr u16 no_script = Flags::Held | Flags::Asked | Flags::Protected | Flags::Player | Flags::Foreign;
 
+[[nodiscard]] const PeopleMeasures& measures(const Life& life) { return life.r.measures.people; }
 [[nodiscard]] Time before(const Time now, const Time by) { return now > by ? now - by : 0; }
 void more(u16& counter, const u32 by = 1) { counter = u16(std::min<u32>(counter + by, 0xffff)); }
 [[nodiscard]] u32 low(const u32 both) { return both & 0xffff; }
@@ -186,7 +181,7 @@ void draw_traits(const Life& life, Person& person, Dice& dice, const fact::Perso
 // Somebody met badly hurt needs time and help like one the core has wounded.
 void lies_hurt(Life& life, Person& p)
 {
-    if (p.health >= hurt_below || p.wounded(life.s.now) || p.freedom == Freedom::Fixed)
+    if (p.health >= measures(life).hurt_below || p.wounded(life.s.now) || p.freedom == Freedom::Fixed)
         return;
     p.well = life.s.now + life.r.limit.wound;
     life.at(p.well, EventKind::Wound, p.serial);
@@ -228,7 +223,7 @@ void begin(Life& life, const Index person, const fact::PersonHere& here, const b
     draw_traits(life, p, dice, here, past.origin);
     p.calling = here.calling < r.callings.size() ? here.calling : drawn_calling(life, dice, p.community, p.step);
     p.shift = s8(dice.between(-15, 15));
-    if (!dice.below(night_owls) && !(p.marks & Marks::Service))
+    if (!dice.below(measures(life).night_owls) && !(p.marks & Marks::Service))
         p.marks = u8(p.marks | Marks::NightOwl);
 
     // The past: how long he has been here, by which way he came, what he knows best.
@@ -343,7 +338,7 @@ void inherit(Life& life, const Index person)
     if (!robs)
         return;
     for (Index i = s.companies[company].first; i != none; i = s.people[i].next)
-        if (i != person && i != heir && read::tie(s, i, s.people[person].serial) >= friendship)
+        if (i != person && i != heir && read::tie(s, i, s.people[person].serial) >= measures(life).friendship)
             tie(life, i, s.people[heir].serial, TieKind::Foe, -40);
 }
 
@@ -597,7 +592,7 @@ void avenge(Life& life, const Index person, const Serial killer, const s32 bond)
     const Person& p = s.people[person];
     const Company* company = company_of(life, p);
     const s32 loyalty = trait(p, Trait::Loyalty);
-    if (!company || loyalty <= loyal || bond < 30 || company->way != Way::Stays ||
+    if (!company || loyalty <= measures(life).loyal || bond < 30 || company->way != Way::Stays ||
         company->flags &
             (no_script | Flags::Led | Flags::Household | Flags::Resident | Flags::Awaits | Flags::Captive) ||
         companies::leader(s, *company) != person || std::ranges::contains(s.pursuits, killer, &Pursuit::whom))
@@ -841,7 +836,7 @@ void tie(Life& life, const Index person, const Serial other, const TieKind kind,
     }
     s32 most = 100;
     if (kind == TieKind::Friend && moved == 1)
-        most = std::max<s32>(mine->value, of_evenings);
+        most = std::max<s32>(mine->value, measures(life).of_evenings);
     mine->value = s8(std::clamp(mine->value + moved, -100, most));
     mine->day = today;
     // What somebody owes or whom he follows is more than a friend; a quarrel ends all of it.
@@ -936,12 +931,12 @@ void hear(Life& life, const Index person, const Entry& entry, const Part by)
     case EntryKind::Killed:
         if (is_who || is_whom)
             break;
-        if (of_who >= friendship && hand != nobody)
+        if (of_who >= measures(life).friendship && hand != nobody)
         {
-            tie(life, person, hand, TieKind::Foe, -(friendship + of_who / 2));
+            tie(life, person, hand, TieKind::Foe, -(measures(life).friendship + of_who / 2));
             avenge(life, person, hand, of_who);
         }
-        else if (of_who <= -friendship && hand != nobody)
+        else if (of_who <= -measures(life).friendship && hand != nobody)
             tie(life, person, hand, TieKind::Friend, 10);
         lost_object(life, person, told, there);
         break;
@@ -955,7 +950,7 @@ void hear(Life& life, const Index person, const Entry& entry, const Part by)
     case EntryKind::Robbed:
         if (is_who)
             tie(life, person, told.whom, TieKind::Foe, told.kind == EntryKind::Robbed ? -30 : -15);
-        else if (!is_whom && of_who >= friendship)
+        else if (!is_whom && of_who >= measures(life).friendship)
             tie(life, person, hand, TieKind::Foe, -10);
         break;
     case EntryKind::Saved:
@@ -970,7 +965,7 @@ void hear(Life& life, const Index person, const Entry& entry, const Part by)
             if (!owes)
                 tie(life, person, told.who, TieKind::Saviour, 40);
         }
-        else if (of_whom >= friendship)
+        else if (of_whom >= measures(life).friendship)
             tie(life, person, told.who, TieKind::Friend, 5);
         break;
     case EntryKind::Answered:
@@ -1333,7 +1328,7 @@ void dream(Life& life, const Index person)
         begin_dream(life, person, p.company);
         return;
     }
-    if (day_of(s.now) >= past.dream_day + dream_days)
+    if (day_of(s.now) >= past.dream_day + measures(life).dream_days)
     {
         // Once in a while somebody wants something else, the less constant the sooner.
         const s32 constancy = trait(p, Trait::Diligence) + trait(p, Trait::Loyalty);

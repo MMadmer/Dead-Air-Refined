@@ -15,6 +15,7 @@
 #include "base/combat/Ballistics.h"
 #include "base/combat/Behind.h"
 #include "base/combat/Volley.h"
+#include "level/script_bullets.h"
 
 class CCartridge;
 
@@ -23,6 +24,7 @@ struct SShot
 {
     u32 id{};
     u32 volley{}; // the first bullet of those that left with it
+    u32 script{}; // the number of the shot a script asked for, 0 for every other
     u16 parent_id{}; // who fired
     u16 weapon_id{};
     u16 material_idx{};
@@ -97,6 +99,7 @@ struct SVolley
     float late{}; // by how many seconds the shot left before the end of the frame it is fired in (combat::FireClock::age)
     float shiver{ 25.f }; // how far along its way the plants shiver, at most
     bool dust{ true }; // the particles of the material they hit
+    u32 script{}; // the number of the shot a script asked for
 };
 
 class CLevel;
@@ -232,6 +235,7 @@ protected:
 
     u32 m_next_id{};
     u32 m_seed{};
+    ScriptBullets m_scripted;
 
     //отрисовка трассеров от пуль
     CTracer tracers;
@@ -309,6 +313,8 @@ public:
             ways.add(Launch(launch, direction(i), i < volley.aimed));
         ShiverPlants(launch, ways);
     }
+
+    ScriptBullets& Scripted() { return m_scripted; }
 
     void CommitEvents(); // @ the start of frame
     void CommitRenderSet(); // @ the end of frame

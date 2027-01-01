@@ -9,6 +9,7 @@
 #include "env/RainField.h"
 #include "env/Sky.h"
 #include "env/Weather.h"
+#include "env/WeatherLayers.h"
 
 #include "xrCommon/xr_vector.h"
 
@@ -25,6 +26,7 @@ class CEnvironment final : public IEnvironment,
 {
 public:
     env::Weather weather;
+    env::WeatherLayers layers;
     env::Sky sky;
     env::Wind wind;
     env::Water water;
@@ -55,7 +57,7 @@ public:
     void save() const;
 
     void OnFrame() override;
-    // The weather of now under the camera, and its sky.
+    // The weather of now under the camera with what the modules lay over it, and its sky.
     void Mix();
     // What the weather says to the wind now.
     env::WindDrive wind_drive() const;

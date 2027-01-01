@@ -15,18 +15,11 @@ namespace life::air
 namespace
 {
 constexpr u32 of_air = 0x200; // questions of Life::dice(what, who), apart from the kinds of events
-constexpr Time asks_again = 30 * minute;
-constexpr Time kept_after = 12 * hour; // a call that was met: whoever comes late is told so
-constexpr Time call_least = 3 * hour, call_most = 24 * hour;
-constexpr Time mourned = 3 * day;
 constexpr u32 castings = 12; // of one story before it is left for another time
-constexpr Time remembered_offer = 3 * day; // why it is no more, for whoever asks
-constexpr s32 friendship = 30;
-constexpr s32 liking = 10; // of a tie: his death is a loss
-constexpr u32 near_lair = 1500; // metres
 constexpr s32 worth_selling = 20; // tens of money
 constexpr u32 few = 2, kept = 3; // of one kind: whoever has less asks for more, and so many nobody sells
-constexpr s32 price_by_word = 700; // thousandths of what a base gives for it, which leaves something to the buyer
+
+[[nodiscard]] const AirMeasures& measures(const Life& life) { return life.r.measures.air; }
 
 constexpr bool in(const u64 mask, const u32 bit) { return bit < 64 && (mask >> bit & 1); }
 
@@ -274,7 +267,7 @@ bool true_of(const Life& life, const Talk& talk, const Term& t, const Index i)
                 return false;
             const bool death = entry->kind == EntryKind::Killed || entry->kind == EntryKind::Lost ||
                 entry->kind == EntryKind::FoundDead;
-            return death ? memory.part != u8(Part::Did) && read::tie(s, i, victim_of(*entry)) >= liking :
+            return death ? memory.part != u8(Part::Did) && read::tie(s, i, victim_of(*entry)) >= measures(life).liking :
                            memory.part <= u8(Part::Suffered);
         });
     case Ask::Part: return in(t.mask, part_in(s, i, talk.entry));
@@ -551,12 +544,12 @@ bool has_reason(const Life& life, const Story& story, Talk& talk)
         talk.about = story.good == none8 ? u32(Goods::Artefacts) : story.good;
         talk.is = EntryFlags::Good;
         const u32 loads = for_sale(past, talk.about);
-        talk.amount = part(worth_of(life, talk.about, loads), price_by_word) / 50 * 50;
+        talk.amount = part(worth_of(life, talk.about, loads), measures(life).price_by_word) / 50 * 50;
         return talk.amount && loads >= (talk.about == Goods::Artefacts ? worth_selling : few * piece_of(talk.about));
     }
     case CallKind::Nest:
     {
-        const Index lair = lair_near(life, c.place, near_lair);
+        const Index lair = lair_near(life, c.place, measures(life).near_lair);
         if (lair == none)
             return false;
         talk.place = lair;
@@ -684,7 +677,7 @@ void end_offer(Life& life, Talk& talk)
     if (offer->taken)
         journal::let_go(life, *offer);
     offer->over = true;
-    offer->until = life.s.now + remembered_offer;
+    offer->until = life.s.now + measures(life).remembered_offer;
     life.intend(intent::OfferOver{offer->key});
 }
 
@@ -818,7 +811,7 @@ Index answerer(const Life& life, const Talk& talk, const Story& story, Motive& m
         if (leader == none || (c.community != asks.community && frame::hostile(life, c, theirs)))
             continue;
         const s32 tie = read::tie(s, leader, asks.serial);
-        if (tie <= -friendship)
+        if (tie <= -measures(life).friendship)
             continue;
         Time way = 0;
         s32 glad = gladly(life, Index(i), leader, outing, talk.place, story.reach, way);
@@ -913,7 +906,7 @@ void stir(Life& life, const u32 key, const Stir& row, const u8 channel, const Se
     case Move::Hunt:
         kind = OutingKind::Hunt;
         if (goal != none && !(life.m.places[goal].kinds & Kinds::Lair))
-            goal = lair_near(life, goal, near_lair);
+            goal = lair_near(life, goal, measures(life).near_lair);
         break;
     case Move::Waylay:
         kind = OutingKind::Toll;
@@ -1084,8 +1077,8 @@ void tell(Life& life, const u32 number, const u8 channel, const Serial speaker)
     {
         const Person& p = s.people[i];
         if (p.alive() && p.serial != speaker && p.marks & Marks::Radio && hears(life, channel, p.community) &&
-            (std::abs(read::tie(s, Index(i), entry.who)) >= friendship ||
-                std::abs(read::tie(s, Index(i), entry.whom)) >= friendship))
+            (std::abs(read::tie(s, Index(i), entry.who)) >= measures(life).friendship ||
+                std::abs(read::tie(s, Index(i), entry.whom)) >= measures(life).friendship))
             concerned.push_back(p.serial);
     }
     for (const Serial serial : concerned)
@@ -1442,7 +1435,7 @@ void mourn(Life& life, const u32 key)
     if (!(talk->flags & TalkFlags::Mourns))
     {
         talk->flags |= TalkFlags::Mourns;
-        talk->until = s.now + (story.slow ? mourned : day);
+        talk->until = s.now + (story.slow ? measures(life).mourned : day);
     }
     if (say_one(Turns::Dead, knows))
         return finish(life, key);
@@ -1581,7 +1574,7 @@ bool begin(Life& life, const Index row, const u32 entry, const Serial writer, co
     if (stays_open(talk))
     {
         talk.flags |= u16(TalkFlags::Asks | (will_cheat(life, talk) ? TalkFlags::Cheats : 0));
-        talk.until = s.now + std::clamp<Time>(story.reach * 2, call_least, call_most);
+        talk.until = s.now + std::clamp<Time>(story.reach * 2, measures(life).call_least, measures(life).call_most);
         if (const Index company = company_of(s, talk.cast[0]); company < s.companies.size() && !need)
             s.companies[company].flags |= Flags::Awaits;
     }
@@ -1654,7 +1647,7 @@ void met(Life& life, const u32 key, const Serial by)
     }
     say_turn(life, key, by == the_player ? Turns::Stranger : cheats ? Turns::Cheated : Turns::Met);
     if (Talk* const still = keyed(s, key))
-        date(life, *still, kept_after);
+        date(life, *still, measures(life).kept_after);
 }
 
 // He who was on his way will not come: another may.
@@ -1670,7 +1663,7 @@ void late(Life& life, const u32 key)
     {
         still->cast[1] = nobody;
         still->motive = Motive::None;
-        date(life, *still, asks_again);
+        date(life, *still, measures(life).asks_again);
     }
 }
 
@@ -1700,7 +1693,7 @@ void seek(Life& life, const u32 key)
     const bool by_people = searches || own_call(*talk);
     const Index company = by_people ? answerer(life, *talk, story, motive) : none;
     if (company == none)
-        return date(life, *talk, asks_again);
+        return date(life, *talk, measures(life).asks_again);
 
     const u32 helper = s.companies[company].key;
     const Index leader = companies::leader(s, s.companies[company]);
@@ -1713,7 +1706,7 @@ void seek(Life& life, const u32 key)
     const Index goal = talk->place;
     const u32 about = talk->about;
     const bool missing = talk->call == CallKind::Missing;
-    date(life, *talk, asks_again);
+    date(life, *talk, measures(life).asks_again);
     say_turn(life, key, Turns::Coming);
     if (s.companies[company].place == goal && !searches)
     {
@@ -1742,7 +1735,7 @@ void call_on(Life& life, const u32 key)
         const bool there = caller < s.companies.size() && s.companies[caller].place != none &&
             s.companies[caller].place == s.companies[caller].home;
         if (!there && s.now < talk->until)
-            return date(life, *talk, asks_again);
+            return date(life, *talk, measures(life).asks_again);
         const Serial by = talk->cast[1];
         if (const Index helper = s.company_keyed(talk->helper); helper != none)
             companies::part(life, helper);
@@ -1751,7 +1744,7 @@ void call_on(Life& life, const u32 key)
     if (talk->flags & TalkFlags::Coming)
     {
         if (still_comes(life, *talk))
-            return date(life, *talk, asks_again);
+            return date(life, *talk, measures(life).asks_again);
         return late(life, key);
     }
     // He is no longer where he asked from, or it is over by itself.
@@ -1763,9 +1756,9 @@ void call_on(Life& life, const u32 key)
     if (talk->flags & TalkFlags::Taken)
     {
         if (s.now < talk->until)
-            return date(life, *talk, asks_again);
+            return date(life, *talk, measures(life).asks_again);
         talk->flags = u16((talk->flags & ~TalkFlags::Taken) | TalkFlags::Asks);
-        talk->until = s.now + call_least;
+        talk->until = s.now + measures(life).call_least;
     }
     if (s.now >= talk->until)
     {
@@ -2287,7 +2280,7 @@ void arrived(Life& life, const Index company)
             break;
         Talk* const goes = keyed(s, key);
         goes->flags = u16((goes->flags & ~TalkFlags::Coming) | TalkFlags::Together);
-        goes->until = s.now + call_most;
+        goes->until = s.now + measures(life).call_most;
         release(s);
         companies::follow(life, company, theirs);
         companies::go_home(life, theirs);
@@ -2305,7 +2298,7 @@ bool awaited(const Life& life, const Index company)
         return false;
     return std::ranges::any_of(s.talks, [&](const Talk& talk) {
         return talk.call != CallKind::None && !(talk.flags & (TalkFlags::Done | TalkFlags::Together)) &&
-            s.now < talk.until + (talk.flags & TalkFlags::Coming ? call_least : 0) &&
+            s.now < talk.until + (talk.flags & TalkFlags::Coming ? measures(life).call_least : 0) &&
             company_of(s, talk.cast[0]) == company;
     });
 }
@@ -2376,7 +2369,7 @@ void answered(Life& life, const fact::Answer& fact)
         // Whoever else is on his way comes too; nobody new sets out.
         if (!(talk->flags & TalkFlags::Coming))
             talk->flags = u16((talk->flags & ~TalkFlags::Asks) | TalkFlags::Taken);
-        talk->until = std::max(talk->until, s.now + call_least * 2);
+        talk->until = std::max(talk->until, s.now + measures(life).call_least * 2);
         return;
     }
     talk->amount = fact.money;

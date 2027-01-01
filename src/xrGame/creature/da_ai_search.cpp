@@ -8,6 +8,7 @@
 #include "creature/da_ai_senses.h"
 #include "creature/da_ai_comms.h"
 #include "creature/da_ai_tactics.h"
+#include "creature/mind_events.h"
 
 #include "creature/agent_enemy_manager.h"
 #include "creature/ai/stalker/ai_stalker.h"
@@ -1713,6 +1714,7 @@ void on_contact_lost(CAI_Stalker& npc, u16 id)
     if (!state || !feature(Feature::search) || !enemy || enemy->ID() != id)
         return;
     stat_add(Stat::r_handover, 1.f, community_of(npc));
+    MindEvents::person_lost(npc, *enemy);
     const bool running = state->active && state->target == id;
     if (running)
         refresh_lkp(npc, *state, *enemy);

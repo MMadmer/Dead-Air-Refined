@@ -45,6 +45,8 @@ xray_game_module(xrGameLevel
     restricted_object.h
     restricted_object_inline.h
     restricted_object_obstacle.h
+    script_bullets.cpp
+    script_bullets.h
     small_animals.cpp
     small_animals.h
     small_animals_rules.cpp

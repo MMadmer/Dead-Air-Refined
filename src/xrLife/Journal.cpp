@@ -8,10 +8,7 @@ namespace life::journal
 {
 namespace
 {
-constexpr Time remembered_offer = 2 * day; // how long the giver can say why it is no more
-constexpr Time pursued = 10 * day;
-constexpr u32 offers_a_day = 2;            // new ones at a base
-constexpr s32 friendship = 10;             // the least tie of one who asks after another
+[[nodiscard]] const JournalMeasures& measures(const Life& life) { return life.r.measures.journal; }
 
 // ---- who was there --------------------------------------------------------------------------------------------------
 
@@ -75,7 +72,8 @@ Witnesses witnesses(const Life& life, const Entry& entry, const Eyes* const eyes
                 company(Index(i));
         for (size_t i = 0; i < s.people.size() && lost == none; ++i)
             if (const Index with = s.people[i].company; with < s.companies.size() && s.people[i].home != none &&
-                s.companies[with].place == s.people[i].home && read::tie(s, Index(i), entry.who) >= friendship)
+                s.companies[with].place == s.people[i].home &&
+                read::tie(s, Index(i), entry.who) >= measures(life).friendship)
                 person(Index(i));
         return there;
     }
@@ -400,7 +398,7 @@ Index who_cares(const Life& life, const Index base, const std::span<const Serial
 {
     const State& s = life.s;
     Index best = none;
-    s32 most = friendship - 1;
+    s32 most = measures(life).friendship - 1;
     for (size_t i = 0; i < s.people.size(); ++i)
     {
         const Person& person = s.people[i];
@@ -611,7 +609,7 @@ void offers(Life& life, const u32 store)
         if (home == base && offer.until > s.now && holds(life, offer, store))
             continue;
         offer.over = true;
-        offer.until = s.now + remembered_offer;
+        offer.until = s.now + measures(life).remembered_offer;
         life.intend(intent::OfferOver{offer.key});
     }
     std::erase_if(s.offers, [&](const Offer& offer) { return offer.over && offer.until <= s.now; });
@@ -638,7 +636,7 @@ void offers(Life& life, const u32 store)
         const bool there_is = std::ranges::any_of(s.offers, [&](const Offer& offer) {
             return !offer.over && offer.kind == row.kind && home_of(s, offer.giver) == base && !air::own(s, offer.key);
         });
-        if (made < offers_a_day && !there_is && row.make(life, asked))
+        if (made < measures(life).offers_a_day && !there_is && row.make(life, asked))
             ++made;
     }
 }
@@ -666,7 +664,7 @@ void offered(Life& life, const fact::Offered& fact)
     if (offer.taken)
         let_go(life, offer);
     it->over = true;
-    it->until = s.now + remembered_offer;
+    it->until = s.now + measures(life).remembered_offer;
     // (A need of his own: air::taken.)
     if (!fact.done || air::own(s, offer.key))
         return;
@@ -707,8 +705,8 @@ void pursue(Life& life, const Index company, const Serial whom)
     });
     if (going_on)
         return;
-    s.pursuits.push_back({key, whom, s.now + pursued});
-    life.at(s.now + pursued, EventKind::Threat, key);
+    s.pursuits.push_back({key, whom, s.now + measures(life).pursued});
+    life.at(s.now + measures(life).pursued, EventKind::Threat, key);
     const Index leader = companies::leader(s, s.companies[company]);
     write(life, {.kind = EntryKind::Threat, .cause = whom == the_player ? Cause::Player : Cause::Person, .weight = 40,
         .place = s.companies[company].place, .vertex = s.companies[company].vertex,

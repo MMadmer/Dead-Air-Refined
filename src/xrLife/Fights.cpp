@@ -10,17 +10,7 @@ namespace life::fights
 {
 namespace
 {
-constexpr s32 at_home = 1250, by_surprise = 1300; // of the strength, thousandths
-constexpr s32 at_night = 700;                     // of what men hit in the dark
-constexpr s32 least_hit = 10, most_hit = 800;     // of one in a round
-constexpr s32 for_home = 100;                     // more losses are borne there
-constexpr s32 pack_breaks_at = 350;
-constexpr s32 gives_up_to = 3 * whole;            // so many times stronger: whoever can speak lays down his arms
-constexpr u8 most_rounds = 30;
-constexpr s32 overrun = 500; // of the others' strength: whoever has less calls for help
-constexpr u32 shots_in_a_round = 10;              // of each, what counts of them
-constexpr Time shaken = 6 * hour, driven_off = 2 * day; // people and packs keep away
-constexpr Time short_rest = 10 * minute, help_stays = 2 * hour;
+[[nodiscard]] const FightMeasures& measures(const Life& life) { return life.r.measures.fights; }
 
 // ---- who is in it ---------------------------------------------------------------------------------------------------
 
@@ -94,9 +84,9 @@ s32 strength_of(const Life& life, const Fight& fight, const u32 side)
     s64 sum = 0;
     each_of(life.s, fight, side, [&](Index, const Company& c) { sum += std::max(companies::strength(life, c), 0); });
     if (fight.home == side)
-        sum = sum * at_home / whole;
+        sum = sum * measures(life).at_home / whole;
     if (!side && !fight.rounds)
-        sum = sum * by_surprise / whole;
+        sum = sum * measures(life).by_surprise / whole;
     return s32(std::clamp<s64>(sum, 1, 100000000));
 }
 
@@ -115,12 +105,13 @@ s32 breaks_at(const Life& life, const Fight& fight, const u32 side)
     if (first == none)
         return 0;
     const Company& c = s.companies[first];
+    const s32 bears_at_home = fight.home == side ? measures(life).for_home : 0;
     if (c.family < life.families())
     {
         const Family& family = life.r.families[c.family];
         if (family.holds_ground && fight.home == side)
             return 2 * whole;
-        return std::clamp(pack_breaks_at + family.courage / 4 + (fight.home == side ? for_home : 0), 100, whole);
+        return std::clamp(measures(life).pack_breaks_at + family.courage / 4 + bears_at_home, 100, whole);
     }
     if (c.community >= life.communities())
         return whole / 3;
@@ -129,7 +120,7 @@ s32 breaks_at(const Life& life, const Fight& fight, const u32 side)
         return row;
     const Index lead = companies::leader(s, c);
     const s32 courage = lead == none ? 0 : people::trait(s.people[lead], Trait::Courage);
-    return std::clamp(row + 2 * courage + (fight.home == side ? for_home : 0), 100, whole);
+    return std::clamp(row + 2 * courage + bears_at_home, 100, whole);
 }
 
 s32 lost_by(const Life& life, const Fight& fight, const u32 side)
@@ -192,7 +183,7 @@ void resume(Life& life, const Index company, const Time took)
     {
         if (c.until != never)
         {
-            c.until = std::max(c.until, s.now + short_rest);
+            c.until = std::max(c.until, s.now + measures(life).short_rest);
             life.at(c.until, EventKind::Stay, company, c.generation);
         }
         else if (led) // it looks whether those it goes with are still there
@@ -344,7 +335,7 @@ void spend(Life& life, const Company& company, const u32 rounds)
     State& s = life.s;
     for (const Index i : people_of(s, company))
     {
-        const u32 had = carried(s.pasts[i], Load::Rounds), shot = rounds * shots_in_a_round;
+        const u32 had = carried(s.pasts[i], Load::Rounds), shot = rounds * measures(life).shots;
         carry(s.pasts[i], Load::Rounds, had - std::min(had, shot));
         if (had <= shot)
             people::satisfy(life, s.people[i], Need::Supplies, -100);
@@ -382,7 +373,8 @@ void begin(Life& life, const Index attacker, const Index defender, const Index a
         if (storms(life, x, place) && x.object != 0xffff && y.object != 0xffff)
         {
             life.intend(attacker,
-                intent::Perform{intent::Act::Assault, y.object, std::max(stays_until(x), s.now + help_stays), place});
+                intent::Perform{intent::Act::Assault, y.object,
+                    std::max(stays_until(x), s.now + measures(life).help_stays), place});
             call(life, place, attacker);
         }
         return;
@@ -515,7 +507,7 @@ void round(Life& life, const u32 key)
         Serial by = nobody;
     };
     const s32 strengths[2]{strength_of(life, *fight, 0), strength_of(life, *fight, 1)};
-    const bool dark = hour_of(s.now) >= 21 || hour_of(s.now) < 5;
+    const bool dark = measures(life).night(s.now);
     Dice dice = life.dice(u32(EventKind::Round) | 0x200, key);
     xr_vector<Hit> hits;
     for (u32 side = 0; side < 2; ++side)
@@ -525,8 +517,9 @@ void round(Life& life, const u32 key)
         const bool by_beasts = s.companies[first].family != none8;
         s64 chance = s64(life.r.limit.losses) * strengths[other] / strengths[side];
         if (dark && !by_beasts)
-            chance = chance * at_night / whole;
-        const s32 likely = chance > 0 ? s32(std::clamp<s64>(chance, least_hit, most_hit)) : 0;
+            chance = chance * measures(life).at_night / whole;
+        const s32 likely =
+            chance > 0 ? s32(std::clamp<s64>(chance, measures(life).least_hit, measures(life).most_hit)) : 0;
         xr_vector<Serial> shooting;
         each_of(s, *fight, other, [&](Index, const Company& c) {
             for (const Index i : people_of(s, c))
@@ -563,7 +556,7 @@ void round(Life& life, const u32 key)
         finish(life, key, gone[0] ? 1 : gone[1] ? 0 : lost[0] == lost[1] ? 2 : lost[0] < lost[1] ? 0 : 1, parties);
     else if (leaves[0] || leaves[1])
         finish(life, key, leaves[0] ? 1 : 0, parties);
-    else if (fight->rounds >= most_rounds)
+    else if (fight->rounds >= measures(life).most_rounds)
         finish(life, key, 2, parties);
     else
     {
@@ -572,7 +565,7 @@ void round(Life& life, const u32 key)
         // Whoever is about to be overrun calls for help.
         const s32 left[2]{strength_of(life, *fight, 0), strength_of(life, *fight, 1)};
         for (u32 side = 0; side < 2; ++side)
-            if (s64(left[side]) * whole < s64(left[1 - side]) * overrun)
+            if (s64(left[side]) * whole < s64(left[1 - side]) * measures(life).overrun)
                 return air::cry(life, first_of(s, *fight, side), CallKind::Attacked);
     }
 }
@@ -644,7 +637,8 @@ void finish(Life& life, const u32 key, const u32 winner, const Party (&parties)[
             const PairKind kind = frame::pair(life, x, y);
             const bool speak = y.community < life.communities() && life.r.communities[y.community].speaks;
             const bool gives_up = speak && (kind == PairKind::Prey || kind == PairKind::War) &&
-                ratio(companies::strength(life, x), std::max(companies::strength(life, y), 1)) >= gives_up_to;
+                ratio(companies::strength(life, x), std::max(companies::strength(life, y), 1)) >=
+                    measures(life).gives_up_to;
             // Whoever lays down his arms, or leaves a load behind, is robbed and let go.
             if (kind != PairKind::Blood && (gives_up || y.loads))
             {
@@ -667,7 +661,7 @@ void finish(Life& life, const u32 key, const u32 winner, const Party (&parties)[
             loss(life, i, 1, Cause::Beast, nobody, fight.place, fight.vertex);
         if (!on(i))
             continue;
-        s.companies[i].afraid = s.now + (pack ? driven_off : shaken);
+        s.companies[i].afraid = s.now + (pack ? measures(life).driven_off : measures(life).shaken);
         retreat(life, i, took);
     }
     const bool blood_was_shed = heads[1 - winner] < fight.began_with[1 - winner];
@@ -852,7 +846,7 @@ void call(Life& life, const Index place, const Index attacker)
         const s32 loyalty = lead == none ? 0 : people::trait(s.people[lead], Trait::Loyalty);
         if (!life.dice(c).chance(std::clamp(500 + 3 * courage + 2 * loyalty, 50, 950)))
             continue;
-        companies::set_out(life, one.company, place, none8, Urgency::Danger, help_stays);
+        companies::set_out(life, one.company, place, none8, Urgency::Danger, measures(life).help_stays);
         if (++coming == Fight::most / 2 - 1)
             break;
     }
@@ -891,10 +885,10 @@ void flee(Life& life, const Index company)
     if (safe(c.home) && c.home != none)
         companies::go_home(life, company);
     else if (safe(c.came_from))
-        companies::set_out(life, company, c.came_from, none8, Urgency::Danger, short_rest);
+        companies::set_out(life, company, c.came_from, none8, Urgency::Danger, measures(life).short_rest);
     else if (const Index camp = choice::camp(life, company); camp != none && camp != c.place)
-        companies::set_out(life, company, camp, none8, Urgency::Danger, short_rest);
+        companies::set_out(life, company, camp, none8, Urgency::Danger, measures(life).short_rest);
     else if (const Index other = choice::home(life, company); other != none && other != c.place)
-        companies::set_out(life, company, other, none8, Urgency::Danger, short_rest);
+        companies::set_out(life, company, other, none8, Urgency::Danger, measures(life).short_rest);
 }
 } // namespace life::fights

@@ -6,6 +6,7 @@
 
 #include "object/parts/artefact_parts.h"
 #include "object/parts/fragile_part.h"
+#include "object/parts/script_part.h"
 #include "object/seats/Seat.h"
 #include "object/seats/Turrets.h"
 #include "object/vehicles/Chassis.h"
@@ -19,6 +20,7 @@ constexpr const ObjectPartKind* named_parts[] = {
     &object_part_kind<Parts::Discharge>,
     &object_part_kind<Parts::Leaping>,
     &object_part_kind<Parts::Fragile>,
+    &object_part_kind<Parts::Script>,
     &object_part_kind<Parts::Seats>,
     &object_part_kind<Parts::Turrets>,
     &object_part_kind<Parts::Chassis>,

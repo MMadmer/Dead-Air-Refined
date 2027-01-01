@@ -1,5 +1,6 @@
 #pragma once
 
+#include "object/PHDestroyable.h"
 #include "object/space_restrictor.h"
 
 #include "place/anomaly/Archetype.h"
@@ -10,6 +11,7 @@
 #include "xrEngine/ObjectRef.h"
 
 class CGameObject;
+class CPHDestroyableNotificate;
 class CSE_Abstract;
 struct GameEvent;
 struct SHit;
@@ -18,12 +20,12 @@ class CArtefact;
 class CZoneEffector;
 
 // An anomaly on the level. What it is comes from its section, once for all of a kind (anomaly::Archetype); what it does to
-// the objects inside is its kernel, which its class names; how it is seen and heard is its show. Here is the object itself:
-// who is inside, the phase of its life, and the ties to the level.
+// the objects inside is its kernel, which its class names or its section in place of that; how it is seen and heard is its
+// show. Here is the object itself: who is inside, the phase of its life, and the ties to the level.
 //
 // Near the camera it lives every frame, further off with its schedule: the phases, the steps of its forces and the moments
 // of its show come out the same.
-class CCustomZone : public CSpaceRestrictor, public TriggerVolume
+class CCustomZone : public CSpaceRestrictor, public TriggerVolume, public CPHDestroyableNotificator
 {
     using inherited = CSpaceRestrictor;
 
@@ -48,6 +50,8 @@ public:
 
     bool feel_touch_on_contact(IGameObject* O) override;
 
+    void Center(Fvector& C) const override;
+    void NotificateDestroy(CPHDestroyableNotificate* notice) override { m_kernel->torn(notice); }
     void OnEvent(const GameEvent& event) override;
     // A bullet.
     void Hit(SHit* pHDS) override;

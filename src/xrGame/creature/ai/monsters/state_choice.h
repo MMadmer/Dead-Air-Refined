@@ -35,4 +35,5 @@ protected:
     bool done() final;
 
     Skills::Choice m_choice;
+    const Skills::Skill* m_skill{}; // the one that runs, of a table as the choice itself
 };

@@ -33,10 +33,19 @@ xray_game_module(xrGameScript
     callback_names.cpp
     callback_names.h
     life_script.cpp
+    life_wishes.cpp
+    life_wishes.h
+    mod_bullets_script.cpp
+    mod_creatures_script.cpp
+    mod_creatures_script.h
     mod_events_script.cpp
     mod_events_script.h
+    mod_weapons_script.cpp
+    mod_weapons_script.h
     memory_space_script.cpp
     object_factory_script.cpp
+    object_scripts_script.cpp
+    object_scripts_script.h
     particle_params_script.cpp
     PhraseDialog_script.cpp
     PhysicObject_script.cpp

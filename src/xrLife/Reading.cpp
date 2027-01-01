@@ -9,8 +9,6 @@ namespace life::read
 namespace
 {
 constexpr s64 milliseconds_of_day = s64(day) * 1000;
-// Of the usual pace.
-constexpr s32 pace_wounded = 700, pace_loaded = 850;
 
 // Whoever goes with another company is where that one is.
 const Company& walking(const State& s, const Company& company)
@@ -39,11 +37,11 @@ s32 pace(const State& s, const Rules& r, const Company& company)
     s32 slowest = whole;
     for (Index i = company.first; i < s.people.size(); i = s.people[i].next)
         if (s.people[i].wounded(s.now))
-            slowest = pace_wounded;
+            slowest = r.measures.roads.wounded;
     if (company.family != none8 && company.health < 500)
-        slowest = pace_wounded;
+        slowest = r.measures.roads.wounded;
     if (company.loads)
-        slowest = std::min(slowest, pace_loaded);
+        slowest = std::min(slowest, r.measures.roads.loaded);
     return std::max(part(r.limit.pace, slowest), 1);
 }
 

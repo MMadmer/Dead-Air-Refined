@@ -15,6 +15,7 @@
 #include "level/GamePersistent.h"
 #include "item/EffectorFall.h"
 #include "item/WeaponBinocularsVision.h"
+#include "item/item_events.h"
 #include "item/item_kinds.h"
 #include "base/save_bytes.h"
 #include "xrUICore/Windows/UIWindow.h"
@@ -1893,6 +1894,9 @@ void CWeapon::OnStateSwitch(u32 S, u32 oldState)
                 current_actor->Cameras().AddCamEffector(xr_new<CEffectorDOF>(reloadDof));
         }
     }
+
+    if ((S == eReload) != (oldState == eReload))
+        item_events::reload(*this, S == eReload);
 }
 
 void CWeapon::OnAnimationEnd(u32 state) { inherited::OnAnimationEnd(state); }

@@ -4,6 +4,7 @@
 #include "xrInterface/Views/Kit/UIHelper.h"
 
 #include "Common/object_broker.h"
+#include "xrEngine/AddedActions.h"
 #include "xrUICore/Static/UIPadGlyph.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
@@ -20,16 +21,63 @@ void CUIDragDropReferenceList::Initialize(pcstr labelSection /*= nullptr*/, pcst
     Fvector2 own;
     GetAbsolutePos(own);
     const Ivector2& capacity = CellsCapacity();
-    for (int i = 0; i < capacity.x * capacity.y; ++i)
+    const int placed = capacity.x * capacity.y;
+    int slots = placed;
+    while (placed >= int(AddedActions::OwnQuickSlots) && QuickUseAction(size_t(slots)) != kNOTBINDED)
+        ++slots;
+    for (int i = 0; i < slots; ++i)
     {
         string32 name;
-        xr_sprintf(name, labelSection, i + 1);
+        xr_sprintf(name, labelSection, std::min(i, placed - 1) + 1);
         CUIStatic* label = UIHelper::CreateStatic(*uiXml, name, this, false);
         if (!label)
             continue;
         const Fvector2 at = label->GetWndPos();
         label->SetWndPos({at.x - own.x, at.y - own.y});
         m_labels.push_back({i, label});
+    }
+}
+
+bool CUIDragDropReferenceList::HasSlot(const int index)
+{
+    const Ivector2& capacity = CellsCapacity();
+    return index < capacity.x * capacity.y;
+}
+
+void CUIDragDropReferenceList::Grow(const int slots)
+{
+    const Ivector2 cells = CellsCapacity(), size = CellSize(), gap = CellsSpacing();
+    if (slots <= std::max(cells.x * cells.y, int(AddedActions::OwnQuickSlots)) || cells.y != 1)
+        return;
+    const int was = size.x + gap.x, step = was * cells.x / slots;
+    const int side = std::min(size.x, step - 2);
+    if (side <= 0)
+        return;
+    const int height = size.y * side / size.x;
+    SetCellSize({side, height});
+    SetCellsSpacing({step - side, gap.y});
+    SetStartCellsCapacity({slots, 1});
+
+    // The row begins half a gap before its first cell.
+    const float share = float(step) / float(was);
+    const Fvector2 place = GetWndPos();
+    const Fvector2 moved{float(step - side - gap.x) * 0.5f, float(size.y - height) * 0.5f};
+    SetWndPos({place.x + moved.x, place.y + moved.y});
+    SetWndSize({float(step * slots - (step - side)), GetHeight()});
+
+    const float edge = float(gap.x) * -0.5f; // as the layout has it from the first cell
+    const auto placed_at = [&](const Fvector2& at) { return Fvector2{edge + (at.x - edge) * share - moved.x, at.y - moved.y}; };
+    if (const auto first = std::ranges::find(m_labels, 0, &SLabel::index); first != m_labels.end())
+    {
+        const Fvector2 at = placed_at(first->text->GetWndPos());
+        for (const auto& [index, label] : m_labels)
+            label->SetWndPos({at.x + float(step * index), at.y});
+    }
+    if (m_highlighter)
+    {
+        m_highlighter->SetWndPos(placed_at(m_highlighter->GetWndPos()));
+        m_highlighter->SetWidth(m_highlighter->GetWidth() * share);
+        SpaceHighlighter({GetHighlighterSpacing().x * share, GetHighlighterSpacing().y});
     }
 }
 
@@ -52,6 +100,7 @@ SCellArea CUIDragDropReferenceList::AreaFor(CUICellItem& /*cell*/, const Ivector
 
 void CUIDragDropReferenceList::Show(std::span<const ui::QuickSlotView> slots)
 {
+    Grow(int(slots.size()));
     const Ivector2 capacity = CellsCapacity();
     for (int index = 0; index < capacity.x * capacity.y; ++index)
     {
@@ -121,10 +170,8 @@ void CUIDragDropReferenceList::UpdateLabels()
         return;
     for (const auto& [index, label] : m_labels)
     {
-        string32 name;
-        xr_sprintf(name, m_translation_id, index + 1);
         // The first key of the action, in two or three letters.
-        xr_string key = StringTable().translate(name).c_str();
+        xr_string key = UIHelper::QuickSlotKey(size_t(index), m_translation_id).c_str();
         key.resize(std::min(key.find(','), std::min<size_t>(key.size(), 3)));
         label->SetText(key.c_str());
     }
@@ -134,12 +181,16 @@ void CUIDragDropReferenceList::Draw()
 {
     const bool pad = UIPadGlyph::InUse();
     for (const SLabel& label : m_labels)
-        label.text->SetVisible(!pad);
+        label.text->SetVisible(!pad && HasSlot(label.index));
     inherited::Draw();
     if (!pad)
         return;
     for (const auto& [index, label] : m_labels)
-        UIPadGlyph::DrawInPlaceOf(*label, GetActionDik(EGameActions(kQUICK_USE_1 + index), 2));
+    {
+        if (!HasSlot(index))
+            break;
+        UIPadGlyph::DrawInPlaceOf(*label, GetActionDik(QuickUseAction(size_t(index)), 2));
+    }
 }
 
 void CUIDragDropReferenceList::OnItemDBClick(CUIWindow* w, void* pData)

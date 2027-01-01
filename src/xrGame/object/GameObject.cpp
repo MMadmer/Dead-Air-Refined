@@ -19,6 +19,7 @@
 #include "xrPhysics/MathUtils.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "object/ai_obstacle.h"
+#include "object/attached_visuals.h"
 #include "object/animation_movement_controller.h"
 #include "xrEngine/xr_collide_form.h"
 #include "xrEngine/game_object_space.h"
@@ -292,6 +293,7 @@ void CGameObject::net_Destroy()
     if (register_schedule())
         shedule_unregister();
     // setDestroy (true); // commented in original src
+    m_attached.reset();
     // remove visual
     cNameVisual_set(nullptr);
     // ~
@@ -885,6 +887,15 @@ void CGameObject::renderable_Parts(SceneParts& parts)
     const CGameObject* parent = smart_cast<CGameObject*>(H_Parent());
     const bool ghost = IsGhost() || (parent && parent->IsGhost());
     parts.add(*this, Visual(), XFORM(), (ghost ? ScenePart::Ghost : 0) | (eyes_shut() ? ScenePart::EyesShut : 0));
+    if (m_attached)
+        m_attached->Show(*this, parts, ghost ? ScenePart::Ghost : 0);
+}
+
+AttachedVisuals& CGameObject::make_attached_visuals()
+{
+    if (!m_attached)
+        m_attached = xr_make_unique<AttachedVisuals>();
+    return *m_attached;
 }
 
 void CGameObject::renderable_Drawn()

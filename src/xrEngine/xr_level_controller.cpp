@@ -2,6 +2,8 @@
 
 #include "xr_level_controller.h"
 #include "ActionMap.h"
+#include "AddedActions.h"
+#include "KeptBindings.h"
 #include "xr_input.h"
 
 #include "xrLocalization/StringTable.h"
@@ -10,15 +12,28 @@
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
 
-constexpr size_t bindings_count = kLASTACTION;
+constexpr size_t bindings_count = kLASTACTION + AddedActions::Most;
 
 static key_binding g_key_bindings[bindings_count];
 static ActionMap g_action_map; // of the bindings above: whoever changes one builds it again
 static u32 g_bindings_stamp;
+static KeptBindings g_kept_bindings;
+
+// The bindings of the game's actions lie by their numbers, those of the modules' after them; the rest is room for more.
+static size_t BindingsInUse() { return kLASTACTION + AddedActions::Count(); }
+
+// bindings_count: there is no such action.
+static size_t IndexOf(EGameActions action)
+{
+    if (action < kLASTACTION)
+        return action;
+    const size_t added = static_cast<size_t>(action) - AddedActions::FirstId;
+    return added < AddedActions::Count() ? kLASTACTION + added : bindings_count;
+}
 
 static void BindingsChanged()
 {
-    g_action_map.Build(g_key_bindings);
+    g_action_map.Build({g_key_bindings, BindingsInUse()});
     ++g_bindings_stamp;
 }
 
@@ -592,7 +607,7 @@ keyboard_key keyboards[] =
 
 void initialize_bindings()
 {
-    for (size_t idx = 0; idx < bindings_count; ++idx)
+    for (size_t idx = 0; idx < kLASTACTION; ++idx)
     {
         R_ASSERT3(actions[idx].id == (EGameActions)idx,
             make_string("actions array and EGameActions IDs mismatch: %s has index %zu, but correct index is %u",
@@ -601,6 +616,8 @@ void initialize_bindings()
         );
         g_key_bindings[idx].m_action = &actions[idx];
     }
+    for (size_t added = 0; added < AddedActions::Most; ++added)
+        g_key_bindings[kLASTACTION + added].m_action = &AddedActions::At(added);
 }
 
 static void TranslateBinding(key_binding& keyBinding, action_binding_desc& actionBinding)
@@ -668,7 +685,7 @@ static void RemapKeys()
 
     }
 
-    for (size_t i = 0; i < bindings_count; ++i)
+    for (size_t i = 0; i < BindingsInUse(); ++i)
     {
         TranslateBinding(g_key_bindings[i], g_action_bindings[i]);
     }
@@ -693,6 +710,8 @@ game_action* ActionNameToPtr(pcstr name, [[maybe_unused]] bool silent /*= false*
             return &actions[idx];
         ++idx;
     }
+    if (game_action* const added = AddedActions::Find(name))
+        return added;
     if (!silent)
         Msg("! [ActionNameToPtr] cant find corresponding 'id' for '%s'", name);
     return nullptr;
@@ -700,18 +719,20 @@ game_action* ActionNameToPtr(pcstr name, [[maybe_unused]] bool silent /*= false*
 
 bool IsBinded(EGameActions action_id, int dik, EKeyContext context /*= EKeyContext::Undefined*/)
 {
-    if (action_id >= kLASTACTION || g_key_bindings[action_id].m_action->key_context != context)
+    const size_t index = IndexOf(action_id);
+    if (index == bindings_count || g_key_bindings[index].m_action->key_context != context)
         return false;
 
-    return std::ranges::any_of(g_key_bindings[action_id].m_keyboard,
+    return std::ranges::any_of(g_key_bindings[index].m_keyboard,
         [dik](const keyboard_key* key) { return key && key->dik == dik; });
 }
 
 keyboard_key* GetActionKey(EGameActions action_id, int idx)
 {
-    if (action_id >= kLASTACTION || idx < 0 || idx >= bindtypes_count)
+    const size_t index = IndexOf(action_id);
+    if (index == bindings_count || idx < 0 || idx >= bindtypes_count)
         return nullptr;
-    return g_key_bindings[action_id].m_keyboard[idx];
+    return g_key_bindings[index].m_keyboard[idx];
 }
 
 int GetActionDik(EGameActions action_id, int idx)
@@ -789,10 +810,11 @@ EGameActions GetBindedAction(int dik, EKeyContext context /*= EKeyContext::Undef
 
 pcstr GetActionBinding(EGameActions action)
 {
-    if (static_cast<size_t>(action) >= bindings_count)
+    const size_t index = IndexOf(action);
+    if (index == bindings_count)
         return "";
 
-    auto& binding = g_action_bindings[action];
+    auto& binding = g_action_bindings[index];
 
     switch (pInput->GetCurrentInputType())
     {
@@ -854,12 +876,26 @@ static keyboard_key* g_default_keys[bindings_count][bindtypes_count];
 
 keyboard_key* GetDefaultActionKey(EGameActions action_id, int idx)
 {
-    if (action_id >= kLASTACTION || idx < 0 || idx >= bindtypes_count)
+    const size_t index = IndexOf(action_id);
+    if (index == bindings_count || idx < 0 || idx >= bindtypes_count)
         return nullptr;
-    return g_default_keys[action_id][idx];
+    return g_default_keys[index][idx];
 }
 
-static bool HoldsChosenKey(const key_binding& binding, int idx, const keyboard_key* keyboard)
+static bool g_reading_defaults; // the file of default_controls
+
+// The binding a line of the settings speaks of, bindings_count: of none. The keys of an action that is missing with its module
+// are kept for the day it is back.
+static size_t BindingOfLine(pcstr command, pcstr name, pcstr key)
+{
+    if (const game_action* const action = ActionNameToPtr(name, true))
+        return IndexOf(action->id);
+    if (!CCC_LoadCFG::Loading() || g_reading_defaults || !g_kept_bindings.Keep(command, name, key))
+        Msg("! [%s] there is no action '%s'", command, name);
+    return bindings_count;
+}
+
+static bool HoldsChosenKey(const key_binding& binding, size_t idx, const keyboard_key* keyboard)
 {
     const auto& defaults = g_default_keys[idx];
     return std::find(std::begin(binding.m_keyboard), std::end(binding.m_keyboard), keyboard) != std::end(binding.m_keyboard) &&
@@ -872,7 +908,7 @@ static bool HoldsChosenKey(const key_binding& binding, int idx, const keyboard_k
 constexpr int GamepadLayout = 3;
 static int g_file_gamepad_layout = 1;
 
-static bool OldGamepadDefault(int action, int key)
+static bool OldGamepadDefault(size_t action, int key)
 {
     if (g_file_gamepad_layout < 3 && action == kTORCH && key == XR_CONTROLLER_BUTTON_RIGHTSTICK)
         return true;
@@ -896,14 +932,15 @@ class CCC_Bind : public IConsole_Command
     int m_workIdx;
 
     // A file written before two actions could not share a key names it for both. The one the player moved there keeps
-    // it, whatever the order of the lines: the other only has it by default.
-    bool YieldsInFile(int actionId, const keyboard_key* keyboard) const
+    // it, whatever the order of the lines: the other only has it by default. A module's action yields with any key: while the
+    // module was off, the player may have given it to another.
+    bool YieldsInFile(size_t actionId, const keyboard_key* keyboard) const
     {
-        if (!CCC_LoadCFG::Loading() || g_default_keys[actionId][m_workIdx] != keyboard)
+        if (!CCC_LoadCFG::Loading() || (actionId < kLASTACTION && g_default_keys[actionId][m_workIdx] != keyboard))
             return false;
 
         const game_action& action = *g_key_bindings[actionId].m_action;
-        for (int idx = 0; idx < static_cast<int>(bindings_count); ++idx)
+        for (size_t idx = 0; idx < BindingsInUse(); ++idx)
         {
             const key_binding& binding = g_key_bindings[idx];
             if (idx != actionId && !CanShareKey(*binding.m_action, action) && HoldsChosenKey(binding, idx, keyboard))
@@ -936,11 +973,8 @@ public:
             g_remapped = true;
         }
 
-        if (!ActionNameToPtr(action))
-            return;
-
-        int actionId = ActionNameToId(action);
-        if (actionId == kNOTBINDED)
+        const size_t actionId = BindingOfLine(cName, action, key);
+        if (actionId == bindings_count)
             return;
 
         keyboard_key* keyboard = KeynameToPtr(key);
@@ -961,8 +995,10 @@ public:
         }
 
         currBinding->m_keyboard[m_workIdx] = keyboard;
+        if (!CCC_LoadCFG::Loading() && currBinding->m_action->key_context == EKeyContext::Undefined)
+            g_kept_bindings.Forget(keyboard->key_name);
 
-        for (size_t idx = 0; idx < bindings_count; ++idx)
+        for (size_t idx = 0; idx < BindingsInUse(); ++idx)
         {
             key_binding* binding = &g_key_bindings[idx];
             if (binding == currBinding)
@@ -994,12 +1030,15 @@ public:
         else if (m_workIdx == 2)
             f->w_printf("bind_gpad_layout %d\r\n", GamepadLayout);
 
-        for (int idx = 0; idx < static_cast<int>(bindings_count); ++idx)
+        for (size_t idx = 0; idx < BindingsInUse(); ++idx)
         {
             key_binding* binding = &g_key_bindings[idx];
-            if (binding->m_keyboard[m_workIdx])
+            // A module may come with another default, and the game may need the key: the file has what the player chose.
+            const bool by_default = idx >= kLASTACTION && binding->m_keyboard[m_workIdx] == g_default_keys[idx][m_workIdx];
+            if (binding->m_keyboard[m_workIdx] && !by_default)
                 f->w_printf("%s %s %s\r\n", cName, binding->m_action->action_name, binding->m_keyboard[m_workIdx]->key_name);
         }
+        g_kept_bindings.Save(cName, *f);
     }
 };
 
@@ -1012,8 +1051,8 @@ public:
 
     void Execute(LPCSTR args) override
     {
-        const EGameActions action = ActionNameToId(args);
-        if (action == kNOTBINDED)
+        const size_t action = BindingOfLine(cName, args, nullptr);
+        if (action == bindings_count)
             return;
         g_key_bindings[action].m_keyboard[m_workIdx] = nullptr;
         TranslateBinding(g_key_bindings[action], g_action_bindings[action]);
@@ -1023,12 +1062,13 @@ public:
     // What stands without the key it has by default: default_controls of the file gives it back otherwise.
     void Save(IWriter* f) override
     {
-        for (int idx = 0; idx < static_cast<int>(bindings_count); ++idx)
+        for (size_t idx = 0; idx < BindingsInUse(); ++idx)
         {
             const key_binding& binding = g_key_bindings[idx];
             if (!binding.m_keyboard[m_workIdx] && g_default_keys[idx][m_workIdx])
                 f->w_printf("%s %s\r\n", cName, binding.m_action->action_name);
         }
+        g_kept_bindings.Save(cName, *f);
     }
 };
 
@@ -1040,7 +1080,7 @@ public:
     void Execute(LPCSTR args) override
     {
         Log("- --- Action list start ---");
-        for (int idx = 0; idx < static_cast<int>(bindings_count); ++idx)
+        for (size_t idx = 0; idx < BindingsInUse(); ++idx)
         {
             key_binding* binding = &g_key_bindings[idx];
             Log("-", binding->m_action->action_name);
@@ -1056,7 +1096,7 @@ public:
 
     void Execute(LPCSTR args) override
     {
-        for (int idx = 0; idx < static_cast<int>(bindings_count); ++idx)
+        for (size_t idx = 0; idx < BindingsInUse(); ++idx)
         {
             key_binding* binding = &g_key_bindings[idx];
             for (u8 i = 0; i < bindtypes_count; ++i)
@@ -1065,6 +1105,7 @@ public:
             TranslateBinding(g_key_bindings[idx], g_action_bindings[idx]);
         }
         BindingsChanged();
+        g_kept_bindings.Clear();
         g_consoleBindCmds.clear();
     }
 };
@@ -1188,6 +1229,36 @@ class CCC_DefControls : public CCC_UnBindAll
     };
     // clang-format on
 
+    // The keys the modules ask for, where they are free: a key another action answers stays that action's, and the module's
+    // waits until the player gives it one.
+    static void BindAdded()
+    {
+        static std::array<u8, AddedActions::Most> told{};
+        for (size_t added = 0; added < AddedActions::Count(); ++added)
+        {
+            key_binding& binding = g_key_bindings[kLASTACTION + added];
+            const AddedActions::Keys& keys = AddedActions::DefaultKeys(added);
+            for (size_t i = 0; i < bindtypes_count; ++i)
+            {
+                if (!keys[i] || binding.m_keyboard[i])
+                    continue;
+                const auto in_use = std::span(g_key_bindings).first(BindingsInUse());
+                const auto holder = std::ranges::find_if(in_use, [&](const key_binding& other)
+                {
+                    return &other != &binding && !CanShareKey(*other.m_action, *binding.m_action) &&
+                        std::ranges::find(other.m_keyboard, keys[i]) != std::end(other.m_keyboard);
+                });
+                if (holder == in_use.end())
+                    binding.m_keyboard[i] = keys[i];
+                else if (!(std::exchange(told[added], u8(told[added] | 1u << i)) & 1u << i))
+                    Msg("* the action [%s] has no default key: %s is [%s]'s", binding.m_action->action_name, keys[i]->key_name,
+                        holder->m_action->action_name);
+            }
+            TranslateBinding(binding, g_action_bindings[kLASTACTION + added]);
+        }
+        BindingsChanged();
+    }
+
 public:
     CCC_DefControls(LPCSTR n) : CCC_UnBindAll(n) {}
 
@@ -1214,9 +1285,12 @@ public:
         string_path cfg, cmd;
         FS.update_path(cfg, "$game_config$", "default_controls.ltx");
         strconcat(cmd, "cfg_load", " ", cfg);
+        g_reading_defaults = true;
         Console->Execute(cmd);
+        g_reading_defaults = false;
+        BindAdded();
 
-        for (int idx = 0; idx < static_cast<int>(bindings_count); ++idx)
+        for (size_t idx = 0; idx < BindingsInUse(); ++idx)
             std::copy_n(g_key_bindings[idx].m_keyboard, bindtypes_count, g_default_keys[idx]);
     }
 };
@@ -1231,7 +1305,7 @@ public:
         Log("- --- Bind list start ---");
         string512 buff;
 
-        for (int idx = 0; idx < static_cast<int>(bindings_count); ++idx)
+        for (size_t idx = 0; idx < BindingsInUse(); ++idx)
         {
             key_binding* binding = &g_key_bindings[idx];
             xr_sprintf(buff, "[%s] primary is[%s] secondary is[%s] pad button is[%s]", binding->m_action->action_name,

@@ -7,12 +7,14 @@
 #include "place/BreakableObject.h"
 #include "level/GamePersistent.h"
 #include "base/Hit.h"
+#include "base/ModEvents.h"
 #include "base/clsid_game.h"
 #include "object/Level.h"
 #include "object/ParticlesObject.h"
 #include "object/ParticlesPlayer.h"
 #include "object/PhysicsShellHolder.h"
 #include "object/entity_alive.h"
+#include "object/script_game_object.h"
 #include "base/section_defs.h"
 #include "object/triggers/LevelTriggers.h"
 #include "alife/life_view.h"
@@ -49,6 +51,8 @@ void load_sound(ref_sound& sound, const shared_str& name)
     if (name.size())
         sound.create(name.c_str(), st_Effect, sg_SourceType);
 }
+
+const ModEvents::Event s_blowout{"anomaly_blowout"};
 } // namespace
 
 CCustomZone::CCustomZone(anomaly::Force force) : m_show(*this), m_kernel(make_kernel(force, *this)) {}
@@ -65,6 +69,8 @@ void CCustomZone::Load(LPCSTR section)
     inherited::Load(section);
 
     m_kind = &def_of<anomaly::Archetype>(section);
+    if (m_kind->force)
+        m_kernel = make_kernel(*m_kind->force, *this);
     m_kernel->load(section);
     spatial.type |= STYPE_COLLIDEABLE | STYPE_SHAPE;
 
@@ -188,7 +194,8 @@ void CCustomZone::live(u32 dt)
 
     if (!Device.dwPrecacheFrame)
         m_kernel->run(slice, m_steps);
-    if (slice.phase == Phase::Blowout && slice.has(kind.burst))
+    const bool burst = slice.phase == Phase::Blowout && slice.has(kind.burst);
+    if (burst)
         bear_artefact();
     update_screen_effect();
 
@@ -197,6 +204,10 @@ void CCustomZone::live(u32 dt)
     // One that bursts once has no strength to gather.
     if (kind.once && slice.phase == Phase::Accumulate)
         ZoneDisable();
+
+    // (Last: who hears it may do anything to the anomaly.)
+    if (burst && s_blowout.heard() && !getDestroy())
+        s_blowout.tell(lua_game_object());
 }
 
 anomaly::Living CCustomZone::living() const
@@ -461,6 +472,14 @@ void CCustomZone::Hit(SHit* pHDS)
 
 //////////////////////////////////////////////////////////////////////////
 // What it does
+
+void CCustomZone::Center(Fvector& C) const
+{
+    if (m_kernel->about_its_place())
+        C.set(Position());
+    else
+        inherited::Center(C);
+}
 
 Fvector CCustomZone::Middle() const
 {

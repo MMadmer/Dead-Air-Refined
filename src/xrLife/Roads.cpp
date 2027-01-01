@@ -12,8 +12,8 @@ namespace life::roads
 namespace
 {
 constexpr u32 unknown = ~0u;
-constexpr s64 fear_of_danger = 4; // a stretch costs its length times 1 + 4 danger
-constexpr s32 on_the_level = 4;   // what happened elsewhere on a level counts this many times less
+
+[[nodiscard]] const RoadMeasures& measures(const Life& life) { return life.r.measures.roads; }
 
 // What a search needs, kept by the thread: a leap of time asks for some hundred ways in a row.
 struct Ground
@@ -174,6 +174,7 @@ u32 search(const Life& life, const Index company, const Index from, const Index 
     // A pack that lives on a level does not leave it on the way to another place there.
     const Index kept_to = pack && m.vertices[from].level == m.vertices[goal].level ? m.vertices[from].level : none;
     const u8 bears = life.r.steps[std::min<u32>(c.step, Limits::steps - 1)].led;
+    const s64 afraid = measures(life).fear_of_danger, far_off = measures(life).on_the_level;
     const auto price = [&](const Edge& edge) -> u32 {
         const Index level = m.vertices[edge.to].level;
         if (kept_to != none && level != kept_to)
@@ -182,7 +183,7 @@ u32 search(const Life& life, const Index company, const Index from, const Index 
         for (u32 i = 0; i < rumours.count; ++i)
         {
             const Rumour& rumour = rumours.all[i];
-            risk += rumour.vertex == edge.to ? rumour.danger : rumour.level == level ? rumour.danger / on_the_level : 0;
+            risk += rumour.vertex == edge.to ? rumour.danger : rumour.level == level ? rumour.danger / far_off : 0;
         }
         // Beasts go round the walls people stand on, unless the Zone itself drives them.
         if (pack && !driven && !risk && places::in_sight_of_a_base(life, m.vertices[edge.to]))
@@ -190,7 +191,7 @@ u32 search(const Life& life, const Index company, const Index from, const Index 
         // Whoever has to cross a level too hard for him crosses as little of it as he can.
         if (!pack && level < m.levels.size() && m.levels[level].hardness > bears)
             risk = whole;
-        return u32(std::max<s64>(edge.length, 1) * (whole + fear_of_danger * std::min<s64>(risk, whole)) / whole);
+        return u32(std::max<s64>(edge.length, 1) * (whole + afraid * std::min<s64>(risk, whole)) / whole);
     };
 
     Ground& g = ground();
@@ -247,7 +248,7 @@ s32 danger(const Life& life, const Known& known, const Index level, const Index 
         if (place != none && (rumour.place == place || (vertex != none && rumour.vertex == vertex)))
             sum += rumour.danger;
         else if (level != none && rumour.level == level)
-            sum += rumour.danger / on_the_level;
+            sum += rumour.danger / s32(measures(life).on_the_level);
     }
     return s32(std::min<s64>(sum, whole));
 }

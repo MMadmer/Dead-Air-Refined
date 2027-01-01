@@ -46,7 +46,9 @@
 #include "item/player_hud.h"
 #include "player/hazard_sense.h"
 #include "player/LessonsTold.h"
+#include "player/named_boosters.h"
 #include "player/CameraClearance.h"
+#include "player/QuickSlots.h"
 #include "object/presence.h"
 #include "object/da_script_cam.h"
 #include "object/PHMovementControl.h"
@@ -90,7 +92,7 @@
 
 extern int g_first_person_death;
 
-string32 ACTOR_DEFS::g_quick_use_slots[4] = {};
+string32 ACTOR_DEFS::g_quick_use_slots[quick_slots_most] = {};
 // skeleton
 
 Flags32 psActorFlags =
@@ -305,6 +307,7 @@ void CActor::Load(LPCSTR section)
     set_box(section, *character_physics_support()->movement(), 0);
 
     m_gait.Load(section);
+    m_handling.Load(*pSettings, section);
     m_landing_roll.Load(section);
     m_roll_motion.Load(*pSettings, "landing_roll");
     m_parkour.Load(*pSettings);
@@ -501,6 +504,7 @@ void CActor::Hit(SHit* pHDS)
         tLuaHit.m_tDirection = HDS.direction();
         tLuaHit.m_tHitType = HDS.hit_type;
         tLuaHit.m_tpDraftsman = CGameObject::lua_game_object(HDS.who);
+        tLuaHit.m_tag = HDS.tag;
 
         static CScriptFunction<bool> before_hit("_G.CActor__BeforeHitCallback");
         if (before_hit.find() && !before_hit(smart_cast<CGameObject*>(this->lua_game_object()), &tLuaHit, HDS.boneID))

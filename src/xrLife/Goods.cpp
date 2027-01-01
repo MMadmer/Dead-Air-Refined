@@ -11,13 +11,8 @@ namespace life::goods
 namespace
 {
 constexpr u32 no_store = ~0u;
-constexpr s32 most_held = 1400;             // of the intended store: there the index of supply is at its greatest
-constexpr s32 least_index = 500, most_index = 1200, index_step = 50;
-constexpr s32 landed_a_day = 3000;          // thousandths of days that come from outside in a day, at most
-constexpr s32 leaves_a_day = 250;           // of the artefacts a base holds
-constexpr s32 scarcity = 150;               // on a price where the index is at its least
-constexpr s32 kept_back = 600;              // of its own store a base keeps before it sends anything to another
-constexpr u32 meals_on_the_way = 3, dressings_on_the_way = 2, rounds_on_the_way = 2 * rounds_of_load;
+
+[[nodiscard]] const StoreMeasures& measures(const Life& life) { return life.r.measures.stores; }
 
 // ---- a base ---------------------------------------------------------------------------------------------------------
 
@@ -84,11 +79,13 @@ void put(Life& life, const Base& base, const u32 good, const s32 change)
     const Good& row = life.r.goods[good];
     Store& store = life.s.stores[base.store];
     const s32 least = base.lives && !row.artefact ? std::max(row.least_days, 0) : 0;
-    store.days[good] = std::clamp(store.days[good] + change, least, std::max(part(row.meant_days, most_held), least));
+    store.days[good] =
+        std::clamp(store.days[good] + change, least, std::max(part(row.meant_days, measures(life).most_held), least));
     if (row.meant_days <= 0)
         return;
-    const s32 index = std::clamp(whole / 2 + ratio(store.days[good], row.meant_days) / 2, least_index, most_index);
-    if (std::abs(index - store.index[good]) < index_step)
+    const s32 index = std::clamp(whole / 2 + ratio(store.days[good], row.meant_days) / 2, measures(life).least_index,
+        measures(life).most_index);
+    if (std::abs(index - store.index[good]) < measures(life).index_step)
         return;
     store.index[good] = index;
     life.intend(intent::Supply{base.place, u8(good), index});
@@ -116,7 +113,8 @@ void sell_outside(Life& life, const Base& base, const s32 share)
     const u32 artefacts = artefacts_row(life);
     if (artefacts >= life.r.goods.size())
         return;
-    const s32 gone = part(part(life.s.stores[base.store].days[artefacts], leaves_a_day), std::min(share, whole));
+    const s32 gone =
+        part(part(life.s.stores[base.store].days[artefacts], measures(life).leaves_a_day), std::min(share, whole));
     if (gone <= 0)
         return;
     s64 money = loads_of(gone, need(life, artefacts, base.home.people)) * life.r.goods[artefacts].price / whole;
@@ -177,7 +175,7 @@ void land(Life& life, const Base& base, const s32 share)
     {
         const s32 lacking = intended(life, good) - life.s.stores[base.store].days[good];
         if (!life.r.goods[good].artefact && lacking > 0)
-            put(life, base, good, std::min(lacking, part(landed_a_day, share)));
+            put(life, base, good, std::min(lacking, part(measures(life).landed_a_day, share)));
     }
 }
 
@@ -300,7 +298,7 @@ s32 to_load(const Life& life, const Index place, const u8 community, const u32 g
     const s64 loads = loads_of(life.r.limit.caravan_days, need(life, good, u32(life.r.limit.caravan_people)));
     const s32 left = life.s.stores[store].days[good] - days_of(loads, need(life, good, from.home.people));
     rich = ratio(left, intended(life, good));
-    return rich >= kept_back ? life.r.limit.caravan_days : 0;
+    return rich >= measures(life).kept_back ? life.r.limit.caravan_days : 0;
 }
 
 // Couriers with whoever guards them set out from where they are; false when they are too few or cannot.
@@ -469,7 +467,8 @@ u32 hour_of_day(const Life& life, const Index place)
 u32 price_of(const Life& life, const Base& base, const u32 good)
 {
     const s32 lacking = std::max(whole - life.s.stores[base.store].index[good], 0);
-    return u32(std::max(part(life.r.goods[good].price, whole + scarcity * lacking / (whole - least_index)), 0));
+    const s32 dearer = measures(life).scarcity * lacking / (whole - measures(life).least_index);
+    return u32(std::max(part(life.r.goods[good].price, whole + dearer), 0));
 }
 
 // So many of a good as he lacks, the store can spare and he can pay; who lives here takes them out of the common store.
@@ -627,10 +626,11 @@ void trade(Life& life, const Index person, const Index place)
         if (!s.people[person].alive())
             return;
     }
-    const u32 dressings = dressings_on_the_way + (s.people[person].wounded(s.now) ? 1 : 0);
-    supply(life, person, base, Load::Meals, Goods::Meals, meals_on_the_way, 1);
+    const u32 dressings = measures(life).dressings + (s.people[person].wounded(s.now) ? 1 : 0);
+    supply(life, person, base, Load::Meals, Goods::Meals, measures(life).meals, 1);
     supply(life, person, base, Load::Dressings, Goods::Dressings, dressings, 1);
-    supply(life, person, base, Load::Rounds, Goods::Rounds, rounds_on_the_way, rounds_of_load);
+    supply(life, person, base, Load::Rounds, Goods::Rounds, measures(life).loads_of_rounds * rounds_of_load,
+        rounds_of_load);
 }
 
 void deliver(Life& life, const Index company, const Index place)

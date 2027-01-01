@@ -11,7 +11,9 @@
 #include "item/item_list.h"
 #include "object/Level.h"
 #include "base/inventory_space.h"
+#include "base/tuned_number.h"
 #include "base/xrMessages.h"
+#include "xrXms/xms_interface.h"
 
 CInventory::Rules& CInventory::rules()
 {
@@ -30,6 +32,7 @@ void CInventory::RereadRules()
 CInventory::Rules::Rules()
 {
     max_weight = pSettings->r_float("inventory", "max_weight");
+    worn_weight = tuned_number(*pSettings, "inventory", "worn_weight", 0.3f, 0.f, 1.f);
     max_belt = pSettings->read_if_exists<s32>("inventory", "max_belt", 5);
     ammo_belt = pSettings->read_if_exists<bool>("inventory", "use_ammo_belt", false);
 
@@ -44,6 +47,17 @@ CInventory::Rules::Rules()
             break;
         slots.emplace_back(CInventorySlot{
             nullptr, !!pSettings->r_bool("inventory", persistent), !!pSettings->r_bool("inventory", active)});
+    }
+
+    // The slots a module has a place for: they are worn, and never come into the hands.
+    static_assert(XMS::PlaceRow::FirstFree == SLOTS_COUNT && XMS::PlaceRow::LastFree == LAST_SLOT &&
+        XMS::PlaceRow::Hidden == std::array<u16, 3>{PDA_SLOT, TORCH_SLOT, ARTEFACT_SLOT});
+    for (const XMS::PlaceRow& place : XMS::Interface().places)
+    {
+        if (slots.size() <= place.slot)
+            slots.resize(place.slot + 1, CInventorySlot{nullptr, true, false, true});
+        if (CInventorySlot& slot = slots[place.slot]; slot.m_bShut)
+            slot = CInventorySlot{nullptr, false, false};
     }
 }
 

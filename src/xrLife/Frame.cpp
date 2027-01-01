@@ -13,7 +13,6 @@ namespace life::frame
 namespace
 {
 constexpr u8 seasoned = 1, veteran = 2, master = 3; // steps of rank
-constexpr s32 large_beast = 3 * whole;              // worth three beginners and more
 
 [[nodiscard]] bool dark(const Time now) { return hour_of(now) >= 22 || hour_of(now) < 5; }
 
@@ -275,7 +274,7 @@ template <typename Function>
     for (Index i = s.first_at[vertex]; i < s.companies.size(); i = s.companies[i].beside)
     {
         const Company& pack = s.companies[i];
-        if (pack.family >= life.families() || life.r.families[pack.family].weight < large_beast)
+        if (pack.family >= life.families() || life.r.families[pack.family].weight < life.r.measures.beasts.large)
             continue;
         if (party.step() < seasoned || (party.fit < 3 && party.step() < master))
             return false;

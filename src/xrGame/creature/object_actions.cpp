@@ -211,8 +211,8 @@ void CObjectActionReload::execute()
         if (weapon->GetSuitableAmmoTotal() == weapon->GetAmmoElapsed())
             return;
 
-        VERIFY(weapon->GetAmmoMagSize() >= weapon->GetAmmoElapsed());
-        if (weapon->GetAmmoMagSize() == weapon->GetAmmoElapsed())
+        // A magazine a script has made smaller keeps the rounds that are in it.
+        if (weapon->GetAmmoMagSize() <= weapon->GetAmmoElapsed())
             return;
     }
 

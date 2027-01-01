@@ -84,7 +84,7 @@ inline CObjectFactory::ServerObjectBaseClass* CObjectFactory::server_object(
     const CLASS_ID& clsid, LPCSTR section, bool no_assert) const
 {
     if (const CObjectItemAbstract* object = item(clsid))
-        return object->server_object(section);
+        return (pSettings->line_exist(section, server_class_key) ? over(*object, section) : *object).server_object(section);
 
     if (!no_assert)
     {

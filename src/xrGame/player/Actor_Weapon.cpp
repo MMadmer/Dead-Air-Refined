@@ -43,22 +43,13 @@ static const float VEL_A_MAX = 10.f;
 //возвращает текуший разброс стрельбы (в радианах)с учетом движения
 namespace
 {
-// A lamp, a lighter or a detector in the left hand leaves the weapon to one hand (the item stays in the hand while
-// aiming, CCustomDetector::UpdateVisibility). Without the support hand the hold sways more - a two-handed grip lowers
-// the vertical and lateral tremor of aiming and shoots measurably tighter (Kelleran, ODU 2018), shooters report
-// groups about half the size - and the loose wrist lets the gun rotate further and come back slower after each shot
-// (high-speed footage: much more rotation, most of it after the bullet is out).
-constexpr float kOneHandDispersion = 1.6f;
-constexpr float kOneHandRecoil = 1.5f;
-constexpr float kOneHandRelax = 0.75f;
-
 bool left_hand_busy() { return g_player_hud && g_player_hud->attached_item(1); }
 } // namespace
 
 float CActor::GetWeaponAccuracy() const
 {
     CWeapon* W = smart_cast<CWeapon*>(inventory().ActiveItem());
-    const float hand_k = left_hand_busy() ? kOneHandDispersion : 1.f;
+    const float hand_k = left_hand_busy() ? m_handling.one_hand_dispersion : 1.f;
 
     if (IsZoomAimingMode() && W && !GetWeaponParam(W, IsRotatingToZoom(), false))
     {
@@ -199,12 +190,12 @@ void CActor::on_weapon_shot_start(CWeapon* weapon)
     const bool one_hand = left_hand_busy();
     if (one_hand)
     {
-        camera_recoil.Dispersion *= kOneHandRecoil;
-        camera_recoil.DispersionInc *= kOneHandRecoil;
-        camera_recoil.MaxAngleVert *= kOneHandRecoil;
-        camera_recoil.MaxAngleHorz *= kOneHandRecoil;
-        camera_recoil.StepAngleHorz *= kOneHandRecoil;
-        camera_recoil.RelaxSpeed *= kOneHandRelax;
+        camera_recoil.Dispersion *= m_handling.one_hand_recoil;
+        camera_recoil.DispersionInc *= m_handling.one_hand_recoil;
+        camera_recoil.MaxAngleVert *= m_handling.one_hand_recoil;
+        camera_recoil.MaxAngleHorz *= m_handling.one_hand_recoil;
+        camera_recoil.StepAngleHorz *= m_handling.one_hand_recoil;
+        camera_recoil.RelaxSpeed *= m_handling.one_hand_relax;
     }
 
     CCameraShotEffector* effector = smart_cast<CCameraShotEffector*>(Cameras().GetCamEffector(eCEShot));

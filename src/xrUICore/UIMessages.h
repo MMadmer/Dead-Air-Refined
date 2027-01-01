@@ -138,4 +138,5 @@ enum EUIMessages
     // Scripts know the messages by their numbers too: a new one comes last.
     INVENTORY_OPEN_ACTION,
     INVENTORY_PUT_ACTION,
+    INVENTORY_MODULE_ACTION,
 };

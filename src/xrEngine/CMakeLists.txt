@@ -266,6 +266,8 @@ target_sources_grouped(
     env/WeatherFrame.h
     env/WeatherKeys.cpp
     env/WeatherKeys.h
+    env/WeatherLayers.cpp
+    env/WeatherLayers.h
     env/Wind.cpp
     env/Wind.h
     env/WindSources.cpp
@@ -328,6 +330,10 @@ target_sources_grouped(
     FILES
     ActionMap.cpp
     ActionMap.h
+    AddedActions.cpp
+    AddedActions.h
+    KeptBindings.cpp
+    KeptBindings.h
     xr_level_controller.cpp
     xr_level_controller.h
 )
@@ -510,6 +516,8 @@ target_sources_grouped(
     TARGET xrEngine
     NAME "Render\\Visibility"
     FILES
+    ShaderNumbers.cpp
+    ShaderNumbers.h
     ShadersExternalData.h
     vis_common.h
 )

@@ -76,6 +76,8 @@ xray_game_module(xrGameItem
     item_container.h
     item_contents.cpp
     item_contents.h
+    item_events.cpp
+    item_events.h
     item_kinds.h
     item_list.h
     item_manager.h

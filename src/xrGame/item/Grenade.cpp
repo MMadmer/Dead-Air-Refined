@@ -11,6 +11,7 @@
 #include "object/GameObject.h"
 #include "base/Hit.h"
 #include "item/HudItem.h"
+#include "item/item_events.h"
 #include "object/HudSound.h"
 #include "item/inventory_item.h"
 #include "item/inventory_item_object.h"
@@ -206,6 +207,7 @@ void CGrenade::Throw()
     inherited::Throw();
     m_fake_missile->processing_activate(); //@sliph
     m_thrown = true;
+    item_events::grenade_thrown(m_fake_missile.get(), H_Parent());
 }
 
 void CGrenade::Destroy()

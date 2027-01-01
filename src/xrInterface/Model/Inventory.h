@@ -57,6 +57,13 @@ struct SlotView
     bool operator==(const SlotView&) const = default;
 };
 
+// A slot that the window shows because a module asks for it (docs/dead-air/MODDING.md); the nodes of the layout have its name.
+struct ExtraPlace
+{
+    u16 slot{};
+    shared_str name;
+};
+
 struct QuickSlotView
 {
     u8 index{};
@@ -141,6 +148,7 @@ struct Inventory final : Model
 
     List<ItemView> bag{*this}, belt{*this};
     List<SlotView> slots{*this};
+    xr_vector<ExtraPlace> extra_places; // stays as it is while the game goes on
     Field<u32> belt_size{*this};
     List<QuickSlotView> quick{*this};
     // The things of the other side: a trader's stock, a body, a box; the tables of the trade.

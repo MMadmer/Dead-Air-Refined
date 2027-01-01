@@ -11,7 +11,7 @@ end
 -- then the keys: a section per group of ui_keybinding.xml, a row per action with its key, its alternative and the button of
 -- the gamepad. The engine gives them (key_binding_actions()). The id of a key row is the id of the action's caption, its
 -- hint the string <caption id>_hint, and [captions] of the file may rename it too. The cells save into the options group
--- key_binding, like those of the stock list. The options window lays the rows on its pages. The stock nodes of this page
+-- key_binding, like those of the stock list. An action of a module has an id of its own, and its texts come ready. The options window lays the rows on its pages. The stock nodes of this page
 -- (tab_controls in ui_mm_opt*.xml) stay for addons that ship the stock page script.
 local CONTROLS_LAYOUT = "dead_air_x64_controls_options.ltx"
 
@@ -46,9 +46,13 @@ function opt_controls:AddKeys(xml, group, actions, pad)
 		if (pad) then xml:InitStatic("controls_page:cap_key_pad", header) end
 	end
 	for _, entry in ipairs(actions) do
-		local id = entry.caption
-		local row = list.new_row(self, xml, id, group, self.captions[id] or id, id .. "_hint", "controls_page:cap_key",
+		local id = entry.id or entry.caption
+		local row = list.new_row(self, xml, id, group, self.captions[id] or entry.caption, id .. "_hint", "controls_page:cap_key",
 			"option_list:templ_item_many")
+		if (entry.hint) then
+			row.hint, row.shown_hint = entry.hint, entry.hint
+			if not (self.apart) then row.wnd:SetHint(entry.hint) end
+		end
 		-- A caption longer than its column ends in an ellipsis; the hint says the rest.
 		row.caption:SetEllipsis(true)
 		row.keys = {}

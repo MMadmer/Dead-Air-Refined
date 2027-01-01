@@ -717,6 +717,21 @@ struct Air
     Time story = 0, matter = 0; // when the next that nothing caused may begin, and the next of what goes on
 };
 
+// ---- what modules wish ----------------------------------------------------------------------------------------------
+
+// A factor of the weights of a choice (LIFE.md, 8) for a time: the frame, the marks and the room stand before it. No
+// part of a save: whoever leads the world says all of them before each step (World::prefer).
+struct Wish
+{
+    static constexpr s32 least = 50, most = 5 * whole;
+    u32 company = 0;      // a key; 0: everybody of the community
+    u8 community = none8; // none8: of any
+    u8 outing = none8;    // none8: any
+    Index place = none;   // none: any
+    s32 weight = whole;
+    Time until = 0;
+};
+
 // ---- all of it ------------------------------------------------------------------------------------------------------
 
 struct State
@@ -762,6 +777,7 @@ struct State
     xr_vector<Entry> journal;         // by number, growing
     xr_vector<Event> events;          // a heap
     xr_vector<char> text;             // names, each ended by 0; offset 0 is the empty one
+    xr_vector<Wish> wishes;           // not saved
 
     [[nodiscard]] pcstr name(const u32 at) const { return at < text.size() ? text.data() + at : ""; }
     [[nodiscard]] Index person(Serial serial) const;        // none when nobody living has it

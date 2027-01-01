@@ -14,6 +14,7 @@
 #include "object/GameObject.h"
 #include "item/HudItem.h"
 #include "item/inventory_item.h"
+#include "item/item_events.h"
 #include "object/IPlayer.h"
 #include "object/item_brief.h"
 #include "base/section_defs.h"
@@ -261,12 +262,14 @@ void CWeaponMagazinedWGrenade::LaunchGrenade()
         line.direction = LobbedDirection(line);
 
     VERIFY(m_magazine.size());
+    const shared_str ammo = m_magazine.back().m_ammoSect;
     m_magazine.pop_back();
     --iAmmoElapsed;
     WeightChanged();
     VERIFY((u32)iAmmoElapsed == m_magazine.size());
 
     LaunchRocket(*this, line, H_Parent()->ID());
+    item_events::fired(*this, ammo, 1);
 }
 
 void CWeaponMagazinedWGrenade::FireEnd()
@@ -343,6 +346,8 @@ void CWeaponMagazinedWGrenade::OnStateSwitch(u32 S, u32 oldState)
 
     inherited::OnStateSwitch(S, oldState);
     UpdateGrenadeVisibility(!!iAmmoElapsed || S == eReload);
+    if (S == eSwitch)
+        item_events::launcher_switched(*this, m_bGrenadeMode);
 }
 
 void CWeaponMagazinedWGrenade::OnAnimationEnd(u32 state)
@@ -401,9 +406,9 @@ void CWeaponMagazinedWGrenade::InitAddons()
     inherited::InitAddons();
 
     if (m_weapon_def->fit.launcher.status == ALife::eAddonPermanent)
-        m_fLaunchSpeed = m_weapon_def->launch_speed + m_stats.launch_speed_change;
+        m_fLaunchSpeed = Sane(m_weapon_def->launch_speed + m_stats.launch_speed_change);
     else if (GrenadeLauncherAttachable() && IsGrenadeLauncherAttached())
-        m_fLaunchSpeed = def_of<LauncherDef>(m_fit.launcher.name).launch_speed + m_stats.launch_speed_change;
+        m_fLaunchSpeed = Sane(def_of<LauncherDef>(m_fit.launcher.name).launch_speed + m_stats.launch_speed_change);
 }
 
 bool CWeaponMagazinedWGrenade::UseScopeTexture()

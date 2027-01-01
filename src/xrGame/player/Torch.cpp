@@ -15,6 +15,7 @@
 
 #include "item/ActorEffector.h"
 #include "player/EffectorBobbing.h"
+#include "player/BeamMotion.h"
 #include "item/CustomOutfit.h"
 #include "item/ActorHelmet.h"
 #include "xrCommon/xr_hash_map.h"
@@ -47,6 +48,7 @@ struct TorchExtendedConfig
     float inertionSpeedMin{TORCH_INERTION_SPEED_MIN};
     float inertionSpeedMax{};
     bool hasInertionSpeedMax{};
+    BeamMotion beam;
 };
 
 // Keep opt-in 1.0 tuning out of CTorch's native layout.
@@ -57,24 +59,9 @@ TorchExtendedConfig& torch_extended_config(const CTorch* torch)
     return torchExtendedConfigs.try_emplace(torch).first->second;
 }
 
-// How the actor's beam moves against his look (CTorch::UpdateBeam), in radians.
-namespace beam_motion
-{
-constexpr float LAG_LIMIT = deg2rad(5.f);    // the widest lag behind a turn
-constexpr float LAG_FULL_SPEED = PI_DIV_6;   // the angle behind the look torch_inertion_speed_max is given for
-constexpr float LAG_RATE_MIN = 4.f;          // how fast the beam catches up for any keys, 1/s
-constexpr float SPRING = 16.f;               // the spring's own rate, 1/s: at rest a third of a second after a turn
-constexpr float DAMPING = 0.6f;              // under a tenth of the lag swings past the look
-constexpr float SWAY_WALK = 1.2f;            // sideways, of the camera bobbing's amplitude: 0.4 degrees at a walk
-constexpr float SWAY_RUN = 2.4f;             // 0.9 degrees at a run
-constexpr float SWAY_UP = 0.6f;              // up and down, of the sideways sway
-constexpr float SWAY_BLEND_TIME = 0.2f;      // between a walk and a run, s
-constexpr float BREATH_SPEED = 1.5f;         // a breath in 4 s
-constexpr float BREATH_PITCH = deg2rad(0.14f);
-constexpr float BREATH_HEADING = deg2rad(0.1f);
-constexpr float LANDING_DIP = deg2rad(1.2f); // the depth of the dip of a landing
-constexpr float LANDING_DIP_HARD = deg2rad(2.5f);
-} // namespace beam_motion
+// The angle behind the look torch_inertion_speed_max is given for.
+constexpr float LAG_FULL_SPEED = PI_DIV_6;
+constexpr float SWAY_BLEND_TIME = 0.2f; // between a walk and a run, s
 }
 
 // Does an NPC's torch cast a shadow. 0 = no (default), 1 = stock behaviour.
@@ -141,6 +128,7 @@ void CTorch::Load(LPCSTR section)
         config.inertionSpeedMax = _max(
             config.inertionSpeedMin, pSettings->r_float(section, "torch_inertion_speed_max"));
     }
+    config.beam.Load(*pSettings, section);
 
     m_bNightVisionEnabled = !!pSettings->r_bool(section, "night_vision");
 
@@ -533,7 +521,8 @@ void CTorch::OnMoveToRuck(const SInvItemPlace& prev)
 
 Fvector2 CTorch::UpdateBeam(CActor& actor, const Fvector2& look)
 {
-    using namespace beam_motion;
+    const TorchExtendedConfig& config = torch_extended_config(this);
+    const BeamMotion& motion = config.beam;
 
     const Fvector2 turn = {
         angle_difference_signed(look.x, m_beam.look.x), angle_difference_signed(look.y, m_beam.look.y) };
@@ -543,52 +532,51 @@ Fvector2 CTorch::UpdateBeam(CActor& actor, const Fvector2& look)
     if (dt > EPS_S)
     {
         // How fast the beam catches up, 1/s: what the speeds of the keys give at the widest lag.
-        const TorchExtendedConfig& config = torch_extended_config(this);
         const float speedMax = config.hasInertionSpeedMax ?
             config.inertionSpeedMax : _max(config.inertionSpeedMin, m_torch_inertion + config.inertionSpeedMin);
-        const float rate = _max(LAG_RATE_MIN,
-            (speedMax - config.inertionSpeedMin) / LAG_FULL_SPEED + config.inertionSpeedMin / LAG_LIMIT);
+        const float rate = _max(motion.lag_rate_min,
+            (speedMax - config.inertionSpeedMin) / LAG_FULL_SPEED + config.inertionSpeedMin / motion.lag_limit);
 
         // A steady turn holds the beam behind the look by the turn's speed over the rate, up to the limit.
         const float speed = turn.magnitude() / dt;
-        const float lag = speed > EPS_S ? LAG_LIMIT * std::tanh(speed / (rate * LAG_LIMIT)) / (speed * dt) : 0.f;
+        const float lag = speed > EPS_S ? motion.lag_limit * std::tanh(speed / (rate * motion.lag_limit)) / (speed * dt) : 0.f;
 
         const u32 state = actor.MovingState();
         const bool landing = state & (ACTOR_DEFS::mcLanding | ACTOR_DEFS::mcLanding2);
         if (landing && !m_beam.landing)
         {
             // A push takes a spring of this damping half of the push's speed over its rate away.
-            const float dip = state & ACTOR_DEFS::mcLanding2 ? LANDING_DIP_HARD : LANDING_DIP;
-            m_beam.velocity.y -= 2.f * SPRING * dip;
+            const float dip = state & ACTOR_DEFS::mcLanding2 ? motion.landing_dip_hard : motion.landing_dip;
+            m_beam.velocity.y -= 2.f * motion.spring * dip;
         }
         m_beam.landing = landing;
 
         // The spring's exact step: the same motion at any frame rate.
-        const float swing = SPRING * std::sqrt(1.f - DAMPING * DAMPING);
-        const float fade = std::exp(-DAMPING * SPRING * dt);
+        const float swing = motion.spring * std::sqrt(1.f - motion.damping * motion.damping);
+        const float fade = std::exp(-motion.damping * motion.spring * dt);
         const float c = _cos(swing * dt), s = _sin(swing * dt) / swing;
         const auto spring = [&](float& offset, float& velocity, float rest)
         {
             const float x = offset - rest, v = velocity;
-            offset = rest + fade * (x * c + (v + DAMPING * SPRING * x) * s);
-            velocity = fade * (v * c - (DAMPING * v + SPRING * x) * SPRING * s);
+            offset = rest + fade * (x * c + (v + motion.damping * motion.spring * x) * s);
+            velocity = fade * (v * c - (motion.damping * v + motion.spring * x) * motion.spring * s);
         };
         spring(m_beam.offset.x, m_beam.velocity.x, -turn.x * lag);
         spring(m_beam.offset.y, m_beam.velocity.y, -turn.y * lag);
 
         const float run = isActorAccelerated(state, actor.IsZoomAimingMode()) ? 1.f : 0.f;
         m_beam.run += (run - m_beam.run) * (1.f - std::exp(-dt / SWAY_BLEND_TIME));
-        m_beam.breath = std::fmod(m_beam.breath + BREATH_SPEED * dt, PI_MUL_4);
+        m_beam.breath = std::fmod(m_beam.breath + motion.breath_speed * dt, PI_MUL_4);
     }
 
-    Fvector2 beam = { look.x + m_beam.offset.x + BREATH_HEADING * _sin(m_beam.breath * 0.5f),
-        look.y + m_beam.offset.y + BREATH_PITCH * _sin(m_beam.breath) };
+    Fvector2 beam = { look.x + m_beam.offset.x + motion.breath_heading * _sin(m_beam.breath * 0.5f),
+        look.y + m_beam.offset.y + motion.breath_pitch * _sin(m_beam.breath) };
     // Side to side once a stride, down with every foot. The actor has no bobbing in a vehicle.
     if (const auto* bobbing = static_cast<CEffectorBobbing*>(actor.Cameras().GetCamEffector(eCEBobbing)))
     {
-        const float sway = bobbing->StepAmplitude() * (SWAY_WALK + (SWAY_RUN - SWAY_WALK) * m_beam.run);
+        const float sway = bobbing->StepAmplitude() * (motion.sway_walk + (motion.sway_run - motion.sway_walk) * m_beam.run);
         beam.x += sway * _sin(bobbing->StepPhase());
-        beam.y -= sway * SWAY_UP * _cos(bobbing->StepPhase() * 2.f);
+        beam.y -= sway * motion.sway_up * _cos(bobbing->StepPhase() * 2.f);
     }
     return beam;
 }

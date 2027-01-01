@@ -23,6 +23,7 @@
 #include "run/life_decisions.h"
 #include "run/life_lua.h"
 #include "run/life_rules.h"
+#include "script/life_script.h"
 
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrCore/Prof.h"
@@ -91,6 +92,7 @@ struct Work
     life::Beginning beginning;
     std::shared_ptr<life::State> saved;
     xr_vector<life::Fact> facts;
+    xr_vector<life::Wish> wishes;
     life::Time until = 0;
     u32 releases = 0; // LifeFacts::Releases() when the facts were taken
 
@@ -119,7 +121,10 @@ void live(Work& work)
         work.core->resume(std::move(*work.saved), work.facts, team);
         work.saved.reset();
         break;
-    case Kind::Step: work.core->step(work.facts, work.until, team); break;
+    case Kind::Step:
+        work.core->prefer(work.wishes);
+        work.core->step(work.facts, work.until, team);
+        break;
     }
     work.core->take(work.intents);
     work.state = work.core->publish();
@@ -829,6 +834,7 @@ void begin_due_job()
     work->core = s_session.core;
     work->facts = std::exchange(s_session.pending, {});
     LifeFacts::Take(work->facts);
+    work->wishes = LifeScript::Wishes();
     work->until = moment;
     work->releases = LifeFacts::Releases();
     if (!s_recorder.file.empty())

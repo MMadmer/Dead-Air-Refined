@@ -15,6 +15,8 @@ xray_game_module(xrGameInterface
     MainMenu.h
     map_script.cpp
     map_script.h
+    mod_item_menu.cpp
+    mod_item_menu.h
     MapSpotsFile.cpp
     MapSpotsFile.h
     player_hud_tune.cpp
@@ -27,6 +29,8 @@ xray_game_module(xrGameInterface
     ui/UIScriptWnd.h
     UITimeDilator.cpp
     UITimeDilator.h
+    window_events.cpp
+    window_events.h
     xms_menu_world.cpp
     xms_menu_world.h
     xms_pda.cpp

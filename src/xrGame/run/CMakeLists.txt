@@ -32,6 +32,7 @@ xray_game_module(xrGameRun
     life_goods.cpp
     life_lua.cpp
     life_lua.h
+    life_measures.h
     life_rules.cpp
     life_rules.h
     life_stories.cpp
@@ -47,6 +48,11 @@ xray_game_module(xrGameRun
     save_extension_gameplay.cpp
     mod_api.cpp
     mod_api.h
+    module_actions.cpp
+    module_actions.h
+    module_classes.cpp
+    module_call.cpp
+    module_call.h
     xms_game.cpp
     xms_world.cpp
     xrGame.cpp

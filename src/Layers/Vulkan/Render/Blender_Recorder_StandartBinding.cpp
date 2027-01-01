@@ -20,6 +20,7 @@
 #include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Render/FrameAPI.h"
+#include "Layers/Vulkan/Render/UserConstants.h"
 
 // Declared BEFORE the render namespace opens on purpose: an extern inside it would introduce
 // its own xray::render::*::psVisDistance that nothing defines, and the build dies at link.
@@ -1368,6 +1369,7 @@ void CBlender_Compile::SetMapping()
         std::pair<shared_str, R_constant_setup*> cs = RImplementation.Resources->v_constant_setup[it];
         r_Constant(cs.first.c_str(), cs.second);
     }
+    bind_user_constants(ctable);
 
     // The volumes of r3\da_wind_local.h belong to every pass that bends a plant, whatever blender makes it.
     if (ctable.get("da_wind_local") || ctable.get("da_wind_local_prev"))

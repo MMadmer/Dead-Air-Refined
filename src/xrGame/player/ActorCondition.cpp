@@ -9,6 +9,7 @@
 #include "Common/object_broker.h"
 #include "item/Weapon.h"
 #include "player/hazard_sense.h"
+#include "player/named_boosters.h"
 
 #include "item/PDA.h"
 #include "xrUICore/Static/UIStatic.h"
@@ -24,6 +25,8 @@
 #include "item/InventoryOwner.h"
 #include "item/HandsDirector.h"
 #include "base/Wound.h"
+#include "base/named_function.h"
+#include "base/tuned_number.h"
 #include "xrEngine/env/EnvironmentFrame.h"
 #include "xrEngine/env/Water.h"
 #include "xrEngine/Feel_Touch.h"
@@ -84,6 +87,8 @@ void CActorCondition::LoadCondition(LPCSTR entity_section)
     m_fOverweightWalkK = pSettings->r_float(section, "overweight_walk_k");
     m_fOverweightJumpK = pSettings->r_float(section, "overweight_jump_k");
     m_fSprintK = pSettings->r_float(section, "sprint_k");
+    m_overweight_sprint_rate = tuned_number(*pSettings, section, "overweight_sprint_rate", 0.0015f, 0.f, 1.f);
+    m_overweight_sprint_power = tuned_number(*pSettings, section, "overweight_sprint_power", 4.f, 0.f, 100.f);
 
     //порог силы и здоровья меньше которого актер начинает хромать
     m_fLimpingHealthBegin = pSettings->r_float(section, "limping_health_begin");
@@ -200,7 +205,7 @@ void CActorCondition::UpdateCondition()
     {
         const vitals::Around around = surroundings(false);
         vitals::digest(m_body, m_needs, m_hunger, around, m_fDeltaTime);
-        Carry(vitals::wear_off(m_body, m_needs, around, m_fDeltaTime));
+        WoreOff(vitals::wear_off(m_body, m_needs, around, m_fDeltaTime));
         SoberUp();
         ShowEffects();
     }
@@ -228,12 +233,12 @@ void CActorCondition::UpdateCondition()
     // A frame is a fraction of a step: only time that passed at once - a sleep, a skip by a script - is longer than two.
     if (m_fDeltaTime > vitals::step * 2.f)
     {
-        Carry(vitals::pass_long(m_body, m_needs, m_nature, m_hunger, surroundings(true), m_fDeltaTime));
+        WoreOff(vitals::pass_long(m_body, m_needs, m_nature, m_hunger, surroundings(true), m_fDeltaTime));
         // Consumed: neither what he wears nor a hit that steps the condition again may take it a second time.
         m_fDeltaTime = 0.f;
     }
     else
-        Carry(vitals::pass(m_body, m_needs, m_nature, m_hunger, surroundings(false), m_fDeltaTime));
+        WoreOff(vitals::pass(m_body, m_needs, m_nature, m_hunger, surroundings(false), m_fDeltaTime));
 
     UpdateTutorialThresholds();
 
@@ -487,13 +492,12 @@ void CActorCondition::ConditionWalk(float weight, bool sprint)
     float power = m_fWalkPower;
     power += m_fWalkWeightPower * weight * (weight > 1.f ? m_fOverweightWalkK : 1.f);
 
-    constexpr float overweightScale = 0.0015f;
     const float maxWalkWeight = object().MaxWalkWeight();
     const float currentWeight = weight * object().MaxCarryWeight();
-    float overweightFactor = (currentWeight - maxWalkWeight) * (maxWalkWeight * overweightScale);
+    float overweightFactor = (currentWeight - maxWalkWeight) * (maxWalkWeight * m_overweight_sprint_rate);
     clamp(overweightFactor, 0.f, 1.f);
 
-    power *= m_fDeltaTime * (m_fSprintK + overweightFactor * 4.f);
+    power *= m_fDeltaTime * (m_fSprintK + overweightFactor * m_overweight_sprint_power);
     m_body.power -= HitPowerEffect(power);
 }
 
@@ -635,6 +639,43 @@ void CActorCondition::Carry(const float change)
     m_MaxWalkWeight += change;
 }
 
+void CActorCondition::WoreOff(const float change)
+{
+    Carry(change);
+    for (const shared_str& name : m_needs.ended)
+        named_boosters::tell_end(name);
+    m_needs.ended.clear();
+}
+
+bool CActorCondition::StartNamed(const vitals::NamedMedicine& medicine)
+{
+    const auto works = std::ranges::find(m_needs.named, medicine.name, &vitals::NamedMedicine::name);
+    const bool begins = works == m_needs.named.end();
+    if (begins)
+        m_needs.named.push_back(medicine);
+    else
+    {
+        for (const auto& [type, value] : works->gives)
+            Boost(type, -value);
+        *works = medicine;
+    }
+    for (const auto& [type, value] : medicine.gives)
+        Boost(type, value);
+    return begins;
+}
+
+bool CActorCondition::StopNamed(const shared_str& name)
+{
+    const auto works = std::ranges::find(m_needs.named, name, &vitals::NamedMedicine::name);
+    if (works == m_needs.named.end())
+        return false;
+    for (const auto& [type, value] : works->gives)
+        Boost(type, -value);
+    m_needs.named.erase(works);
+    named_boosters::tell_end(name);
+    return true;
+}
+
 void CActorCondition::Boost(const EBoostParams type, const float value)
 {
     if (float* const number = vitals::boosted(m_body, m_needs, type))
@@ -677,6 +718,8 @@ void CActorCondition::ClearAllBoosters()
     for (const auto& [type, medicine] : m_needs.medicines)
         Boost(type, -medicine.fBoostValue);
     m_needs.medicines.clear();
+    while (!m_needs.named.empty())
+        StopNamed(shared_str(m_needs.named.back().name));
 }
 
 void CActorCondition::UpdateTutorialThresholds()
@@ -753,11 +796,7 @@ void CActorCondition::UpdateTutorialThresholds()
     }
 
     if (!b)
-    {
-        luabind::functor<void> fl;
-        R_ASSERT(GEnv.ScriptEngine->functor<void>(cb_name, fl));
-        fl();
-    }
+        call_named_function(cb_name, "the condition of the player");
 }
 
 bool CActorCondition::DisableSprint(SHit* pHDS)

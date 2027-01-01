@@ -16,7 +16,10 @@
 #include "creature/ai/monsters/basemonster/base_monster.h"
 #include "creature/trade_session.h"
 #include "interface/GameUI.h"
+#include "interface/mod_item_menu.h"
+#include "interface/sources/InventoryToolsSource.h"
 #include "interface/ui/UIInventoryUtilities.h"
+#include "interface/window_events.h"
 #include "item/ActorBackpack.h"
 #include "item/ActorHelmet.h"
 #include "item/CustomDetector.h"
@@ -40,6 +43,7 @@
 #include "object/Level.h"
 #include "object/script_game_object.h"
 #include "player/Actor.h"
+#include "player/QuickSlots.h"
 #include "xrEngine/ObjectRef.h"
 #include "xrLocalization/StringTable.h"
 #include "xrEngine/xr_object_list.h"
@@ -48,6 +52,7 @@
 #include "xrInterface/Views/Talk/UITalkWnd.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrUICore/UIMessages.h"
+#include "xrXms/xms_interface.h"
 
 #include <ranges>
 
@@ -308,6 +313,39 @@ static void clear_belt()
         to_bag(*item);
 }
 
+// As the filters of the modules name it.
+static pcstr kind_of(CInventoryItem& item)
+{
+    static_assert(XMS::ThingKinds.size() == size_t(EItemCategory::Count) - 1);
+    const size_t kind = size_t(inventory_tools::classify(item));
+    return kind > 0 && kind <= XMS::ThingKinds.size() ? XMS::ThingKinds[kind - 1] : "";
+}
+
+// The place a module shows the slot at.
+static const XMS::PlaceRow* place_at(const u16 slot)
+{
+    const auto& places = XMS::Interface().places;
+    const auto place = std::ranges::find(places, slot, &XMS::PlaceRow::slot);
+    return place == places.end() ? nullptr : &*place;
+}
+
+static bool place_takes(const XMS::PlaceRow& place, CInventoryItem& item)
+{
+    return XMS::PlaceRow::Free(place.slot) && !place.what.empty() &&
+        place.what.Takes(item.object().cNameSect().c_str(), kind_of(item));
+}
+
+// Where a thing is put when nothing else is said: a thing made for no slot may have a place of a module.
+static u16 slot_of(CInventoryItem& item)
+{
+    const u16 base = item.BaseSlot();
+    if (base != NO_ACTIVE_SLOT)
+        return base;
+    const auto& places = XMS::Interface().places;
+    const auto place = std::ranges::find_if(places, [&](const XMS::PlaceRow& it) { return place_takes(it, item); });
+    return place == places.end() ? base : place->slot;
+}
+
 static bool may_wear(const u16 slot)
 {
     const CCustomOutfit* outfit = s.actor->GetOutfit();
@@ -321,12 +359,16 @@ static bool to_slot(CInventoryItem& item, const u16 slot, const bool instead)
     const u16 id = item.object_id();
     // Here and not in CInventory::Slot, which also runs on a load and on a spawn: a scene there would leave the player
     // without his armour after every load. A false answer keeps the thing out: the script finishes the wear by itself.
-    if (slot == OUTFIT_SLOT || slot == HELMET_SLOT || slot == BACKPACK_SLOT)
+    const bool dressed = slot == OUTFIT_SLOT || slot == HELMET_SLOT || slot == BACKPACK_SLOT;
+    const auto here = [&] { return item_of(id) == &item && s.actor; };
+    if ((dressed || place_at(slot)) && (!window_events::may_wear(item.object(), slot) || !here()))
+        return false;
+    if (dressed)
     {
         luabind::functor<bool> before;
         if (GEnv.ScriptEngine->functor("_G.da_before_wear", before) && !before(item.object().lua_game_object(), slot))
             return false;
-        if (item_of(id) != &item || !s.actor)
+        if (!here())
             return false;
     }
     if (!may_wear(slot))
@@ -467,11 +509,14 @@ static bool attach(CInventoryItem& addon, CInventoryItem& onto)
     return true;
 }
 
-static bool slot_fits(const CInventoryItem& item, const u16 slot)
+static bool slot_fits(CInventoryItem& item, const u16 slot)
 {
     const u16 base = item.BaseSlot();
     const bool long_one = base == INV_SLOT_2 || base == INV_SLOT_3;
-    return base != NO_ACTIVE_SLOT && (slot == base || (long_one && (slot == INV_SLOT_2 || slot == INV_SLOT_3)));
+    if (base != NO_ACTIVE_SLOT && (slot == base || (long_one && (slot == INV_SLOT_2 || slot == INV_SLOT_3))))
+        return true;
+    const XMS::PlaceRow* const place = place_at(slot);
+    return place && place_takes(*place, item);
 }
 
 // The commands: each answers with nothing when it is done.
@@ -486,7 +531,7 @@ static pcstr wear(const u16 id, const u16 slot, const bool instead)
     CInventoryItem* item = s.actor ? item_of(id) : nullptr;
     if (!item || (slot != NO_ACTIVE_SLOT && !slot_fits(*item, slot)))
         return refused;
-    return answer(to_slot(*item, slot == NO_ACTIVE_SLOT ? item->BaseSlot() : slot, instead));
+    return answer(to_slot(*item, slot == NO_ACTIVE_SLOT ? slot_of(*item) : slot, instead));
 }
 
 static pcstr move(const u16 id, const EDDListType to, const u16 slot)
@@ -535,11 +580,11 @@ static EDDListType way(const u16 id, const EDDListType from)
             return iInvalid;
         if (own().InSlot(item))
             return own().SlotIsPersistent(item->BaseSlot()) ? iInvalid : iActorBag;
-        if (own().CanPutInSlot(item, item->BaseSlot()))
+        if (own().CanPutInSlot(item, slot_of(*item)))
             return iActorSlot;
         if (own().CanPutInBelt(item))
             return iActorBelt;
-        return own().ItemFromSlot(item->BaseSlot()) ? iActorSlot : iInvalid;
+        return own().ItemFromSlot(slot_of(*item)) ? iActorSlot : iInvalid;
     case iActorBelt:
     case iActorTrade:
     case iDeadBodyBag: return iActorBag;
@@ -562,7 +607,7 @@ static pcstr send(const u16 id, const EDDListType from)
 
     if (s.mode != mmUpgrade && use_up(*item))
         return answer(true);
-    const u16 slot = item->BaseSlot();
+    const u16 slot = slot_of(*item);
     if (own().InSlot(item) && !own().SlotIsPersistent(slot))
         return answer(to_bag(*item));
     return answer(to_slot(*item, slot, false) || to_belt(*item) || to_slot(*item, slot, true));
@@ -737,6 +782,14 @@ static xr_vector<ui::ItemAct> acts(const xr_vector<u16>& stack)
             add(INVENTORY_EAT2_ACTION + row, words, row);
     }
 
+    for (const auto& [id, caption] : mod_item_menu::rows(section.c_str(), kind_of(*item), item->object().lua_game_object()))
+    {
+        xr_string words;
+        if (!StringTable().TranslateIfId(caption, words))
+            words = Utf8ToPage(caption);
+        rows.push_back({INVENTORY_MODULE_ACTION, words.c_str(), id});
+    }
+
     if (CPda* pda = smart_cast<CPda*>(item); pda && pda->CanPlayScriptFunction())
         add(INVENTORY_PLAY_ACTION, "st_play");
 
@@ -801,6 +854,9 @@ static pcstr act(const xr_vector<u16>& stack, const ui::ItemAct& row)
             name && GEnv.ScriptEngine->functor(name, action) && action(item->object().lua_game_object());
         return goes_on ? use(stack.front()) : answer(true);
     }
+    case INVENTORY_MODULE_ACTION:
+        mod_item_menu::choose(row.with, item->object().lua_game_object(), u32(stack.size()));
+        return answer(true);
     case INVENTORY_DROP_ACTION: return row.all ? drop(stack) : drop({stack.front()});
     case INVENTORY_ATTACH_ADDON:
     {
@@ -835,7 +891,7 @@ static pcstr act(const xr_vector<u16>& stack, const ui::ItemAct& row)
 
 static pcstr set_quick(const u8 index, const shared_str& section)
 {
-    if (index >= std::size(ACTOR_DEFS::g_quick_use_slots))
+    if (index >= QuickSlots::Count())
         return refused;
     if (section.size())
     {
@@ -948,7 +1004,7 @@ static bool may(const u16 id, const EDDListType to, const u16 asked)
     {
     case iActorSlot:
     {
-        const u16 slot = asked == NO_ACTIVE_SLOT ? item->BaseSlot() : asked;
+        const u16 slot = asked == NO_ACTIVE_SLOT ? slot_of(*item) : asked;
         if (!slot_fits(*item, slot) || !may_wear(slot) || (s.mode == mmTrade && !is_mine(*item)))
             return false;
         const CInventoryItem* there = own().ItemFromSlot(slot);
@@ -1272,6 +1328,8 @@ static ui::ItemView own_view(CInventoryItem& item)
 
 static bool is_slot_shown(const u16 slot)
 {
+    if (place_at(slot))
+        return true;
     switch (slot)
     {
     case INV_SLOT_2:
@@ -1363,7 +1421,7 @@ static void write_own(ui::Inventory& model)
 static void write_quick(ui::Inventory& model)
 {
     xr_vector<ui::QuickSlotView> quick;
-    for (u8 i = 0; i < std::size(ACTOR_DEFS::g_quick_use_slots); ++i)
+    for (u8 i = 0; i < QuickSlots::Count(); ++i)
     {
         ui::QuickSlotView view;
         view.index = i;
@@ -1577,6 +1635,10 @@ void sources::attach_inventory()
     namespace session = inventory_session;
     ui::Inventory& model = ui::inventory();
     model.SetSource(session::write);
+
+    model.extra_places.clear();
+    for (const XMS::PlaceRow& place : XMS::Interface().places)
+        model.extra_places.push_back({place.slot, place.name.c_str()});
 
     model.with_actor.Set(session::with_actor);
     model.with_partner.Set(session::with_partner);

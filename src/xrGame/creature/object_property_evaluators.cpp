@@ -79,7 +79,7 @@ CObjectPropertyEvaluatorFull::CObjectPropertyEvaluatorFull(CWeapon* item, CAI_St
 CObjectPropertyEvaluatorFull::_value_type CObjectPropertyEvaluatorFull::evaluate()
 {
     if (!m_ammo_type)
-        return (_value_type(m_item->GetAmmoElapsed() == m_item->GetAmmoMagSize()));
+        return (_value_type(m_item->GetAmmoElapsed() >= m_item->GetAmmoMagSize()));
     else
         return (_value_type(false));
 }

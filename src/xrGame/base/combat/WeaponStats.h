@@ -9,6 +9,7 @@
 #include "base/combat/CameraRecoil.h"
 
 #include <array>
+#include <span>
 
 class CInifile;
 
@@ -124,4 +125,42 @@ private:
     xr_vector<Change> m_changes;
     shared_str m_section;
 };
+
+// One of the numbers by the name a section has for it.
+struct StatKey
+{
+    enum class Unit
+    {
+        Number,
+        Degrees,
+        Flag,
+        Power
+    };
+    // What a plain number is to one that is changed for a while (WeaponModifiers.h).
+    enum class Change
+    {
+        Added,
+        Given, // takes the place of the weapon's own
+        Switch, // the same, a yes or a no
+        Extra // what upgrades add to a number that is kept elsewhere: there is nothing to multiply
+    };
+
+    pcstr name;
+    Unit unit;
+    // Gives an upgrade's value to a weapon; false when the weapon would not work with it and stays as it was.
+    bool (*apply)(WeaponStats&, const StatChanges::Value&);
+    Change change;
+    // Where a change for a while ends, in the units of a section.
+    float least;
+    float most;
+    float (*read)(const WeaponStats&);
+    void (*write)(WeaponStats&, float);
+
+    // In the units of a section. Of the power it is the master's.
+    float of(const WeaponStats& stats) const { return unit == Unit::Degrees ? rad2deg(read(stats)) : read(stats); }
+    void give(WeaponStats& stats, float value) const { write(stats, unit == Unit::Degrees ? deg2rad(value) : value); }
+};
+
+std::span<const StatKey> stat_keys();
+const StatKey* find_stat_key(std::string_view name);
 } // namespace combat

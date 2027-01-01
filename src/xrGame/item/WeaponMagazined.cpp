@@ -3,6 +3,7 @@
 #include "item/WeaponMagazined.h"
 #include "level/da_shells.h"
 #include "level/da_ai.h"
+#include "item/item_events.h"
 #include "item/item_kinds.h"
 #include "item/Inventory.h"
 #include "item/InventoryOwner.h"
@@ -558,6 +559,8 @@ void CWeaponMagazined::state_Fire(float dt)
 
         VERIFY(!m_magazine.empty());
 
+        const shared_str ammo = m_magazine.empty() ? shared_str() : m_magazine.back().m_ammoSect;
+        const int shots_before = m_iShotNum;
         bool jammed = false;
         m_core.fire(LineOfFire(), [&](const combat::Line& line) {
             if (m_magazine.empty() || !fires())
@@ -583,6 +586,8 @@ void CWeaponMagazined::state_Fire(float dt)
                 line.position, m_iShotNum > m_stats.steady_rounds ? line.direction : m_first_line.direction});
             return interval;
         });
+        if (m_iShotNum > shots_before)
+            item_events::fired(*this, ammo, m_iShotNum - shots_before);
         if (jammed)
         {
             StopShooting();
@@ -1309,6 +1314,8 @@ void CWeaponMagazined::OnFireModeChanged()
     // The selector fault (id 28) used to be rolled here on every switch, 44 % per switch at half
     // condition. It now comes from the deformation stage of TryAddConditionFailure like every
     // other durability fault, on the same gate.
+
+    item_events::fire_mode_changed(*this, GetCurrentFireMode());
 }
 
 void CWeaponMagazined::OnH_A_Chield()

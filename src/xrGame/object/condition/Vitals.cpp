@@ -15,7 +15,13 @@ constexpr float least_health = -0.01f;
 float given(const Needs& needs, const EBoostParams type)
 {
     const auto found = needs.medicines.find(type);
-    return found == needs.medicines.end() ? 0.f : found->second.fBoostValue;
+    float sum = found == needs.medicines.end() ? 0.f : found->second.fBoostValue;
+    for (const NamedMedicine& medicine : needs.named)
+    {
+        for (const auto& [what, value] : medicine.gives)
+            sum += what == type ? value : 0.f;
+    }
+    return sum;
 }
 
 float real_seconds(const Around& around, const float dt)
@@ -169,6 +175,24 @@ float wear_off(State& body, Needs& needs, const Around& around, const float dt)
         else
             weight -= medicine.fBoostValue;
         it = needs.medicines.erase(it);
+    }
+    for (auto it = needs.named.begin(); it != needs.named.end();)
+    {
+        it->left -= passed;
+        if (it->left > 0.f)
+        {
+            ++it;
+            continue;
+        }
+        for (const auto& [what, value] : it->gives)
+        {
+            if (float* const number = boosted(body, needs, what))
+                *number -= value;
+            else
+                weight -= value;
+        }
+        needs.ended.push_back(it->name);
+        it = needs.named.erase(it);
     }
     return weight;
 }

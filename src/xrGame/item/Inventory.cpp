@@ -7,6 +7,7 @@
 #include "item/Grenade.h"
 
 #include "item/item_container.h"
+#include "item/item_events.h"
 #include "item/item_room.h"
 
 #include "item/eatable_item.h"
@@ -225,7 +226,7 @@ bool CInventory::Slot(u16 slot_id, PIItem pIItem, bool bNotActivate, bool strict
 {
     VERIFY(pIItem);
 
-    if (slot_id == NO_ACTIVE_SLOT || slot_id >= m_slots.size())
+    if (slot_id == NO_ACTIVE_SLOT || slot_id >= m_slots.size() || m_slots[slot_id].m_bShut)
         return false;
 
     if (ItemFromSlot(slot_id) == pIItem)
@@ -717,13 +718,12 @@ float CInventory::TotalWeight() const
 
 float CInventory::SumWeight() const
 {
-    constexpr float equippedWeightFactor = 0.3f;
-
+    const float worn = rules().worn_weight;
     float weight = 0.0f;
     for (const PIItem item : m_all)
     {
         const bool isEquipped = item->CurrPlace() == eItemPlaceSlot && ItemFromSlot(item->CurrSlot()) == item;
-        weight += item->Weight() * (isEquipped ? equippedWeightFactor : 1.0f);
+        weight += item->Weight() * (isEquipped ? worn : 1.0f);
     }
     return weight;
 }
@@ -737,7 +737,20 @@ u32 CInventory::dwfGetSameItemCount(const shared_str& section, bool SearchAll) c
 #include "xrEngine/game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "object/script_game_object.h"
-bool CInventory::Eat(PIItem pIItem)
+#include "base/ModEvents.h"
+
+namespace
+{
+const ModEvents::Event s_before_use{"before_item_use"};
+}
+
+bool CInventory::MayUse(const CInventoryItem& item) const
+{
+    const CGameObject* const owner = smart_cast<const CGameObject*>(GetOwner());
+    return !owner || !s_before_use.heard() || s_before_use.ask(owner->lua_game_object(), item.object().lua_game_object());
+}
+
+bool CInventory::Eat(PIItem pIItem, const bool asked)
 {
     //устанаовить съедобна ли вещь
     CEatableItem* pItemToEat = smart_cast<CEatableItem*>(pIItem);
@@ -756,6 +769,9 @@ bool CInventory::Eat(PIItem pIItem)
     if (this != IO->m_inventory || item_container::carrier_of(*pItemToEat) != this)
         return false;
 
+    if ((!asked && !MayUse(*pIItem)) || pItemToEat->object().object_removed() || item_container::carrier_of(*pItemToEat) != this)
+        return false;
+
     // The intent to use, BEFORE the use. CInventory__eat below runs after the item is already
     // consumed, so its refusal cancels nothing; the item-use animations need to catch the
     // intent, play the scene and consume the item themselves at the right frame.
@@ -770,6 +786,7 @@ bool CInventory::Eat(PIItem pIItem)
 
     if (!pItemToEat->UseBy(entity_alive))
         return false;
+    item_events::used(*entity_alive, *pIItem);
 
     luabind::functor<bool> funct;
     if (GEnv.ScriptEngine->functor("_G.CInventory__eat", funct))
@@ -813,7 +830,7 @@ bool CInventory::InRuck(const CInventoryItem* pIItem) const { return m_ruck.cont
 
 bool CInventory::CanPutInSlot(PIItem pIItem, u16 slot_id) const
 {
-    if (!m_bSlotsUseful || slot_id == NO_ACTIVE_SLOT || slot_id >= m_slots.size())
+    if (!m_bSlotsUseful || slot_id == NO_ACTIVE_SLOT || slot_id >= m_slots.size() || m_slots[slot_id].m_bShut)
         return false;
 
     if (!m_holder.CanPutInSlot(pIItem, slot_id))
@@ -902,6 +919,8 @@ void CInventory::AddAvailableItems(TIItemContainer& items_container, bool for_tr
         if (!item->CanShow() || (for_trade && !item->CanTrade()))
             return;
         if (asked && !available(m_holder.holder_object().lua_game_object(), item->cast_game_object()->lua_game_object()))
+            return;
+        if (bOverride && !item_events::may_lend(m_holder.holder_object(), *item))
             return;
         items_container.push_back(item);
     };

@@ -907,6 +907,14 @@ void parse_manifest(Module& m, char* text)
                 c.cheat = 0 == xr_stricmp(value, "true") || 0 == xr_stricmp(value, "1") || 0 == xr_stricmp(value, "yes") ||
                     0 == xr_stricmp(value, "on");
         }
+        else if (0 == xr_strcmp(section, "actions"))
+            ReadActionLine(m.actions, key, value, m.id.c_str());
+        else if (0 == strncmp(section, "action.", 7) && section[7])
+            ReadActionKey(m.actions, section + 7, key, display_text(value), m.id.c_str());
+        else if (0 == xr_strcmp(section, "quick_slots"))
+            ReadQuickSlotsKey(m.quick_slots, key, value, m.id.c_str());
+        else if (0 == xr_strcmp(section, "classes"))
+            ReadClassLine(m.classes, key, value, m.id.c_str());
         else if (0 == xr_strcmp(section, "screens"))
             parse_screens_key(m.screens, key, value);
         else if (0 == strncmp(section, "screen.", 7) && section[7])

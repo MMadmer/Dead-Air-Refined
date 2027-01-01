@@ -29,6 +29,8 @@ xray_game_module(xrGamePlayer
     ActorSeat.cpp
     Adrenaline.cpp
     Adrenaline.h
+    BeamMotion.cpp
+    BeamMotion.h
     CameraClearance.cpp
     CameraClearance.h
     CameraFirstEye.cpp
@@ -51,6 +53,8 @@ xray_game_module(xrGamePlayer
     FocusScore.h
     Gait.cpp
     Gait.h
+    Handling.cpp
+    Handling.h
     GameTask.cpp
     HandsHold.cpp
     hazard_sense.h
@@ -63,6 +67,8 @@ xray_game_module(xrGamePlayer
     LandingRoll.h
     LessonsTold.cpp
     LessonsTold.h
+    named_boosters.cpp
+    named_boosters.h
     CharacterBoxes.h
     RollMotion.cpp
     LookLimit.h
@@ -97,6 +103,8 @@ xray_game_module(xrGamePlayer
     PlayerMovement.h
     PostprocessAnimator.cpp
     PostprocessAnimator.h
+    QuickSlots.cpp
+    QuickSlots.h
     pp_effector_custom.cpp
     pp_effector_custom.h
     step_clock.cpp

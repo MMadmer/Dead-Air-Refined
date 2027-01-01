@@ -48,6 +48,7 @@ void CStateChoice::take_skills(std::span<const Skills::Table>& tables)
 {
     inherited::take_skills(tables);
     m_choice = Skills::Choice(tables.front());
+    m_skill = nullptr;
     tables = tables.subspan(1);
 }
 
@@ -69,6 +70,7 @@ void CStateChoice::execute()
     if (!skill || skill->state == u32(-1))
         return;
 
+    m_skill = skill;
     chosen(skill->state);
     select_state(skill->state);
     if (prev_substate != current_substate)

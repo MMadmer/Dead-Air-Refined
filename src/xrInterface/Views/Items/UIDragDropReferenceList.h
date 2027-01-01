@@ -20,6 +20,9 @@ class CUIDragDropReferenceList final : public CUIDragDropListEx
     xr_vector<SLabel> m_labels;
     pcstr m_translation_id{};
 
+    bool HasSlot(int index);
+    // The slots a module adds stand in the row of the layout: closer to each other, and smaller once they would touch.
+    void Grow(int slots);
     int IndexOf(const Ivector2& cell);
     void Tell(int index, const shared_str& section);
 

@@ -13,16 +13,22 @@ target_sources_grouped(
     TARGET xrXms
     NAME "Modules"
     FILES
+    xms_actions.cpp
+    xms_actions.h
     xms_assets.cpp
     xms_assets.h
     xms_catalog.cpp
     xms_catalog.h
     xms_characters.cpp
     xms_characters.h
+    xms_classes.cpp
+    xms_classes.h
     xms_core.cpp
     xms_core.h
     xms_cut_clip.cpp
     xms_cut_clip.h
+    xms_interface.cpp
+    xms_interface.h
     xms_items.cpp
     xms_items.h
     xms_level_edits.cpp

@@ -1874,6 +1874,905 @@ face_size = 12             ; an em in units of the 768-line interface; without i
 as lines of the module's `.ltxp`. `FONTS.md`, "A module's own font", says what the game reads of a font and how texts
 are encoded. A game that takes one states `font-faces`. Bitmap fonts (`ui\<name>.dds` with `.ini`) stay what they were.
 
+### Events
+
+`xms.events` tells a module what happens in the game, lets modules speak to each other, and hears the callbacks the scripts of
+the game have always had (feature-test with `xms.events_api`):
+
+```lua
+-- scripts\register.script of the module: it runs in every state of Lua, before anything else asks for it
+xms.events.on("weapon_fired", function(weapon, owner)
+    if owner and owner:id() == db.actor:id() then shots = (shots or 0) + 1 end
+end)
+
+xms.events.send("my_mod.shelter_built", place)            -- to whoever listens
+if xms.events.ask("my_mod.may_sleep", place) then ... end -- false: somebody refused
+```
+
+| Function | What it does |
+|---|---|
+| `on(name, fn [, { priority = 0 }])` | calls `fn(...)` whenever it happens; a lower priority is called earlier, equal ones in the order they came. Returns a handle with `remove()` |
+| `off(name, fn)` | no longer |
+| `send(name, ...)` | a module's own event, `<module>.<event>` |
+| `ask(name, ...)` | the same, and `false` when a handler returned `false` |
+| `declare(name)` | a name for `RegisterScriptCallback` and `SendScriptCallback`; `AddScriptCallback` of Anomaly's addons does the same |
+| `names()` | the events of the engine |
+
+- `name` is an event of the engine, a callback of the game's scripts (`actor_on_update`, `npc_on_death_callback`, ...) or a
+  module's own. The events of the engine stand in the
+  chapters of their areas, each with what it gives.
+- A classic mod hears the engine's events by `RegisterScriptCallback` under the same names.
+- An event that asks is refused by the first handler that returns `false`: the ones after it are not called, and the log names the
+  one who refused. `nil` is no refusal.
+- A handler that fails is named in the log once and is called again the next time; the others are called as if it had not been there.
+- Only the engine tells its own events: `send` and `ask` refuse every name that is not `<module>.<event>`. An event that is sent from
+  within itself is stopped eight levels deep.
+- Handlers belong to the state of Lua, which is made anew by a new game, a load and a change of level: register them in
+  `scripts\register.script`, not once.
+- An event nobody listens to costs nothing. Those that come from the step of the physics or from another thread are told at the end of
+  the same frame, 256 at most.
+
+### Scripts of an object
+
+`script_binding` of a section names one binder, and two modules cannot both have it. The part `script` stands beside it: an object
+has as many scripts as its section lists, each a table of methods in a script of a module.
+
+```ini
+[my_lamp]:lights_hanging_lamp
+object_parts = script
+part_scripts = my_mod.lamp, other_mod.counter
+```
+
+```lua
+-- scripts\my_mod.script
+lamp = { period = 1000 }
+
+function lamp:spawned() self.hits = 0 end
+function lamp:think(dt) if self.hits > 3 then self.object:get_hanging_lamp():turn_off() end end
+function lamp:hit(hit, bone)
+	self.hits = self.hits + 1
+	hit.power = hit.power / 2
+end
+```
+
+Each object has an instance of its own of every table: `self.object`, `self.id`, `self.section`, and whatever the methods put there.
+The table itself holds what all the objects share. Every method may be left out, and nothing is called where nobody has one.
+
+| Method | When | Answer |
+|---|---|---|
+| `spawned()` | the object is on the level, whole, with its binder | |
+| `leaving()` | it leaves the level; afterwards `self.object` is nil | |
+| `think(dt)` | its turn in the scheduler, `dt` milliseconds after the last one; no more often than every `period` of them | |
+| `hit(hit, bone)` | a hit on its way to it; what is written into `power`, `impulse`, `direction` and `type` is what it gets | |
+| `can_be_taken()` | somebody looks at it, up to five times a second | `false`: nobody picks it up now |
+
+| Key or call | Range | What it is |
+|---|---|---|
+| `part_scripts` | 1 to 16 names `<script>.<table>` | the tables, in the order they are called in; each once |
+| `period`, in the table or set in `spawned` | 0..60000 ms, 0 | the shortest time between two calls of `think`, read after `spawned` |
+| `xms.objects.script(object, name)` | an object or its id | the instance of a table at an object on the level, nil when it has none |
+
+- A module joins an object another one has given scripts to by its `.ltxp`: `+object_parts = script` and
+  `+part_scripts = my_mod.lamp` under `[my_lamp]`.
+- A hit passes through the tables in their order, each seeing what the one before has left. A power is 0 to 10000, an impulse 0 to
+  100000, a direction is made one metre long; what is no number leaves the hit as it was, and the log says so once.
+- The methods run on the game's thread: never within the step of the physics, and not for an object that is off the level.
+- A method that fails is named in the log once. After three failures at one object its table is switched off there, and the other
+  tables and the other objects go on.
+- A method that is given to the table after `spawned` is not heard of by the objects that are there already.
+- An instance ends with its object's stay on the level. What has to last goes into `xms.save_data` of the module under the id of the
+  object; the save itself does not know of the part, and opens without the module.
+- A name that leads to no table is one line in the log, and the object is made without it.
+
+Feature-test: `xms.objects_api`. A game that does this states `object-scripts` in its version resources' `EngineAbilities`; an older
+one knows no part `script`, says so in the log and makes the object without it.
+
+### Classes of the scripts
+
+A server object is what the world knows of a thing while it is off the level, and the game's scripts have a class for each kind of it
+(`se_stalker.se_stalker`, `se_monster.se_monster`, `se_item.se_weapon_magazined`, `sim_squad_scripted.sim_squad_scripted`, ...). A module
+puts a class of its own over one of them without touching `class_registrator.script`:
+
+```ini
+; mod.ltx
+[classes]
+my_boar = SM_BOARW, my_mod.se_my_boar
+
+; a section of the module
+[my_boar_strong]:m_boar_e
+server_class = my_boar
+```
+
+```lua
+-- scripts\my_mod.script
+class "se_my_boar" (se_monster.se_monster)
+function se_my_boar:__init(section) super(section) end
+function se_my_boar:on_death(killer)
+	se_monster.se_monster.on_death(self, killer)
+	xms.events.send("my_mod.boar_died", self.id)
+end
+```
+
+| Key | Range | What it is |
+|---|---|---|
+| `[classes] <name>` | `a-z`, `0-9`, `_`, up to 63 characters, no digit first; 64 in a module | `<class of the engine>, <script>.<class>`: the word of the key `class`, and the class of the script |
+| `server_class` of a section | such a name | which of them the section's server objects are of |
+
+- The key `class` of the section stays what it is and has to be the class of the line. The object on the level, its class id and the
+  numbers of `clsid` are those of the engine, so every list of the game's scripts still knows a boar for a boar; one's own are told by the
+  section or by the key.
+- The class is derived from the one the game has there, over as many classes of scripts as one likes. One that comes from another class
+  of the engine is refused: the object on the level could not read it.
+- The script is loaded for the first object of the class. When there is no such class, or its constructor fails, the log says so once
+  and the objects are made of the game's class.
+- A name is taken once. One that is a class of the game, by its id or in `clsid`, or that a module earlier in the load order has, is
+  refused with a line in the log and a row among the conflicts. So is a class that none of the game's scripts stands over.
+- `STATE_Write` and `UPDATE_Write` write into the save what the game's class writes and nothing more: a save has to open without the
+  module. What the class has to remember goes into `xms.save_data`.
+- Classes of the objects on the level are not for modules; what such an object does is for its scripts, above.
+
+Feature-test: `xms.classes_api`. A game that does this states `module-classes` in its `EngineAbilities`; an older one passes both keys by
+and makes the game's objects.
+
+### The numbers of the life
+
+Whatever number the simulation of the life counts with stands in `configs\dead_air_x64_life.ltx`, beside the rows, each with its meaning
+and its range behind it:
+
+| Section | Holds |
+|---|---|
+| `[life_choice]` | the bounds of a weight, how far is far, where a camp is made |
+| `[life_companies]`, `[life_roads]` | stays, pauses, nights and watches; the worth of a man and of a beast in a fight; the choice of a way |
+| `[life_meetings]`, `[life_fights]` | who sees whom, who spares and who attacks; a fight nobody sees |
+| `[life_places]`, `[life_shifts]` | how long a place remembers, the roles in it; the hours of a base |
+| `[life_factions]` | councils, raids, campaigns, the drift of relations, the rings of influence |
+| `[life_beasts]`, `[life_hazards]` | packs; emissions and storms, and whom a roof and a suit help |
+| `[life_people]`, `[life_stores]`, `[life_journal]`, `[life_air]` | friendship, dreams; the stores of bases; offers; calls and talk |
+
+```ini
+; a .ltxp of a module: fights are shorter and nobody surrenders
+[life_fights]
+most_rounds = 12
+gives_up_to = 100
+```
+
+- A section with the id of a module behind its name, `[life_fights_my_mod]`, holds its keys for the games the module is made for (its
+  `mode`) only and goes before `[life_fights]`; of several modules the later in the load order is right.
+- Times are `30m`, `6h`, `2d`, hours of the night `22-5`, parts decimals. A value that is none, or out of its range, is one line in the
+  log with the section and the key, and the default stands. So is a key that does not exist.
+- The numbers are read once for a world, before it is made or resumed, and are no part of the save: a game goes on with those of the
+  modules it is loaded with.
+- The same numbers and the same events give the same world.
+
+Feature-test: `xms.life_numbers_api`. A game that does this states `life-numbers` in its `EngineAbilities`; an older one names the sections
+in its log and lives by its own numbers.
+
+### What people would rather do
+
+`xms.life.order` sends one squad, and `xms.life.prefer` only makes something likelier, for a faction or a squad and for a time: this night
+the bandits would rather hold that bridge. They choose as ever, and the wish is one more weight of the choice.
+
+```lua
+local life = xms and xms.life
+if life and life.prefer then
+	life.prefer({
+		owner = "my_mod.bridge", who = "bandit", place = "example_smart_terrain_road",
+		weight = 4, ends = life.now() + 12 * 3600,
+	})
+end
+```
+
+| Key | Range | What it is |
+|---|---|---|
+| `owner` | begins with the id of the module | the name it is withdrawn by; needed |
+| `who` | a community, or a squad as `group` takes it | whose wish it is; left out: everybody's |
+| `outing` | the name of a row `[life_outing_<name>]` | which errand |
+| `place` | a terrain | where to; an errand, a place or both are needed |
+| `weight` | 0.05..5 | how many times likelier; below 1 less likely |
+| `ends` | a moment to come by `xms.life.now()`, 30 days ahead at most | when it is over; needed |
+
+`prefer(wish)` answers true, false with a line in the log when the wish is none, and nil for a name nobody knows.
+`prefer(owner, false)` takes back whatever the owner has wished, and answers whether there was anything.
+
+- A wish opens nothing that is closed: where somebody never goes, what he never does, a place without room and the marks of a terrain
+  stand before every weight. Orders, danger, the rota and needs go before the errands that are weighed.
+- A wish of the same owner for the same `who`, `outing` and `place` takes the place of the one before. An owner has 16 at once, all
+  together 64. Of several for one thing the greatest weight above 1 and the least below 1 count, multiplied.
+- Nothing is called in the choice, which runs beside the game: a wish counts from the next step of the life on.
+- Wishes are kept in the save with their owner. One that is over, whose squad is no more or whose module is gone is dropped.
+- Packs of beasts do not listen; `[life_family_<name>]` is for them.
+
+Feature-test: `xms.life.prefer`. A game that does this states `life-wishes` in its `EngineAbilities`.
+
+### Actions: keys of a module
+
+A module may add actions to those of the game. They stand in the key settings with the others, the player binds them as he likes,
+`user.ltx` keeps his choice, and a text shows the key as `$$ACTION_my_mod.lamp$$`.
+
+```ini
+[actions]
+lamp = my_mod_keys.on_lamp          ; <name> = <script>.<function>
+
+[action.lamp]                       ; optional
+caption = st_my_mod_lamp            ; of its row: a text or the id of one; the name without it
+hint = st_my_mod_lamp_hint
+group = My mod                      ; the group of rows it stands in; the name of the module without it
+key = kF11                          ; by default
+key_alt = mouse4                    ; the second key
+gamepad =                           ; the button of the gamepad: gpX, gpDPAD_UP, ... All of them are taken by default
+release = false                     ; true: the function hears of the release as well
+```
+
+```lua
+-- my_mod_keys.script
+function on_lamp(pressed, module, action)   -- pressed: false only with release = true
+    if pressed then toggle_my_lamp() end
+end
+```
+
+- The name of an action is `a-z`, `0-9` and `_`; the game knows it as `<module>.<name>`, 63 bytes at the most. A module has up to
+  64 actions, all of them together 256. Of what is wrong the log names the module and the key, and the action is left out.
+- **A key that another action holds is never taken from it.** The action then waits without a key until the player gives it one,
+  and the log says whose the key is. Choose a free one and do not rely on it: ask for the key (`xms.actions.get`).
+- The function is called in the game alone: never while a window, a text field, the console or the pause has the keys, and only in
+  a game the module is for (`mode`). Its error is a line of the log.
+- An action whose module is switched off keeps its keys in `user.ltx`; they are back with the module.
+- The raw callbacks `on_key_press` and `on_key_release` hear of these keys as before.
+
+| `xms.actions` | |
+|---|---|
+| `list()` | every action the modules have added, as `get` gives it |
+| `get(name)` | `{ name, id, key, key_alt, gamepad, text }` of any action, the game's included, `nil` when there is none. `key`, `key_alt`, `gamepad`: how the bindings call the key, absent when there is none; `text`: how the player reads it on the device he holds. Of a module's action also `module`, `caption`, `hint`, `group` |
+| `down(name)` | whether a module's action is held now |
+
+Feature-test: `xms.actions_api`, or the word `actions` in the abilities of the engine. A build without it leaves the sections alone.
+
+### Quick slots: up to ten
+
+```ini
+[quick_slots]
+count = 6               ; 5 to 10, those of the game included
+key_5 = kF6             ; by default; key_5 to key_10
+key_6 = kF7
+                        ; gamepad_5 to gamepad_10: the buttons of the gamepad
+```
+
+- The first four stay what they are: their actions, their keys, the commands `slot_0` to `slot_3` and their place in the save.
+  With several modules the greatest `count` holds, and of the keys those of the last module that names them. A key that is taken
+  is left to its action, as with any other ("Actions").
+- The others are the actions `quick_use_5` to `quick_use_10` of the key settings. They begin with what `quick_item_5` to
+  `quick_item_10` of the section `[actor]` name, as `quick_item_1` to `quick_item_4` do for the first.
+- The row of the inventory and that of the HUD make room by themselves: the slots stand closer, and get smaller once they would
+  touch. A layout that has cells for them (`cols_num` of `dragdrop_quick_slots` and `quick_slot5_text` in `actor_menu.xml`,
+  `quick_slot4` and `quick_slot4_text` in `maingame.xml`) is taken as it is.
+- What lies in them is kept beside the save (`SAVE_COMPATIBILITY.md`, "Components"), with the module away as well; the save itself
+  stays one of the base game. A game the module is not for has four.
+
+| `xms.quick_slots` | Slots are counted from 1 |
+|---|---|
+| `count()` | how many the player has in this game |
+| `get(slot)` | the section of what lies in it and how many of them he has, or `nil` |
+| `set(slot, section)` | puts a kind of thing into it, `nil` empties it. `false`, with a line of the log: there is no such slot, no such section or no player |
+| `use(slot)` | as its key does. `false`: there is nothing to use |
+
+```lua
+if xms.quick_slots_api and xms.quick_slots.count() >= 5 then xms.quick_slots.set(5, "my_mod_syringe") end
+```
+
+Feature-test: `xms.quick_slots_api`, or the word `quick-slots` in the abilities of the engine.
+
+### How the player handles: numbers of sections
+
+What were constants of the engine are keys now. Without a key everything is as it was; a value out of its range is taken at the
+nearest end of it, and the log names the section and the key once.
+
+| Section | Key | Without it | Range | |
+|---|---|---:|---|---|
+| `[actor]` | `one_hand_dispersion` | 1.6 | 1 to 10 | times the spread of a weapon while the other hand holds a lamp or a detector |
+| | `one_hand_recoil` | 1.5 | 1 to 10 | times its recoil then |
+| | `one_hand_relax` | 0.75 | 0.1 to 1 | times the speed the recoil settles at then |
+| | `pickup_reach` | 2 | 0.5 to 4 | metres from the feet to a thing that can be taken |
+| | `pickup_miss` | 1 | 0.1 to 2 | metres beside the look a thing may lie |
+| the `condition_sect` of `[actor]` | `overweight_sprint_rate` | 0.0015 | 0 to 1 | how fast a load over the limit makes a sprint harder |
+| | `overweight_sprint_power` | 4 | 0 to 100 | how much power that takes |
+| `[inventory]` | `worn_weight` | 0.3 | 0 to 1 | the share of its weight a thing worn or in a slot has |
+| the lamp | `beam_lag` | 5 | 0.1 to 30 | degrees the beam may stay behind a turn |
+| | `beam_lag_rate` | 4 | 0.5 to 60 | how fast it catches up at least, 1/s |
+| | `beam_spring`, `beam_damping` | 16, 0.6 | 1 to 60, 0.05 to 0.95 | the spring it settles by: its rate, 1/s, and its damping |
+| | `beam_sway_walk`, `beam_sway_run` | 1.2, 2.4 | 0 to 10 | its sway sideways, times that of the camera |
+| | `beam_sway_up` | 0.6 | 0 to 5 | its sway up and down, times the one sideways |
+| | `beam_breath_speed` | 1.5 | 0 to 10 | how fast it breathes |
+| | `beam_breath_pitch`, `beam_breath_heading` | 0.14, 0.1 | 0 to 5 | how far, degrees |
+| | `beam_landing`, `beam_landing_hard` | 1.2, 2.5 | 0 to 15 | how deep it dips after a landing, degrees |
+
+```ini
+; patch\my_mod.ltxp
+[actor]
+pickup_reach = 2.6
+
+[device_torch]
+beam_lag = 9
+```
+
+They are read as the player spawns, those of a lamp with the lamp. A build that does not know a key leaves it alone; the word
+`handling` in the abilities of the engine tells that it does.
+
+### The jump, and functions the scripts may lack
+
+`actor_on_jump(speed)` (`xms.events`, and `RegisterScriptCallback` of a classic mod) is told at the end of the frame the player
+leaves the ground in, with the speed upwards in metres a second. A climb and a vault are no jumps.
+
+```lua
+xms.events.on("actor_on_jump", function(speed) jumps = jumps + 1 end)
+```
+
+Four functions of scripts are no longer a crash when a mod leaves them out: `_G.on_actor_*` of a critical condition, the one a camera
+effect ends with and `play_function` of a PDA are a line of the log, once each. Without `start_game_callback` of `[alife]` no game
+begins: the log names it, and the main menu is back.
+
+### Before a window opens, before a thing is used
+
+The windows of things ask before they open, and a handler that returns `false` keeps them closed (ability `interface-events`; `xms.events`
+is above):
+
+| Event | Arguments | When |
+|---|---|---|
+| `before_inventory` | | the player opens his bag |
+| `before_trade` | `partner` | a trade begins, from a talk or from a script |
+| `before_search` | `object` | a body, a box or somebody who shares his things is opened |
+| `before_wear` | `thing, slot` | the player puts on armour, a helmet or a backpack, or puts a thing at a place of a module |
+| `before_item_use` | `owner, thing` | anybody eats, drinks or uses a thing |
+
+```lua
+xms.events.on("before_search", function(object)
+    if object:section() == "inventory_box_locked" and not has_key() then return false end
+end)
+```
+
+- They come before `_G.da_before_inventory`, `_G.da_before_trade`, `_G.da_before_wear` and `_G.da_before_item_use` of the game's scripts,
+  which are called as they always were, and only when nobody refused.
+- One deed of the player may be asked about more than once: a thing that takes the place of another, a use that a scene of the hands
+  plays first. A handler answers the same each time and does its own work elsewhere.
+- A refusal says nothing to the player. Say why, when he cannot see it himself.
+- `before_wear` is not asked when a load or a script of the game dresses him.
+
+### Rows in the menu of a thing
+
+`use1_functor` of a section gives a row to a thing of one's own. `[item_menu]` gives one to the things of others, by what they are
+(feature-test with `xms.item_menu_api`, ability `item-menu`):
+
+```ini
+[item_menu]
+take_apart = my_workshop.take_apart        ; <script>.<function>(thing, count)
+
+[item_menu.take_apart]
+caption = "my_workshop_take_apart"         ; the id of a string, or a text
+when = my_workshop.can_take_apart          ; optional: <script>.<function>(thing)
+kinds = weapons, armour
+sections = *                               ; masks of * and ? through commas
+```
+
+```lua
+local row = xms.item_menu.add{
+    caption = "my_workshop_clean",
+    kinds = { "weapons" },
+    when = function(thing) return thing:condition() < 0.9 end,
+    action = function(thing, count) clean(thing) end,
+}
+row.remove()
+```
+
+- `kinds` are the filters over the bag: `weapons` (with ammunition and addons), `armour`, `food`, `medicine`, `artefacts`, `misc`. A
+  thing has to pass both lists; the one that is left out asks nothing.
+- `when` decides each time the menu opens: `nil` and `false` are no row, a text is its caption, anything else shows `caption`. One of
+  the two has to be there.
+- `count` is how many things lie in the stack the menu was opened on. The row does not use the thing up: what it does with it is the
+  action's own.
+- The rows stand under those of the thing itself, in the inventory and at a search, not in a trade and not before a technician. A
+  thing shows 16 of them at most, and there are 256 in all.
+- A name is `a-z`, `0-9` and `_`, one in a module. A function that fails or is not there is one line of the log for its row; the other
+  rows are as if it had not been there.
+
+### Boosters with a name
+
+A medicine gives one thing of each kind, and the next one of the kind takes its place. A booster of a module has a name, gives several
+things at once and works beside the medicines and beside other boosters (feature-test with `xms.boosters_api`, ability `named-boosters`):
+
+```ini
+[boosters]
+calm_herb = 120                 ; real seconds, 1..86400; 60 when it is no number
+
+[booster.calm_herb]
+icon = heart                    ; a pictogram of the interface or a texture; flask when it is left out
+caption = "my_calm_herb"
+boost_telepat_protection = 0.3
+boost_max_weight = 5
+```
+
+| Function | What it does |
+|---|---|
+| `xms.boosters.start(name [, seconds])` | begins it, for the time of `mod.ltx` or for `seconds`. One that works begins its time anew. `true`, or `nil` and why not |
+| `xms.boosters.stop(name)` | ends it; whether it worked |
+| `xms.boosters.left(name)` | the real seconds left and those it was given, `nil` when it does not work |
+| `xms.boosters.list()` | the names of those that work |
+
+- The keys are those of a medicine: `boost_health_restore`, `boost_power_restore`, `boost_radiation_restore`, `boost_bleeding_restore`,
+  `boost_max_weight` (kilograms, 0..1000), `boost_radiation_protection`, `boost_telepat_protection`, `boost_chemburn_protection`,
+  `boost_burn_immunity`, `boost_shock_immunity`, `boost_radiation_immunity`, `boost_telepat_immunity`, `boost_chemburn_immunity`,
+  `boost_explosion_immunity`, `boost_strike_immunity`, `boost_fire_wound_immunity`, `boost_wound_immunity`. All but the weight are 0..1.
+  A booster may give nothing at all and be only a sign with a time.
+- Two events tell of it: `booster_begin(name, seconds)` and `booster_end(name)`. One that begins its time anew does not begin twice; one
+  that a save brings back does not begin either. The end is told when the time is over, when a script stops it and when
+  `ClearAllBoosters` does.
+- The time goes on in a sleep and in a skip of time as that of a medicine does.
+- The sign stands in the row of the medicines on the HUD and in the inventory. A module may give it a node of its own in `maingame.xml`,
+  `indicator_booster_<name>`, made like `indicator_booster_health`. The list of what works in the inventory shows it when the layout has a
+  row of its name, `actor_state_info:effects:rows:<name>` in `actor_menu.xml`.
+- The name is the whole game's: of two modules the first in the load order has it, and the log names the other.
+- The save keeps the name and the time, what it gives is read from `mod.ltx` anew. Without the module the booster is over.
+
+### Places of the inventory
+
+The engine has more slots than the window shows. A module may open one and draw a place for it (feature-test with
+`xms.inventory_places_api`, ability `inventory-places`):
+
+```ini
+[inventory_places]
+glasses = 28                    ; the number of a slot: 8, 10, 11 or 16..28
+
+[inventory_place.glasses]       ; optional, for 16..28: what fits beside the things made for the slot
+sections = glasses_*
+```
+
+- Slots 16 to 28 are free: nothing of the game lies there. 16 is meant for a battery, 17..26 for pouches, 27 for a map and 28 for night
+  vision. 8 is the PDA, 10 the torch and 11 the artefact in the hands; these take only what is made for them.
+- A thing is made for a slot by the key `slot` of its section, which is the number less one: `slot = 27` is the slot 28. Without a slot of
+  its own it goes by a double click to the first place whose filter takes it. `sections` and `kinds` are those of `[item_menu]`.
+- The place is drawn by the layout: a patch of `ui\actor_menu.xml` and of `ui\actor_menu_16.xml` adds `dragdrop_<name>`, made like
+  `dragdrop_helmet`, and when they are wanted `progess_bar_<name>` (the wear; the layout spells it so for every place) and
+  `<name>_highlight` (the light while a fitting thing is carried). `workshop:dragdrop_<name>` is where it stands before a technician;
+  without it the place is not seen there. Without `dragdrop_<name>` the thing lies in the bag.
+- A thing in such a slot is worn, not held: it never comes into the hands. What it does there is the module's own:
+  `db.actor:item_in_slot(28)`.
+- When the module is gone, the slot is gone with it, and the thing is in the bag after the load. Of two modules the first in the load
+  order has the slot, and the log names the other.
+
+### What weapons and thrown things do
+
+Events without an answer (`xms.events`, "Events"):
+
+| Event | Told when |
+|---|---|
+| `weapon_fired(weapon, owner, ammo, shots)` | a firearm has shot, a grenade launcher too. Once a weapon and frame: `shots` is how many rounds left in it, `ammo` the section of the first. A knife and a gun on a mount are not told of |
+| `weapon_reload_started(weapon, owner, jam)` | a reload begins; `jam`: it is there to clear a jammed round |
+| `weapon_reload_ended(weapon, owner)` | it is over, done or broken off. A weapon that is dropped or taken away in the middle of it may tell nothing |
+| `weapon_fire_mode_changed(weapon, owner, mode)` | the player turns the selector; `mode` is the number of rounds of a queue, `-1` for as long as the trigger is held |
+| `weapon_launcher_switched(weapon, owner, on)` | the hands go over to the grenade launcher under the barrel, or back |
+| `grenade_thrown(grenade, thrower)` | a grenade has left the hand; `grenade` is the one that flies |
+| `bolt_thrown(bolt, thrower)` | the same of a bolt |
+| `explosion(object, who, place, radius)` | a grenade, a rocket, a barrel or any other explosive goes off; `who` answers for it, `place` is a vector, `radius` that of its blast in metres |
+
+```lua
+xms.events.on("explosion", function(object, who, place, radius)
+    if place:distance_to(db.actor:position()) < radius * 3 then xms.events.send("my_mod.deafened", radius) end
+end)
+```
+
+- `owner`, `thrower`, `who` and the exploding `object` are `nil` when they are gone or were never there.
+- The first five come at the moment itself. Those about what flies and what goes off come at the end of the frame, 256 events of all
+  kinds together at most.
+- People and the player are told of alike. Ask `owner:id() == db.actor:id()` first: in a fight `weapon_fired` comes many times a second.
+
+Feature-test: `xms.weapons_api`, or the word `weapon-events` in the abilities of the engine.
+
+### Before a thing is taken
+
+Two events that ask, and one that tells:
+
+| Event | |
+|---|---|
+| `before_take(who, item)` | the player takes an item from the ground. `false`: it stays there, and the key has to be pressed again |
+| `before_item_lent(who, item)` | the player looks into the pack of a companion, once for every item of it each time the list is made. `false`: the item is not shown |
+| `item_used(who, item)` | somebody has eaten, drunk or used an item; it may have uses left |
+
+```lua
+xms.events.on("before_take", function(who, item)
+    if item:section() == "my_idol" and not blessed() then
+        news_manager.send_tip(who, "st_my_idol_burns")
+        return false
+    end
+end)
+```
+
+- `_G.CInventory__eat` and `actor_menu_inventory.CInventory_ItemAvailableToTrade` are called as they always were: `item_used` comes
+  before the first, `before_item_lent` after the second and for what it has let through.
+- What a person of the Zone takes is not asked about: he chooses what to go for apart from the scripts.
+- What a script gives, what comes with a load and what is taken from a box, a body or a trader is not `before_take`.
+
+Feature-test: `xms.weapons_api`, or the word `item-asks` in the abilities of the engine.
+
+### Changing a weapon for a while
+
+An upgrade changes a weapon for good. A module may change its numbers for as long as it needs to, over the upgrades:
+
+```lua
+-- cold hands, while they are cold
+xms.weapons.set_modifier(weapon, "my_mod.cold", { fire_dispersion_base = "*1.5", cam_relax_speed = "*0.8", hit_impulse = -10 })
+xms.weapons.clear_modifier(weapon, "my_mod.cold")
+print(xms.weapons.stat(weapon, "rpm"))
+```
+
+| Function | What it does |
+|---|---|
+| `xms.weapons.set_modifier(weapon, owner, changes)` | puts the changes in the place of those this `owner` asked for before. `changes` is a table, or the name of a section with the same keys. `true`: they are in force |
+| `xms.weapons.clear_modifier(weapon, owner)` | takes them off; `false` when there were none |
+| `xms.weapons.stat(weapon, name)` | one number as it is now, with the upgrades and every change; `nil` for no weapon and no such number |
+| `xms.weapons.stats(weapon)` | all of them, by their names |
+
+- `owner` is a name of your own; begin it with the id of the module. A weapon has 32 owners at most, and their changes take effect in
+  the order the owners came; an owner that asks again keeps its place.
+- A number does what it does in the section of an upgrade: it is added. `"*0.8"` leaves eight tenths of what the weapon has; the factor
+  is from 0 to 100. What is marked "given" takes the place of the weapon's own number.
+- A change ends at the limits below; a weapon whose section is past a limit already stays where it is. What is no number or not in the
+  table is left out, and the log names the owner and the key once.
+- What does not shoot gets no rate of fire, and what holds no rounds no magazine.
+- **No save holds the changes**, and they go with the object when it leaves the level. Put them on again when the weapon comes:
+  keep in `xms.save_data` why it is changed, not the change. Without the module a weapon is what it was.
+- Rounds that are in a magazine stay in it when it gets smaller, until they are shot. Of a weapon with a grenade launcher a save keeps
+  no more rounds than the weapon's own magazine holds.
+- The player's own rate, `rpm_actor`, goes along with `rpm` in the same proportion.
+
+| Key | Limits | |
+|---|---|---|
+| `ammo_mag_size` | 1..1000 | rounds |
+| `rpm`, `rpm_mode_2`, `rpm_actor` | 10..6000 | rounds a minute; of a queue's first rounds; of the player |
+| `hit_power` | 0..100 | given, a number or a list by the difficulty; `stat` is the first of the list |
+| `hit_impulse` | 0..10000 | |
+| `bullet_speed` | 1..5000 | m/s |
+| `fire_distance` | 1..5000 | metres |
+| `fire_dispersion_base` | 0..90 | degrees |
+| `fire_dispersion_condition_factor` | 0..1000 | |
+| `use_aim_bullet`, `zoom_enabled` | `true`, `false` | given |
+| `time_to_aim` | 0..60 | seconds |
+| `base_dispersioned_bullets_count` | 0..1000 | given |
+| `PDM_disp_base`, `PDM_disp_vel_factor`, `PDM_disp_accel_factor`, `PDM_disp_crouch`, `PDM_disp_crouch_no_acc` | 0..100 | |
+| `cam_dispersion` | 0..90 | degrees |
+| `cam_dispersion_inc`, `cam_step_angle_horz` | -90..90 | degrees |
+| `cam_dispersion_frac` | 0..1 | |
+| `cam_relax_speed`, `cam_relax_speed_ai` | 0.1..3600 | degrees a second |
+| `cam_max_angle`, `cam_max_angle_horz` | 0.1..90, 0.1..180 | degrees |
+| `zoom_cam_...` | the same | the recoil of an aimed weapon |
+| `cam_return`, `cam_return_stop` | `true`, `false` | given |
+| `misfire_probability`, `misfire_start_prob`, `misfire_end_prob`, `misfire_start_condition`, `misfire_end_condition` | 0..1 | |
+| `misfire_condition_k` | 0..10 | |
+| `condition_shot_dec`, `condition_queue_shot_dec` | 0..1 | |
+| `ironsight_zoom_factor`, `scope_zoom_factor` | -200..200 | what is added to the zoom: a number only, and `stat` is that change alone |
+| `launch_speed` | -1000..1000 | the same of the speed of a grenade |
+
+Feature-test: `xms.weapons_api`, or the word `weapon-modifiers` in the abilities of the engine.
+
+### A bullet of a script
+
+A trap, a turret of a module or a shot from nowhere is a real bullet: it flies, falls, drifts with the wind, bounces, goes through thin
+things and wounds like the bullet of a weapon.
+
+```lua
+local shot, why = xms.bullets.fire({
+    from = muzzle:position(), dir = vector():set(0, 0, 1),
+    ammo = "ammo_9x18_fmj", owner = trap,
+    gun = "wpn_pm", spread = 1.5,
+})
+
+xms.events.on("bullet_hit", function(number, object, place, direction, power, bone, material, outcome)
+    if number == shot and object then xms.events.send("my_mod.trap_hit", object:id()) end
+end)
+```
+
+| Key | Default | Limits | |
+|---|---|---|---|
+| `from`, `dir` | | no longer than 10000 | vectors, needed: where it leaves and which way |
+| `ammo` | | | needed: a section of ammunition; its `k_hit`, `k_disp` and the others count as in a weapon |
+| `owner` | | | needed: an object that is online and answers for the shot. It is his hit, and for the first three metres the bullet does not strike him |
+| `gun` | | | a section whose `hit_power`, `hit_impulse`, `fire_distance`, `bullet_speed`, `air_resistance_factor` and `fire_dispersion_base` are the defaults of the keys below |
+| `weapon` | | | the same of a weapon that is there, as it is now; the hit is that weapon's |
+| `speed` | 800 | 10..2000 | m/s |
+| `power` | 0.5 | 0..100 | of a hit at the muzzle |
+| `impulse` | 50 | 0..10000 | |
+| `distance` | 300 | 1..1000 | metres |
+| `air_resistance` | 1 | 0..10 | |
+| `spread` | 0 | 0..45 | degrees |
+| `count` | the pellets of the round | 1..32 | bullets that leave together |
+| `tracer` | the round's | `true`, `false` | |
+
+- It returns the number of the shot, or `nil` and why there is none. The bullets leave at the beginning of the next frame.
+- One module may fire 100 bullets a second, and all of them together 300. Past that `fire` answers `nil`.
+  A script loaded by `xms.require` counts for its module; the files of `scripts\` of all modules count together as one.
+- There is no flash, no smoke and no sound: play what fits.
+- `bullet_hit` is told of the bullets of scripts alone, at the end of the frame, 64 a frame at most. `object` is `nil` for the level
+  itself, and `bone` is then -1. `power` is what was left of it there, `material` the name of the surface, `outcome` one of
+  `"stopped"`, `"bounced"` and `"passed"`. A bullet that goes on may hit again under the same number.
+
+Feature-test: `xms.bullets_api`, or the word `script-bullets` in the abilities of the engine.
+
+### A hit before it is taken
+
+`actor_on_before_hit` of the game's scripts shows a hit on the player before he takes it. People and mutants have the same:
+
+```lua
+-- scripts\register.script of the module
+xms.events.on("npc_on_before_hit", function(npc, h, bone)
+    if h.tag == "my_mod.acid" then h.type = hit.chemical_burn end
+    if h.type == hit.fire_wound then h.power = h.power * 0.5 end
+end)
+
+xms.events.on("monster_on_before_hit", function(monster, h, bone)
+    if monster:section() == "my_ghost" and h.type ~= hit.fire_wound then return false end -- it takes no harm
+end)
+
+local h = hit()                     -- a hit of the module's own, by which its handlers know it
+h.draftsman, h.type, h.power, h.impulse = db.actor, hit.strike, 0.3, 50
+h.direction, h.tag = vector():set(0, 0, 1), "my_mod.acid"
+npc:hit(h)
+```
+
+| Event | Asked | The power it shows |
+|---|---|---|
+| `npc_on_before_hit(npc, hit, bone)` | for every hit on a living person, before he feels anything of it | what the vest and his rank have let through, a share of the full health |
+| `monster_on_before_hit(monster, hit, bone)` | for every hit on a living mutant, a rat among them, before its parts and its hide have their say | the whole of it |
+
+- `false` refuses the hit: no wound, no push, no memory of who it was. `nil` takes it.
+- What a handler may change, and the limits of a changed value: `power` (0..10000), `impulse` in N s (0..100000), `direction` (any
+  length but none; it is made one of 1), `type` (one of `hit.burn` ... `hit.light_burn`, no `hit.dummy`) and `tag`. What is no number
+  leaves the hit as it was, and the log says so once. `draftsman` is who dealt it or `nil`, and is only read; `bone` is a number,
+  65535 for none.
+- **`hit.tag`** is a word of up to 64 letters that a script gives its hit, `""` for every hit of the game itself.
+  `actor_on_before_hit` sees it too. It is a name and no more: the types of hits and what protects against them stay as they are, and
+  no save and no packet carries it.
+- A hit dealt within a handler lands later and is asked about as well. Give it a tag and let it pass, or the two will hit each other
+  for ever.
+- A handler is called for every bullet that meets a body, and for nothing else of a shot: be short.
+- The global `CAI_Stalker__BeforeHitCallback(npc, hit, bone)` works as before and is asked first. While a mod defines it, the
+  functions given to `RegisterScriptCallback("npc_on_before_hit", ...)` are that mod's to call, and the engine calls the handlers of
+  `xms.events` alone.
+
+Feature-test: `xms.creatures_api`, or the word `before-hit` in the abilities of the engine.
+
+### What people and mutants are after
+
+Events without an answer, told at the end of the frame it happened in:
+
+| Event | Told when |
+|---|---|
+| `npc_enemy_changed(npc, enemy, before)` | a person turns to another enemy; `nil` for none, or for one who is gone by then |
+| `npc_enemy_seen(npc, enemy)` | he catches sight of the enemy he has turned to and makes him out; not again when the enemy was out of sight for a moment only (`react_reacquire_s` in `[ai_tactics]`) |
+| `npc_enemy_lost(npc, enemy)` | he has known nothing new of his enemy for the time of his profile (`search_delay_s`) and begins to search |
+| `monster_enemy_changed(monster, enemy, before)` | the same of a mutant that is led by its own brain |
+| `monster_skill_started(monster, skill)` | a mutant goes over to another row of its skills ("The brain of a mutant"): `"panic"`, `"attack"`, `"eat"`, or a row of your own |
+
+```lua
+xms.events.on("monster_skill_started", function(monster, skill)
+    if skill == "panic" then xms.events.send("my_mod.beast_flees", monster:id()) end
+end)
+```
+
+`xms.creatures.skill(monster)` is the row it goes by now, or `nil`. What a person hears is told by `npc_on_hear_callback` of the game's
+scripts, as always.
+
+Feature-test: `xms.creatures_api`, or the word `creature-events` in the abilities of the engine.
+
+### The flags of a mutant
+
+A condition of a skill is a word the engine knows ("The brain of a mutant"). One of them is the module's own: `flag:<name>` holds
+while a script has raised the flag of that name over this mutant.
+
+```ini
+[brain_dog]
+my_mod_tamed = 950, Rest, flag:my_mod.tamed          ; above its fight
+panic        = 960, Panic, enemy, flag:my_mod.scared, !flag:my_mod.tamed
+```
+
+```lua
+xms.creatures.set_flag(dog, "my_mod.scared", true)   -- false takes it down
+xms.creatures.flag(dog, "my_mod.scared")             -- whether it is raised
+```
+
+- `set_flag(mutant, name, raised)` answers whether it was done; what was wrong is in the log. A name is of letters, digits, `_`, `-`
+  and `.`, up to 64 of them, and is compared letter for letter; begin it with the id of the module. A mutant carries 32 flags at
+  most. Rats and crows have no skills and take no flags.
+- No script runs while a mutant chooses: it looks at the flag at its next update.
+- Flags are not saved and go when the mutant leaves the level. Raise them again in `monster_on_net_spawn`, by what the module keeps
+  in `xms.save_data`.
+- An engine without the word leaves out a row that has it and names it in the log: put such rows in a module that asks for the
+  ability `creature-flags`.
+
+Feature-test: `xms.creatures_api`.
+
+### How people feel a blow
+
+Besides the wound, a blow throws the barrel of a person aside and makes who goes stumble. The numbers are in `[ai_blow]` of
+`dead_air_x64_ai.ltx`, and a module patches single keys of it with its `.ltxp` or `configs\xms\*.ltx`:
+
+| Key | Default | Range | What it is |
+|---|---|---|---|
+| `hard_push` | 100 | 1..10000 | the impulse, in N s, that is felt in full |
+| `hard_wound` | 0.6 | 0.01..100 | the wound that is felt in full, a share of the health |
+| `aim_body`, `aim_head`, `aim_arm`, `aim_leg` | 0.8, 1, 1, 0.6 | 0..1 | the share of the hold on the weapon that the hardest blow takes, by where it lands |
+| `step_body`, `step_head`, `step_arm`, `step_leg` | 0.35, 0.35, 0.35, 0.7 | 0..1 | the share of the speed it takes |
+
+```ini
+[ai_blow]
+aim_body = 0.4      ; steadier hands
+step_leg = 1        ; a round in the leg stops him
+```
+
+A blow weaker than `hard_push` and `hard_wound` is felt by its share of the greater of the two. A value that is no number keeps the
+default, one out of its range takes the nearest end of it, and the log names the key. The ability of the engine is `blow-feel`.
+
+### The force of an anomaly
+
+What an anomaly does to those inside comes from its class. The section may name another force (ability `anomaly-force`):
+
+```ini
+[zone_my_cold]:zone_mine_gravitational_average
+force = burst                  ; looks and sounds as its section says, strikes as a burst
+```
+
+| `force` | What it does |
+|---|---|
+| `none` | nothing: the anomaly is seen and heard, and goes through its phases |
+| `burst` | strikes all about it at once, as the electric and the fiery ones do |
+| `hairs` | the same, and only movement wakes it |
+| `mire` | strikes and slows for as long as the blowout lasts |
+| `whirl` | draws in and lifts, then throws out and tears apart |
+| `dose` | the longer inside, the more, and to the player alone, as a field of radiation does |
+| `weightless` | what is inside has no weight |
+
+- A force reads the keys the anomalies of that kind have always had (`hit_impulse_scale`, `throw_in_impulse`, `time_to_tele`, ...):
+  the section has to have them, or inherit one that does.
+- A word that is none of these is one line in the log, and the anomaly keeps the force of its class. So does a section without the key.
+- An anomaly has one force. Two at once are two anomalies in one place.
+
+### Events of the anomalies
+
+| Event | Given | When |
+|---|---|---|
+| `anomaly_blowout(zone)` | the anomaly | it strikes: once for each blowout, at the moment of its force (`blowout_explosion_time`), after the artefact it may have borne |
+
+```lua
+xms.events.on("anomaly_blowout", function(zone)
+    if zone:position():distance_to(db.actor:position()) < 30 then count = (count or 0) + 1 end
+end)
+```
+
+Only anomalies on the level tell it (ability `anomaly-events`). One that strikes all the while somebody is inside (`dose`) tells it
+each time anew, so a handler that plays a sound keeps the time of its last one.
+
+### The air, and its changes
+
+`xms.weather.air()` says what the weather is this frame (feature-test with `xms.weather_api`, ability `weather-air`). It is `nil` while
+there is none.
+
+| Field | What it holds |
+|---|---|
+| `name`, `cycle`, `effect` | what plays now, the cycle under it, and whether the first is an effect of the weather (a blowout, an fx) |
+| `clock` | the clock the weather runs by, seconds of the day |
+| `rain`, `snow` | what falls at the eye, 0..1 |
+| `rain_asked` | the rain of the whole country, 0..1: a shower stands under its cloud and may pass by |
+| `wetness` | how wet is what stands in it, 0..1 |
+| `temperature` | the air, degrees Celsius |
+| `clouds` | how opaque the clouds are, 0..1 |
+| `fog_density`, `fog_distance`, `far_plane` | 0..1; metres; metres |
+| `sun_height`, `sun_dir`, `sun_shafts` | degrees over the horizon, below zero at night; `{ x, y, z }`, the way the light goes; 0..1 |
+| `sun_color`, `sky_color`, `fog_color`, `ambient`, `hemi_color`, `clouds_color` | `{ r, g, b }` |
+
+| Event | Given | When |
+|---|---|---|
+| `weather_changed(from, to)` | two names | another cycle or an effect of the weather plays. The weather a level starts with is no change; an effect gives two events, as it begins and as it ends |
+
+The numbers are those the picture is drawn with, the layers below in them. Ask a few times a second rather than each frame: each call
+makes a table anew.
+
+### A layer over the weather
+
+A module may lay some numbers over the weather without a cycle of its own, over whatever cycle plays (ability `weather-layers`,
+feature-test with `xms.weather_api`):
+
+```lua
+-- a thick dark fog that comes within ten seconds, half of the way to these numbers
+xms.weather.layer("my_mod", {
+    fog_density  = 0.9,
+    fog_distance = 60,
+    fog_tint     = { 0.5, 0.5, 0.6 },
+    sun_tint     = vector():set(0.4, 0.4, 0.5),
+}, 0.5, 10)
+
+xms.weather.clear("my_mod", 20)   -- and goes within twenty
+```
+
+| Function | What it does |
+|---|---|
+| `layer(owner, values [, weight = 1 [, fade = 3]])` | the layer of the owner becomes this within `fade` seconds (0..600) from what it is now. `weight` is 0..1. `false`: it is not taken, and the log says why |
+| `clear(owner [, fade = 3])` | the layer fades and is gone |
+
+| Key | Range | |
+|---|---|---|
+| `fog_color`, `sky_color`, `ambient`, `hemi_color`, `sun_color`, `clouds_color` | 0..4 each | in place of the weather's own |
+| `fog_tint`, `sky_tint`, `ambient_tint`, `hemi_tint`, `sun_tint`, `clouds_tint` | 0..4 each | a factor of the weather's own: a night stays a night |
+| `fog_density`, `fog_distance`, `far_plane` | 0..1; 1..9000 m; 50..9000 m | |
+| `clouds`, `sun_shafts` | 0..1 | |
+| `rain` | 0..1 | how much falls, and how wet it is; with the climate on, in the cold it is snow. Of the rain a storm brings by its timeline a layer only takes |
+
+- A colour is three numbers in a table or a `vector()`. What the layer does not name stays the weather's.
+- An owner, by the id of its module, has one layer: a second call changes it. There are 16 layers at once; they lie one over another in
+  the order their owners came.
+- The rain, the surge of the fog, the picture and the creatures' sight have one weather, and the layer is in it. The weather's name,
+  its cycle and its clock are not touched, and nothing of this is in a save.
+- The layers go with the level and with the state of Lua: lay yours once the player is there (`actor_on_first_update`), each time.
+- A key the weather has not, or a number out of its range, is one line in the log; the rest of the layer is taken.
+
+### Numbers for shaders
+
+A shader of a module, of the interface or of the world, reads the constant `xms_user_<name>`, and a script of the module gives it its
+number (ability `shader-numbers`, feature-test with `xms.shaders_api`):
+
+```hlsl
+// shaders\r3\my_mod_visor.ps
+uniform float4 xms_user_my_mod_visor;   // x: how dirty, yz: where the drop is
+
+float4 main(v2p_TL I) : SV_Target
+{
+	...
+}
+```
+
+```lua
+xms.shaders.set("my_mod", "my_mod_visor", dirt, drop.x, drop.y)
+```
+
+| Function | What it does |
+|---|---|
+| `set(owner, name, x [, y [, z [, w]]])` | the constant is this from the next frame drawn; what is left out is zero. `false`: it is not taken, and the log says why |
+| `clear(owner)` | the numbers of the owner are zero, and their names are free |
+
+- A name is up to 48 of `a-z`, `0-9` and `_`. The first owner of a name keeps it: begin yours with the id of the module. A module has 32
+  names, all modules together 256.
+- The constant is a `float4`, a `float3` or a `float2`. Any other type is left as it is, and the log says so.
+- A number is finite and within a million either way. One nobody has given is zero, and all are zero again in a new state of Lua.
+- The constants of the engine are not reached from here.
+
+### Models on the bones of an object
+
+A module may hang a model on a bone of anybody and anything on the level: a cap, a sack, a lamp on a wheel (ability `attached-visuals`,
+feature-test with `xms.visuals_api`). It is a picture alone: it has no body, weighs nothing, stops no bullet and is not an item.
+
+```lua
+local cap = xms.visuals.attach(npc, "my_mod", "my_mod\\cap", "bip01_head",
+    { pos = { 0, 0.12, 0 }, rot = { 0, 90, 0 }, scale = 1.05 })
+if cap then cap:remove() end
+xms.visuals.clear(npc, "my_mod")   -- all of the module's on him
+```
+
+| Function | What it does |
+|---|---|
+| `attach(object, owner, model [, bone [, place]])` | hangs the model (a path in `meshes`, without `.ogf`) and returns it, or `nil`, and the log says why. Without a bone it hangs on the object itself |
+| `remove()` of what it returned | takes it off; `false` when it is not there any more |
+| `clear(object, owner)` | takes off all that owner has hung on the object |
+
+| `place` | Range | |
+|---|---|---|
+| `pos` | -5..5 each | metres from the bone, along its axes |
+| `rot` | -360..360 each | degrees: heading, pitch, bank |
+| `scale` | 0.01..10 | 1 |
+| `shadow` | `false` | it casts no shadow |
+
+- An object holds eight at once. One whose bone is hidden is not shown.
+- An animated model stands in its bind pose: it plays no motion of its own.
+- A model is drawn while its object is: a large one that reaches far out of a small object goes with the object's edge of the screen.
+- The player in the first person casts the shadow of what hangs on him, and sees it where he sees his body; what hangs on his head is then
+  before his eyes. The weapon in his hands is another model, and what hangs on the weapon is seen when it lies or another holds it.
+- Nothing of it is in a save. It goes with the object when that leaves the level or goes offline: hang it again in the `net_spawn` of the
+  object or the event that tells of it.
+
 ### Console commands
 
 A module can add console commands of its own: a status line for the player, a switch for its

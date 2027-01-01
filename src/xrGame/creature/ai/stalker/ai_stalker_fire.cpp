@@ -16,6 +16,8 @@
 #include "object/space_restrictor.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "creature/agent_manager.h"
+#include "creature/before_hit.h"
+#include "creature/blow_feel.h"
 #include "creature/stalker_animation_manager.h"
 #include "creature/stalker_planner.h"
 #include "alife/ef_pattern.h"
@@ -73,6 +75,7 @@
 #include "item/item_list.h"
 #include "object/Level.h"
 #include "creature/member_order.h"
+#include "base/section_defs.h"
 #include "creature/movement_manager.h"
 #include "creature/object_handler.h"
 #include "base/object_manager.h"
@@ -271,6 +274,25 @@ void CAI_Stalker::g_WeaponBones(int& L, int& R1, int& R2)
         L = l_finger1;
 }
 
+namespace
+{
+// The global that mods had before there were events.
+bool global_lets_take(const CAI_Stalker& person, SHit& hit)
+{
+    CScriptHit shown(hit, CGameObject::lua_game_object(hit.who));
+    static CScriptFunction<bool> before_hit("_G.CAI_Stalker__BeforeHitCallback");
+    if (before_hit.find() && !before_hit(person.lua_game_object(), &shown, hit.boneID))
+        return false;
+
+    hit.power = shown.m_fPower;
+    hit.impulse = shown.m_fImpulse;
+    hit.dir = shown.m_tDirection;
+    hit.hit_type = shown.type(hit.hit_type);
+    hit.tag = shown.m_tag;
+    return true;
+}
+} // namespace
+
 void CAI_Stalker::Hit(SHit* pHDS)
 {
     if (is_blade_in_him(*pHDS))
@@ -289,6 +311,11 @@ void CAI_Stalker::Hit(SHit* pHDS)
     combat::through_vest(load, m_fRankImmunity, meets_vest ? &vest : nullptr);
     HDS.power = load.power;
     HDS.add_wound = load.wounds;
+
+    // Who listens is asked before the man feels anything, the global first. Alone it keeps the place it always had, below.
+    const bool asked = g_Alive() && BeforeHit::people_heard();
+    if (asked && (!global_lets_take(*this, HDS) || !BeforeHit::person_takes(*this, HDS)))
+        return;
 
     if (g_Alive())
     {
@@ -331,21 +358,8 @@ void CAI_Stalker::Hit(SHit* pHDS)
 
     if (g_Alive() && (!m_hit_callback || m_hit_callback(&HDS)))
     {
-        CScriptHit lua_hit;
-        lua_hit.m_fPower = HDS.power;
-        lua_hit.m_fImpulse = HDS.impulse;
-        lua_hit.m_tDirection = HDS.direction();
-        lua_hit.m_tHitType = HDS.hit_type;
-        lua_hit.m_tpDraftsman = CGameObject::lua_game_object(HDS.who);
-
-        static CScriptFunction<bool> before_hit("_G.CAI_Stalker__BeforeHitCallback");
-        if (before_hit.find() && !before_hit(lua_game_object(), &lua_hit, HDS.boneID))
+        if (!asked && !global_lets_take(*this, HDS))
             return;
-
-        HDS.power = lua_hit.m_fPower;
-        HDS.impulse = lua_hit.m_fImpulse;
-        HDS.dir = lua_hit.m_tDirection;
-        HDS.hit_type = lua_hit.type(HDS.hit_type);
 
         const float damageFactor = invulnerable() ? 0.f : 100.f;
         // [ai:sense] begin hit
@@ -360,32 +374,27 @@ void CAI_Stalker::Hit(SHit* pHDS)
         feel_blow(HDS);
 }
 
-// Besides the wound: the barrel is thrown aside, and who goes stumbles.
 void CAI_Stalker::feel_blow(const SHit& hit)
 {
-    constexpr float hard_push = 100.f, hard_wound = .6f; // N s; a share of the health, by what the vest has let through
     if (hit.phys_impulse() <= 0.f)
         return;
 
-    float to_aim = .8f, to_step = .35f;
+    BlowRules::Part struck = BlowRules::Part::body;
     if (const auto part = m_bones_body_parts.find(hit.bone()); part != m_bones_body_parts.end())
     {
         switch (part->second)
         {
-        case critical_wound_type_head:
+        case critical_wound_type_head: struck = BlowRules::Part::head; break;
         case critical_wound_type_hand_left:
-        case critical_wound_type_hand_right: to_aim = 1.f; break;
+        case critical_wound_type_hand_right: struck = BlowRules::Part::arm; break;
         case critical_wound_type_leg_left:
-        case critical_wound_type_leg_right:
-            to_aim = .6f;
-            to_step = .7f;
-            break;
+        case critical_wound_type_leg_right: struck = BlowRules::Part::leg; break;
         default: break;
         }
     }
-    const float force = _min(_max(hit.phys_impulse() / hard_push, hit.damage() / hard_wound), 1.f);
-    sight().struck(force * to_aim);
-    movement().lose_speed(force * to_step);
+    const BlowRules::Felt felt = def_of<BlowRules>("ai_blow").felt(struck, hit.phys_impulse(), hit.damage());
+    sight().struck(felt.aim);
+    movement().lose_speed(felt.step);
 }
 
 void CAI_Stalker::HitSignal(float amount, Fvector& vLocalDir, IGameObject* who, s16 element) {}

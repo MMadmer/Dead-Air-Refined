@@ -9,6 +9,7 @@
 #include "creature/da_ai_comms.h"
 #include "creature/da_ai_morale.h"
 #include "creature/da_ai_search.h"
+#include "creature/mind_events.h"
 
 #include "creature/ai/stalker/ai_stalker.h"
 #include "creature/ai/stalker/ai_stalker_impl.h"
@@ -439,6 +440,7 @@ void track_sight(CAI_Stalker& npc, TacticsState& state, const CEntityAlive& enem
             state.react_held = false;
             state.react_due_ms = due;
             state.react_base_ms = u32(iFloor(base));
+            MindEvents::person_sees(npc, enemy);
         }
         state.seeing = true;
         state.t_sample = now;

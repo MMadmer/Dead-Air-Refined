@@ -248,6 +248,13 @@ Archetype::Archetype(const CInifile& ini, const shared_str& section)
 {
     const SectionReader read(ini, section);
 
+    if (read.has("force"))
+    {
+        force = force_by_name(read.text("force"));
+        if (!force)
+            Msg("! [%s] force: there is no '%s', the anomaly keeps the one of its class", read.section(), read.text("force"));
+    }
+
     // The phases round a blowout are never skipped: what they begin with is always seen and heard.
     lengths[size_t(Phase::Idle)] = endless;
     lengths[size_t(Phase::Awaking)] = std::max(read_time(read, "awaking_time"), 1u);

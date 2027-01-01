@@ -38,6 +38,7 @@
 #include "Include/xrRender/Kinematics.h"
 #include "base/ammo_def.h"
 #include "item/CameraEffector.h"
+#include "item/item_events.h"
 #include "base/combat/Blast.h"
 #include "base/game_event.h"
 #include "object/GameObject.h"
@@ -174,6 +175,7 @@ void CExplosive::Explode()
     Fvector& pos = m_vExplodePos;
     Fvector& dir = m_vExplodeDir;
     GamepadFeel::Explosion(pos, m_fBlastRadius);
+    item_events::explosion(cast_game_object(), Initiator(), pos, m_fBlastRadius);
     OnBeforeExplosion();
 
     //играем звук взрыва

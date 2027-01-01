@@ -4,6 +4,7 @@
 #include "pch_script.h"
 #include "script/life_script.h"
 #include "script/callback_names.h"
+#include "script/life_wishes.h"
 
 #include "alife/life_evidence.h"
 #include "alife/life_facts.h"
@@ -18,6 +19,7 @@
 #include "xrScriptEngine/script_engine.hpp"
 
 #include <cmath>
+#include <limits>
 
 namespace LifeScript
 {
@@ -76,10 +78,11 @@ struct Book
     xr_vector<Pace> speeds;    // the last one holds
     s32 speed_before = life::whole; // what the player had chosen when the first of them came
     xr_vector<std::pair<u32, xr_string>> kinds; // of the entries of modules, by the CRC an entry has
+    xr_vector<LifeWishes::Wish> wishes;
 
     [[nodiscard]] bool empty() const
     {
-        return orders.empty() && held.empty() && claims.empty() && speeds.empty() && kinds.empty();
+        return orders.empty() && held.empty() && claims.empty() && speeds.empty() && kinds.empty() && wishes.empty();
     }
 };
 Book s_book;
@@ -98,13 +101,14 @@ const xr_string& module_of(const xr_string& owner)
     return *best;
 }
 
-bool is_gone(const Said& said)
+bool is_gone(const xr_string& id)
 {
-    if (said.module.empty())
+    if (id.empty())
         return false;
-    const XMS::Module* const module = XMS::FindModule(said.module.c_str());
+    const XMS::Module* const module = XMS::FindModule(id.c_str());
     return !module || module->disabled;
 }
+bool is_gone(const Said& said) { return is_gone(said.module); }
 
 // ---- tables: the one on the top of the stack is written to ----------------------------------------------------------
 
@@ -1504,6 +1508,63 @@ int claim(lua_State* const L)
     return answered(L, true);
 }
 
+// ---- what people would rather do ------------------------------------------------------------------------------------
+
+// prefer(wish) asks for it, prefer(owner, false) withdraws all that the owner asked for.
+int prefer(lua_State* const L)
+{
+    const bool withdraws = lua_gettop(L) >= 2 && !lua_isnil(L, 2) && !lua_toboolean(L, 2);
+    lua_settop(L, 1);
+    const World world = LifeView::Now();
+    if (!world)
+        return 0;
+    if (withdraws)
+        return answered(L, LifeWishes::Withdraw(s_book.wishes, text_at(L, 1)));
+
+    LifeWishes::Wish wish;
+    wish.owner = text_in(L, 1, "owner");
+    if (!is_name(wish.owner))
+        return refused(L, "prefer", "a wish needs an owner, the name it is withdrawn by");
+    wish.module = module_of(wish.owner);
+    push_field(L, 1, "who");
+    const int who = lua_gettop(L);
+    if (lua_type(L, who) == LUA_TSTRING)
+    {
+        wish.faction = text_at(L, who);
+        if (world.rules->community_named(wish.faction.c_str()) == none8)
+            return 0;
+    }
+    else if (!lua_isnil(L, who))
+    {
+        const Index company = company_at(L, who, world);
+        if (company == none)
+            return 0;
+        wish.company = world.state->companies[company].key;
+    }
+    lua_settop(L, 1);
+    if (has(L, 1, "outing"))
+    {
+        wish.outing = text_in(L, 1, "outing");
+        if (row_at(world.rules->outings, wish.outing) == none8)
+            return 0;
+    }
+    if (has(L, 1, "place"))
+    {
+        const Index place = place_in(L, 1, "place", world);
+        if (place == none)
+            return 0;
+        wish.place = world.map->places[place].name;
+    }
+    constexpr double missing = std::numeric_limits<double>::infinity();
+    push_field(L, 1, "weight");
+    wish.weight = lua_type(L, -1) == LUA_TNUMBER ? lua_tonumber(L, -1) : missing;
+    push_field(L, 1, "ends");
+    wish.ends = lua_type(L, -1) == LUA_TNUMBER ? lua_tonumber(L, -1) : missing;
+    if (const pcstr why = LifeWishes::Enter(s_book.wishes, std::move(wish), seconds_of(world, LifeView::Moment())))
+        return refused(L, "prefer", why);
+    return answered(L, true);
+}
+
 // ---- what a module adds ---------------------------------------------------------------------------------------------
 
 int tell(lua_State* const L)
@@ -1613,6 +1674,7 @@ constexpr luaL_Reg calls[]{
     {"keep", &keep},
     {"free", &free_of},
     {"claim", &claim},
+    {"prefer", &prefer},
     {"tell", &tell},
     {"bring", &bring},
     {"air", &air},
@@ -1694,6 +1756,16 @@ int save_book(lua_State* const L)
         put_list(L, "kinds", s_book.kinds,
             [L](const std::pair<u32, xr_string>& row) { put_text(L, "name", row.second.c_str()); });
         put_number(L, "speed_before", s_book.speed_before);
+        put_list(L, "wishes", s_book.wishes, [L](const LifeWishes::Wish& row) {
+            put_text(L, "module", row.module.c_str());
+            put_text(L, "owner", row.owner.c_str());
+            put_text(L, "faction", row.faction.c_str());
+            put_number(L, "company", row.company);
+            put_text(L, "outing", row.outing.c_str());
+            put_text(L, "place", row.place.c_str());
+            put_number(L, "weight", row.weight);
+            put_number(L, "ends", row.ends);
+        });
     }
     lua_rawset(L, 1);
     return 0;
@@ -1743,6 +1815,20 @@ int load_book(lua_State* const L)
         s_book.kinds.emplace_back(crc32(name.c_str(), u32(name.size())), name);
     });
     s_book.speed_before = s32(std::clamp(real_in(L, 2, "speed_before", life::whole), 0., fastest));
+    each_in(L, 2, "wishes", [L](const int at) {
+        if (s_book.wishes.size() == LifeWishes::of_all)
+            return;
+        LifeWishes::Wish& row = s_book.wishes.emplace_back();
+        row.module = text_in(L, at, "module");
+        row.owner = text_in(L, at, "owner");
+        row.faction = text_in(L, at, "faction");
+        const u32 company = number_in(L, at, "company");
+        row.company = company == no_number ? 0 : company;
+        row.outing = text_in(L, at, "outing");
+        row.place = text_in(L, at, "place");
+        row.weight = std::clamp(real_in(L, at, "weight", 1.), LifeWishes::lightest, LifeWishes::heaviest);
+        row.ends = real_in(L, at, "ends", 0.);
+    });
     return 0;
 }
 
@@ -1838,6 +1924,16 @@ void mend_speed(const World& world)
         speeds.back().at = LifeView::Moment();
         LifeFacts::Tell(life::fact::Speed{speeds.back().speed});
     }
+}
+
+// (A squad that is no more leaves its key to nobody, so what was wished of it goes with it.)
+void mend_wishes(const World& world)
+{
+    const double now = seconds_of(world, LifeView::Moment());
+    std::erase_if(s_book.wishes, [&](const LifeWishes::Wish& wish) {
+        return wish.ends <= now || is_gone(wish.module) ||
+            (wish.company && world.state->company_keyed(wish.company) == none);
+    });
 }
 
 // ---- the callbacks --------------------------------------------------------------------------------------------------
@@ -2223,6 +2319,7 @@ void Enter(lua_State* const L)
     }
     lua_setfield(L, -2, "life");
     put_number(L, "life_api", 1);
+    put_number(L, "life_numbers_api", 1);
     // The first state of Lua is made before the console and the settings of the player are there, and runs no game.
     if (g_pGamePersistent)
         enter_names(L);
@@ -2244,6 +2341,7 @@ void Tell()
         mend_held(world);
         mend_claims(world);
         mend_speed(world);
+        mend_wishes(world);
     }
     watch_the_clock();
     if (s_seen.state.lock() != world.state || s_seen.of != world.state->now)
@@ -2295,6 +2393,15 @@ const xr_string& SpeedOwner()
 }
 
 const OrderOf* Order(const u32 company) { return order_of(company); }
+
+xr_vector<life::Wish> Wishes()
+{
+    const World world = LifeView::Now();
+    const Time moment = LifeView::Moment();
+    if (!world || s_book.wishes.empty() || moment == life::never)
+        return {};
+    return LifeWishes::Numbers(s_book.wishes, *world.rules, *world.map, seconds_of(world, moment), moment);
+}
 
 xr_string Kept(const Serial who)
 {

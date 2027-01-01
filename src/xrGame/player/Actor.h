@@ -26,6 +26,7 @@
 #include "Common/world/BodyFrame.h"
 #include "player/Adrenaline.h"
 #include "player/Gait.h"
+#include "player/Handling.h"
 #include "item/HandsHold.h"
 #include "player/HitRumble.h"
 #include "player/LandingRoll.h"
@@ -104,6 +105,8 @@ class CActorMemory;
 class CActorStatisticMgr;
 class HazardSense;
 class LessonsTold;
+class NamedBoosters;
+class QuickSlots;
 
 class CLocationManager;
 
@@ -459,11 +462,13 @@ public:
 
     // What he looks at and what his hands would take.
     [[nodiscard]] const InteractionFocus& focus() const { return m_focus; }
+    [[nodiscard]] const Handling& handling() const { return m_handling; }
     // What his hands say to the people about him.
     [[nodiscard]] const WeaponPosture& posture() const { return m_posture; }
 
 protected:
     InteractionFocus m_focus{*this};
+    Handling m_handling;
     WeaponPosture m_posture;
     //режим подбирания предметов
     bool m_bPickupMode;
@@ -680,6 +685,8 @@ public:
 
     // Whether the body takes the player's word for it now.
     bool Heeds(EGameActions action);
+    // One of the things whose kind lies in the slot, counted from 0. False: there is none.
+    bool UseQuickSlot(size_t slot);
 
 private:
     void PressAction(EGameActions action, float depth);
@@ -844,6 +851,8 @@ private:
     CActorCondition* m_entity_condition;
     std::unique_ptr<HazardSense> m_hazards;
     std::unique_ptr<LessonsTold> m_lessons;
+    std::unique_ptr<QuickSlots> m_quick_slots;
+    std::unique_ptr<NamedBoosters> m_named_boosters;
 
 protected:
     virtual CEntityConditionSimple* create_entity_condition(CEntityConditionSimple* ec) override;

@@ -80,7 +80,8 @@ local function call(entry, name, ...)
     if not ok then
         if not entry.failed then
             entry.failed = true
-            log("! xms.events: " .. name .. " in " .. entry.where .. ": " .. tostring(answer))
+            local said, text = pcall(tostring, answer)
+            log("! xms.events: " .. name .. " in " .. entry.where .. ": " .. (said and text or "an error without a text"))
         end
         return true
     end
@@ -102,10 +103,13 @@ local function call_here(name, ...)
     return true
 end
 
+-- A global of a mod older than the events, that hands the name on to the classic mods itself: the engine leaves them to it.
+local hands_on = { npc_on_before_hit = "CAI_Stalker__BeforeHitCallback" }
+
 local classic = {} -- function or userdata -> entry
 local function call_classic(name, ...)
     local list = names[name]
-    if not list then return true end
+    if not list or (hands_on[name] and rawget(_G, hands_on[name]) ~= nil) then return true end
     local now = {}
     for listener in pairs(list) do
         if listener ~= bridges[name] then now[#now + 1] = listener end

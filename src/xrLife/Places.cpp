@@ -8,14 +8,9 @@ namespace life::places
 {
 namespace
 {
-constexpr Time news_half = 2 * day;            // so fast what is known at a place grows old
-constexpr Time blood_dries = 2 * day;          // so long a place counts as emptied by a fight
-constexpr Time lines_wait = 3 * day;           // for the birth lines of a place to name somebody
-constexpr Time on_the_way = 4 * day;           // at most, for whoever comes for a role
-constexpr Time role_given_up = 8 * day;
-constexpr s32 comes_least = 6 * s32(hour), comes_most = 30 * s32(hour); // he sets out within two days (LIFE.md, 5)
-constexpr s32 fear_most = 2 * whole;
 constexpr u32 nobody_yet = ~0u; // in Vacancy::company: data named somebody, and he did not come
+
+[[nodiscard]] const PlaceMeasures& measures(const Life& life) { return life.r.measures.places; }
 
 u8 byte_of(const u32 count) { return u8(std::min(count, 255u)); }
 void set_flag(u8& flags, const u8 flag, const bool on) { flags = u8(on ? flags | flag : flags & ~flag); }
@@ -84,7 +79,8 @@ Serial speaker(const Life& life, const Index place, const u8 community)
 bool bloody(const Life& life, const Index place)
 {
     for (const u32 number : life.s.places[place].board)
-        if (const Entry* e = life.s.entry(number); e && e->place == place && since(life.s.now, e->time) < blood_dries &&
+        if (const Entry* e = life.s.entry(number); e && e->place == place &&
+            since(life.s.now, e->time) < measures(life).blood_dries &&
             (e->kind == EntryKind::Killed || e->kind == EntryKind::Fought))
             return true;
     return false;
@@ -185,7 +181,7 @@ s32 worth(const Life& life, const u32 number)
     case EntryKind::CaravanLost: weight *= 2; break;
     default: break;
     }
-    return fallen(weight, since(life.s.now, e->time), news_half);
+    return fallen(weight, since(life.s.now, e->time), measures(life).news_half);
 }
 
 // The most worth of `known` into `to`, the newest first; a 0 ends them.
@@ -300,7 +296,7 @@ void bear(Life& life, const u32 vacancy)
     s.births.push_back({.intent = said.number, .place = v.place, .from = from, .community = v.community,
         .vacancy = u16(vacancy), .since = s.now});
     // (Whether anybody came is heard long before that.)
-    date(life, vacancy, s.now + on_the_way);
+    date(life, vacancy, s.now + measures(life).on_the_way);
 }
 
 void close(Vacancy& v)
@@ -517,7 +513,7 @@ void frighten(Life& life, const Index place, const s32 fear)
     if (place >= life.s.places.size())
         return;
     PlaceState& state = life.s.places[place];
-    state.fear = s16(std::clamp(read::fear(life.s, life.r, place, life.s.now) + fear, 0, fear_most));
+    state.fear = s16(std::clamp(read::fear(life.s, life.r, place, life.s.now) + fear, 0, measures(life).fear_most));
     state.feared = life.s.now;
 }
 
@@ -677,11 +673,11 @@ void vacate(Life& life, const Index place, const Person& was, const Past& past)
     if (empty.section)
     {
         Dice dice = life.dice(u32(EventKind::Succession), was.serial);
-        date(life, row, s.now + Time(dice.between(comes_least, comes_most)));
+        date(life, row, s.now + Time(dice.between(s32(measures(life).comes_least), s32(measures(life).comes_most))));
     }
     else
     {
-        date(life, row, s.now + lines_wait);
+        date(life, row, s.now + measures(life).lines_wait);
         ask_lines(life, place);
     }
 }
@@ -698,7 +694,7 @@ void succeed(Life& life, const u32 vacancy)
     // Whom data named did not get here: another comes, but not for ever. Whom they did not name never comes.
     const bool named = v.section || v.company;
     const bool said = std::ranges::any_of(s.births, [&](const Birth& birth) { return birth.vacancy == vacancy; });
-    if (!named || since(s.now, v.since) > role_given_up)
+    if (!named || since(s.now, v.since) > measures(life).role_given_up)
         close(v);
     else if (said || (v.company && s.company_keyed(v.company) != none))
         date(life, vacancy, s.now + day);
@@ -743,7 +739,7 @@ void born(Life& life, const Birth& birth, const Index company)
     if (for_a_role)
     {
         s.vacancies[birth.vacancy].company = c.key;
-        date(life, birth.vacancy, s.now + on_the_way);
+        date(life, birth.vacancy, s.now + measures(life).on_the_way);
     }
     if (c.family != none8)
         beasts::born(life, company);

@@ -330,6 +330,9 @@ What a mod or a script adds, in any number:
 - Layouts, their names and `.xmlp` patches; `ui_theme.xml` and `ui_theme_<name>.xml`.
 - `AddCustomStatic`, `ui_custom_msgs.xml`, `level.show_indicators` and their like.
 - `.pdaasset`, `[screens]`, `[cursor]`, the fonts and the icons of modules (`MODDING.md`).
+- What modules add by rows of data: to the menu of a thing (`[item_menu]`), to the row of medicines (`[boosters]`) and to the places
+  of the inventory (`[inventory_places]`). Nothing of it is on the screen until a module asks, and the nodes `dragdrop_<name>` and
+  `indicator_booster_<name>` belong to them.
 - A texture or a window of a mod stands in place of the game's (sections 6 and 8).
 
 Nothing of the interface is written into a save, but what the player set is in `user.ltx`.

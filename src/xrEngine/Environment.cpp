@@ -56,6 +56,7 @@ void CEnvironment::LoadLevel(const shared_str& level)
 void CEnvironment::unload()
 {
     weather.Unload();
+    layers.Clear();
     sky.Clear();
     xr_delete(eff_Rain);
     xr_delete(eff_WindVeg);
@@ -106,6 +107,7 @@ void CEnvironment::SetSeason(float factor)
 void CEnvironment::Mix()
 {
     weather.Mix(Device.vCameraPosition);
+    layers.Apply(weather.now);
     sky.Update(weather);
 }
 
@@ -209,6 +211,7 @@ void CEnvironment::ForgetWorld()
     // (First of all: its work may be reading the openness.)
     ground.Reset();
     rain_field.Reset();
+    layers.Clear();
     m_game_ms = 0;
     water.Reset();
     openness.Reset();
@@ -222,6 +225,7 @@ void CEnvironment::OnFrame()
         return;
 
     const Prof::Zone zone("weather");
+    layers.Step(Device.fTimeDelta);
     Mix();
     if (weather.TakeCut())
         eff_LensFlare->Invalidate();

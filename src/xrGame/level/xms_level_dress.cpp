@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #include "StdAfx.h"
 #include "level/xms_level_dress.h"
+#include "base/bind_pose.h"
 #include "xrCommon/xr_fnv.h"
 #include "xrEffects/Classic/Fog.h"
 #include "xrEngine/EffectStage.h"
@@ -40,16 +41,6 @@ public:
     {
         if (spatial.type)
             spatial_unregister();
-    }
-
-    // An animated model that plays no motion stands in its bind pose: without a motion its bones
-    // have no keys at all, and every bone would fall into the model's root.
-    void HoldBindPose(IKinematics& k)
-    {
-        xr_vector<Fmatrix> bind;
-        k.LL_GetBindTransform(bind);
-        for (u16 i = 0; i < k.LL_BoneCount(); ++i)
-            k.AddLayer({.bone = i, .kind = poses::LayerKind::ModelPlace, .value = bind[i]});
     }
 
     IRenderable* dcast_Renderable() override { return this; }
@@ -270,7 +261,7 @@ void XmsLevelDress::Load(const XMS::LevelThings& things, bool sounds)
                         d.motion.c_str(), d.visual.c_str());
             }
             if (a && !plays)
-                model->HoldBindPose(*model->renderable.visual->dcast_PKinematics());
+                HoldBindPose(*model->renderable.visual->dcast_PKinematics());
             m_models.push_back(model);
         }
     }

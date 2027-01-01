@@ -14,10 +14,12 @@
 #include "xrInterface/Views/Items/UIItemPicture.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
+#include "xrEngine/AddedActions.h"
 #include "xrEngine/CustomHUD.h"
 #include "xrUICore/ScrollView/UIScrollView.h"
 #include "xrUICore/Static/UILanimController.h"
 #include "xrUICore/Static/UIPadGlyph.h"
+#include "xrUICore/Static/UIShape.h"
 #include "xrUICore/UIQuads.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 
@@ -102,8 +104,7 @@ public:
     void Name()
     {
         string32 text;
-        xr_sprintf(text, "quick_use_str_%d", m_index + 1);
-        const shared_str key = StringTable().translate(text);
+        const shared_str key = UIHelper::QuickSlotKey(size_t(m_index), "quick_use_str_%d");
         xr_strncpy(text, sizeof(text), key.c_str(), 3);
         if (text[2] == ',')
             text[2] = '\0';
@@ -113,7 +114,7 @@ public:
     void Draw() override
     {
         if (UIPadGlyph::InUse())
-            UIPadGlyph::DrawInPlaceOf(*this, GetActionDik(EGameActions(kQUICK_USE_1 + m_index), 2));
+            UIPadGlyph::DrawInPlaceOf(*this, GetActionDik(QuickUseAction(size_t(m_index)), 2));
         else
             CUIStatic::Draw();
     }
@@ -182,6 +183,7 @@ void CUIMainIngameWnd::Init()
     m_binder.Bind(hud.alive, [this](bool) { Stale(); });
     m_binder.Bind(hud.signs, this, &CUIMainIngameWnd::ShowSigns);
     m_binder.Bind(hud.boosts, this, &CUIMainIngameWnd::ShowBoosts);
+    m_binder.Bind(hud.named_boosts, this, &CUIMainIngameWnd::ShowNamedBoosts);
     m_binder.Bind(hud.script_signs, this, &CUIMainIngameWnd::ShowScriptSigns);
     m_binder.Bind(hud.invincible, this, &CUIMainIngameWnd::ShowInvincible);
     m_binder.Bind(hud.contact_came, [this](u32) { m_zone_map->AnimateContacts(); });
@@ -211,16 +213,54 @@ void CUIMainIngameWnd::InitSigns(CUIXml& xml)
 void CUIMainIngameWnd::InitBoosts(CUIXml& xml)
 {
     for (size_t i = 0; i < m_boosts.size(); ++i)
+        m_boosts[i] = MakeBoost(xml, maingame_boosts[i]);
+}
+
+CUIMainIngameWnd::SBoost CUIMainIngameWnd::MakeBoost(CUIXml& xml, pcstr node)
+{
+    SBoost boost;
+    boost.icon = UIHelper::CreateStatic(xml, node, this, false);
+    if (!boost.icon)
+        return boost;
+    string128 path;
+    boost.time = UIHelper::CreateStatic(xml, strconcat(path, node, ":time"), boost.icon, false);
+    boost.color = boost.icon->GetTextureColor();
+    boost.icon->Show(false);
+    return boost;
+}
+
+// By a node of its own, which a module adds to the layout, or like the medicines of the game with another picture.
+CUIMainIngameWnd::SBoost CUIMainIngameWnd::MakeNamedBoost(const ui::HudNamedBoost& boost)
+{
+    CUIXml xml;
+    xml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "maingame.xml");
+    string128 node;
+    strconcat(node, "indicator_booster_", boost.name.c_str());
+    if (xml.NavigateToNode(node, 0))
+        return MakeBoost(xml, node);
+
+    const auto model = std::ranges::find_if(maingame_boosts, [&xml](pcstr of) { return bool(xml.NavigateToNode(of, 0)); });
+    if (m_boosts_right <= 0.f || model == std::end(maingame_boosts))
+        return {};
+    const SBoost made = MakeBoost(xml, *model);
+    if (!made.icon)
+        return made;
+    SUIShapeStyle::Kind kind;
+    if (!UIShape::FindKind(boost.icon.c_str(), kind))
     {
-        SBoost& boost = m_boosts[i];
-        boost.icon = UIHelper::CreateStatic(xml, maingame_boosts[i], this, false);
-        if (!boost.icon)
-            continue;
-        string128 path;
-        boost.time = UIHelper::CreateStatic(xml, strconcat(path, maingame_boosts[i], ":time"), boost.icon, false);
-        boost.color = boost.icon->GetTextureColor();
-        boost.icon->Show(false);
+        made.icon->SetShapeSkin(nullptr);
+        made.icon->InitTexture(boost.icon.c_str());
+        made.icon->SetStretchTexture(true);
     }
+    else if (SUIShapeSkin* const skin = made.icon->GetShapeSkin())
+        skin->looks[SUIShapeSkin::Normal].kind = kind;
+    else
+    {
+        auto sign = std::make_unique<SUIShapeSkin>();
+        sign->looks[SUIShapeSkin::Normal] = ui::hud_look::Sign(kind, 0xFFFFFFFF);
+        made.icon->SetShapeSkin(std::move(sign));
+    }
+    return made;
 }
 
 void CUIMainIngameWnd::InitScriptSigns(CUIXml& xml)
@@ -244,12 +284,20 @@ void CUIMainIngameWnd::InitScriptSigns(CUIXml& xml)
 
 void CUIMainIngameWnd::InitQuickSlots(CUIXml& xml)
 {
-    for (int i = 0;; ++i)
+    string32 path;
+    const auto path_of = [&path](pcstr format, int i) { xr_sprintf(path, format, i); return path; };
+    int placed = 0;
+    while (xml.NavigateToNode(path_of("quick_slot%d", placed), 0))
+        ++placed;
+    // The slots of a module that the layout has no places for go on with the row of those it has.
+    int all = placed;
+    while (placed >= int(AddedActions::OwnQuickSlots) && QuickUseAction(size_t(all)) != kNOTBINDED)
+        ++all;
+
+    for (int i = 0; i < all; ++i)
     {
-        string32 path;
-        xr_sprintf(path, "quick_slot%d", i);
-        if (!xml.NavigateToNode(path, 0))
-            return;
+        const int like = std::min(i, placed - 1);
+        path_of("quick_slot%d", like);
 
         SQuickSlot& slot = m_quick.emplace_back();
         slot.icon = xr_new<CUIItemIcon>(path);
@@ -259,11 +307,18 @@ void CUIMainIngameWnd::InitQuickSlots(CUIXml& xml)
         xr_strcat(path, ":counter");
         slot.count = UIHelper::CreateStatic(xml, path, slot.icon);
 
-        xr_sprintf(path, "quick_slot%d_text", i);
+        path_of("quick_slot%d_text", like);
         slot.key = xr_new<QuickKey>(path, i);
         slot.key->SetAutoDelete(true);
         CUIXmlInit::InitStatic(xml, path, 0, slot.key);
         AttachChild(slot.key);
+
+        if (i < placed)
+            continue;
+        const Fvector2 last = m_quick[placed - 1].icon->GetWndPos(), before = m_quick[placed - 2].icon->GetWndPos();
+        const Fvector2 moved{(last.x - before.x) * float(i - like), (last.y - before.y) * float(i - like)};
+        for (CUIWindow* const part : std::initializer_list<CUIWindow*>{slot.icon, slot.key})
+            part->SetWndPos({part->GetWndPos().x + moved.x, part->GetWndPos().y + moved.y});
     }
 }
 
@@ -319,24 +374,40 @@ void CUIMainIngameWnd::ShowSigns(const std::array<ui::HudDegree, size_t(ui::HudS
     }
 }
 
-void CUIMainIngameWnd::ShowBoosts(const std::array<ui::HudBoostView, size_t(ui::HudBoost::Count)>& boosts)
+void CUIMainIngameWnd::ShowBoost(SBoost& boost, const int left, const int whole)
 {
     constexpr int ends_in = 5; // seconds
-    for (size_t i = 0; i < m_boosts.size(); ++i)
+    if (!boost.icon)
+        return;
+    boost.icon->Show(left > 0);
+    if (const bool ends = left > 0 && left <= ends_in; std::exchange(boost.ends, ends) != ends)
     {
-        SBoost& boost = m_boosts[i];
-        if (!boost.icon)
-            continue;
-        const auto& [left, whole] = boosts[i];
-        boost.icon->Show(left > 0);
-        if (const bool ends = left > 0 && left <= ends_in; std::exchange(boost.ends, ends) != ends)
-        {
-            boost.icon->SetColorAnimation(ends ? "ui_slow_blinking_alpha" : nullptr, maingame_blinks);
-            if (!ends)
-                boost.icon->SetTextureColor(boost.color);
-        }
-        if (left > 0 && boost.time)
-            UIHelper::TellTimeLeft(*boost.time, left, whole);
+        boost.icon->SetColorAnimation(ends ? "ui_slow_blinking_alpha" : nullptr, maingame_blinks);
+        if (!ends)
+            boost.icon->SetTextureColor(boost.color);
+    }
+    if (left > 0 && boost.time)
+        UIHelper::TellTimeLeft(*boost.time, left, whole);
+}
+
+void CUIMainIngameWnd::ShowBoosts(const std::array<ui::HudBoostView, size_t(ui::HudBoost::Count)>& boosts)
+{
+    for (size_t i = 0; i < m_boosts.size(); ++i)
+        ShowBoost(m_boosts[i], boosts[i].left, boosts[i].whole);
+    LayEffects();
+}
+
+void CUIMainIngameWnd::ShowNamedBoosts(const xr_vector<ui::HudNamedBoost>& boosts)
+{
+    for (const ui::HudNamedBoost& boost : boosts)
+    {
+        if (std::ranges::find(m_named_boosts, boost.name, &SNamedBoost::name) == m_named_boosts.end())
+            m_named_boosts.push_back({boost.name, MakeNamedBoost(boost)});
+    }
+    for (SNamedBoost& shown : m_named_boosts)
+    {
+        const auto boost = std::ranges::find(boosts, shown.name, &ui::HudNamedBoost::name);
+        ShowBoost(shown.boost, boost == boosts.end() ? 0 : boost->left, boost == boosts.end() ? 0 : boost->whole);
     }
     LayEffects();
 }
@@ -379,6 +450,8 @@ void CUIMainIngameWnd::LayEffects()
     };
     for (size_t i = m_boosts.size(); i-- > 0;)
         lay(m_boosts[i].icon);
+    for (const SNamedBoost& named : m_named_boosts)
+        lay(named.boost.icon);
     for (const SScriptSign& sign : m_script_signs)
         lay(sign.icon);
 }
@@ -391,6 +464,8 @@ void CUIMainIngameWnd::ShowQuickSlots()
         const SQuickSlot& shown = m_quick[i];
         const ui::QuickSlotView slot = i < slots.Size() ? slots[i] : ui::QuickSlotView{};
         const bool filled = slot.section.size() != 0;
+        // Of a module that this game is not for.
+        shown.key->Show(i < slots.Size() || slots.Size() == 0);
         shown.icon->TextureOn();
         shown.icon->SetTextureColor(color_rgba(255, 255, 255, !filled ? 0 : slot.count ? 255 : 100));
         shown.count->Show(filled && slot.count);
@@ -460,7 +535,10 @@ void CUIMainIngameWnd::DrawMainIndicatorsForInventory()
     for (const SQuickSlot& slot : m_quick)
         slot.icon->Paint();
     for (const SQuickSlot& slot : m_quick)
-        slot.key->Paint();
+    {
+        if (slot.key->IsShown())
+            slot.key->Paint();
+    }
     const auto paint = [](CUIStatic* icon)
     {
         if (!icon || !icon->IsShown())
@@ -470,6 +548,8 @@ void CUIMainIngameWnd::DrawMainIndicatorsForInventory()
     };
     for (const SBoost& boost : m_boosts)
         paint(boost.icon);
+    for (const SNamedBoost& named : m_named_boosts)
+        paint(named.boost.icon);
     for (const SScriptSign& sign : m_script_signs)
         paint(sign.icon);
     m_states->PaintHazards();

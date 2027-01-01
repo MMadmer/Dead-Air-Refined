@@ -1,18 +1,16 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The classes sections and scripts know anomalies by. Each names its kernel; what more there is of one comes with its
-// object: a model that moves, a path, bodies that tear.
+// The classes sections and scripts know anomalies by. Each names its kernel, in place of which the section may name another
+// (`force`); what more there is of one comes with its object: a model that moves, a path.
 #pragma once
 
 #include "place/CustomZone.h"
-#include "object/PHDestroyable.h"
 
 #include "xrEngine/ObjectAnimator.h"
 #include "place/anomaly/Kernels.h"
 #include "object/GameObject.h"
 
-class CPHDestroyableNotificate;
 class CSE_Abstract;
 namespace anomaly { struct Living; }
 
@@ -37,14 +35,10 @@ public:
     CNoGravityZone() : CCustomZone(anomaly::Force::weightless) {}
 };
 
-class CMincer : public CCustomZone, public CPHDestroyableNotificator
+class CMincer : public CCustomZone
 {
 public:
     CMincer() : CCustomZone(anomaly::Force::whirl) {}
-
-    // It turns about its place and not about the middle of its shape.
-    void Center(Fvector& C) const override { C.set(Position()); }
-    void NotificateDestroy(CPHDestroyableNotificate* dn) override { m_kernel->torn(dn); }
 };
 
 // Moves along a path.

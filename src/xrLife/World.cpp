@@ -680,6 +680,8 @@ void World::step(const std::span<const Fact> facts, const Time until, Team& team
     in.live(life, until);
 }
 
+void World::prefer(const std::span<const Wish> wishes) { m_inside->state.wishes.assign(wishes.begin(), wishes.end()); }
+
 void World::take(xr_vector<Intent>& intents)
 {
     intents.insert(intents.end(), std::make_move_iterator(m_inside->intents.begin()),

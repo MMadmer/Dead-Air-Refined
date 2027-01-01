@@ -240,7 +240,8 @@ public:
         m_def = &def_of<WhirlDef>(section);
         m_hold.set_destroing_particles(m_def->tearing);
         m_hold.set_throw_power(m_def->throw_out);
-        m_torn_sound.create(m_def->torn_sound.c_str(), st_Effect, sg_SourceType);
+        if (m_def->torn_sound.size())
+            m_torn_sound.create(m_def->torn_sound.c_str(), st_Effect, sg_SourceType);
     }
 
     void spawned() override
@@ -258,6 +259,7 @@ public:
     void think() override { m_hold.schedule_update(); }
 
     bool takes(CGameObject& object) const override { return smart_cast<CPhysicsShellHolder*>(&object); }
+    bool about_its_place() const override { return true; }
 
     void entered(Contact& contact) override
     {

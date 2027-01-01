@@ -105,6 +105,7 @@ protected:
     CUICellContainer* m_container;
     CUIScrollBar* m_vScrollBar;
     CUIStatic* m_highlighter{};
+    void SpaceHighlighter(const Fvector2& spacing) { m_highlighter_spacing = spacing; }
     CUIStatic* m_blocker{};
     CUIProgressBar* m_condition_indicator{};
     float m_indicator_width{};

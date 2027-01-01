@@ -58,6 +58,7 @@ constexpr Known known_words[] = {
     {"chance", Word::chance, Takes::number},
     {"hour", Word::hour, Takes::hours},
     {"social", Word::social},
+    {"flag", Word::flag, Takes::name},
     {"opening", Word::opening},
     {"after", Word::after, Takes::state},
     {"rested", Word::rested, Takes::number},

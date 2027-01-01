@@ -75,15 +75,38 @@ void CWeapon::PutOn(const WeaponUpgradeDef& upgrade)
         TakeFirstAmmoType();
 }
 
-void CWeapon::Refit()
+void CWeapon::TakeNumbers()
 {
     m_stats = m_weapon_def->stats;
+    for (const WeaponUpgradeDef* upgrade : m_installed)
+        upgrade->stats().apply(m_stats);
+    m_modifiers.apply(m_stats);
+}
+
+bool CWeapon::SetModifier(const shared_str& owner, combat::StatModifier modifier)
+{
+    if (!m_modifiers.put(owner, std::move(modifier)))
+        return false;
+    TakeNumbers();
+    InitAddons();
+    return true;
+}
+
+bool CWeapon::ClearModifier(const shared_str& owner)
+{
+    if (!m_modifiers.drop(owner))
+        return false;
+    TakeNumbers();
+    InitAddons();
+    return true;
+}
+
+void CWeapon::Refit()
+{
+    TakeNumbers();
     m_fit = m_weapon_def->fit;
     for (const WeaponUpgradeDef* upgrade : m_installed)
-    {
-        upgrade->stats().apply(m_stats);
         upgrade->apply(m_fit);
-    }
 
     TakeAmmoTypes();
     InitAddons();
@@ -153,11 +176,11 @@ void CWeapon::ResolveSights()
     const ScopeDef& scope = m_optic ? *m_optic : none;
 
     // Without a scope the iron sight sees as far as one would.
-    m_zoom_params.m_fIronSightZoomFactor = m_stats.ironsight_zoom_change +
+    m_zoom_params.m_fIronSightZoomFactor = Sane(m_stats.ironsight_zoom_change +
         (!m_optic && IsZoomEnabled() ? m_weapon_def->bare_ironsight_zoom + m_stats.scope_zoom_change :
-                                       m_weapon_def->ironsight_zoom);
+                                       m_weapon_def->ironsight_zoom));
 
-    const float zoom = m_optic ? ScopeZoom(scope) + m_stats.scope_zoom_change : 0.f;
+    const float zoom = m_optic ? Sane(ScopeZoom(scope) + m_stats.scope_zoom_change) : 0.f;
     if (m_zoom_params.m_fScopeZoomFactor != zoom)
         m_zoom_params.m_fScopeZoomFactor = m_fRTZoomFactor = zoom;
 

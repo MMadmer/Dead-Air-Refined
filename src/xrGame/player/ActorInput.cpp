@@ -10,6 +10,7 @@
 #include "item/Inventory.h"
 #include "object/Level.h"
 #include "xrEngine/xr_level_controller.h"
+#include "xrEngine/AddedActions.h"
 #include "player/actor_input_handler.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "object/CharacterPhysicsSupport.h"
@@ -41,6 +42,7 @@
 #include "player/da_pda3d.h"
 #include "player/PlayerCommand.h"
 #include "player/PlayerMovement.h"
+#include "player/QuickSlots.h"
 #include "object/Screen.h"
 #include "object/seats/SeatDef.h"
 #include "object/seats/SeatOccupant.h"
@@ -113,6 +115,31 @@ bool CActor::LooksAround()
         (!m_input_external_handler || m_input_external_handler->authorized(kLOOK_AROUND));
 }
 
+static bool use_at_once(CActor& actor, const PIItem item)
+{
+    if (!actor.inventory().MayUse(*item))
+        return false;
+    actor.inventory().Eat(item, true);
+
+    string1024 text;
+    strconcat(sizeof(text), text, StringTable().translate("st_item_used").c_str(), ": ", item->NameItem());
+    if (CUIStatic* const notice = screen::notice("item_used", true))
+        notice->SetText(text);
+    return true;
+}
+
+bool CActor::UseQuickSlot(const size_t slot)
+{
+    if (slot >= QuickSlots::Count() || !screen::has_quick_slots() || !g_quick_use_slots[slot][0])
+        return false;
+    const PIItem item = inventory().GetQuick(g_quick_use_slots[slot]);
+    if (!item)
+        return false;
+    const bool used = use_at_once(*this, item);
+    screen::refresh_quick_slots(*this);
+    return used;
+}
+
 void CActor::PressAction(EGameActions action, float depth)
 {
     if (!Heeds(action) || load_screen_renderer.IsActive())
@@ -151,7 +178,11 @@ void CActor::PressAction(EGameActions action, float depth)
     }
 
     m_command.Press(action, depth);
-    bool quickSlot = false;
+    if (const int slot = QuickUseSlot(action); slot >= 0)
+    {
+        UseQuickSlot(size_t(slot));
+        return;
+    }
     switch (action)
     {
     case kSPRINT_TOGGLE:
@@ -215,41 +246,11 @@ void CActor::PressAction(EGameActions action, float depth)
     }
     break;
 
-    case kQUICK_USE_1:
-    case kQUICK_USE_2:
-    case kQUICK_USE_3:
-    case kQUICK_USE_4:
-        quickSlot = true;
-        [[fallthrough]];
     case kUSE_BANDAGE:
     case kUSE_MEDKIT:
-    {
-        PIItem itm = nullptr;
-        if (quickSlot)
-        {
-            if (!screen::has_quick_slots())
-                break;
-            const shared_str& item_name = g_quick_use_slots[action - kQUICK_USE_1];
-            if (item_name.size())
-                itm = inventory().GetQuick(item_name);
-        }
-        else
-            itm = inventory().item((action == kUSE_BANDAGE) ? CLSID_IITEM_BANDAGE : CLSID_IITEM_MEDKIT);
-
-        if (itm)
-        {
-            inventory().Eat(itm);
-
-
-            string1024 str;
-            strconcat(sizeof(str), str, StringTable().translate("st_item_used").c_str(), ": ", itm->NameItem());
-            if (CUIStatic* const notice = screen::notice("item_used", true))
-                notice->SetText(str);
-            if (quickSlot)
-                screen::refresh_quick_slots(*this);
-        }
-    }
-    break;
+        if (const PIItem item = inventory().item(action == kUSE_BANDAGE ? CLSID_IITEM_BANDAGE : CLSID_IITEM_MEDKIT))
+            use_at_once(*this, item);
+        break;
     default: break;
     }
 }

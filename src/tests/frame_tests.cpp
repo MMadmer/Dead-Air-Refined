@@ -213,7 +213,7 @@ TEST(frame, the_frame_of_the_game_is_in_order)
         "Render: picture",
         "Beside: sight", "Beside: creatures", "Beside: bullets", "Beside: level sounds",
         "Beside: network", "Beside: sound",
-        "End: paths", "End: air", "End: surfaces", "End: roads", "End: scripts' memory", "End: frame bench", "End: late motion ends",
+        "End: events for mods", "End: paths", "End: air", "End: surfaces", "End: roads", "End: scripts' memory", "End: frame bench", "End: late motion ends",
     };
     const std::span<const Schedule::Entry> entries = schedule.entries();
     CHECK(entries.size() == std::size(expected), "%zu", entries.size());

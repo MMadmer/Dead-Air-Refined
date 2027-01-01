@@ -72,6 +72,7 @@ xray_game_module(xrGamePlace
     anomaly/Archetype.cpp
     anomaly/Archetype.h
     anomaly/Cycle.h
+    anomaly/Force.h
     anomaly/Kernels.cpp
     anomaly/Kernels.h
     anomaly/Show.cpp

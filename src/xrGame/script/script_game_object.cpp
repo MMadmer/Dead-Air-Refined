@@ -42,6 +42,7 @@
 #include <stdexcept>
 
 #include "interface/GameUI.h"
+#include "interface/window_events.h"
 #include "xrInterface/Views/Inventory/UIActorMenu.h"
 #include "item/InventoryBox.h"
 #include "item/HudItem.h"
@@ -826,6 +827,9 @@ bool CScriptGameObject::Use(CScriptGameObject* obj)
 
     if (const auto box = smart_cast<CInventoryBox*>(&object()))
     {
+        if (!window_events::may_search(box))
+            return true;
+
         ActorMenu.SetActor(actor->ID());
         ActorMenu.SetInvBox(box->ID());
 
@@ -838,6 +842,8 @@ bool CScriptGameObject::Use(CScriptGameObject* obj)
     CInventoryOwner* pOtherOwner = smart_cast<CInventoryOwner*>(&object());
     if (!pOtherOwner)
         return ret;
+    if (!window_events::may_search(&object()))
+        return true;
 
     ActorMenu.SetActor(actor->ID());
     ActorMenu.SetPartner(object().ID());
@@ -856,6 +862,9 @@ void CScriptGameObject::StartTrade(CScriptGameObject* obj)
 
     CInventoryOwner* pOtherOwner = smart_cast<CInventoryOwner*>(&object());
     if (!pOtherOwner)
+        return;
+
+    if (!window_events::may_trade(&object()))
         return;
 
     CUIActorMenu& ActorMenu = CurrentGameUI()->GetActorMenu();

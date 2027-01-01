@@ -266,6 +266,42 @@
 	<string id="kb_quick_use_4_hint">
 		<text>»спользовать предмет из €чейки быстрого доступа 4. ≈ду и лекарства кладут в €чейки в рюкзаке.</text>
 	</string>
+	<string id="kb_quick_use_5_hint">
+		<text>»спользовать предмет из €чейки быстрого доступа 5. ≈ду и лекарства кладут в €чейки в рюкзаке.</text>
+	</string>
+	<string id="kb_quick_use_6_hint">
+		<text>»спользовать предмет из €чейки быстрого доступа 6. ≈ду и лекарства кладут в €чейки в рюкзаке.</text>
+	</string>
+	<string id="kb_quick_use_7_hint">
+		<text>»спользовать предмет из €чейки быстрого доступа 7. ≈ду и лекарства кладут в €чейки в рюкзаке.</text>
+	</string>
+	<string id="kb_quick_use_8_hint">
+		<text>»спользовать предмет из €чейки быстрого доступа 8. ≈ду и лекарства кладут в €чейки в рюкзаке.</text>
+	</string>
+	<string id="kb_quick_use_9_hint">
+		<text>»спользовать предмет из €чейки быстрого доступа 9. ≈ду и лекарства кладут в €чейки в рюкзаке.</text>
+	</string>
+	<string id="kb_quick_use_10_hint">
+		<text>»спользовать предмет из €чейки быстрого доступа 10. ≈ду и лекарства кладут в €чейки в рюкзаке.</text>
+	</string>
+	<string id="kb_quick_use_5">
+		<text>ячейка быстрого доступа 5</text>
+	</string>
+	<string id="kb_quick_use_6">
+		<text>ячейка быстрого доступа 6</text>
+	</string>
+	<string id="kb_quick_use_7">
+		<text>ячейка быстрого доступа 7</text>
+	</string>
+	<string id="kb_quick_use_8">
+		<text>ячейка быстрого доступа 8</text>
+	</string>
+	<string id="kb_quick_use_9">
+		<text>ячейка быстрого доступа 9</text>
+	</string>
+	<string id="kb_quick_use_10">
+		<text>ячейка быстрого доступа 10</text>
+	</string>
 	<string id="kb_map_hint">
 		<text>ќткрыть  ѕ  сразу на карте.</text>
 	</string>

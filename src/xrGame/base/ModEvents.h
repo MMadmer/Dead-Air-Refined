@@ -14,6 +14,7 @@
 #include "xrScriptEngine/script_engine.hpp"
 
 #include <functional>
+#include <utility>
 
 namespace ModEvents
 {
@@ -69,7 +70,8 @@ bool Event::ask(Args... args) const
     {
         const luabind::object dispatcher(luabind::from_stack(L, -1));
         lua_pop(L, 1);
-        return luabind::call_function<bool>(dispatcher, m_name, args...);
+        // Moved, for Lua to have a copy of its own: of a value that has a name it would keep the address.
+        return luabind::call_function<bool>(dispatcher, m_name, std::move(args)...);
     }
     catch (const std::exception& error)
     {

@@ -1,5 +1,6 @@
 #include "pch_script.h"
 #include "interface/GameUI.h"
+#include "interface/window_events.h"
 #include "interface/sources/Sources.h"
 #include "xrInterface/Model/Hud.h"
 #include "object/Level.h"
@@ -632,8 +633,9 @@ bool CGameUI::IR_UIOnKeyboardPress(int dik)
             bool allow = true;
             if (ActorMenu && !ActorMenu->IsShown())
             {
+                allow = window_events::may_open_bag();
                 luabind::functor<bool> before;
-                if (GEnv.ScriptEngine->functor("_G.da_before_inventory", before))
+                if (allow && GEnv.ScriptEngine->functor("_G.da_before_inventory", before))
                     allow = before();
             }
             if (allow)
@@ -658,6 +660,9 @@ bool CGameUI::IR_UIOnKeyboardPress(int dik)
 
 void CGameUI::StartTrade(CInventoryOwner* pActorInv, CInventoryOwner* pOtherOwner)
 {
+    if (!window_events::may_trade(pOtherOwner ? pOtherOwner->cast_game_object() : nullptr))
+        return;
+
     ActorMenu->SetActor(number_of(pActorInv));
     ActorMenu->SetPartner(number_of(pOtherOwner));
 
@@ -685,7 +690,7 @@ void CGameUI::StartTalk(bool disable_break)
 
 void CGameUI::StartCarBody(CInventoryOwner* pActorInv, CInventoryOwner* pOtherOwner) // Deadbody search
 {
-    if (TopInputReceiver())
+    if (TopInputReceiver() || !window_events::may_search(pOtherOwner ? pOtherOwner->cast_game_object() : nullptr))
         return;
 
     ActorMenu->SetActor(number_of(pActorInv));
@@ -697,10 +702,10 @@ void CGameUI::StartCarBody(CInventoryOwner* pActorInv, CInventoryOwner* pOtherOw
 
 void CGameUI::StartCarBody(CInventoryOwner* pActorInv, CInventoryBox* pBox) // Deadbody search
 {
-    if (TopInputReceiver())
+    VERIFY(pBox);
+    if (TopInputReceiver() || !window_events::may_search(pBox))
         return;
 
-    VERIFY(pBox);
     ActorMenu->SetActor(number_of(pActorInv));
     ActorMenu->SetInvBox(pBox->ID());
 

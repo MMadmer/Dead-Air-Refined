@@ -14,6 +14,8 @@
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 
+#include <ranges>
+
 CActorMenuOutfit::CActorMenuOutfit(CUIActorMenu& menu, CUIXml& xml) : m_menu(menu)
 {
     using Menu = CUIActorMenu;
@@ -41,6 +43,17 @@ CActorMenuOutfit::CActorMenuOutfit(CUIActorMenu& menu, CUIXml& xml) : m_menu(men
     };
     for (const SPlace& place : places)
         menu.CreateList(xml, place.id, place.node, place.required, place.wear, place.light, place.cover);
+
+    // The nodes of a place of a module are named after it; without them its thing lies in the bag.
+    int extra = Menu::eExtraList;
+    for (const ui::ExtraPlace& place : ui::inventory().extra_places | std::views::take(Menu::eListCount - Menu::eExtraList))
+    {
+        string256 node, wear, light;
+        strconcat(node, "dragdrop_", place.name.c_str());
+        strconcat(wear, "progess_bar_", place.name.c_str());
+        strconcat(light, place.name.c_str(), "_highlight");
+        menu.CreateList(xml, Menu::eActorMenuListType(extra++), node, false, wear, light);
+    }
 
     // Closed by what is worn, these two have no cells, and get them back.
     for (const auto id : {Menu::eInventoryHelmetList, Menu::eInventoryBackpackList})
@@ -76,42 +89,51 @@ void CActorMenuOutfit::ReadBench(CUIXml& xml)
         {Menu::eInventoryBeltList, "dragdrop_belt"}, {Menu::eInventoryDetectorList, "dragdrop_detector"},
         {Menu::eInventoryBagList, "dragdrop_bag"}};
     for (const auto& [id, node] : nodes)
+        ReadGrid(xml, m_menu.m_pLists[id], node);
+    int extra = Menu::eExtraList;
+    for (const ui::ExtraPlace& place : ui::inventory().extra_places | std::views::take(Menu::eListCount - Menu::eExtraList))
     {
-        CUIDragDropListEx* const list = m_menu.m_pLists[id];
-        if (!list)
-            continue;
-
-        const CUIProgressBar* const wear = list->GetConditionIndicator();
-        const SPlace usual{.at = list->GetWndPos(), .size = list->GetWndSize(),
-            .wear = wear ? wear->GetWndPos() : Fvector2{0.f, 0.f}, .cell = list->CellSize(),
-            .cells = list->CellsCapacity(), .upright = list->GetVerticalPlacement()};
-        std::optional<SPlace> bench;
-        string256 path;
-        strconcat(path, "workshop:", node);
-        if (xml.NavigateToNode(path, 0))
-        {
-            const auto real = [&](pcstr name) { return xml.ReadAttribFlt(path, 0, name); };
-            const auto whole = [&](pcstr name, int otherwise) { return xml.ReadAttribInt(path, 0, name, otherwise); };
-            SPlace& place = bench.emplace(SPlace{.at = {real("x"), real("y")}, .size = {real("width"), real("height")},
-                .cell = {whole("cell_width", usual.cell.x), whole("cell_height", usual.cell.y)},
-                .cells = {whole("cols_num", usual.cells.x), whole("rows_num", usual.cells.y)},
-                .upright = whole("vertical_placement", 0) != 0});
-            if (wear)
-            {
-                // The scale stands in the list or beside it, in the window both lie in.
-                const bool within = wear->GetParent() == list;
-                const Fvector2 was = within ? Fvector2{0.f, 0.f} : usual.at, now = within ? Fvector2{0.f, 0.f} : place.at;
-                place.wear = {now.x + (place.size.x - wear->GetWidth()) * 0.5f,
-                    now.y + place.size.y - (usual.size.y - (usual.wear.y - was.y))};
-            }
-        }
-        m_grids.push_back({.list = list, .usual = usual, .bench = bench});
+        string256 node;
+        strconcat(node, "dragdrop_", place.name.c_str());
+        ReadGrid(xml, m_menu.m_pLists[extra++], node);
     }
     if (constexpr pcstr tools = "workshop:inventory_tools"; xml.NavigateToNode(tools, 0))
     {
         const auto real = [&](pcstr name) { return xml.ReadAttribFlt(tools, 0, name); };
         m_bench_tools = Frect().set(real("x"), real("y"), real("x") + real("width"), real("y") + real("height"));
     }
+}
+
+void CActorMenuOutfit::ReadGrid(CUIXml& xml, CUIDragDropListEx* const list, const pcstr node)
+{
+    if (!list)
+        return;
+
+    const CUIProgressBar* const wear = list->GetConditionIndicator();
+    const SPlace usual{.at = list->GetWndPos(), .size = list->GetWndSize(),
+        .wear = wear ? wear->GetWndPos() : Fvector2{0.f, 0.f}, .cell = list->CellSize(),
+        .cells = list->CellsCapacity(), .upright = list->GetVerticalPlacement()};
+    std::optional<SPlace> bench;
+    string256 path;
+    strconcat(path, "workshop:", node);
+    if (xml.NavigateToNode(path, 0))
+    {
+        const auto real = [&](pcstr name) { return xml.ReadAttribFlt(path, 0, name); };
+        const auto whole = [&](pcstr name, int otherwise) { return xml.ReadAttribInt(path, 0, name, otherwise); };
+        SPlace& place = bench.emplace(SPlace{.at = {real("x"), real("y")}, .size = {real("width"), real("height")},
+            .cell = {whole("cell_width", usual.cell.x), whole("cell_height", usual.cell.y)},
+            .cells = {whole("cols_num", usual.cells.x), whole("rows_num", usual.cells.y)},
+            .upright = whole("vertical_placement", 0) != 0});
+        if (wear)
+        {
+            // The scale stands in the list or beside it, in the window both lie in.
+            const bool within = wear->GetParent() == list;
+            const Fvector2 was = within ? Fvector2{0.f, 0.f} : usual.at, now = within ? Fvector2{0.f, 0.f} : place.at;
+            place.wear = {now.x + (place.size.x - wear->GetWidth()) * 0.5f,
+                now.y + place.size.y - (usual.size.y - (usual.wear.y - was.y))};
+        }
+    }
+    m_grids.push_back({.list = list, .usual = usual, .bench = bench});
 }
 
 // The light and the cover of a grid lie beside it in the menu: they keep their margins round it wherever it goes.
@@ -187,12 +209,11 @@ void CActorMenuOutfit::Bind(ui::Binder& shown)
 void CActorMenuOutfit::ShowSlots()
 {
     const auto& slots = ui::inventory().slots;
-    for (int id = CUIActorMenu::eInventoryKnifeList; id <= CUIActorMenu::eInventoryDetectorList; ++id)
-    {
+    CUIActorMenu::EachPlace([&](const CUIActorMenu::eActorMenuListType id) {
         CUIDragDropListEx* const list = m_menu.m_pLists[id];
         u16 slot;
         if (!list || !m_menu.SlotOfList(list, slot))
-            continue;
+            return;
         const ui::SlotView* const there = slots.Find(slot);
         if (id == CUIActorMenu::eInventoryHelmetList || id == CUIActorMenu::eInventoryBackpackList)
             list->SetCellsCapacity(there && there->blocked ? Ivector2{0, 0} : list->MaxCellsCapacity());
@@ -204,7 +225,7 @@ void CActorMenuOutfit::ShowSlots()
         }
         list->SetGrouping(things.size() > 1);
         list->Show(things);
-    }
+    });
 }
 
 void CActorMenuOutfit::ShowBelt()
@@ -223,12 +244,11 @@ void CActorMenuOutfit::ShowFor(EMenuMode)
 {
     const bool bench = m_menu.AtBench();
     PlaceGrids(bench);
-    for (int id = CUIActorMenu::eInventoryKnifeList; id <= CUIActorMenu::eInventoryDetectorList; ++id)
-    {
+    CUIActorMenu::EachPlace([&](const CUIActorMenu::eActorMenuListType id) {
         CUIDragDropListEx* const list = m_menu.m_pLists[id];
         const auto grid = std::ranges::find(m_grids, list, &SGrid::list);
         CUIActorMenu::ShowIfExist(list, !bench || (grid != m_grids.end() && grid->bench));
-    }
+    });
     if (m_menu.m_pQuickSlot)
     {
         CUIWindow* const quick = m_menu.m_pQuickSlot;

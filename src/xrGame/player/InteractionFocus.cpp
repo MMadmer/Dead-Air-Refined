@@ -147,7 +147,8 @@ void InteractionFocus::FindItem(const float around)
 
     // Not pointing at one, he means the nearest to the look: his own look alone.
     const bool by_reach = !m_item && m_holder.active_cam() == eacFirstEye;
-    const float within = std::max(by_reach ? focus::reach : 0.f, around);
+    const Handling& hands = m_holder.handling();
+    const float within = std::max(by_reach ? hands.pickup_reach : 0.f, around);
     if (within <= 0.f)
         return;
 
@@ -178,7 +179,7 @@ void InteractionFocus::FindItem(const float around)
             continue;
         Fvector middle;
         object->Center(middle);
-        if (const std::optional<float> miss = focus::miss(sight, middle, item == meant))
+        if (const std::optional<float> miss = focus::miss(sight, middle, item == meant, hands.pickup_reach, hands.pickup_miss))
             best.offer(item, *miss);
     }
     if (CInventoryItem* const item = best.first([this](CInventoryItem* seen) { return IsSeen(seen->object()); }))

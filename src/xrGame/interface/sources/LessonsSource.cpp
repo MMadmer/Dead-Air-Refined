@@ -22,10 +22,12 @@
 #include "object/frame_systems.h"
 #include "player/Actor.h"
 #include "player/ActorCondition.h"
+#include "player/QuickSlots.h"
 #include "player/hazard_sense.h"
 #include "xrCDB/ISpatial.h"
 #include "xrCDB/xr_area.h"
 #include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/AddedActions.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Render.h"
 #include "xrEngine/xr_input.h"
@@ -66,11 +68,11 @@ bool is_pressed(int action)
 template <typename Suits>
 int quick_slot_with(const CActor& actor, Suits&& suits)
 {
-    for (int i = 0; i < int(std::size(g_quick_use_slots)); ++i)
+    for (size_t i = 0; i < QuickSlots::Count(); ++i)
     {
         const shared_str section = g_quick_use_slots[i];
         if (section.size() && actor.inventory().GetQuick(section) && suits(section))
-            return kQUICK_USE_1 + i;
+            return QuickUseAction(i);
     }
     return -1;
 }

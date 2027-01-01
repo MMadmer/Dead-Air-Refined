@@ -223,7 +223,7 @@ bool CAI_Stalker::bfAssignObject(CScriptEntityAction* tpEntityAction)
         if (inventory().ActiveItem()->object().ID() == l_tObjectAction.m_tpObject->ID())
         {
             if (CWeapon::eReload == l_tpWeapon->GetState() ||
-                l_tpWeapon->GetAmmoElapsed() == l_tpWeapon->GetAmmoMagSize())
+                l_tpWeapon->GetAmmoElapsed() >= l_tpWeapon->GetAmmoMagSize())
                 l_tObjectAction.m_bCompleted = true;
         }
         else

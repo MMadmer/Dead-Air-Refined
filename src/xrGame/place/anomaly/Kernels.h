@@ -3,6 +3,7 @@
 #pragma once
 
 #include "place/anomaly/Cycle.h"
+#include "place/anomaly/Force.h"
 
 #include "Common/Noncopyable.hpp"
 
@@ -28,18 +29,6 @@ struct Contact
     bool marked{}; // the particles of being inside are on it
     u32 time{}; // ms inside
     u32 dosed{}; // when it was given the last portion
-};
-
-// What an anomaly does to the objects inside.
-enum class Force : u8
-{
-    none,
-    burst, // strikes all about it at once
-    hairs, // the same, woken by movement alone
-    mire, // strikes and slows as long as the blowout lasts
-    whirl, // draws in and lifts, then throws out and tears
-    dose, // the longer inside, the more, and to the player alone
-    weightless, // what is inside has no weight
 };
 
 class Kernel : Noncopyable
@@ -70,6 +59,8 @@ public:
     virtual float power_at(const Fvector& point) const;
     // Something it held was torn apart.
     virtual void torn(CPHDestroyableNotificate*) {}
+    // Whether it turns about the place of the anomaly and not about the middle of its shape.
+    virtual bool about_its_place() const { return false; }
 
 protected:
     CCustomZone& zone;

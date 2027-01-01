@@ -54,6 +54,10 @@ xray_game_module(xrGameCreature
     aimers_weapon_inline.h
     barrel.cpp
     barrel.h
+    before_hit.cpp
+    before_hit.h
+    blow_feel.cpp
+    blow_feel.h
     CharacterPhysicsSupport.cpp
     control_action.h
     control_action_inline.h
@@ -173,6 +177,8 @@ xray_game_module(xrGameCreature
     memory_manager.cpp
     memory_manager.h
     memory_manager_inline.h
+    mind_events.cpp
+    mind_events.h
     movement_manager.cpp
     movement_manager.h
     movement_manager_game.cpp
@@ -520,6 +526,8 @@ xray_game_module(xrGameCreature
     ai/monsters/bloodsucker/bloodsucker_vampire_execute.h
     ai/monsters/body_bend.cpp
     ai/monsters/body_bend.h
+    ai/monsters/brain_flags.cpp
+    ai/monsters/brain_flags.h
     ai/monsters/brain_plan.h
     ai/monsters/brain_rows.cpp
     ai/monsters/brain_rows.h

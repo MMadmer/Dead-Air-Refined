@@ -9,10 +9,22 @@
 #include "xrUICore/ui_base.h"
 #include "xrLocalization/StringTable.h"
 #include "xrEngine/xr_level_controller.h"
+#include "xrEngine/AddedActions.h"
+#include "xrCore/Text/CodePage.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrUICore/Lines/UILines.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/XML/UIXmlInitBase.h"
+
+namespace
+{
+// A text of a module's: the id of a string, or what is to be shown as it was written.
+xr_string module_text(const xr_string& text)
+{
+    xr_string shown;
+    return StringTable().TranslateIfId(text, shown) ? shown : Utf8ToPage(text);
+}
+} // namespace
 
 CUIKeyBinding::CUIKeyBinding()
     : CUIWindow(CUIKeyBinding::GetDebugType()),
@@ -53,6 +65,14 @@ void CUIKeyBinding::FillUpList(CUIXml& xml_doc_ui, LPCSTR path_ui)
     const bool addMapBinding = !m_isGamepadBinds && !IsActionExist("map", xml_doc);
     const int groupsCount = xml_doc.GetNodesNum("", 0, "group");
 
+    const auto addGroup = [&](LPCSTR name)
+    {
+        CUIStatic* item = xr_new<CUIStatic>(name);
+        CUIXmlInit::InitStatic(xml_doc_ui, strconcat(sizeof(buf), buf, path_ui, ":scroll_view:item_group"), 0, item);
+        item->TextItemControl()->SetTextST(name);
+        m_scroll_wnd->AddWindow(item, true);
+    };
+
     const auto addCommand = [&](LPCSTR commandId, LPCSTR command)
     {
         CUIStatic* item = xr_new<CUIStatic>(commandId);
@@ -92,10 +112,7 @@ void CUIKeyBinding::FillUpList(CUIXml& xml_doc_ui, LPCSTR path_ui)
         shared_str grp_name = xml_doc.ReadAttrib("group", i, "name");
         R_ASSERT(xr_strlen(grp_name));
 
-        CUIStatic* item = xr_new<CUIStatic>(grp_name.c_str());
-        CUIXmlInit::InitStatic(xml_doc_ui, strconcat(sizeof(buf), buf, path_ui, ":scroll_view:item_group"), 0, item);
-        item->TextItemControl()->SetTextST(grp_name.c_str());
-        m_scroll_wnd->AddWindow(item, true);
+        addGroup(grp_name.c_str());
 
         // add group items
         int commandsCount = xml_doc.GetNodesNum("group", i, "command");
@@ -112,6 +129,15 @@ void CUIKeyBinding::FillUpList(CUIXml& xml_doc_ui, LPCSTR path_ui)
 
         if (addMapBinding && grp_name == "kb_grp_inventory")
             addCommand("kb_map", "map");
+    }
+
+    // The modules' follow, a group at each change of it.
+    for (size_t i = 0; i < AddedActions::Count(); ++i)
+    {
+        const AddedActions::Look& look = AddedActions::LookOf(i);
+        if (!i || look.group != AddedActions::LookOf(i - 1).group)
+            addGroup(module_text(look.group).c_str());
+        addCommand(module_text(look.caption).c_str(), AddedActions::At(i).action_name);
     }
 }
 
@@ -145,7 +171,8 @@ namespace
 // The key list for a script that lays it out itself (the Controls page): the groups of
 // ui_keybinding.xml in order, { name = <caption id>, actions = { { caption = <caption id>,
 // action = <action>, pad_only = <true for an action of the gamepad alone> }, ... } } each. An action the engine
-// does not know is left out, and what the stock file lacks a row for joins the group it belongs to.
+// does not know is left out, and what the stock file lacks a row for joins the group it belongs to. An action of a module
+// has an `id` besides, and its caption and `hint` are texts.
 luabind::object key_binding_actions(lua_State* L)
 {
     CUIXml xml_doc;
@@ -154,7 +181,9 @@ luabind::object key_binding_actions(lua_State* L)
     struct key_action
     {
         shared_str caption, name;
-        bool pad_only;
+        bool pad_only{};
+        shared_str hint{};
+        bool of_module{};
     };
     struct key_group
     {
@@ -224,6 +253,17 @@ luabind::object key_binding_actions(lua_State* L)
             group->actions.push_back({ row.caption, row.action, row.pad_only });
     }
 
+    for (size_t i = 0; i < AddedActions::Count(); ++i)
+    {
+        const AddedActions::Look& look = AddedActions::LookOf(i);
+        const shared_str name = StringTable().has_translation(look.group.c_str()) ? look.group.c_str() : Utf8ToPage(look.group).c_str();
+        auto group = std::find_if(groups.begin(), groups.end(), [&](const key_group& g) { return g.name == name; });
+        if (group == groups.end())
+            group = groups.insert(group, { name });
+        group->actions.push_back({ module_text(look.caption).c_str(), AddedActions::At(i).action_name, false,
+            module_text(look.hint).c_str(), true });
+    }
+
     luabind::object result = luabind::newtable(L);
     int groupIndex = 1;
     for (const key_group& group : groups)
@@ -233,12 +273,17 @@ luabind::object key_binding_actions(lua_State* L)
 
         luabind::object actions = luabind::newtable(L);
         int actionIndex = 1;
-        for (const auto& [caption, action, pad_only] : group.actions)
+        for (const auto& [caption, action, pad_only, hint, of_module] : group.actions)
         {
             luabind::object entry = luabind::newtable(L);
             entry["caption"] = caption.c_str();
             entry["action"] = action.c_str();
             entry["pad_only"] = pad_only;
+            if (of_module)
+            {
+                entry["id"] = action.c_str();
+                entry["hint"] = hint.size() ? hint.c_str() : "";
+            }
             actions[actionIndex++] = entry;
         }
 

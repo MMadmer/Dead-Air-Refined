@@ -77,8 +77,53 @@
 //   (SOUND.md, "The mix").
 // - gore: the dead come apart by [gore] of the configuration, and a creature's gore_strength says how easily
 //   (MODDING.md, "Dismemberment").
+// - actions: a module declares actions with keys of their own, shown beside the game's keys, and functions that
+//   answer them (MODDING.md, "Actions: keys of a module").
+// - quick-slots: a module asks for five to ten quick slots (MODDING.md, "Quick slots: up to ten").
+// - handling: fire with one hand, the reach of the hand, the sprint under a load, the weight of worn things and the
+//   beam of the lamp are keys of their sections (MODDING.md, "How the player handles: numbers of sections").
+// - before-hit: npc_on_before_hit and monster_on_before_hit change or refuse a hit, and `hit.tag` names a hit of a
+//   script (MODDING.md, "A hit before it is taken").
+// - creature-events: scripts hear of enemies changed, seen and lost, and of the skill a mutant begins (MODDING.md,
+//   "What people and mutants are after").
+// - creature-flags: `flag:<name>` is a condition of a mutant's skills, set by xms.creatures.set_flag (MODDING.md,
+//   "The flags of a mutant").
+// - blow-feel: [ai_blow] of dead_air_x64_ai.ltx says how people feel a blow (MODDING.md, "How people feel a blow").
+// - interface-events: before_inventory, before_trade, before_search, before_wear and before_item_use are asked and
+//   may be refused (MODDING.md, "Before a window opens, before a thing is used").
+// - item-menu: [item_menu] of mod.ltx and xms.item_menu add rows to the menu of any thing (MODDING.md, "Rows in the
+//   menu of a thing").
+// - named-boosters: [boosters] of mod.ltx and xms.boosters give the player boosters with a name, a sign and a time
+//   (MODDING.md, "Boosters with a name").
+// - inventory-places: [inventory_places] of mod.ltx opens further places of the inventory window (MODDING.md, "Places
+//   of the inventory").
+// - weapon-events: shots, reloads, fire modes, the launcher, thrown grenades and bolts, and explosions are told to
+//   scripts (MODDING.md, "What weapons and thrown things do").
+// - item-asks: before_take and before_item_lent are asked, item_used is told (MODDING.md, "Before a thing is taken").
+// - weapon-modifiers: xms.weapons changes the numbers of a weapon for a while, by an owner, and reads them
+//   (MODDING.md, "Changing a weapon for a while").
+// - script-bullets: xms.bullets.fire and the event bullet_hit (MODDING.md, "A bullet of a script").
+// - anomaly-force: the section of an anomaly names its force with the key `force` (MODDING.md, "The force of an
+//   anomaly").
+// - anomaly-events: the event anomaly_blowout (MODDING.md, "Events of the anomalies").
+// - weather-air: xms.weather.air and the event weather_changed (MODDING.md, "The air, and its changes").
+// - weather-layers: xms.weather.layer lays numbers of a module over whatever weather plays (MODDING.md, "A layer over
+//   the weather").
+// - shader-numbers: xms.shaders.set gives numbers that shaders read as xms_user_<name> (MODDING.md, "Numbers for
+//   shaders").
+// - attached-visuals: xms.visuals.attach hangs a model on a bone of an object (MODDING.md, "Models on the bones of an
+//   object").
+// - object-scripts: the part `script` of an object, its key `part_scripts` and xms.objects.script (MODDING.md,
+//   "Scripts of an object").
+// - module-classes: [classes] of mod.ltx and the key `server_class` of a section (MODDING.md, "Classes of the
+//   scripts").
+// - life-numbers: the numbers of the systems of the life are sections of dead_air_x64_life.ltx, which a module
+//   changes too (MODDING.md, "The numbers of the life").
+// - life-wishes: xms.life.prefer is a wish, with an owner and an end, that weighs in what people choose (MODDING.md,
+//   "What people would rather do").
 #define DAR_ENGINE_ABILITIES \
-    "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists voxel-terrain level-models screen-rules menu-worlds pause-frame font-faces level-links sound-events object-parts seats chassis turrets module-cursor life sound-states gore"
+    "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists voxel-terrain level-models screen-rules menu-worlds pause-frame font-faces level-links sound-events object-parts seats chassis turrets module-cursor life sound-states gore " \
+    "actions quick-slots handling before-hit creature-events creature-flags blow-feel interface-events item-menu named-boosters inventory-places weapon-events item-asks weapon-modifiers script-bullets anomaly-force anomaly-events weather-air weather-layers shader-numbers attached-visuals object-scripts module-classes life-numbers life-wishes"
 
 #ifndef RC_INVOKED
 namespace DeadAirRefined

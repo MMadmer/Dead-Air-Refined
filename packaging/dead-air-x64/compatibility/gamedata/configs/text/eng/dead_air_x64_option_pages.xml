@@ -266,6 +266,24 @@
 	<string id="kb_quick_use_4_hint">
 		<text>Use the item in quick slot 4. Food and medicine go into the slots in the backpack.</text>
 	</string>
+	<string id="kb_quick_use_5_hint">
+		<text>Use the item in quick slot 5. Food and medicine go into the slots in the backpack.</text>
+	</string>
+	<string id="kb_quick_use_6_hint">
+		<text>Use the item in quick slot 6. Food and medicine go into the slots in the backpack.</text>
+	</string>
+	<string id="kb_quick_use_7_hint">
+		<text>Use the item in quick slot 7. Food and medicine go into the slots in the backpack.</text>
+	</string>
+	<string id="kb_quick_use_8_hint">
+		<text>Use the item in quick slot 8. Food and medicine go into the slots in the backpack.</text>
+	</string>
+	<string id="kb_quick_use_9_hint">
+		<text>Use the item in quick slot 9. Food and medicine go into the slots in the backpack.</text>
+	</string>
+	<string id="kb_quick_use_10_hint">
+		<text>Use the item in quick slot 10. Food and medicine go into the slots in the backpack.</text>
+	</string>
 	<string id="kb_map_hint">
 		<text>Open the PDA straight on the map.</text>
 	</string>
@@ -513,6 +531,24 @@
 	</string>
 	<string id="kb_quick_use_4">
 		<text>Quick slot 4</text>
+	</string>
+	<string id="kb_quick_use_5">
+		<text>Quick slot 5</text>
+	</string>
+	<string id="kb_quick_use_6">
+		<text>Quick slot 6</text>
+	</string>
+	<string id="kb_quick_use_7">
+		<text>Quick slot 7</text>
+	</string>
+	<string id="kb_quick_use_8">
+		<text>Quick slot 8</text>
+	</string>
+	<string id="kb_quick_use_9">
+		<text>Quick slot 9</text>
+	</string>
+	<string id="kb_quick_use_10">
+		<text>Quick slot 10</text>
 	</string>
 	<string id="kb_map">
 		<text>PDA map</text>

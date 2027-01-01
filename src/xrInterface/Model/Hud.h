@@ -53,6 +53,15 @@ struct HudBoostView
 
     bool operator==(const HudBoostView&) const = default;
 };
+// A medicine of a module, by its name; it stands after those of the game.
+struct HudNamedBoost
+{
+    shared_str name;
+    shared_str icon; // a pictogram of the interface or a texture
+    int left{}, whole{}; // seconds
+
+    bool operator==(const HudNamedBoost&) const = default;
+};
 
 // A round sign of the game's HUD that a script shows, by the name of its picture: "ui_inGame2_circle_hunger_red" is the hunger
 // at its worst.
@@ -278,6 +287,7 @@ struct Hud final : Model
     Field<float> health_blink{*this}; // a change larger than this is a jump
     Field<std::array<HudDegree, size_t(HudSign::Count)>> signs{*this};
     Field<std::array<HudBoostView, size_t(HudBoost::Count)>> boosts{*this};
+    Field<xr_vector<HudNamedBoost>> named_boosts{*this};
     Field<xr_vector<HudScriptSign>> script_signs{*this};
     xr_vector<shared_str> sign_looks; // the names of those the layout can show; the others stay as the script drew them
     Field<std::array<HudHazardView, size_t(HudHazard::Count)>> hazards{*this};

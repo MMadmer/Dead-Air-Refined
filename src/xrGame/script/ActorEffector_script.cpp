@@ -1,5 +1,6 @@
 #include "pch_script.h"
 #include "xrScriptEngine/script_engine.hpp"
+#include "base/named_function.h"
 #include "item/ActorEffector.h"
 #include "xrEngine/ObjectAnimator.h"
 
@@ -18,9 +19,7 @@ bool CAnimatorCamEffectorScriptCB::Valid()
     BOOL res = inherited::Valid();
     if (!res && cb_name.size())
     {
-        luabind::functor<void> fl;
-        R_ASSERT(GEnv.ScriptEngine->functor<void>(cb_name.c_str(), fl));
-        fl();
+        call_named_function(cb_name.c_str(), "the end of a camera effect");
         cb_name = "";
     }
     return res;

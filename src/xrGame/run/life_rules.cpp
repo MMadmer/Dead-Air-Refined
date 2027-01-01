@@ -8,6 +8,7 @@
 
 #include "alife/life_seats.h"
 #include "base/factions.h"
+#include "run/life_measures.h"
 #include "run/life_stories.h"
 
 #include "xrLife/Names.h"
@@ -177,6 +178,28 @@ std::optional<s32> thousandths(std::string_view text)
     if (!digits || value > 0x7fffffff)
         return {};
     return s32(below ? -value : value);
+}
+
+// A share as the file writes it, whatever the language of the system writes.
+xr_string share_text(const s32 value)
+{
+    string32 text;
+    xr_sprintf(text, "%s%d.%03d", value < 0 ? "-" : "", std::abs(value) / whole, std::abs(value) % whole);
+    std::string_view said = text;
+    said.remove_suffix(said.size() - 1 - said.find_last_not_of('0'));
+    if (said.ends_with('.'))
+        said.remove_suffix(1);
+    return xr_string(said);
+}
+
+xr_string time_text(const Time value)
+{
+    const auto [unit, sign] = value % day == 0 ? std::pair(day, 'd') :
+        value % hour == 0                      ? std::pair(hour, 'h') :
+                                                 std::pair(minute, 'm');
+    string32 text;
+    xr_sprintf(text, "%u%c", value / unit, sign);
+    return text;
 }
 
 std::optional<s64> number(const std::string_view text)
@@ -447,6 +470,66 @@ public:
         return read(key, value, within, "a whole number within its bounds is meant");
     }
 
+    // The numbers of the systems (life_measures.h): what lies out of its bounds counts as not written.
+    void share(const pcstr key, s32& value, const s32 least, const s32 most)
+    {
+        bounded(key, value, thousandths, least, most, share_text);
+    }
+    void time(const pcstr key, Time& value, const Time least, const Time most)
+    {
+        bounded(key, value, duration, least, most, time_text);
+    }
+    template <typename Value, typename Parse, typename Bound, typename Text>
+    void bounded(const pcstr key, Value& value, const Parse& parse, const Bound least, const Bound most, const Text& text)
+    {
+        first_of(key, [&](const std::string_view said) {
+            const auto parsed = parse(said);
+            const bool good = parsed && *parsed >= least && *parsed <= most;
+            if (good)
+                value = Value(*parsed);
+            else
+                wrong(key, said, joined({text(least), " to ", text(most), " is meant"}));
+            return good;
+        });
+    }
+
+    // As many shares as the row has places for, each within the bounds.
+    void shares_of(const pcstr key, const std::span<s32> values, const s32 least, const s32 most)
+    {
+        first_of(key, [&](const std::string_view said) {
+            std::array<s32, 8> found{};
+            size_t filled = 0;
+            bool good = true;
+            each_of(said, [&](const std::string_view item) {
+                const auto parsed = thousandths(item);
+                good = good && parsed && *parsed >= least && *parsed <= most && filled < values.size();
+                if (good)
+                    found[filled++] = *parsed;
+            });
+            good = good && filled == values.size();
+            if (good)
+                std::copy_n(found.begin(), filled, values.begin());
+            else
+                wrong(key, said, joined({"as many numbers as the base game has are meant, each ", share_text(least), " to ",
+                    share_text(most)}));
+            return good;
+        });
+    }
+
+    void night(const pcstr key, Night& value)
+    {
+        first_of(key, [&](const std::string_view said) {
+            const auto parsed = clock_of(said);
+            const u32 to = parsed ? parsed->to % 24u : 0;
+            const bool good = parsed && parsed->from != to;
+            if (good)
+                value = {parsed->from, to};
+            else
+                wrong(key, said, "the hours from dusk to dawn are meant, as 22-5");
+            return good;
+        });
+    }
+
     void span(const pcstr key, u8& least, u8& most, const s64 lowest, const s64 highest, const s64 less = 0)
     {
         Span found;
@@ -677,17 +760,33 @@ void each_row(Reader& reader, const std::string_view table, Table& rows, const R
 
 // ---- the tables -----------------------------------------------------------------------------------------------------
 
-void read_limits(Reader& reader)
+// What a module sets of a section for the games it is made for goes before what the game says, the last module first.
+xr_vector<xr_string> with_modules(const std::string_view of_module, const std::string_view section)
 {
-    Limit& limit = reader.rules.limit;
-    // What a module sets of [life] for the games it is made for goes before what the game says, the last module first.
     xr_vector<xr_string> sections;
     const auto& modules = XMS::Modules();
     for (auto it = modules.rbegin(); it != modules.rend(); ++it)
         if (XMS::ModuleApplies(*it))
-            sections.push_back(joined({tables::module, xr_lowered(it->id)}));
-    sections.emplace_back(tables::world);
-    Row row(reader, tables::world, std::move(sections));
+            sections.push_back(joined({of_module, xr_lowered(it->id)}));
+    sections.emplace_back(section);
+    return sections;
+}
+
+// The numbers of the systems: [life_fights] and the rest, and [life_fights_<module>] before them.
+void read_measures(Reader& reader)
+{
+    each_measures(reader.rules.measures, [&reader](const std::string_view section, auto& numbers) {
+        const xr_string of_module = joined({section, "_"});
+        Row row(reader, section, with_modules(of_module, section));
+        list_measures(row, numbers);
+        reader.keys[of_module] = reader.keys[xr_string(section)];
+    });
+}
+
+void read_limits(Reader& reader)
+{
+    Limit& limit = reader.rules.limit;
+    Row row(reader, tables::world, with_modules(tables::module, tables::world));
     row.also({"neutral", "never_falls", "radio_things", "not_beasts"});
     row.pairs("needs", among(names::needs), std::span<s32>(reader.rules.needs_period), duration);
 
@@ -1190,6 +1289,7 @@ void read_all(Rules& rules, const CInifile& settings, const std::span<const xr_s
     name_rows(reader, tables::hazard, most, rules.hazards);
 
     read_limits(reader);
+    read_measures(reader);
     const xr_vector<Said> who = read_outings(reader);
     read_callings(reader);
     read_activities(reader);

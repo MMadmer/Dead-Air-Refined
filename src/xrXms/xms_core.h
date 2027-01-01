@@ -11,6 +11,8 @@
 #include "xrCore/xrCore.h"
 #include "xrCommon/xr_vector.h"
 #include "xrCore/xrstring.h"
+#include "xrXms/xms_actions.h"
+#include "xrXms/xms_classes.h"
 
 class CInifile;
 
@@ -284,6 +286,11 @@ struct Module
     xr_string pda_layout;
     // [commands]: the console commands the module adds, in manifest order
     xr_vector<ModuleCommand> commands;
+    // [actions] and [quick_slots]: what the module adds to the player's keys (xms_actions.h)
+    xr_vector<ModuleAction> actions;
+    QuickSlotsDecl quick_slots;
+    // [classes]: the classes of its scripts over those of the game (xms_classes.h)
+    xr_vector<ModuleClass> classes;
     u32 budget_spawns{256};
     u16 ns{0};        // stable namespace id from the persistent registry
     u16 layer{0};     // 1-based position in the final load order (0 = base game)

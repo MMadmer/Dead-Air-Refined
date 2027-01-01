@@ -9,6 +9,8 @@
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrInterface/Model/ItemDetails.h"
+#include "xrEngine/AddedActions.h"
+#include "xrEngine/xr_input.h"
 
 #include "xrUICore/ProgressBar/UIProgressBar.h"
 #include "xrUICore/ProgressBar/UIProgressShape.h"
@@ -327,6 +329,15 @@ CUIDragDropReferenceList* UIHelper::CreateDragDropReferenceList(CUIXml& xml, LPC
         ui->SetAutoDelete(true);
     }
     return ui;
+}
+
+shared_str UIHelper::QuickSlotKey(const size_t slot, const pcstr format)
+{
+    if (const EGameActions action = QuickUseAction(slot); u32(action) >= AddedActions::FirstId)
+        return pInput ? GetActionBinding(action) : "";
+    string128 text;
+    xr_sprintf(text, format, static_cast<int>(slot + 1));
+    return StringTable().translate(text);
 }
 
 void UIHelper::TellTimeLeft(CUIStatic& window, const int left, const int whole)

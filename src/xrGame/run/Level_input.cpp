@@ -11,6 +11,7 @@
 #include "player/Actor.h"
 #include "object/seats/Seat.h"
 #include "interface/GameUI.h"
+#include "run/module_actions.h"
 #include "xrInterface/Stage/UIDialogWnd.h"
 #include "xrEngine/xr_input.h"
 #include "xrEngine/xr_object.h"
@@ -68,6 +69,7 @@ struct KeyUse
     bool given{}; // to the entity
     bool held{}; // by the entity: its last hold of a stick has reached it
     bool window{}; // the window on top knows the button: the scripts hear nothing of it
+    bool module{}; // the action is a module's, and its function has had the press
 };
 KeyUse s_keys[XR_CONTROLLER_AXIS_MAX];
 
@@ -77,6 +79,8 @@ IInputReceiver* input_entity() { return smart_cast<IInputReceiver*>(smart_cast<C
 void let_go(int key)
 {
     const KeyUse use = std::exchange(s_keys[key], {});
+    if (use.module)
+        ModuleActions::Release(use.action);
     if (!use.given)
         return;
     if (IInputReceiver* entity = input_entity())
@@ -112,6 +116,19 @@ KeyUse& use_of(int key)
     if (!s_keys[key].down)
         press_key(key);
     return s_keys[key];
+}
+
+// A module's action runs in the game alone: whatever is typed or chosen in a window is none of it.
+bool press_module_action(int key)
+{
+    if (CurrentGameUI()->TopInputReceiver())
+        return false;
+    // Marked before the script runs: it may take the input away from the level, and the key is then let go within the call.
+    s_keys[key].module = true;
+    if (ModuleActions::Press(s_keys[key].action))
+        return true;
+    s_keys[key].module = false;
+    return false;
 }
 
 // The key the scripts are told of: they know nothing of the contexts and hear the keyboard's key of the action.
@@ -410,6 +427,9 @@ void CLevel::IR_OnKeyboardPress(int key)
     if (g_dar_debug_menu && g_consoleBindCmds.execute(key))
         return;
 
+    if (press_module_action(key))
+        return;
+
     if (IInputReceiver* entity = input_entity())
     {
         s_keys[key].given = true;
@@ -530,6 +550,9 @@ void CLevel::IR_OnControllerPress(int key, const ControllerAxisState& state)
         if (Device.Paused())
             return;
     }
+
+    if (CurrentGameUI() && press_module_action(key))
+        return;
 
     if (IInputReceiver* entity = input_entity())
     {

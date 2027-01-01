@@ -40,6 +40,8 @@ private:
     vitals::Around surroundings(bool worn);
     // What medicines add to the weight he can carry.
     void Carry(float change);
+    // The same as some of them wore off.
+    void WoreOff(float change);
     void Boost(EBoostParams type, float value);
     void SoberUp();
     void ShowEffects();
@@ -109,6 +111,10 @@ public:
     void BoostTelepaticProtection(const float value) { Boost(eBoostTelepaticProtection, value); }
     void BoostChemicalBurnProtection(const float value) { Boost(eBoostChemicalBurnProtection, value); }
     const vitals::Medicines& GetCurBoosterInfluences() const { return m_needs.medicines; }
+    // The boosters of modules (player/named_boosters.h). One that works already goes on anew: false.
+    const xr_vector<vitals::NamedMedicine>& NamedMedicines() const { return m_needs.named; }
+    bool StartNamed(const vitals::NamedMedicine& medicine);
+    bool StopNamed(const shared_str& name);
     float GetActiveBoosterValue(EBoostParams type) const;
     // хромание при потере сил и здоровья
     bool IsLimping() const override;
@@ -161,6 +167,8 @@ protected:
     float m_fJumpWeightPower;
     float m_fWalkWeightPower;
     float m_fOverweightWalkK;
+    float m_overweight_sprint_rate{0.0015f};
+    float m_overweight_sprint_power{4.f};
     float m_fOverweightJumpK;
     float m_fSprintK;
 

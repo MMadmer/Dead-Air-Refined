@@ -26,6 +26,7 @@
 #include "base/ai_space.h"
 #include "creature/rat_state_manager.h"
 #include "creature/rat_states.h"
+#include "creature/before_hit.h"
 #include "Common/object_broker.h"
 #include "creature/ai/monsters/ai_monster_squad_manager.h"
 #include "creature/ai/monsters/ai_monster_squad.h"
@@ -436,6 +437,9 @@ void CAI_Rat::UpdatePositionAnimation(Fvector& position)
 
 void CAI_Rat::Hit(SHit* pHDS)
 {
+    if (!BeforeHit::mutant_takes(*this, *pHDS))
+        return;
+
     inherited::Hit(pHDS);
     if (!m_pPhysicsShell)
     {

@@ -8,6 +8,7 @@
 
 #include "Ids.h"
 #include "Map.h"
+#include "Measures.h"
 
 #include "xrCommon/xr_string.h"
 #include "xrCommon/xr_vector.h"
@@ -643,6 +644,7 @@ struct Rules
     xr_vector<xr_string> texts;       // identifiers of the string table
     Zone zone;
     Limit limit;
+    Measures measures;
     s32 needs_period[Limits::needs]{16 * hour, 10 * hour, 6 * day, 5 * day};
 
     [[nodiscard]] const Pair& pair(const u8 a, const u8 b) const { return pairs[size_t(a) * communities.size() + b]; }

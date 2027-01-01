@@ -21,6 +21,9 @@
 #include "creature/smart_cover.h"
 #include "item/Weapon.h"
 #include "creature/da_ai_tactics.h"
+#include "creature/enemy_manager.h"
+#include "creature/memory_manager.h"
+#include "creature/mind_events.h"
 #include "creature/agent_manager.h"
 #include "creature/CustomMonster.h"
 #include "creature/danger_location.h"
@@ -244,6 +247,7 @@ void CAI_Stalker::on_enemy_change(const CEntityAlive* enemy)
     m_item_actuality = false;
     m_best_item_frame = u32(-1);
     m_best_cover_actual = false;
+    MindEvents::person_enemy(*this, memory().enemy().selected(), enemy);
 }
 
 void CAI_Stalker::on_danger_location_add(const CDangerLocation& location)

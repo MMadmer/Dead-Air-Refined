@@ -1,6 +1,7 @@
 #include "pch_script.h"
 #include "level/GamePersistent.h"
 #include "interface/xms_menu_world.h"
+#include "base/mod_weather.h"
 #include "xrCore/FMesh.hpp"
 #include "xrCore/Debug/CrashReport.h"
 #include "xrEngine/XR_IOConsole.h"
@@ -483,6 +484,7 @@ void CGamePersistent::OnFrame()
         }
     }
     inherited::OnFrame();
+    ModWeather::Watch();
 }
 
 void CGamePersistent::UpdateAmbience()

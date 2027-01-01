@@ -182,6 +182,7 @@ void CScriptGameObject::Hit(CScriptHit* tpLuaHit)
     HS.p_in_bone_space = Fvector().set(0, 0, 0);
     HS.impulse = tLuaHit.m_fImpulse;
     HS.hit_type = (ALife::EHitType)(tLuaHit.m_tHitType);
+    HS.tag = tLuaHit.m_tag;
     Level().Post(GameEvent::Hit(object().ID(), HS));
 }
 

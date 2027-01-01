@@ -5,6 +5,7 @@
 
 #include "alife/xrServer_Objects_ALife_Items.h"
 #include "object/Level.h"
+#include "base/named_function.h"
 
 #include "xrScriptEngine/script_engine.hpp"
 #include "object/entity_alive.h"
@@ -195,9 +196,5 @@ IGameObject* CPda::GetOwnerObject() { return Level().Objects.net_Find(GetOrigina
 void CPda::PlayScriptFunction()
 {
     if (xr_strcmp(m_functor_str, ""))
-    {
-        luabind::functor<void> m_functor;
-        R_ASSERT(GEnv.ScriptEngine->functor(m_functor_str.c_str(), m_functor));
-        m_functor();
-    }
+        call_named_function(m_functor_str.c_str(), "[pda] play_function");
 }

@@ -50,6 +50,7 @@ enum class Word : u8
     chance, // so often
     hour, // the hour of the game is among these, over midnight too: hour:21-5
     social, // the feature switch of that name (da_ai.h) is on
+    flag, // a script has raised the flag of that name (brain_flags.h)
 
     opening, // nothing of this choice has run yet
     after, // the state that ran last
@@ -62,7 +63,7 @@ struct Condition
     bool wanted{true};
     float value{};
     u32 state{u32(-1)}; // of `after`
-    shared_str name{}; // of `role`
+    shared_str name{}; // of `role` and `flag`
     HourRange hours{};
 };
 

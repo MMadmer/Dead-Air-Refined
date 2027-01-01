@@ -8,6 +8,7 @@
 #include "object/Level.h"
 #include "object/Entity.h"
 #include "object/GameObject.h"
+#include "object/attached_visuals.h"
 #include "item/InventoryOwner.h"
 #include "object/seats/SeatOccupant.h"
 #include "xrEngine/IGame_Level.h"
@@ -127,6 +128,8 @@ void CActor::update_shadow_caster(bool enabled)
     SceneParts& parts = m_shadow_parts;
     parts.add(*this, m_shadow_caster ? m_shadow_caster : Visual(), XFORM());
     CInventoryOwner::renderable_Parts(parts);
+    if (const AttachedVisuals* const attached = attached_visuals())
+        attached->Show(*this, parts, 0, true);
     if (g_hud_mirror < 0.f)
         parts.place([this](Fmatrix& xform) { mirror(xform, XFORM()); });
 }

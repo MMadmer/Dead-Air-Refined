@@ -34,6 +34,7 @@ class CActorMenuOutfit
     std::optional<Frect> m_bench_tools; // the narrow place of the row of tools
     bool m_at_bench{};
 
+    void ReadGrid(CUIXml& xml, CUIDragDropListEx* list, pcstr node);
     void MoveAlong(CUIStatic* piece, const SPlace& from, const SPlace& to);
     void PlaceGrids(bool bench);
     void ShowSlots();

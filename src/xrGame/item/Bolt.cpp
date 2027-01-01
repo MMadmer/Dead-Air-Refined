@@ -10,6 +10,7 @@
 #include "base/game_event.h"
 #include "object/GameObject.h"
 #include "item/inventory_item.h"
+#include "item/item_events.h"
 #include "item/InventoryOwner.h"
 #include "object/IPlayer.h"
 #include "object/item_brief.h"
@@ -90,6 +91,7 @@ void CBolt::Throw()
         return;
     l_pBolt->set_destroy_time(u32(m_dwDestroyTimeMax / phTimefactor));
     inherited::Throw();
+    item_events::bolt_thrown(l_pBolt, H_Parent());
 
     if (is_infinite_bolt(m_section_id))
     {

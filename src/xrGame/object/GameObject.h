@@ -54,6 +54,7 @@ class CAttachmentOwner;
 class CBaseMonster;
 class CSpaceRestrictor;
 class CAttachableItem;
+class AttachedVisuals;
 class animation_movement_controller;
 class BlendRef;
 class ai_obstacle;
@@ -96,6 +97,7 @@ private:
     u32 m_spawn_time;
     ObjectCallbacks m_callbacks;
     xr_unique_ptr<ObjectParts> m_parts; // none for most objects
+    xr_unique_ptr<AttachedVisuals> m_attached; // the same
     ai_obstacle* m_ai_obstacle;
     Fmatrix m_previous_matrix;
     CALLBACK_VECTOR m_visual_callback;
@@ -192,6 +194,10 @@ public:
         return m_parts ? static_cast<Part*>(m_parts->find(object_part_kind<Part>)) : nullptr;
     }
     [[nodiscard]] ObjectParts* parts() const { return m_parts.get(); }
+
+    // The models the scripts of modules have hung on it; null while there are none.
+    [[nodiscard]] AttachedVisuals* attached_visuals() const { return m_attached.get(); }
+    AttachedVisuals& make_attached_visuals();
     virtual CCustomZone* cast_custom_zone() override { return nullptr; }
     virtual TriggerVolume* cast_trigger_volume() { return nullptr; }
     virtual CPhysicsShellHolder* cast_physics_shell_holder() override { return nullptr; }

@@ -36,6 +36,8 @@ public:
 protected:
     mutable OBJECT_ITEM_STORAGE m_clsids;
     mutable bool m_actual;
+    // Of modules, over some of those above and with names instead of numbers (run/module_classes.cpp).
+    OBJECT_ITEM_STORAGE m_over;
 
 protected:
     void register_classes();
@@ -51,6 +53,10 @@ protected:
 
     // Null when the class is not registered.
     IC const CObjectItemAbstract* item(const CLASS_ID& clsid) const;
+
+    static constexpr pcstr server_class_key = "server_class";
+    // The class of a module a section names by that key; the one below it when it cannot be had.
+    const CObjectItemAbstract& over(const CObjectItemAbstract& below, pcstr section) const;
 
 public:
     CObjectFactory();
@@ -68,6 +74,7 @@ public:
     void register_script_class(LPCSTR client_class, LPCSTR server_class, LPCSTR clsid, LPCSTR script_clsid);
     void register_script_class(LPCSTR unknown_class, LPCSTR clsid, LPCSTR script_clsid);
     void register_script_classes();
+    void register_module_classes();
 
 public:
     void on_tool_frame() override;

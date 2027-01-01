@@ -17,6 +17,7 @@
 #include "object/PHMovementControl.h"
 #include "object/da_water_actor.h"
 #include "base/actor_defs.h"
+#include "base/ModEvents.h"
 #include "level/Actor_Flags.h"
 #include "item/CameraEffector.h"
 #include "Common/math/Damp.h"
@@ -134,6 +135,9 @@ BodyFrame CActor::WalkFrame()
     return frame;
 }
 
+// (metres a second, up)
+static const ModEvents::Event s_jumped{"actor_on_jump"};
+
 void CActor::PlanMovement(u32 wish, Fvector& accel, float& jump, float dt)
 {
     CPHMovementControl& control = *character_physics_support()->movement();
@@ -160,6 +164,9 @@ void CActor::PlanMovement(u32 wish, Fvector& accel, float& jump, float dt)
         control.SetJumpUpVelocity(jump);
         if (!GodMode())
             conditions().ConditionJump(carried / MaxCarryWeight());
+        // (A script may move him or kill him: not in the middle of his step.)
+        if (s_jumped.heard())
+            ModEvents::Later([jump] { s_jumped.tell(jump); });
     }
     if (request.paced)
     {

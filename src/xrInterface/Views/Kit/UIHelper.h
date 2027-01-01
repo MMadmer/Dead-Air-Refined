@@ -59,6 +59,9 @@ public:
 
     // The time in the text of the window and, where its look is a dial, the share of it that is left.
     static void TellTimeLeft(CUIStatic& window, int left, int whole);
+
+    // The key of the quick slot, counted from 0: of the first four the text of that format ("quick_use_str_%d") tells it.
+    static shared_str QuickSlotKey(size_t slot, pcstr format);
 }; // class UIHelper
 
 #endif // UI_HELPER_H_INCLUDED

@@ -10,6 +10,7 @@
 #include "item/firedeps.h"
 #include "base/save_extension_chunk_ids.h"
 #include "base/Cartridge.h"
+#include "base/combat/WeaponModifiers.h"
 #include "base/combat/WeaponStats.h"
 #include "object/GameObject.h"
 #include "item/HudItem.h"
@@ -299,10 +300,15 @@ public:
     bool IsTriStateReload() const { return m_weapon_def->tri_state_reload; }
     EWeaponSubStates GetReloadState() const { return (EWeaponSubStates)m_sub_state; }
     const WeaponDef& Definition() const { return *m_weapon_def; }
+
+    // What a script changes of the numbers while it needs to. A save does not hold it, and it goes with the object.
+    bool SetModifier(const shared_str& owner, combat::StatModifier modifier);
+    bool ClearModifier(const shared_str& owner);
 protected:
     // What it is, what was put on it since, and what it is put together of now.
     const WeaponDef* m_weapon_def{};
     xr_vector<const WeaponUpgradeDef*> m_installed;
+    combat::WeaponModifiers m_modifiers;
     WeaponFit m_fit;
     // What is looked through now, by the addons on it; none without a scope.
     const ScopeDef* m_optic{};
@@ -381,6 +387,9 @@ protected:
 
     // Works the numbers and the fit out anew, by the section and all that was put on.
     void Refit();
+    void TakeNumbers();
+    // A zoom and the speed of a grenade that scripts have changed stay above nothing.
+    float Sane(float value) const { return m_modifiers.empty() ? value : std::max(value, 1.f); }
     // The rounds of the fit are the ones it is loaded with.
     virtual void TakeAmmoTypes();
     virtual void TakeFirstAmmoType();

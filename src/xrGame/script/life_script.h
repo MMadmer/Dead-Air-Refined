@@ -29,6 +29,8 @@ struct OrderOf
     xr_string owner, purpose;
 };
 [[nodiscard]] const OrderOf* Order(u32 company); // its key
+// What modules wish people would rather do, for the next step of the life.
+[[nodiscard]] xr_vector<life::Wish> Wishes();
 // By whom and why somebody is kept and a place is claimed, in one line; empty when nobody does.
 [[nodiscard]] xr_string Kept(life::Serial who);
 [[nodiscard]] xr_string Claimed(const xr_string& terrain);

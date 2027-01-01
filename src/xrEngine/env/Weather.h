@@ -49,6 +49,8 @@ public:
     void begin_pair(const CEnvDescriptor& A, const CEnvDescriptor& B);
 
     void lerp(const env::Weather& weather, const CEnvDescriptor& A, const CEnvDescriptor& B, float f, const CEnvModifier& M, float m_power);
+    // What follows from the fog and the colours: where the fog begins and ends, the colour of the reflections.
+    void derive();
 
     void ed_show_params(const env::Weather& weather); // ImGui editor
 };

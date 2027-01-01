@@ -42,13 +42,16 @@
 #include "player/Actor.h"
 #include "player/ActorCondition.h"
 #include "player/InteractionFocus.h"
+#include "player/QuickSlots.h"
 #include "player/hazard_sense.h"
+#include "player/named_boosters.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrEngine/Accessibility.h"
 #include "xrEngine/CustomHUD.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/ObjectRef.h"
 #include "xrInterface/Stage/Narrator.h"
+#include "xrXms/xms_interface.h"
 
 namespace
 {
@@ -61,7 +64,8 @@ struct SHudSeen
     float health{-1.f};
     u32 hurts{};
     u32 sector{u32(-1)};
-    string32 quick[4]{};
+    string32 quick[quick_slots_most]{};
+    size_t quick_slots{};
     std::optional<ItemBrief> brief;
     u16 pointed{ui::ItemView::NoObject};
     u16 tip_object{ui::ItemView::NoObject};
@@ -160,6 +164,17 @@ std::optional<ui::HudBoost> hud_boost(EBoostParams type)
 
 int seconds_left(const SBooster& booster) { return std::max(iCeil(booster.fBoostTime), 0); }
 
+xr_vector<ui::HudNamedBoost> hud_named_boosts(const CActorCondition& conditions)
+{
+    xr_vector<ui::HudNamedBoost> boosts;
+    for (const vitals::NamedMedicine& one : conditions.NamedMedicines())
+    {
+        if (const XMS::BoosterRow* const row = named_boosters::declared(one.name.c_str()))
+            boosts.push_back({one.name, row->icon.c_str(), iCeil(one.left), iCeil(one.whole)});
+    }
+    return boosts;
+}
+
 void fill_hud_body(const CActor& actor, const CActorCondition& conditions)
 {
     ui::Hud& hud = ui::hud();
@@ -188,6 +203,7 @@ void fill_hud_body(const CActor& actor, const CActorCondition& conditions)
             *shown = {seconds_left(booster), iCeil(booster.fBoostWhole)};
     }
     hud.boosts = boosts;
+    hud.named_boosts = hud_named_boosts(conditions);
 
     static_assert(size_t(ui::HudHazard::Count) == HazardSense::SHOWN && ALife::infl_rad == 0 && ALife::infl_fire == 1 &&
         ALife::infl_acid == 2 && ALife::infl_psi == 3);
@@ -241,12 +257,15 @@ void fill_hud_things(const CInventory& inventory)
 {
     static_assert(sizeof(s_hud_seen.quick) == sizeof(g_quick_use_slots));
     if (s_hud_seen.inventory == inventory.Revision() && s_hud_seen.texts == CStringTable::Revision() &&
+        s_hud_seen.quick_slots == QuickSlots::Count() &&
         !std::memcmp(s_hud_seen.quick, g_quick_use_slots, sizeof(g_quick_use_slots)))
         return;
     s_hud_seen.inventory = inventory.Revision();
     std::memcpy(s_hud_seen.quick, g_quick_use_slots, sizeof(g_quick_use_slots));
 
-    xr_vector<ui::QuickSlotView> quick(std::size(g_quick_use_slots));
+    s_hud_seen.quick_slots = QuickSlots::Count();
+
+    xr_vector<ui::QuickSlotView> quick(s_hud_seen.quick_slots);
     for (size_t i = 0; i < quick.size(); ++i)
     {
         ui::QuickSlotView& slot = quick[i];
@@ -626,6 +645,17 @@ void fill_body()
         fact->left = seconds_left(booster);
         fact->whole = iCeil(booster.fBoostWhole);
         effects.push_back(std::move(*fact));
+    }
+    // Shown by a layout that has a row of this name: a module adds it.
+    for (const vitals::NamedMedicine& one : conditions.NamedMedicines())
+    {
+        const XMS::BoosterRow* const row = named_boosters::declared(one.name.c_str());
+        if (!row || one.left <= 0.f)
+            continue;
+        xr_string words;
+        if (!StringTable().TranslateIfId(row->caption, words))
+            words = Utf8ToPage(row->caption);
+        effects.push_back({.row = one.name, .name = words.c_str(), .left = iCeil(one.left), .whole = iCeil(one.whole)});
     }
     body.effects = std::move(effects);
 }

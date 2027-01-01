@@ -29,6 +29,7 @@ target_sources_grouped(
     "Ids.h"
     "Map.cpp"
     "Map.h"
+    "Measures.h"
     "Names.h"
     "Numbers.cpp"
     "Numbers.h"

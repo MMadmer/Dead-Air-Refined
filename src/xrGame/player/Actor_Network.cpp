@@ -38,9 +38,11 @@
 #include "object/PhysicsShellHolder.h"
 #include "player/Adrenaline.h"
 #include "player/LessonsTold.h"
+#include "player/named_boosters.h"
 #include "item/HandsDirector.h"
 #include "item/HandsHold.h"
 #include "player/PdaInHands.h"
+#include "player/QuickSlots.h"
 #include "player/PlayerMovement.h"
 #include "object/Screen.h"
 #include "object/seats/SeatDef.h"
@@ -144,6 +146,8 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
 
     m_adrenaline.take_from_save(*this, DC->ID);
     m_lessons = std::make_unique<LessonsTold>(ID(), cNameSect().c_str());
+    m_quick_slots = std::make_unique<QuickSlots>(ID(), cNameSect().c_str());
+    m_named_boosters = std::make_unique<NamedBoosters>(conditions(), ID(), cNameSect().c_str());
 
     CSE_ALifeTraderAbstract* pTA = smart_cast<CSE_ALifeTraderAbstract*>(e);
     set_money(pTA->m_dwMoney, false);
@@ -238,6 +242,8 @@ void CActor::net_Destroy()
     DropAct();
 
     m_lessons.reset();
+    m_quick_slots.reset();
+    m_named_boosters.reset();
     inherited::net_Destroy();
 
     if (m_saved_vehicle != ALife::_OBJECT_ID(-1))

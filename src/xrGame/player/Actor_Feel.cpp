@@ -12,6 +12,7 @@
 #include "base/game_event.h"
 #include "object/GameObject.h"
 #include "item/InventoryOwner.h"
+#include "item/item_events.h"
 #include "item/Missile.h"
 #include "object/PhysicsShellHolder.h"
 #include "object/Screen.h"
@@ -89,6 +90,12 @@ void CActor::TakeFocusedItem()
         DrawItemName(*item);
     if (!m_bPickupMode)
         return;
+    // Asked once for a press of the key, not on every frame it is held.
+    if (!item_events::may_take(*this, *item))
+    {
+        m_bPickupMode = false;
+        return;
+    }
 
     CGameObject& object = item->object();
     object.use(this);
